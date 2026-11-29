@@ -1,0 +1,235 @@
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>
+    /// Facade: public API unchanged, implementation delegated to Services/PixelSprite/*.
+    /// </summary>
+    public static class PixelSpriteFactory
+    {
+        public static Texture2D CreateBlankTex(int w, int h)
+        {
+            return PixelDrawing.CreateBlankTex(w, h);
+        }
+
+        public static Texture2D GetUiTexture(string name)
+        {
+            return PixelUiIconService.GetUiTexture(name);
+        }
+
+        public static Font GetGothicFont(string name)
+        {
+            return PixelFontService.GetGothicFont(name);
+        }
+
+        // =====================================================================
+        // 1. CHARACTERS (DELEGATED TO CharacterSpriteAtlas)
+        // =====================================================================
+        public static Sprite GetVampireSprite(
+            bool hasHair,
+            bool hasEyes,
+            bool hasFangs,
+            bool hasCape,
+            bool hasRose,
+            bool hasWings,
+            int dir,
+            int frame,
+            bool isIdle = false)
+        {
+            return CharacterSpriteAtlas.GetVampireSprite(
+                hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle);
+        }
+
+        public static Sprite GetVampireSprite(
+            bool hasHair,
+            bool hasEyes,
+            bool hasCape,
+            bool hasRose,
+            bool hasWings,
+            int dir,
+            int frame)
+        {
+            return CharacterSpriteAtlas.GetVampireSprite(
+                hasHair, hasEyes, false, hasCape, hasRose, hasWings, dir, frame, false);
+        }
+
+        public static Sprite GetBatDashSprite(int frame)
+        {
+            return CharacterSpriteAtlas.GetBatDashSprite(frame);
+        }
+
+        public static Sprite GetGirlSprite(GirlArchetype type, bool isFollowing, int dir, int frame, int variant = 0)
+        {
+            return CharacterSpriteAtlas.GetGirlSprite(type, isFollowing, dir, frame, variant);
+        }
+
+        public static Sprite GetHunterSprite(int frame, bool isAiming = false)
+        {
+            return CharacterSpriteAtlas.GetHunterSprite(frame, isAiming);
+        }
+
+        public static Sprite GetHunterEliteSprite(int frame, bool isAiming = false)
+        {
+            return PixelCharacterArt.GetHunterEliteSprite(frame, isAiming);
+        }
+
+        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false)
+        {
+            return CharacterSpriteAtlas.GetWerewolfSprite(frame, isLunging);
+        }
+
+        public static Sprite GetWerewolfLungeSprite()
+        {
+            return PixelCharacterArt.GetWerewolfLungeSprite();
+        }
+
+        public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false)
+        {
+            return PixelCharacterArt.GetWerewolfAlphaSprite(frame, isLunging);
+        }
+
+        public static Sprite GetPackHoundSprite(int frame, bool isSprinting = false)
+        {
+            return CharacterSpriteAtlas.GetPackHoundSprite(frame, isSprinting);
+        }
+
+        public static Sprite GetExorcistSprite(int frame, bool isCasting = false)
+        {
+            return CharacterSpriteAtlas.GetExorcistSprite(frame, isCasting);
+        }
+
+        // =====================================================================
+        // 2. CAMPUS WORLD & ARCHITECTURE (DELEGATED TO EnvironmentSpriteAtlas)
+        // =====================================================================
+        public static Sprite GetSolidRectSprite(string key, int w, int h, Color c, float ppu = 16f)
+        {
+            return PixelProceduralSprites.GetSolidRectSprite(key, w, h, c, ppu);
+        }
+
+        public static Sprite GetGrassTileSprite()
+        {
+            return EnvironmentSpriteAtlas.GetGrassTileSprite();
+        }
+
+        public static Sprite GetCobbleTileSprite(bool isPlaza = false)
+        {
+            return EnvironmentSpriteAtlas.GetCobbleTileSprite(isPlaza);
+        }
+
+        public static Sprite GetBloodSplatterSprite(int variant)
+        {
+            return PixelWorldArt.GetBloodSplatterSprite(variant);
+        }
+
+        public static Sprite GetBuildingSprite(BuildingData b)
+        {
+            return EnvironmentSpriteAtlas.GetBuildingSprite(b);
+        }
+
+        public static Sprite GetTreeSprite(int style)
+        {
+            return EnvironmentSpriteAtlas.GetTreeSprite(style);
+        }
+
+        public static Sprite GetTreeSprite(bool crimson)
+        {
+            return EnvironmentSpriteAtlas.GetTreeSprite(crimson ? 0 : 2);
+        }
+
+        public static Sprite GetLampSprite()
+        {
+            return EnvironmentSpriteAtlas.GetLampSprite();
+        }
+
+        public static Sprite GetAltarSprite()
+        {
+            return EnvironmentSpriteAtlas.GetAltarSigilSprite(false);
+        }
+
+        public static Sprite GetAltarAscensionSprite()
+        {
+            return PixelWorldArt.GetAltarAscensionSprite();
+        }
+
+        // =====================================================================
+        // 3. VFX, AURA & SIGILS (DELEGATED TO VfxSpriteAtlas + GEOMETRIC HELPERS)
+        // =====================================================================
+        public static Sprite GetCharmAuraSprite(bool bloodMoon = false)
+        {
+            return VfxSpriteAtlas.GetCharmAuraSprite(bloodMoon);
+        }
+
+        public static Sprite GetLightBeamSprite()
+        {
+            return VfxSpriteAtlas.GetLightBeamSprite();
+        }
+
+        public static Sprite GetPixelHeartSprite(Color col)
+        {
+            return VfxSpriteAtlas.GetPixelHeartSprite(col);
+        }
+
+        public static Sprite GetBloodOrbSprite()
+        {
+            return VfxSpriteAtlas.GetBloodOrbSprite();
+        }
+
+        public static Sprite GetFangBiteSprite()
+        {
+            return PixelVfxArt.GetFangBiteSprite();
+        }
+
+        public static Sprite GetLungeTelegraphSprite()
+        {
+            return PixelVfxArt.GetLungeTelegraphSprite();
+        }
+
+        public static Sprite GetSilverBoltSprite()
+        {
+            return PixelVfxArt.GetSilverBoltSprite();
+        }
+
+        public static Sprite GetBloodShieldSprite()
+        {
+            return PixelVfxArt.GetBloodShieldSprite();
+        }
+
+        public static Sprite GetPerfectDodgeRingSprite()
+        {
+            return PixelVfxArt.GetPerfectDodgeRingSprite();
+        }
+
+        public static Sprite GetAscensionBeamSprite()
+        {
+            return PixelVfxArt.GetAscensionBeamSprite();
+        }
+
+        public static Sprite GetThreatSkullAuraSprite()
+        {
+            return PixelVfxArt.GetThreatSkullAuraSprite();
+        }
+
+        public static Sprite GetMiniBatParticleSprite(int frame = 0)
+        {
+            return VfxSpriteAtlas.GetMiniBatSprite(frame);
+        }
+
+        public static Sprite GetRingSprite(string key, int size, Color fill, Color border, float borderThickness = 2f)
+        {
+            return PixelProceduralSprites.GetRingSprite(key, size, fill, border, borderThickness);
+        }
+
+        public static Sprite GetPentagramSigilSprite(string key, int size, Color mainColor, Color accentColor)
+        {
+            return PixelProceduralSprites.GetPentagramSigilSprite(key, size, mainColor, accentColor);
+        }
+
+        // =====================================================================
+        // 4. UI ICONS (16x16 NEON PIXEL ATLAS + GOTHICART UI ICONS, ZERO EMOJI)
+        // =====================================================================
+        public static Texture2D GetUiIcon(string iconKey)
+        {
+            return PixelUiIconService.GetUiIcon(iconKey);
+        }
+    }
+}

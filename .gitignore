@@ -1,0 +1,58 @@
+# === Unity (dossiers générés automatiquement) ===
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]serSettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/Assets/AssetStoreTools*
+/Assets/Scenes/Main.unity
+/Assets/Scenes/Main.unity.meta
+
+# === C# / IDE ===
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.idea/
+
+# === Outillage local & caches ===
+/.local/
+node_modules/
+
+# === Fichiers audio générés (les scripts .mjs restent versionnés) ===
+SoundtrackPrototypes/**/*.wav
+
+# === Binaires de build ===
+*.dmg
+*.app
+*.apk
+*.aab
+*.unitypackage
+sysinfo.txt
+
+# === macOS / Windows ===
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# === Secrets locaux ===
+.env
+.env.*
+config.local.json

@@ -1,0 +1,111 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>Owns pooled expanding ring FX with cubic ease-out expansion and crisp alpha decay.</summary>
+    internal sealed class RingFxService
+    {
+        private const int MaxRings = AtmosphereLimits.MaxRings;
+
+        private readonly AtmosphereContext _ctx;
+        private readonly List<ExpandingRingFx> _rings = new List<ExpandingRingFx>(MaxRings);
+        private readonly Stack<ExpandingRingFx> _pool = new Stack<ExpandingRingFx>(MaxRings);
+
+        public RingFxService(AtmosphereContext ctx)
+        {
+            _ctx = ctx;
+        }
+
+        internal void UpdateRings(float dt)
+        {
+            for (int i = _rings.Count - 1; i >= 0; i--)
+            {
+                ExpandingRingFx r = _rings[i];
+                if (r.Sr == null)
+                {
+                    Recycle(r);
+                    _rings.RemoveAt(i);
+                    continue;
+                }
+
+                if (r.Delay > 0f)
+                {
+                    r.Delay -= dt;
+                    r.Sr.enabled = false;
+                    continue;
+                }
+
+                r.Sr.enabled = true;
+                r.Life -= dt;
+                if (r.Life <= 0f)
+                {
+                    _ctx.ReleaseTransientRenderer(r.Sr);
+                    Recycle(r);
+                    _rings.RemoveAt(i);
+                    continue;
+                }
+
+                float t = 1f - (r.Life / r.MaxLife);
+                float omt = 1f - t;
+                // Cubic ease-out radius: snappy pop outward, graceful deceleration
+                float eased = 1f - omt * omt * omt;
+                float radius = Mathf.Lerp(r.StartRadius, r.EndRadius, eased);
+                r.Sr.transform.localScale = Vector3.one * radius;
+                if (Mathf.Abs(r.RotSpeed) > 0.01f)
+                    r.Sr.transform.Rotate(0f, 0f, r.RotSpeed * dt);
+
+                // Hold crisp brightness early, then fade cleanly
+                float fadeT = t < 0.25f ? t * 0.35f : 0.0875f + ((t - 0.25f) / 0.75f) * 0.9125f;
+                r.Sr.color = Color.Lerp(r.StartColor, r.EndColor, fadeT);
+            }
+        }
+
+        internal void SpawnRing(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed)
+        {
+            if (_rings.Count >= MaxRings)
+            {
+                ExpandingRingFx oldest = _rings[0];
+                _ctx.ReleaseTransientRenderer(oldest.Sr);
+                Recycle(oldest);
+                _rings.RemoveAt(0);
+            }
+
+            Sprite sp = VfxSpriteAtlas.GetShockwaveRingSprite(key, col, texSize);
+            SpriteRenderer sr = _ctx.AcquireTransientRenderer("RingFx", sp, sortingOrder);
+            sr.transform.position = new Vector3(pos.x, pos.y, 0f);
+            sr.transform.localScale = Vector3.one * startR;
+            sr.color = Color.white;
+            sr.enabled = delay <= 0f;
+
+            ExpandingRingFx fx = _pool.Count > 0 ? _pool.Pop() : new ExpandingRingFx();
+            fx.Sr = sr;
+            fx.StartRadius = startR;
+            fx.EndRadius = endR;
+            float dur = Mathf.Max(0.08f, duration);
+            fx.Life = dur;
+            fx.MaxLife = dur;
+            fx.Delay = Mathf.Max(0f, delay);
+            fx.RotSpeed = rotSpeed;
+            fx.StartColor = Color.white;
+            fx.EndColor = new Color(1f, 1f, 1f, 0f);
+            _rings.Add(fx);
+        }
+
+        internal void Clear()
+        {
+            for (int i = 0; i < _rings.Count; i++)
+            {
+                _ctx.ReleaseTransientRenderer(_rings[i].Sr);
+                Recycle(_rings[i]);
+            }
+            _rings.Clear();
+        }
+
+        private void Recycle(ExpandingRingFx fx)
+        {
+            fx.Sr = null;
+            if (_pool.Count < MaxRings) _pool.Push(fx);
+        }
+    }
+}

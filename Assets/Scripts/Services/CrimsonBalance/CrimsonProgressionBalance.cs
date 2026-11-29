@@ -1,0 +1,78 @@
+using System;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    internal static class CrimsonProgressionBalance
+    {
+        public const double EternalMoonFinalTarget = 50000000000.0; // 50 B Sang (~3h)
+
+        public static double CalcLunarSealBloodMult(SaveState s)
+        {
+            if (s == null) return 1.0;
+            double m = 1.0;
+            int broken = Math.Max(0, Math.Min(GameCatalog.LunarSeals.Length, s.lunarSealsBroken));
+            for (int i = 0; i < broken; i++)
+                m *= GameCatalog.LunarSeals[i].BloodMultBonus;
+            if (s.eternalNightAchieved)
+                m *= 2.0;
+            return m;
+        }
+
+        public static int CalcLunarSealAllureBonus(SaveState s)
+        {
+            if (s == null) return 0;
+            int bonus = Math.Max(0, Math.Min(6, s.mysteryAllureBonus));
+            int broken = Math.Max(0, Math.Min(GameCatalog.LunarSeals.Length, s.lunarSealsBroken));
+            for (int i = 0; i < broken; i++)
+                bonus += GameCatalog.LunarSeals[i].StartAllureBonus;
+            return bonus;
+        }
+
+        public static double CalcMissionBloodMult(SaveState s)
+        {
+            if (s == null) return 1.0;
+            int done = Math.Max(0, Math.Min(GameCatalog.StoryMissions.Length, s.completedStoryMissions));
+            return 1.0 + 0.03 * done;
+        }
+
+        public static double CalcRoseBloodMult(SaveState s)
+        {
+            if (s == null) return 1.0;
+            int eff = Math.Max(0, Math.Max(s.lifetimeRoses, s.roses));
+            if (eff <= 40) return 1.0 + 0.025 * eff;
+            return 2.0 + 0.12 * Math.Sqrt(eff - 40);
+        }
+
+        public static float CalcMoonChargePerSacrifice(SaveState s)
+        {
+            float baseCharge = 7f;
+            if (s != null && s.lunarSealsBroken >= 2) baseCharge *= 1.15f;
+            return baseCharge;
+        }
+
+        public static double GetCurrentSealBloodCap(SaveState s)
+        {
+            if (s == null) return GameCatalog.LunarSeals[0].BloodReq;
+            int idx = Math.Max(0, Math.Min(GameCatalog.LunarSeals.Length - 1, s.lunarSealsBroken));
+            return GameCatalog.LunarSeals[idx].BloodReq;
+        }
+
+        public static int CalcBossSacrificeDamage(int bossMaxHp, int sacrificedCount, bool atAltar)
+        {
+            if (bossMaxHp <= 0 || sacrificedCount <= 0) return 0;
+            float perGirl = atAltar ? 0.085f : 0.06f;
+            float pct = Mathf.Clamp(sacrificedCount * perGirl, 0.06f, 0.45f);
+            return Math.Max(1, Mathf.RoundToInt(bossMaxHp * pct));
+        }
+
+        public static int CalcTotalMetaLevelsBought(SaveState s)
+        {
+            if (s == null || s.metaUpgrades == null) return 0;
+            int sum = 0;
+            for (int i = 0; i < s.metaUpgrades.Count; i++)
+                if (s.metaUpgrades[i] != null) sum += Math.Max(0, s.metaUpgrades[i].Level);
+            return sum;
+        }
+    }
+}

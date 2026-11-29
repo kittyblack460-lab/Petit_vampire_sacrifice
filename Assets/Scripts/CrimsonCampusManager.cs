@@ -1,0 +1,570 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    public partial class CrimsonCampusManager : MonoBehaviour
+    {
+        [Header("Dash Chauve-Souris")]
+        [Tooltip("Duree de la transformation en chauve-souris (secondes).")]
+        public float batDashDuration = 0.28f;
+        [Tooltip("Multiplicateur de vitesse pendant le dash.")]
+        public float batDashSpeedMult = 3.1f;
+        [Tooltip("Temps de recharge normal du dash (secondes).")]
+        public float batDashCooldown = 3.2f;
+        [Tooltip("Temps de recharge reduit avec l'amelioration Ailes de Chauve-Souris.")]
+        public float batDashWingsCooldown = 1.9f;
+
+        [Header("Equilibrage Chasseur de Vampire")]
+        [Tooltip("Nombre de fideles a partir duquel un Chasseur peut apparaitre.")]
+        public int hunterFollowerThreshold = 6;
+        [Tooltip("Intervalle entre deux tirages d'apparition (secondes).")]
+        public float hunterCheckInterval = 7f;
+        [Tooltip("Probabilite de base d'apparition du Chasseur.")]
+        [Range(0.05f, 1f)] public float hunterBaseChance = 0.30f;
+        [Tooltip("Duree maximale de traque avant qu'il abandonne (secondes).")]
+        public float hunterHuntDuration = 22f;
+        public float hunterSpeed = 6.1f;
+
+        [Header("Equilibrage Loups-Garous")]
+        [Tooltip("Quantite de sang en poche a partir de laquelle les Loups-Garous te chassent.")]
+        public double werewolfBloodThreshold = 300.0;
+        [Tooltip("Intervalle entre deux tirages d'apparition des loups (secondes).")]
+        public float werewolfCheckInterval = 6f;
+        [Range(0.05f, 1f)] public float werewolfSpawnChance = 0.55f;
+        public float werewolfHuntDuration = 20f;
+        public float werewolfBaseSpeed = 6.3f;
+
+        [Header("Effet Ecran Rouge (Meute)")]
+        [Tooltip("Nombre de femmes qui te suivent a partir duquel l'ecran commence a rougir.")]
+        public int followerRedStartCount = 3;
+        [Tooltip("Nombre de femmes pour atteindre l'intensite sanglante maximale.")]
+        public int followerRedMaxCount = 16;
+        [Range(0f, 1f)] public float followerRedVignetteMaxAlpha = 0.92f;
+        [Range(0f, 0.55f)] public float followerRedWashMaxAlpha = 0.34f;
+
+        // Etat global
+        private SaveState _state;
+        private RetroAudioManager _audio;
+        private CampusAtmosphereController _fx;
+        private Camera _cam;
+
+        // Entite Joueur
+        private GameObject _playerGo;
+        private SpriteRenderer _playerSr;
+        private Vector2 _playerPos;
+        private Vector2 _playerVelocity;
+        private Vector2 _prevPlayerPosForVel;
+        private int _playerDir; // 0=down, 1=up, 2=left, 3=right
+        private float _facingAngle = -Mathf.PI * 0.5f;
+        private float _playerWalkTimer;
+        private float _footstepDustTimer;
+        private bool _playerMoving;
+        private float _pulseCooldown;
+        private float _altarTimer;
+        private Vector2? _pointerTarget;
+
+        // Etat du Dash Chauve-Souris
+        private float _dashTimer;
+        private float _dashInvulnTimer;
+        private float _dashCooldown;
+        private Vector2 _dashDir = Vector2.down;
+        private float _dashTrailAccum;
+        private float _dashAfterimageAccum;
+
+        // Effets visuels attaches au joueur / autel
+        private SpriteRenderer _auraSr;
+        private SpriteRenderer _bloodShieldSr;
+        private SpriteRenderer _pulseWaveSr;
+        private float _pulseWaveScale;
+        private float _pulseWaveAlpha;
+        private SpriteRenderer _altarRingSr;
+        private SpriteRenderer _altarChargeSr;
+        private SpriteRenderer _altarSanctuarySr;
+        private float _altarSanctuaryPulse;
+        private float _altarRepelFxCooldown;
+        private bool _altarShowingAscension;
+
+        // Camera & effets de choc / rouge meute
+        private float _shakeTimer;
+        private float _shakeIntensity;
+        private float _crimsonFlashAlpha;
+        private float _followerRedIntensity;
+
+        // Mort & Recommencement
+        private bool _isDead;
+        private string _deathTitle = "";
+        private string _deathReason = "";
+        private int _deathSalvagedRoses;
+        private int _deathLostRoses;
+
+        // Menace, notoriete Chasseur & dime passive
+        private float _hunterHeat;
+        private int _lastThreatTier;
+        private double _passiveBloodAccum;
+        private float _passiveBloodTickTimer;
+
+
+        private readonly List<GirlEntity> _roamingGirls = new List<GirlEntity>();
+        private readonly List<GirlEntity> _followers = new List<GirlEntity>();
+        private readonly List<SacrificeGhost> _sacrificeGhosts = new List<SacrificeGhost>();
+        private readonly List<RitualSigilFx> _ritualFx = new List<RitualSigilFx>();
+        private readonly List<ParticleFx> _particles = new List<ParticleFx>();
+        private readonly List<FloatingLabel> _floatLabels = new List<FloatingLabel>();
+        private readonly List<EnemyEntity> _enemies = new List<EnemyEntity>();
+        private readonly List<ProjectileEntity> _projectiles = new List<ProjectileEntity>();
+
+        private float _spawnTimer;
+        private float _hunterCheckTimer;
+        private float _werewolfCheckTimer;
+        private float _saveAccum;
+
+        // UI & Notifications
+        private int _activeTab;
+        private bool _drawerOpen;
+        private Vector2 _shopScroll;
+        private readonly List<(string msg, float time)> _toasts = new List<(string, float)>();
+        private bool _showConfirmModal;
+        private string _modalTitle;
+        private string _modalBody;
+        private Action _modalAction;
+
+        // Styles GUI caches & textures gothiques
+        private bool _stylesInit;
+        private Font _gothicDisplayFont;
+        private Font _gothicBodyBoldFont;
+        private Font _gothicBodyFont;
+        private GUIStyle _panelStyle;
+        private GUIStyle _cardStyle;
+        private GUIStyle _cardBuyStyle;
+        private GUIStyle _btnRedStyle;
+        private GUIStyle _btnGoldStyle;
+        private GUIStyle _btnPurpleStyle;
+        private GUIStyle _btnDarkStyle;
+        private GUIStyle _titleStyle;
+        private GUIStyle _boldStyle;
+        private GUIStyle _smallStyle;
+        private GUIStyle _centerBoldStyle;
+        private GUIStyle _worldLabelStyle;
+        private GUIStyle _keyStyle;
+        private GUIStyle _statValStyle;
+        private GUIStyle _alertBannerStyle;
+        private Texture2D _whiteTex;
+        private Texture2D _bloodVignetteTex;
+        private Texture2D _hudSlotTex;
+        private Texture2D _gothicCrestTex;
+        private Texture2D _threatBarFrameTex;
+
+        // =====================================================================
+        // INITIALISATION
+        // =====================================================================
+        private void Start()
+        {
+            _audio = gameObject.AddComponent<RetroAudioManager>();
+            _fx = gameObject.AddComponent<CampusAtmosphereController>();
+            _whiteTex = PixelSpriteFactory.CreateBlankTex(2, 2);
+            for (int i = 0; i < 4; i++) _whiteTex.SetPixel(i % 2, i / 2, Color.white);
+            _whiteTex.Apply();
+
+            InitSettings();
+            CrimsonGamepad.Initialize();
+            LoadGame();
+            _audio.SoundEnabled = _state.soundOn;
+
+            SetupCamera();
+            BuildCampusWorld();
+            BuildPlayer();
+            _prevPlayerPosForVel = _playerPos;
+            _playerVelocity = Vector2.zero;
+            RebuildFollowersFromSave();
+
+            for (int i = 0; i < 14; i++) SpawnRoamingGirl();
+
+            _hunterCheckTimer = hunterCheckInterval;
+            _werewolfCheckTimer = werewolfCheckInterval;
+            _specialEnemyCheckTimer = 8f;
+            _hunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
+            _passiveBloodAccum = 0.0;
+            _passiveBloodTickTimer = 0f;
+            _lastThreatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
+            _followerRedIntensity = 0f;
+            ResetNightAndRaidsState();
+            InitSolarSpotlights();
+            UpdateAltarAscensionVisual(true);
+            UpdateBloodShieldVisual(0f);
+            ResetHudAnimationsOnRestart();
+
+            InitTutorial();
+            InitEternalMoon();
+            InitMissions();
+            InitBossSystem();
+            InitMysteryNpcs();
+            InitCampusMerchants();
+            InitProgressiveUnlocks();
+            InitLandingScreen();
+            InitTelemetry();
+        }
+
+        private const float MenuSlowMotionScale = 0.02f;
+
+        private void OnDisable()
+        {
+            Time.timeScale = 1f;
+        }
+
+        private void OnDestroy()
+        {
+            Time.timeScale = 1f;
+        }
+
+        private bool IsMenuSlowMotionActive()
+        {
+            return (_paused || _drawerOpen || _mysteryModalOpen || _showConfirmModal) && !_isDead && !_showVictoryOverlay;
+        }
+
+        private void UpdateMenuTimeScale()
+        {
+            float target = IsMenuSlowMotionActive() ? MenuSlowMotionScale : 1f;
+            if (!Mathf.Approximately(Time.timeScale, target))
+                Time.timeScale = target;
+        }
+
+        private void TickRunSurvivalTimer(float deltaSec)
+        {
+            if (_state == null || _isDead || _showVictoryOverlay || deltaSec <= 0f) return;
+            _state.runSurvivalTimeSec += deltaSec;
+            if (_state.runSurvivalTimeSec >= 0.5f)
+                _state.runInProgressAlive = true;
+            if (_state.runSurvivalTimeSec > _state.bestSurvivalTimeSec)
+                _state.bestSurvivalTimeSec = _state.runSurvivalTimeSec;
+        }
+
+        // =====================================================================
+        // BOUCLE PRINCIPALE
+        // =====================================================================
+        private void Update()
+        {
+            CrimsonGamepad.Poll();
+            UpdateInputDeviceDetection();
+            UpdateHudAnimations(Time.unscaledDeltaTime);
+
+            if (_onLandingScreen)
+            {
+                UpdateLandingScreen(Time.unscaledDeltaTime);
+                return;
+            }
+            if (_landingClosedThisFrame)
+            {
+                _landingClosedThisFrame = false;
+                return;
+            }
+
+            bool wasPaused = _paused;
+            HandlePauseInput();
+            UpdateMenuTimeScale();
+            UpdateTelemetryMenuState(Time.unscaledDeltaTime);
+            float dt = Mathf.Min(0.08f, Time.deltaTime);
+
+            if (_paused || wasPaused)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                if (_paused && _playerGo != null && _cam != null && _state != null)
+                {
+                    float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
+                    TickRunSurvivalTimer(slowDt);
+                    _pointerTarget = null;
+                    _playerMoving = false;
+                    UpdateAuraVisual(slowDt);
+                    RefreshPlayerSprite();
+                    UpdateRoamingGirls(slowDt);
+                    UpdateFollowersFormation(slowDt);
+                    UpdateSacrificeAnimations(slowDt);
+                    UpdateParticlesAndLabels(slowDt);
+                    UpdateCamera(slowDt);
+                    _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f || _state.eternalNightAchieved);
+                }
+                return;
+            }
+
+            for (int i = _toasts.Count - 1; i >= 0; i--)
+            {
+                float nt = _toasts[i].time - dt;
+                if (nt <= 0f) _toasts.RemoveAt(i);
+                else _toasts[i] = (_toasts[i].msg, nt);
+            }
+
+            if (_crimsonFlashAlpha > 0f)
+                _crimsonFlashAlpha = Mathf.Max(0f, _crimsonFlashAlpha - dt * 1.15f);
+
+            // Intensite progressive de l'ecran rouge selon le nombre de femmes qui te suivent
+            int curFollowers = GetTotalGirls();
+            float targetRed = 0f;
+            if (curFollowers >= followerRedStartCount && !_state.eternalNightAchieved)
+            {
+                float span = Mathf.Max(1f, followerRedMaxCount - followerRedStartCount);
+                float norm = Mathf.Clamp01((curFollowers - followerRedStartCount) / span);
+                targetRed = Mathf.Pow(norm, 0.85f);
+            }
+            float redRate = targetRed > _followerRedIntensity ? 2.2f : 3.6f;
+            _followerRedIntensity = Mathf.Lerp(_followerRedIntensity, targetRed, Mathf.Min(1f, dt * redRate));
+
+            if (_isDead)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                if (PadDown(PadButton.X) || PadDown(PadButton.Y) || PadDown(PadButton.Select))
+                    RestartAfterDeath(true);
+                else if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Return) || PadDown(PadButton.A) || PadDown(PadButton.Start))
+                    RestartAfterDeath(false);
+                UpdateCamera(dt);
+                _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                return;
+            }
+
+            if (_showVictoryOverlay)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.A) || PadDown(PadButton.B) || PadDown(PadButton.Start))
+                {
+                    _showVictoryOverlay = false;
+                    _state.victoryModalDismissed = true;
+                    SaveGame(false);
+                }
+                UpdateCamera(dt);
+                _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), true);
+                return;
+            }
+
+            if (_showConfirmModal)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
+                TickRunSurvivalTimer(slowDt);
+                UpdateRoamingGirls(slowDt);
+                UpdateParticlesAndLabels(slowDt);
+                UpdateCamera(slowDt);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                return;
+            }
+
+            if (_mysteryModalOpen)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
+                TickRunSurvivalTimer(slowDt);
+                UpdateMysteryNpc(slowDt);
+                UpdateRoamingGirls(slowDt);
+                UpdateParticlesAndLabels(slowDt);
+                UpdateCamera(slowDt);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                return;
+            }
+
+            if (!_state.eternalNightAchieved)
+                _state.totalPlayTimeSec += dt;
+
+            // Ouverture / fermeture & navigation du Grimoire : ralenti x0.02, bloque deplacement & raccourcis gameplay
+            bool wasDrawerOpen = _drawerOpen;
+            bool drawerInputHandled = HandleDrawerMenuInput();
+            UpdateMenuTimeScale();
+            if (drawerInputHandled || _drawerOpen || wasDrawerOpen)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
+                TickRunSurvivalTimer(slowDt);
+                UpdateRunTelemetry(slowDt, true);
+                _pointerTarget = null;
+                _playerMoving = false;
+                UpdateTimers(slowDt);
+                UpdateAuraVisual(slowDt);
+                RefreshPlayerSprite();
+                UpdateSpawning(slowDt);
+                UpdateRoamingGirls(slowDt);
+                UpdateFollowersFormation(slowDt);
+                UpdateSacrificeAnimations(slowDt);
+                UpdateThreatsAndEnemies(slowDt);
+                UpdateBossSystem(slowDt);
+                UpdateMysteryNpc(slowDt);
+                UpdateCampusMerchants(slowDt);
+                UpdateEternalMoon(slowDt);
+                UpdateMissions(slowDt);
+                UpdateProgressiveUnlocks();
+                UpdateParticlesAndLabels(slowDt);
+                UpdateCamera(slowDt);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f || _state.eternalNightAchieved);
+                return;
+            }
+
+            TickRunSurvivalTimer(dt);
+            UpdateRunTelemetry(dt, false);
+            HandleShortcuts();
+            UpdateTimers(dt);
+            UpdateTreeClimb(dt);
+            UpdateTreeWeakness(dt);
+            UpdatePlayerMovement(dt);
+            _playerVelocity = dt > 0.0001f ? (_playerPos - _prevPlayerPosForVel) / dt : Vector2.zero;
+            _prevPlayerPosForVel = _playerPos;
+            UpdateSpawning(dt);
+            UpdateRoamingGirls(dt);
+            UpdateFollowersFormation(dt);
+            UpdateSacrificeAnimations(dt);
+            UpdateThreatsAndEnemies(dt);
+            UpdateBossSystem(dt);
+            UpdateMysteryNpc(dt);
+            UpdateCampusMerchants(dt);
+            UpdateEternalMoon(dt);
+            UpdateMissions(dt);
+            UpdateProgressiveUnlocks();
+            UpdateTutorial(dt);
+            UpdateParticlesAndLabels(dt);
+            UpdateCamera(dt);
+            _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f || _state.eternalNightAchieved);
+
+            _saveAccum += dt;
+            if (_saveAccum >= 6f)
+            {
+                _saveAccum = 0f;
+                SaveGame(false);
+            }
+        }
+
+        private void HandleShortcuts()
+        {
+            if (TryHandleTreeClimbInput())
+                return;
+            if (IsPlayerClimbingOrDropping())
+                return;
+
+            // Interaction prioritaire avec Personnage Mystere ou Marchand du Campus proche [E / A]
+            if ((Input.GetKeyDown(KeyCode.E) || PadDown(PadButton.A)) && (TryInteractMysteryNpc() || TryInteractCampusMerchant()))
+                return;
+
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E) || PadDown(PadButton.A))
+                TriggerCharmPulse();
+
+            // Sur l'Autel sans meute : offrir 50% du sang a La Lune Eternelle [G / Y] ou invoquer le Boss [F / X]
+            if (IsPlayerAtAltar() && IsMoonTabUnlocked())
+            {
+                if ((Input.GetKeyDown(KeyCode.G) || (PadDown(PadButton.Y) && GetTotalGirls() == 0)) && _state.blood > 0.0 && !_state.eternalNightAchieved)
+                {
+                    OfferBloodToEternalMoon(0.50);
+                    return;
+                }
+                if ((Input.GetKeyDown(KeyCode.F) || PadDown(PadButton.X)) && GetTotalGirls() == 0 && IsCurrentSealReadyForBoss())
+                {
+                    StartSealBossFight(_state.lunarSealsBroken);
+                    return;
+                }
+            }
+
+            if (Input.GetKeyDown(KeyCode.F) || PadDown(PadButton.X) || PadDown(PadButton.Y))
+            {
+                bool atAltar = IsPlayerAtAltar();
+                if (CanSacrificeAt(atAltar))
+                    SacrificeCrowd(atAltar);
+                else if (GetTotalGirls() > 0)
+                    ShowToast(CrimsonLoc.Pick(
+                        "Rejoins le cercle de l'Autel pour sacrifier !",
+                        "Return to the Altar circle to sacrifice!",
+                        "Vuelve al circulo del Altar para sacrificar!"));
+            }
+
+            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift) ||
+                PadDown(PadButton.B) || PadDown(PadButton.LB) || PadDown(PadButton.RB) ||
+                PadDown(PadButton.LT) || PadDown(PadButton.RT) ||
+                (Input.GetMouseButtonDown(1) && !IsPointerOverUi()))
+                TriggerBatDash();
+        }
+
+
+        private void OnGUI()
+        {
+            InitStyles();
+
+            if (_onLandingScreen)
+            {
+                Matrix4x4 prevLandingMatrix = GUI.matrix;
+                float landingScale = GetUiScale();
+                GUI.matrix = Matrix4x4.Scale(new Vector3(landingScale, landingScale, 1f));
+                _uiScreenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
+                DrawLandingScreen();
+                GUI.matrix = prevLandingMatrix;
+                return;
+            }
+
+            // 1. Vignette atmospherique, Lune de Sang, Sceaux Lunaires, Nuit Eternelle, Pre-Aube & dangers (pixels natifs)
+            _fx?.DrawScreenOverlay(
+                _state.moonTimeLeft > 0f,
+                _crimsonFlashAlpha,
+                _state.lunarSealsBroken,
+                _state.eternalNightAchieved,
+                _currentNightPhase,
+                _inSolarBeam,
+                _inHolyWater);
+            DrawFollowerBloodScreenFx();
+
+            // 2. Mise a l'echelle responsive du HUD pour ecrans Retina / HiDPI / 1080p / 720p
+            Matrix4x4 prevMatrix = GUI.matrix;
+            float uiScale = GetUiScale();
+            GUI.matrix = Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f));
+            _uiScreenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
+
+            bool wasEnabled = GUI.enabled;
+            if (_paused || _mysteryModalOpen || _showVictoryOverlay) GUI.enabled = false;
+
+            DrawWorldLabels();
+            DrawMysteryWorldPrompt();
+            DrawTreeClimbHud();
+            DrawMinimalTopLeftStats();
+            DrawEternalMoonMiniBar();
+            DrawMissionHudTracker();
+            DrawMinimalTopRightTools();
+            if (_bossActive) DrawBossHealthBar();
+            else DrawMinimalThreatPill();
+            DrawMinimalBottomDock();
+            DrawTutorialOverlay();
+
+            if (_drawerAnimT > 0.005f)
+            {
+                float shopW = GetDrawerWidth();
+                float slideX = Mathf.Lerp(UiW + 16f, UiW - shopW - 10f, EaseOutCubic(_drawerAnimT));
+                DrawRightPanel(slideX, 10f, shopW, UiH - 20f);
+            }
+
+            // Toasts discrets animes (glissement depuis la gauche + fondu)
+            for (int i = 0; i < _toasts.Count; i++)
+            {
+                float age = 2.6f - _toasts[i].time;
+                float slideIn = EaseOutCubic(Mathf.Clamp01(age * 4.5f));
+                float fadeOut = Mathf.Clamp01(_toasts[i].time * 1.4f);
+                float tx = Mathf.Lerp(-260f, 14f, slideIn);
+                GUI.color = new Color(1f, 1f, 1f, slideIn * fadeOut * 0.92f);
+                Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, UiW * 0.36f), 30f);
+                GUI.Box(tr, _toasts[i].msg, _cardStyle);
+                // Liseret sanglant anime sur le bord gauche du toast
+                GUI.color = new Color(0.92f, 0.10f, 0.24f, slideIn * fadeOut * 0.9f);
+                GUI.DrawTexture(new Rect(tr.x, tr.y + 2f, 3f, tr.height - 4f), _whiteTex);
+            }
+            GUI.color = Color.white;
+
+            GUI.enabled = wasEnabled;
+            if (_mysteryModalOpen) DrawMysteryModal();
+            if (_showConfirmModal) DrawConfirmModal();
+            if (_showVictoryOverlay || _sealBreakBannerTimer > 0f) DrawEternalVictoryOverlay();
+            if (_isDead) DrawDeathOverlay();
+            if (_paused && !_isDead) DrawPauseMenu();
+            DrawSurvivalTimerPill();
+
+            // Gouttes et eclaboussures de sang animees du HUD (hoover + clics + gains)
+            DrawHudBloodParticles();
+            GUI.matrix = prevMatrix;
+        }
+
+    }
+}

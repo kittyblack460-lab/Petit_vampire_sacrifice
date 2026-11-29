@@ -1,0 +1,647 @@
+using System;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    public partial class CrimsonCampusManager
+    {
+        // =====================================================================
+        // LA LUNE ETERNELLE - 5 SCEAUX, OFFRANDES & VICTOIRE NUIT ETERNELLE
+        // =====================================================================
+        private bool _showVictoryOverlay;
+        private bool _chronosOfferBuffActive;
+        private float _sealBreakBannerTimer;
+        private string _sealBreakBannerText = "";
+
+        private bool _moonStylesInit;
+        private GUIStyle _moonTinyLeftStyle;
+        private GUIStyle _moonTinyRightStyle;
+        private GUIStyle _moonVictoryTitleStyle;
+        private GUIStyle _moonVictorySubStyle;
+        private GUIStyle _moonBannerStyle;
+
+        private void EnsureEternalMoonStyles()
+        {
+            if (_moonStylesInit || !_stylesInit) return;
+            _moonStylesInit = true;
+
+            _moonTinyLeftStyle = new GUIStyle(_keyStyle)
+            {
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                wordWrap = false
+            };
+
+            _moonTinyRightStyle = new GUIStyle(_keyStyle)
+            {
+                fontSize = 11,
+                alignment = TextAnchor.MiddleRight,
+                wordWrap = false
+            };
+
+            _moonVictoryTitleStyle = new GUIStyle(_titleStyle)
+            {
+                fontSize = 24,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            _moonVictoryTitleStyle.normal.textColor = GameCatalog.Hex("#f2cc72");
+
+            _moonVictorySubStyle = new GUIStyle(_boldStyle)
+            {
+                fontSize = 15,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            _moonVictorySubStyle.normal.textColor = GameCatalog.Hex("#fb7185");
+
+            _moonBannerStyle = new GUIStyle(_centerBoldStyle)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            _moonBannerStyle.normal.textColor = GameCatalog.Hex("#f2cc72");
+        }
+
+        private static Texture2D ResolveProgressionIcon(string iconKey)
+        {
+            Texture2D ext = BossMysterySpriteAtlas.GetUiIconExtension(iconKey);
+            if (ext != null) return ext;
+            return PixelSpriteFactory.GetUiIcon(iconKey);
+        }
+
+        private void InitEternalMoon()
+        {
+            _chronosOfferBuffActive = false;
+            _sealBreakBannerTimer = 0f;
+            _sealBreakBannerText = "";
+            _showVictoryOverlay = _state != null && _state.eternalNightAchieved && !_state.victoryModalDismissed;
+        }
+
+        private void UpdateEternalMoon(float dt)
+        {
+            if (_sealBreakBannerTimer > 0f)
+                _sealBreakBannerTimer = Mathf.Max(0f, _sealBreakBannerTimer - dt);
+
+            if (_state != null && _state.eternalNightAchieved)
+            {
+                _hunterHeat = 0f;
+                _lastThreatTier = 0;
+                if (_enemies.Count > 0) ClearEnemies();
+                if (_projectiles.Count > 0) ClearProjectiles();
+            }
+        }
+
+        private bool IsCurrentSealReadyForBoss()
+        {
+            return _state != null
+                && !_state.eternalNightAchieved
+                && _state.lunarSealsBroken < GameCatalog.LunarSeals.Length
+                && _state.eternalMoonBlood >= GameCatalog.LunarSeals[_state.lunarSealsBroken].BloodReq
+                && !_bossActive;
+        }
+
+        private void ComputeMoonOfferPreview(double fraction, out double spend, out double added)
+        {
+            spend = 0.0;
+            added = 0.0;
+            if (_state == null || _state.eternalNightAchieved) return;
+            if (_state.lunarSealsBroken >= GameCatalog.LunarSeals.Length) return;
+
+            double f = Math.Max(0.05, Math.Min(1.0, fraction));
+            double cap = CrimsonBalance.GetCurrentSealBloodCap(_state);
+            double remaining = Math.Max(0.0, cap - _state.eternalMoonBlood);
+            if (remaining <= 0.0 || _state.blood < 1.0) return;
+
+            double mult = _chronosOfferBuffActive ? 1.4 : 1.0;
+            double desiredSpend = Math.Floor(_state.blood * f);
+            if (desiredSpend < 1.0) desiredSpend = Math.Min(_state.blood, 1.0);
+
+            double potentialAdded = Math.Floor(desiredSpend * mult);
+            if (potentialAdded >= remaining)
+            {
+                added = remaining;
+                spend = Math.Min(_state.blood, Math.Ceiling(remaining / mult));
+            }
+            else
+            {
+                spend = desiredSpend;
+                added = potentialAdded;
+            }
+        }
+
+        private void OfferBloodToEternalMoon(double fraction)
+        {
+            if (_state == null || _state.eternalNightAchieved || _isDead) return;
+            if (_state.lunarSealsBroken >= GameCatalog.LunarSeals.Length) return;
+
+            double cap = CrimsonBalance.GetCurrentSealBloodCap(_state);
+            if (_state.eternalMoonBlood >= cap)
+            {
+                LunarSealDef readySeal = GameCatalog.LunarSeals[_state.lunarSealsBroken];
+                BossDef readyBoss = GameCatalog.Bosses[Mathf.Clamp(readySeal.BossIndex, 0, GameCatalog.Bosses.Length - 1)];
+                ShowToast(CrimsonLoc.Pick("SCEAU PRET : ", "SEAL READY: ", "SELLO LISTO: ") + T(readyBoss.Name));
+                return;
+            }
+
+            ComputeMoonOfferPreview(fraction, out double spend, out double added);
+            if (spend <= 0.0 || added <= 0.0)
+            {
+                ShowToast(CrimsonLoc.Pick("Sang insuffisant", "Not enough Blood", "Sangre insuficiente"));
+                return;
+            }
+
+            bool usedChronos = _chronosOfferBuffActive;
+            _chronosOfferBuffActive = false;
+
+            _state.blood = Math.Max(0.0, _state.blood - spend);
+            _state.eternalMoonBlood = Math.Min(cap, _state.eternalMoonBlood + added);
+            _state.EnsureValid();
+
+            _audio?.Play("moon_offer");
+            SpawnBurst(_playerPos + Vector2.up * 0.9f, 10, GameCatalog.Hex("#f2cc72"));
+            SpawnBurst(_playerPos + Vector2.up * 0.7f, 8, GameCatalog.Hex("#ef1d42"));
+            SpawnParticle(_playerPos + Vector2.up * 0.4f, Vector2.zero, 0.85f, GameCatalog.Hex("#f2cc72"), ParticleKind.AscensionBeam, 1.1f);
+
+            string moonWord = T("LUNE");
+            string floatTxt = usedChronos
+                ? $"+{GameCatalog.FormatNumber(added)} {moonWord} (x1.4)"
+                : $"+{GameCatalog.FormatNumber(added)} {moonWord}";
+            SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, floatTxt, GameCatalog.Hex("#f2cc72"));
+
+            NotifyTutorialMoonOffered();
+            NotifyMissionEvent(MissionEventType.EternalMoonOffered, added);
+            SaveGame(false);
+
+            if (_state.eternalMoonBlood >= cap)
+            {
+                LunarSealDef seal = GameCatalog.LunarSeals[_state.lunarSealsBroken];
+                BossDef boss = GameCatalog.Bosses[Mathf.Clamp(seal.BossIndex, 0, GameCatalog.Bosses.Length - 1)];
+                TriggerShake(0.24f, 0.25f);
+                ShowToast(CrimsonLoc.Pick("BOSS PRET : ", "BOSS READY: ", "JEFE LISTO: ") + T(boss.Name));
+            }
+        }
+
+        private void OnSealBossDefeated(int sealIndex)
+        {
+            if (_state == null) return;
+            int idx = Mathf.Clamp(sealIndex, 0, GameCatalog.LunarSeals.Length - 1);
+            LunarSealDef seal = GameCatalog.LunarSeals[idx];
+            BossDef boss = GameCatalog.Bosses[Mathf.Clamp(seal.BossIndex, 0, GameCatalog.Bosses.Length - 1)];
+
+            int nextBroken = Math.Max(_state.lunarSealsBroken + 1, idx + 1);
+            _state.lunarSealsBroken = Math.Min(GameCatalog.LunarSeals.Length, nextBroken);
+            _state.lifetimeBossesDefeated++;
+
+            int rewardRoses = Math.Max(0, boss.RewardRoses);
+            _state.roses += rewardRoses;
+            _state.lifetimeRoses += rewardRoses;
+
+            // Sceau III (index 2) : offrande bonus de Sang immediate
+            if (idx == 2 || _state.lunarSealsBroken == 3)
+            {
+                double sealBlood = Math.Round(Math.Max(150.0, 220.0 * GetBloodMultiplier()));
+                _state.blood += sealBlood;
+                _state.runBlood += sealBlood;
+                _state.lifetimeBlood += sealBlood;
+                if (_state.runBlood > _state.bestRunBlood) _state.bestRunBlood = _state.runBlood;
+                ShowToast(CrimsonLoc.Pick(
+                    "Sceau III brise : +" + GameCatalog.FormatNumber(sealBlood) + " Sang !",
+                    "Seal III broken: +" + GameCatalog.FormatNumber(sealBlood) + " Blood!",
+                    "Sello III roto: +" + GameCatalog.FormatNumber(sealBlood) + " Sangre!"));
+            }
+
+            _state.EnsureValid();
+            NotifyMissionEvent(MissionEventType.BossDefeated, 1);
+
+            _sealBreakBannerTimer = 4.2f;
+            _sealBreakBannerText = $"{T(seal.Name).ToUpperInvariant()} {CrimsonLoc.Pick("BRISE", "BROKEN", "ROTO")}  |  +{rewardRoses} R";
+            _crimsonFlashAlpha = 0.45f;
+            TriggerShake(0.45f, 0.38f);
+            SpawnBurst(_playerPos + Vector2.up * 0.9f, 18, seal.AccentColor);
+            SpawnParticle(_playerPos + Vector2.up * 0.3f, Vector2.zero, 1.35f, GameCatalog.Hex("#f2cc72"), ParticleKind.AscensionBeam, 1.6f);
+            SpawnFloatLabel(_playerPos + Vector2.up * 2.2f, $"SCEAU BRISE ! +{rewardRoses} R", GameCatalog.Hex("#f2cc72"));
+
+            if (_state.lunarSealsBroken >= 5)
+            {
+                TriggerEternalNightVictory();
+                return;
+            }
+
+            SaveGame(false);
+        }
+
+        private void TriggerEternalNightVictory()
+        {
+            if (_state == null) return;
+
+            _state.eternalNightAchieved = true;
+            _state.victoryModalDismissed = false;
+            _showVictoryOverlay = true;
+            _hunterHeat = 0f;
+            _lastThreatTier = 0;
+
+            ClearEnemies();
+            ClearProjectiles();
+
+            _audio?.Play("eternal_night");
+            _crimsonFlashAlpha = 0.65f;
+            TriggerShake(0.6f, 0.45f);
+            SpawnBurst(_playerPos + Vector2.up * 1.0f, 24, GameCatalog.Hex("#f2cc72"));
+            SpawnParticle(_playerPos + Vector2.up * 0.3f, Vector2.zero, 1.8f, GameCatalog.Hex("#f2cc72"), ParticleKind.AscensionBeam, 2.1f);
+
+            _state.EnsureValid();
+            NotifyMissionEvent(MissionEventType.BossDefeated, 1);
+            SaveGame(false);
+        }
+
+        private static string FormatPlayTime(float totalSec)
+        {
+            int s = Mathf.Max(0, Mathf.FloorToInt(totalSec));
+            int h = s / 3600;
+            int m = (s % 3600) / 60;
+            int sec = s % 60;
+            return $"{h:00}:{m:00}:{sec:00}";
+        }
+
+        // Bandeau visuel ultra-fin des 5 Sceaux (zero mur de texte, cliquable -> onglet LUNE)
+        private void DrawEternalMoonMiniBar()
+        {
+            if (_state == null || _showVictoryOverlay || !IsMoonTabUnlocked()) return;
+            EnsureEternalMoonStyles();
+
+            Rect r = GetEternalMoonMiniBarRect();
+
+            float hov = TrackHudHover("hud_eternal_moon_mini", r, true);
+            GUI.Box(r, GUIContent.none, _panelStyle);
+            if (hov > 0.01f) DrawBloodyHoverOverlay(r, hov * 0.55f, false);
+
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+            {
+                OpenMerchantPanel(3);
+            }
+
+            Color prev = GUI.color;
+            Texture2D moonIcon = ResolveProgressionIcon("eternal_moon");
+            if (moonIcon != null)
+                GUI.DrawTexture(new Rect(r.x + 7f, r.y + 4f, 15f, 15f), moonIcon);
+
+            if (_state.eternalNightAchieved)
+            {
+                GUI.color = GameCatalog.Hex("#f2cc72");
+                GUI.Label(new Rect(r.x + 26f, r.y + 4f, r.width - 32f, 17f), T("NUIT ETERNELLE"), _moonTinyLeftStyle);
+                GUI.color = prev;
+                return;
+            }
+
+            int sealIdx = Mathf.Clamp(_state.lunarSealsBroken, 0, GameCatalog.LunarSeals.Length - 1);
+            LunarSealDef seal = GameCatalog.LunarSeals[sealIdx];
+            bool bossReady = IsCurrentSealReadyForBoss();
+            float sealFrac = seal.BloodReq > 0.0 ? Mathf.Clamp01((float)(_state.eternalMoonBlood / seal.BloodReq)) : 0f;
+
+            // 5 pastilles visuelles des Sceaux (or = brise, cramoisi = en cours, sombre = verrouille)
+            float pipX = r.x + 27f;
+            for (int i = 0; i < GameCatalog.LunarSeals.Length; i++)
+            {
+                if (i < _state.lunarSealsBroken)
+                    GUI.color = GameCatalog.Hex("#f2cc72");
+                else if (i == _state.lunarSealsBroken)
+                    GUI.color = bossReady
+                        ? Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f))
+                        : GameCatalog.Hex("#ef1d42");
+                else
+                    GUI.color = new Color(0.28f, 0.18f, 0.30f, 0.85f);
+
+                GUI.DrawTexture(new Rect(pipX + i * 13f, r.y + 6f, 9f, 7f), _whiteTex);
+            }
+
+            // Badge court a droite : BOSS (pulsant) ou % du Sceau
+            if (bossReady)
+            {
+                float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 7.5f);
+                GUI.color = new Color(0.98f, 0.85f, 0.42f, pulse);
+                GUI.Label(new Rect(r.xMax - 70f, r.y + 3f, 62f, 16f), "BOSS !", _moonTinyRightStyle);
+            }
+            else if (_bossActive)
+            {
+                GUI.color = GameCatalog.Hex("#fb7185");
+                GUI.Label(new Rect(r.xMax - 70f, r.y + 3f, 62f, 16f), "BOSS", _moonTinyRightStyle);
+            }
+            else
+            {
+                GUI.color = GameCatalog.Hex("#d4b4be");
+                GUI.Label(new Rect(r.xMax - 64f, r.y + 3f, 56f, 16f), $"{Mathf.RoundToInt(sealFrac * 100f)}%", _moonTinyRightStyle);
+            }
+
+            // Fine jauge du Sceau actuel en bas du bandeau
+            Rect pBar = new Rect(r.x + 7f, r.yMax - 6f, r.width - 14f, 3.5f);
+            GUI.color = new Color(0.08f, 0.02f, 0.09f, 0.92f);
+            GUI.DrawTexture(pBar, _whiteTex);
+            if (sealFrac > 0.002f)
+            {
+                GUI.color = bossReady ? GameCatalog.Hex("#f2cc72") : Color.Lerp(GameCatalog.Hex("#c41230"), GameCatalog.Hex("#f2cc72"), sealFrac);
+                GUI.DrawTexture(new Rect(pBar.x, pBar.y, pBar.width * sealFrac, pBar.height), _whiteTex);
+            }
+
+            GUI.color = prev;
+        }
+
+        private void DrawEternalMoonTab()
+        {
+            if (_state == null) return;
+            EnsureEternalMoonStyles();
+
+            double overallFrac = Math.Max(0.0, Math.Min(1.0, _state.eternalMoonBlood / CrimsonBalance.EternalMoonFinalTarget));
+            double overallPct = overallFrac * 100.0;
+            bool bossReady = IsCurrentSealReadyForBoss();
+
+            _moonSubTab = DrawSubTabBar(
+                "moon_sub",
+                _moonSubTab,
+                new[] { T("OFFRANDE"), T("SCEAUX") },
+                new[] { bossReady, false });
+
+            if (_moonSubTab == 0)
+            {
+                // En-tete : Progression globale 50 B Sang + Chrono
+                GUILayout.BeginVertical(_state.eternalNightAchieved || bossReady ? _cardBuyStyle : _cardStyle);
+                GUILayout.BeginHorizontal();
+                Texture2D moonTex = ResolveProgressionIcon("eternal_moon");
+                if (moonTex != null) GUILayout.Box(moonTex, GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                GUILayout.BeginVertical();
+                GUILayout.Label($"{GameCatalog.FormatNumber(_state.eternalMoonBlood)} / {GameCatalog.FormatNumber(CrimsonBalance.EternalMoonFinalTarget)} ({overallPct:0.0}%)", _boldStyle);
+                GUILayout.Label(CrimsonLoc.Pick($"Sceaux : {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Seals: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Sellos: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}"), _smallStyle);
+                GUILayout.EndVertical();
+                GUILayout.EndHorizontal();
+
+                GUILayout.Space(3);
+                DrawMoonProgressBar((float)overallFrac, GameCatalog.Hex("#f2cc72"));
+
+                if (_chronosOfferBuffActive)
+                {
+                    Color pCol = GUI.color;
+                    GUI.color = GameCatalog.Hex("#2dd4bf");
+                    GUILayout.Label(CrimsonLoc.Pick("SABLIER ACTIF : Offrande x1.4", "HOURGLASS ACTIVE: Offering x1.4", "RELOJ ACTIVO: Ofrenda x1.4"), _boldStyle);
+                    GUI.color = pCol;
+                }
+
+                if (_state.eternalNightAchieved)
+                {
+                    GUILayout.Space(4);
+                    Color pCol = GUI.color;
+                    GUI.color = GameCatalog.Hex("#f2cc72");
+                    GUILayout.Label(CrimsonLoc.Pick("NUIT ETERNELLE : 0 danger | x2 Sang | +25% Vitesse", "ETERNAL NIGHT: 0 danger | x2 Blood | +25% Speed", "NOCHE ETERNA: 0 peligro | x2 Sangre | +25% Velocidad"), _boldStyle);
+                    GUI.color = pCol;
+                    GUILayout.Space(4);
+                    if (DrawGrimoireActionButton("moon_show_victory", CrimsonLoc.Pick("BILAN VICTOIRE", "VICTORY SUMMARY", "RESUMEN VICTORIA"), _btnGoldStyle, true, GUILayout.Height(30)))
+                    {
+                        _showVictoryOverlay = true;
+                        _drawerOpen = false;
+                    }
+                }
+                GUILayout.EndVertical();
+
+                if (!_state.eternalNightAchieved && _state.lunarSealsBroken < GameCatalog.LunarSeals.Length)
+                {
+                    LunarSealDef curSeal = GameCatalog.LunarSeals[_state.lunarSealsBroken];
+                    BossDef curBoss = GameCatalog.Bosses[Mathf.Clamp(curSeal.BossIndex, 0, GameCatalog.Bosses.Length - 1)];
+                    double curSealBlood = Math.Min(_state.eternalMoonBlood, curSeal.BloodReq);
+                    float sealFrac = curSeal.BloodReq > 0.0 ? Mathf.Clamp01((float)(curSealBlood / curSeal.BloodReq)) : 0f;
+
+                    GUILayout.Space(6);
+                    GUILayout.BeginVertical(bossReady ? _cardBuyStyle : _cardStyle);
+                    GUILayout.Label(curSeal.Name, _boldStyle);
+                    GUILayout.Label($"{GameCatalog.FormatNumber(curSealBlood)} / {GameCatalog.FormatNumber(curSeal.BloodReq)} {T("Sang")}", _smallStyle);
+                    DrawMoonProgressBar(sealFrac, curSeal.AccentColor);
+                    GUILayout.Space(4);
+
+                    if (bossReady)
+                    {
+                        Color prevCol = GUI.color;
+                        GUI.color = GameCatalog.Hex("#f2cc72");
+                        GUILayout.Label($"{CrimsonLoc.Pick("BOSS", "BOSS", "JEFE")} : {T(curBoss.Name)}", _boldStyle);
+                        GUI.color = prevCol;
+                        GUILayout.Label(T(curBoss.PatternHint), _smallStyle);
+                        GUILayout.Label($"+{curBoss.RewardRoses} R  |  {T(curSeal.PerkDescription)}", _smallStyle);
+                        GUILayout.Space(5);
+
+                        float pulse = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7f);
+                        GUI.color = new Color(1f, pulse, 0.72f + 0.28f * pulse, 1f);
+                        if (DrawGrimoireActionButton("moon_invoke_boss", $"{CrimsonLoc.Pick("INVOQUER", "SUMMON", "INVOCAR")} {T(curBoss.Name).ToUpperInvariant()}", _btnGoldStyle, true, GUILayout.Height(36)))
+                        {
+                            _drawerOpen = false;
+                            StartSealBossFight(_state.lunarSealsBroken);
+                        }
+                        GUI.color = prevCol;
+                    }
+                    else if (_bossActive)
+                    {
+                        Color prevCol = GUI.color;
+                        GUI.color = GameCatalog.Hex("#fb7185");
+                        GUILayout.Label($"{CrimsonLoc.Pick("COMBAT", "FIGHT", "COMBATE")} : {T(curBoss.Name)}", _boldStyle);
+                        GUI.color = prevCol;
+                        GUILayout.Label(T(curBoss.PatternHint), _smallStyle);
+                    }
+                    else
+                    {
+                        ComputeMoonOfferPreview(0.25, out _, out double add25);
+                        ComputeMoonOfferPreview(0.50, out _, out double add50);
+                        ComputeMoonOfferPreview(1.00, out _, out double add100);
+
+                        GUILayout.BeginHorizontal();
+                        string sWord = T("Sang");
+                        string lbl25 = add25 > 0.0 ? $"25% {sWord}\n+{GameCatalog.FormatNumber(add25)}" : $"25% {sWord}\n0";
+                        string lbl50 = add50 > 0.0 ? $"50% {sWord}\n+{GameCatalog.FormatNumber(add50)}" : $"50% {sWord}\n0";
+                        string lbl100 = add100 > 0.0 ? $"100% {sWord}\n+{GameCatalog.FormatNumber(add100)}" : $"100% {sWord}\n0";
+
+                        if (DrawGrimoireActionButton("moon_offer_25", lbl25, add25 > 0.0 ? _btnRedStyle : _btnDarkStyle, add25 > 0.0, GUILayout.Height(36)))
+                            OfferBloodToEternalMoon(0.25);
+                        if (DrawGrimoireActionButton("moon_offer_50", lbl50, add50 > 0.0 ? _btnRedStyle : _btnDarkStyle, add50 > 0.0, GUILayout.Height(36)))
+                            OfferBloodToEternalMoon(0.50);
+                        if (DrawGrimoireActionButton("moon_offer_100", lbl100, add100 > 0.0 ? _btnGoldStyle : _btnDarkStyle, add100 > 0.0, GUILayout.Height(36)))
+                            OfferBloodToEternalMoon(1.00);
+                        GUILayout.EndHorizontal();
+                    }
+                    GUILayout.EndVertical();
+                }
+                return;
+            }
+
+            // Sous-onglet SCEAUX : les 5 Sceaux Lunaires
+            for (int i = 0; i < GameCatalog.LunarSeals.Length; i++)
+            {
+                LunarSealDef seal = GameCatalog.LunarSeals[i];
+                BossDef boss = GameCatalog.Bosses[Mathf.Clamp(seal.BossIndex, 0, GameCatalog.Bosses.Length - 1)];
+                bool broken = i < _state.lunarSealsBroken;
+                bool current = !broken && i == _state.lunarSealsBroken;
+
+                string statusTag = broken ? "[OK]" : (current ? (bossReady ? "[BOSS]" : "[>]") : "[-]");
+                Color statusCol = broken
+                    ? GameCatalog.Hex("#86efac")
+                    : (current ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#8e7b8a"));
+
+                GUILayout.BeginVertical(current ? _cardBuyStyle : _cardStyle);
+                GUILayout.BeginHorizontal();
+                Texture2D bossIcon = ResolveProgressionIcon(broken ? "eternal_moon" : "boss");
+                if (bossIcon != null) GUILayout.Box(bossIcon, GUIStyle.none, GUILayout.Width(20), GUILayout.Height(20));
+
+                GUILayout.BeginVertical();
+                Color prevCol = GUI.color;
+                GUI.color = statusCol;
+                GUILayout.Label($"{statusTag} {T(seal.Name)}", _boldStyle);
+                GUI.color = broken ? GameCatalog.Hex("#d4b4be") : (current ? GameCatalog.Hex("#f5e6e8") : GameCatalog.Hex("#9c8a98"));
+                GUILayout.Label($"{GameCatalog.FormatNumber(seal.BloodReq)} {T("Sang")}  |  {T(boss.Name)}", _smallStyle);
+                GUILayout.Label(T(seal.PerkDescription), _smallStyle);
+                GUI.color = prevCol;
+                GUILayout.EndVertical();
+                GUILayout.EndHorizontal();
+                GUILayout.EndVertical();
+
+                Rect cardR = GUILayoutUtility.GetLastRect();
+                float cardHov = TrackHudHover("seal_card_" + seal.Id, cardR, true);
+                if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * (current ? 0.72f : 0.30f), false);
+                GUILayout.Space(4);
+            }
+        }
+
+        private void DrawMoonProgressBar(float frac, Color fillColor)
+        {
+            Rect barRect = GUILayoutUtility.GetRect(10f, 8f, GUILayout.ExpandWidth(true));
+            Color prev = GUI.color;
+            GUI.color = new Color(0.08f, 0.02f, 0.09f, 0.92f);
+            GUI.DrawTexture(barRect, _whiteTex);
+            float f = Mathf.Clamp01(frac);
+            if (f > 0.002f)
+            {
+                GUI.color = fillColor;
+                GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * f, barRect.height - 2f), _whiteTex);
+            }
+            GUI.color = prev;
+        }
+
+        private void DrawEternalVictoryOverlay()
+        {
+            EnsureEternalMoonStyles();
+
+            // 1. Banniere de Sceau brise en haut au centre
+            if (_sealBreakBannerTimer > 0f && !string.IsNullOrEmpty(_sealBreakBannerText))
+            {
+                float alpha = Mathf.Clamp01(_sealBreakBannerTimer * 1.3f) * Mathf.Clamp01((4.2f - _sealBreakBannerTimer) * 4.0f);
+                float bw = Mathf.Min(440f, UiW - 32f);
+                float bh = 44f;
+                Rect br = new Rect((UiW - bw) * 0.5f, _bossActive ? 138f : 116f, bw, bh);
+
+                Color prev = GUI.color;
+                GUI.color = new Color(0.95f, 0.80f, 0.35f, 0.30f * alpha);
+                GUI.DrawTexture(new Rect(br.x - 3f, br.y - 3f, br.width + 6f, br.height + 6f), _whiteTex);
+                GUI.color = new Color(1f, 1f, 1f, alpha * 0.96f);
+                GUI.Box(br, GUIContent.none, _panelStyle);
+                GUI.color = new Color(0.96f, 0.82f, 0.42f, alpha);
+                GUI.DrawTexture(new Rect(br.x + 4f, br.y + 2f, br.width - 8f, 2f), _whiteTex);
+                GUI.DrawTexture(new Rect(br.x + 4f, br.yMax - 4f, br.width - 8f, 2f), _whiteTex);
+                GUI.Label(new Rect(br.x + 14f, br.y + 4f, br.width - 28f, br.height - 8f), _sealBreakBannerText, _moonBannerStyle);
+                GUI.color = prev;
+            }
+
+            if (!_showVictoryOverlay || _state == null) return;
+
+            // 2. Modal plein ecran de victoire Nuit Eternelle
+            Color prevC = GUI.color;
+            GUI.color = new Color(0.04f, 0.01f, 0.06f, 0.88f);
+            GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
+            GUI.color = Color.white;
+
+            float w = Mathf.Min(580f, UiW - 28f);
+            float h = Mathf.Min(480f, UiH - 28f);
+            Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
+
+            float glowPulse = 0.25f + 0.15f * Mathf.Sin(Time.unscaledTime * 3.5f);
+            GUI.color = new Color(0.95f, 0.78f, 0.38f, glowPulse);
+            GUI.DrawTexture(new Rect(r.x - 5f, r.y - 5f, r.width + 10f, r.height + 10f), _whiteTex);
+            GUI.color = Color.white;
+
+            DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false, velvetDarkenAlpha: 0.38f);
+
+            // Embleme & lunes dorees
+            float topY = r.y + 12f;
+            if (_gothicCrestTex != null)
+            {
+                float bob = Mathf.Sin(Time.unscaledTime * 2.8f) * 2.5f;
+                GUI.DrawTexture(new Rect(r.x + w * 0.5f - 32f, topY + bob, 64f, 64f), _gothicCrestTex);
+                topY += 68f;
+            }
+            else
+            {
+                topY += 8f;
+            }
+
+            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 34f), CrimsonLoc.Pick("LA LUNE ETERNELLE ACHEVEE", "THE ETERNAL MOON COMPLETED", "LA LUNA ETERNA COMPLETADA"), _moonVictoryTitleStyle);
+            topY += 32f;
+            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 24f), T("NUIT ETERNELLE"), _moonVictorySubStyle);
+            topY += 28f;
+
+            GUI.Label(
+                new Rect(r.x + 24f, topY, w - 48f, 34f),
+                CrimsonLoc.Pick(
+                    "Aube abolie. Campus sans danger | x2 Sang | +25% Vitesse.",
+                    "Dawn abolished. Safe campus | x2 Blood | +25% Speed.",
+                    "Alba abolida. Campus sin peligro | x2 Sangre | +25% Velocidad."),
+                _centerBoldStyle);
+            topY += 38f;
+
+            // Tableau recapitulatif de la campagne
+            float statsH = Mathf.Max(118f, r.yMax - topY - 82f);
+            Rect statsBox = new Rect(r.x + 22f, topY, w - 44f, statsH);
+            GUI.Box(statsBox, GUIContent.none, _cardStyle);
+
+            float sy = statsBox.y + 10f;
+            float lineH = 21f;
+            int mysteryCount = _state.discoveredMysteries != null ? _state.discoveredMysteries.Count : 0;
+            string s1 = CrimsonLoc.Pick($"Temps total : {FormatPlayTime(_state.totalPlayTimeSec)}   (Objectif : 03:00:00)", $"Total time: {FormatPlayTime(_state.totalPlayTimeSec)}   (Goal: 03:00:00)", $"Tiempo total: {FormatPlayTime(_state.totalPlayTimeSec)}   (Objetivo: 03:00:00)");
+            string s2 = CrimsonLoc.Pick($"Lune Eternelle : {GameCatalog.FormatNumber(_state.eternalMoonBlood)} / 50 B Sang   |   Runs : {Math.Max(1, _state.totalRuns + 1)}", $"Eternal Moon: {GameCatalog.FormatNumber(_state.eternalMoonBlood)} / 50 B Blood   |   Runs: {Math.Max(1, _state.totalRuns + 1)}", $"Luna Eterna: {GameCatalog.FormatNumber(_state.eternalMoonBlood)} / 50 B Sangre   |   Partidas: {Math.Max(1, _state.totalRuns + 1)}");
+            string s3 = CrimsonLoc.Pick($"Boss vaincus : {_state.lifetimeBossesDefeated}   |   Ascensions : {_state.semesters}", $"Bosses defeated: {_state.lifetimeBossesDefeated}   |   Ascensions: {_state.semesters}", $"Jefes vencidos: {_state.lifetimeBossesDefeated}   |   Ascensiones: {_state.semesters}");
+            string s4 = CrimsonLoc.Pick($"Missions : {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Personnages Mysteres : {mysteryCount}/{GameCatalog.MysteryNpcs.Length}", $"Missions: {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Mystery NPCs: {mysteryCount}/{GameCatalog.MysteryNpcs.Length}", $"Misiones: {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Personajes Misteriosos: {mysteryCount}/{GameCatalog.MysteryNpcs.Length}");
+            string s5 = CrimsonLoc.Pick($"Sang a vie : {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Roses a vie : {_state.lifetimeRoses}", $"Lifetime Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Lifetime Roses: {_state.lifetimeRoses}", $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Rosas totales: {_state.lifetimeRoses}");
+
+            GUI.color = GameCatalog.Hex("#f2cc72");
+            GUI.Label(new Rect(statsBox.x + 10f, sy, statsBox.width - 20f, lineH), s1, _centerBoldStyle);
+            GUI.color = GameCatalog.Hex("#f5e6e8");
+            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH, statsBox.width - 20f, lineH), s2, _centerBoldStyle);
+            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 2f, statsBox.width - 20f, lineH), s3, _centerBoldStyle);
+            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 3f, statsBox.width - 20f, lineH), s4, _centerBoldStyle);
+            GUI.color = GameCatalog.Hex("#d4b4be");
+            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 4f, statsBox.width - 20f, lineH), s5, _centerBoldStyle);
+            GUI.color = Color.white;
+
+            // Boutons d'action
+            float btnY = r.yMax - 58f;
+            float btnGap = 12f;
+            float continueW = (w - 44f - btnGap) * 0.64f;
+            float resetW = (w - 44f - btnGap) - continueW;
+
+            if (DrawBloodyButton("victory_continue", new Rect(r.x + 22f, btnY, continueW, 42f), CrimsonLoc.Pick("CONTINUER (NUIT ETERNELLE)", "CONTINUE (ETERNAL NIGHT)", "CONTINUAR (NOCHE ETERNA)"), _btnGoldStyle))
+            {
+                _showVictoryOverlay = false;
+                _state.victoryModalDismissed = true;
+                SaveGame(false);
+                ShowToast(CrimsonLoc.Pick("NUIT ETERNELLE ACTIVE", "ETERNAL NIGHT ACTIVE", "NOCHE ETERNA ACTIVA"));
+            }
+
+            if (DrawBloodyButton("victory_newgame", new Rect(r.x + 22f + continueW + btnGap, btnY, resetW, 42f), CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA"), _btnRedStyle))
+            {
+                OpenConfirm(
+                    T("Reinitialiser ?"),
+                    T("Tout effacer (Sang, Meute, Ameliorations et Roses) pour repartir de zero ?"),
+                    () =>
+                    {
+                        _showVictoryOverlay = false;
+                        ResetEverythingInternal();
+                        ShowToast(T("Partie reinitialisee."));
+                    });
+            }
+
+            GUI.color = prevC;
+        }
+    }
+}

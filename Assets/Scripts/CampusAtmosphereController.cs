@@ -1,0 +1,227 @@
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>
+    /// Atmospheric &amp; action VFX controller for Crimson Campus (facade).
+    /// Delegates to the sub-services in Assets/Scripts/Services/CampusAtmosphere:
+    /// world props (sway/flicker/anim), ambient life (fireflies, mist, sakura, embers),
+    /// pooled transient FX, action VFX recipes and the screen overlay.
+    /// </summary>
+    public class CampusAtmosphereController : MonoBehaviour
+    {
+        private readonly AtmosphereContext _ctx;
+        private readonly AtmosphereWorldProps _props;
+        private readonly AtmosphereAmbientLife _ambient;
+        private readonly AtmosphereTransientFx _transient;
+        private readonly AtmosphereActionVfx _actions;
+        private readonly AtmosphereScreenOverlay _overlay;
+
+        public CampusAtmosphereController()
+        {
+            _ctx = new AtmosphereContext();
+            _props = new AtmosphereWorldProps(_ctx);
+            _ambient = new AtmosphereAmbientLife(_ctx);
+            _transient = new AtmosphereTransientFx(_ctx);
+            _actions = new AtmosphereActionVfx(_ctx, _transient);
+            _overlay = new AtmosphereScreenOverlay(_ctx);
+        }
+
+        private void Awake()
+        {
+            _ctx.Host = transform;
+        }
+
+        // =====================================================================
+        // INITIALIZATION & REGISTRATION
+        // =====================================================================
+
+        public void Initialize(Transform worldRoot)
+        {
+            _ctx.Host = transform;
+            _ctx.EnsureContainers(worldRoot);
+
+            if (!_ctx.AmbientSeeded)
+            {
+                _ctx.AmbientSeeded = true;
+                _ambient.SpawnInitialMistWisps();
+                _ambient.SpawnAmbientFireflies();
+            }
+        }
+
+        public void RegisterSwayObject(Transform t, float strength = 2.4f, float speed = 1.5f)
+        {
+            _props.RegisterSwayObject(t, strength, speed);
+        }
+
+        public void RegisterFlickerLight(SpriteRenderer sr, float baseAlpha, float baseScale, float speed = 4.5f, float amp = 0.14f)
+        {
+            _props.RegisterFlickerLight(sr, baseAlpha, baseScale, speed, amp);
+        }
+
+        public void RegisterAnimatedSprite(SpriteRenderer sr, Sprite[] frames, float fps = 5f)
+        {
+            _props.RegisterAnimatedSprite(sr, frames, fps);
+        }
+
+        public void RegisterLampPoint(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _ambient.RegisterLampPoint(pos);
+        }
+
+        public void RegisterBrazierPoint(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _ambient.RegisterBrazierPoint(pos);
+        }
+
+        public void RegisterCherryTreePoint(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _ambient.RegisterCherryTreePoint(pos);
+        }
+
+        // =====================================================================
+        // MAIN UPDATE TICK
+        // =====================================================================
+
+        public void Tick(float dt, Vector2 cameraPos, bool bloodMoonActive)
+        {
+            if (dt <= 0f) return;
+            _ctx.Host = transform;
+            _ctx.EnsureContainers();
+
+            _ctx.Time += dt;
+            _ctx.BloodMoonBlend = Mathf.MoveTowards(_ctx.BloodMoonBlend, bloodMoonActive ? 1f : 0f, dt * 1.4f);
+
+            _props.UpdateSwayObjects();
+            _props.UpdateFlickerLights();
+            _props.UpdateAnimatedSprites(dt);
+            _ambient.UpdateFireflies(dt, cameraPos);
+            _ambient.UpdateMistWisps(dt, cameraPos);
+            _ambient.UpdateSakuraSystem(dt, cameraPos);
+            _ambient.UpdateBrazierEmbers(dt, cameraPos);
+
+            _transient.UpdateAfterimages(dt);
+            _transient.UpdateTransientParticles(dt);
+            _transient.UpdateRings(dt);
+            _transient.UpdateSoulWisps(dt);
+            _transient.UpdateCueFx(dt);
+        }
+
+        // =====================================================================
+        // SCREEN OVERLAY (CALLED FROM OnGUI)
+        // =====================================================================
+
+        public void DrawScreenOverlay(
+            bool bloodMoonActive,
+            float crimsonFlashAlpha,
+            int lunarSealStage = 0,
+            bool eternalNight = false,
+            int nightPhase = 0,
+            bool solarWarning = false,
+            bool holyWarning = false)
+        {
+            _overlay.DrawScreenOverlay(bloodMoonActive, crimsonFlashAlpha, lunarSealStage, eternalNight, nightPhase, solarWarning, holyWarning);
+        }
+
+        // =====================================================================
+        // ACTION VFX API
+        // =====================================================================
+
+        public void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0)
+        {
+            _ctx.Host = transform;
+            _transient.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, sortingOrder);
+        }
+
+        public void SpawnFootstepDust(Vector2 pos, Color tint)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnFootstepDust(pos, tint);
+        }
+
+        public void SpawnCharmSparkle(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnCharmSparkle(pos);
+        }
+
+        public void SpawnCharmBurst(Vector2 pos, Color accentColor)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnCharmBurst(pos, accentColor);
+        }
+
+        public void SpawnWinkWave(Vector2 pos, float maxRadius)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnWinkWave(pos, maxRadius);
+        }
+
+        public void SpawnDashBurst(Vector2 pos, Vector2 dashDir, bool isStart)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnDashBurst(pos, dashDir, isStart);
+        }
+
+        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnSacrificeClimax(center, count, atAltar);
+        }
+
+        public void SpawnSoulWisp(Vector2 startPos, Vector2 targetPos, Color tint)
+        {
+            _ctx.Host = transform;
+            _transient.SpawnSoulWisp(startPos, targetPos, tint);
+        }
+
+        public void SpawnEnemyCue(Vector2 pos, Vector2 dir, bool isHunter)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnEnemyCue(pos, dir, isHunter);
+        }
+
+        public void SpawnPerfectDodgeBurst(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnPerfectDodgeBurst(pos);
+        }
+
+        public void SpawnBloodShieldShatter(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnBloodShieldShatter(pos);
+        }
+
+        public void SpawnFangBiteImpact(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnFangBiteImpact(pos);
+        }
+
+        public void SpawnAscensionClimax(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnAscensionClimax(pos);
+        }
+
+        public void SpawnUpgradeBurst(Vector2 pos)
+        {
+            _ctx.Host = transform;
+            _actions.SpawnUpgradeBurst(pos);
+        }
+
+        public void ClearTransientFx()
+        {
+            _transient.ClearTransientFx();
+        }
+
+        private void OnDestroy()
+        {
+            _overlay.Dispose();
+        }
+    }
+}

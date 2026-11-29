@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    public partial class CrimsonCampusManager
+    {
+        // =====================================================================
+        // ANIMATION DE SACRIFICE AMELIOREE (RITUEL MULTI-PHASES)
+        // =====================================================================
+        public void SacrificeCrowd(bool atAltar)
+        {
+            int count = GetTotalGirls();
+            if (count <= 0) return;
+            if (!CanSacrificeAt(atAltar)) return;
+
+            double payout = GetCrowdSacrificeValue(atAltar);
+            CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
+            bool wasHunted = (activeHunters + activeWolves) > 0 || _bossActive;
+            if (wasHunted)
+            {
+                _state.runHuntedSacrifices++;
+                _state.lifetimeHuntedSacrifices++;
+            }
+            if (atAltar)
+            {
+                _state.lifetimeAltarSacrifices++;
+                if (count > _state.bestAltarPackSize) _state.bestAltarPackSize = count;
+            }
+            Vector2 center = atAltar ? WorldConfig.AltarPos : _playerPos;
+
+            for (int i = 0; i < GameCatalog.GirlTypes.Length; i++)
+            {
+                _state.sacrificedCounts[i] += _state.girlCounts[i];
+                _state.girlCounts[i] = 0;
+            }
+            _state.lifetimeSacrificed += count;
+            _altarTimer = 0f;
+            NotifyHudSlotTriggered(2);
+
+            foreach (GirlEntity f in _followers)
+            {
+                f.HeartIndicatorSr.enabled = false;
+                Vector2 rel = f.Pos - center;
+                float ang = Mathf.Atan2(rel.y, rel.x);
+                float rad = Mathf.Max(0.8f, rel.magnitude);
+
+                GameObject beamGo = new GameObject("SacrificeBeam");
+                beamGo.transform.position = new Vector3(f.Pos.x, f.Pos.y, 0f);
+                beamGo.transform.localScale = new Vector3(0.75f, 0.1f, 1f);
+                SpriteRenderer beamSr = beamGo.AddComponent<SpriteRenderer>();
+                beamSr.sprite = VfxSpriteAtlas.GetLightBeamSprite();
+                beamSr.sortingOrder = 5000;
+
+                _sacrificeGhosts.Add(new SacrificeGhost
+                {
+                    Go = f.Go,
+                    Sr = f.Sr,
+                    BeamGo = beamGo,
+                    BeamSr = beamSr,
+                    CenterPos = center,
+                    Angle = ang,
+                    StartRadius = rad,
+                    Elapsed = 0f,
+                    Duration = 0.85f
+                });
+            }
+            _followers.Clear();
+
+            GameObject sigilGo = new GameObject("RitualSigil");
+            sigilGo.transform.position = new Vector3(center.x, center.y, 0f);
+            SpriteRenderer sigilSr = sigilGo.AddComponent<SpriteRenderer>();
+            sigilSr.sprite = EnvironmentSpriteAtlas.GetAltarSigilSprite(true);
+            sigilSr.sortingOrder = -9950;
+            sigilGo.transform.localScale = Vector3.one * 0.1f; // 144px / 18ppu = 8u diam (radius 4u) -> 0.1 = 0.4u radius
+
+            GameObject w1Go = new GameObject("SacWave1");
+            w1Go.transform.position = new Vector3(center.x, center.y, 0f);
+            SpriteRenderer w1Sr = w1Go.AddComponent<SpriteRenderer>();
+            w1Sr.sprite = PixelSpriteFactory.GetRingSprite("sac_wave_red", 64, Color.clear, GameCatalog.Hex("#e11d48"), 4f);
+            w1Sr.sortingOrder = 5100;
+            w1Sr.enabled = false;
+
+            GameObject w2Go = new GameObject("SacWave2");
+            w2Go.transform.position = new Vector3(center.x, center.y, 0f);
+            SpriteRenderer w2Sr = w2Go.AddComponent<SpriteRenderer>();
+            w2Sr.sprite = PixelSpriteFactory.GetRingSprite("sac_wave_gold", 64, Color.clear, GameCatalog.Hex("#fde047"), 3f);
+            w2Sr.sortingOrder = 5101;
+            w2Sr.enabled = false;
+
+            _ritualFx.Add(new RitualSigilFx
+            {
+                Go = sigilGo,
+                Sr = sigilSr,
+                Wave1Go = w1Go,
+                Wave1Sr = w1Sr,
+                Wave2Go = w2Go,
+                Wave2Sr = w2Sr,
+                CenterPos = center,
+                Elapsed = 0f,
+                Duration = 1.35f,
+                ClimaxDone = false,
+                PendingPayout = payout,
+                AtAltar = atAltar,
+                WasHunted = wasHunted,
+                SacrificedCount = count
+            });
+
+            _audio.Play("sacrifice_start");
+        }
+
+        private void UpdateSacrificeAnimations(float dt)
+        {
+            for (int i = _sacrificeGhosts.Count - 1; i >= 0; i--)
+            {
+                SacrificeGhost g = _sacrificeGhosts[i];
+                g.Elapsed += dt;
+                float t = Mathf.Clamp01(g.Elapsed / g.Duration);
+
+                float spiralT = Mathf.Clamp01((t - 0.25f) / 0.75f);
+                float curRadius = Mathf.Lerp(g.StartRadius, 0.1f, spiralT * spiralT);
+                float curAngle = g.Angle + spiralT * 5.2f;
+                float liftY = Mathf.Sin(t * Mathf.PI) * 2.2f;
+
+                Vector2 pos = g.CenterPos + new Vector2(Mathf.Cos(curAngle) * curRadius, Mathf.Sin(curAngle) * curRadius);
+                g.Go.transform.position = new Vector3(pos.x, pos.y + liftY, 0f);
+                g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, spiralT * spiralT);
+                g.Sr.color = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), t);
+                g.Sr.sortingOrder = 5050;
+
+                g.BeamGo.transform.position = new Vector3(pos.x, pos.y, 0f);
+                float beamHeight = Mathf.Sin(t * Mathf.PI) * 3.8f;
+                g.BeamGo.transform.localScale = new Vector3(Mathf.Lerp(0.9f, 0.2f, t), Mathf.Max(0.05f, beamHeight), 1f);
+                g.BeamSr.color = new Color(1f, 1f, 1f, 1f - t * 0.75f);
+
+                if (t >= 1f)
+                {
+                    SpawnBurst(pos, 4, GameCatalog.Hex("#e11d48"));
+                    _fx?.SpawnSoulWisp(pos, _playerPos + Vector2.up * 0.6f, GameCatalog.Hex("#fb7185"));
+                    for (int k = 0; k < 3; k++)
+                        SpawnParticle(pos + UnityEngine.Random.insideUnitCircle * 0.5f, UnityEngine.Random.insideUnitCircle * 2.5f, 0.75f, GameCatalog.Hex("#e11d48"), ParticleKind.BloodOrb, 1f);
+
+                    Destroy(g.Go);
+                    Destroy(g.BeamGo);
+                    _sacrificeGhosts.RemoveAt(i);
+                }
+            }
+
+            for (int i = _ritualFx.Count - 1; i >= 0; i--)
+            {
+                RitualSigilFx fx = _ritualFx[i];
+                fx.Elapsed += dt;
+                float t = Mathf.Clamp01(fx.Elapsed / fx.Duration);
+
+                fx.Go.transform.Rotate(0f, 0f, -dt * (120f + t * 240f));
+                // GetAltarSigilSprite(true) has 144px/18ppu = 8u diameter (4u radius), so divide target radius by 4f
+                float sigilRadius = t < 0.6f ? Mathf.Lerp(0.4f, 4.4f, t / 0.6f) : Mathf.Lerp(4.4f, 5.4f, (t - 0.6f) / 0.4f);
+                fx.Go.transform.localScale = Vector3.one * (sigilRadius / 4f);
+                fx.Sr.color = new Color(1f, 1f, 1f, t < 0.65f ? 0.9f : Mathf.Lerp(0.9f, 0f, (t - 0.65f) / 0.35f));
+
+                if (!fx.ClimaxDone && fx.Elapsed >= 0.78f)
+                {
+                    fx.ClimaxDone = true;
+                    _state.blood += fx.PendingPayout;
+                    _state.runBlood += fx.PendingPayout;
+                    _state.lifetimeBlood += fx.PendingPayout;
+                    if (_state.runBlood > _state.bestRunBlood)
+                        _state.bestRunBlood = _state.runBlood;
+                    if (fx.PendingPayout > _state.bestSingleSacrifice)
+                        _state.bestSingleSacrifice = fx.PendingPayout;
+
+                    OnBossSacrificeTriggered(fx.SacrificedCount, fx.AtAltar);
+                    NotifyTutorialSacrificed();
+                    NotifyMissionEvent(MissionEventType.SacrificeDone, fx.SacrificedCount);
+                    TelemetryOnSacrifice(fx.SacrificedCount, fx.PendingPayout, fx.AtAltar, fx.WasHunted);
+
+                    TriggerShake(0.32f, 0.38f);
+                    _crimsonFlashAlpha = 0.42f;
+                    _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar);
+                    Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);
+                    SpawnParticle(bitePos, new Vector2(0f, -1.6f), 0.65f, Color.white, ParticleKind.FangBite, 1.35f);
+
+                    if (_state.moonTimeLeft <= 0f)
+                    {
+                        float chargePerGirl = CrimsonBalance.CalcMoonChargePerSacrifice(_state);
+                        _state.moonCharge = Mathf.Min(100f, _state.moonCharge + fx.SacrificedCount * chargePerGirl);
+                        if (_state.moonCharge >= 100f)
+                        {
+                            _state.moonCharge = 100f;
+                            _state.moonTimeLeft = 18f;
+                            _state.lifetimeBloodMoons++;
+                            TelemetryOnBloodMoonStarted();
+                            _audio.Play("moon");
+                            ShowToast(CrimsonLoc.Pick("LUNE DE SANG (FRENESIE) ! x2 Sang & Vitesse, mais les Loups s'enragent (18s) !", "BLOOD MOON FRENZY! x2 Blood & Speed, but Werewolves go berserk (18s)!", "LUNA DE SANGRE (FRENESI)! x2 Sangre y Velocidad, pero los Lobos se enfurecen (18s)!"));
+                            NotifyMissionEvent(MissionEventType.BloodMoonStarted, 1.0);
+                        }
+                        else
+                        {
+                            _audio.Play("sacrifice_boom");
+                        }
+                    }
+                    else
+                    {
+                        _audio.Play("sacrifice_boom");
+                    }
+
+                    string tag = (fx.AtAltar ? CrimsonLoc.Pick(" (AUTEL +50%)", " (ALTAR +50%)", " (ALTAR +50%)") : "")
+                        + (fx.WasHunted ? CrimsonLoc.Pick(" (TRAQUE !)", " (HUNTED!)", " (CAZADO!)") : "");
+                    SpawnFloatLabel(_playerPos + Vector2.up * 1.8f, "+" + GameCatalog.FormatNumber(fx.PendingPayout) + " " + T("Sang").ToUpperInvariant() + tag, GameCatalog.Hex("#fde047"));
+                    ShowToast(CrimsonLoc.Pick(
+                        $"{fx.SacrificedCount} fidele(s) sacrifiee(s) : +{GameCatalog.FormatNumber(fx.PendingPayout)} Sang{tag}",
+                        $"{fx.SacrificedCount} follower(s) sacrificed: +{GameCatalog.FormatNumber(fx.PendingPayout)} Blood{tag}",
+                        $"{fx.SacrificedCount} fiel(es) sacrificado(s): +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangre{tag}"));
+                    SaveGame(false);
+                }
+
+                if (fx.ClimaxDone)
+                {
+                    float wt = Mathf.Clamp01((fx.Elapsed - 0.78f) / 0.55f);
+                    fx.Wave1Sr.enabled = true;
+                    fx.Wave2Sr.enabled = true;
+                    fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, 9.5f, wt);
+                    fx.Wave1Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                    fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 6.8f, wt);
+                    fx.Wave2Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                }
+
+                if (fx.Elapsed >= fx.Duration)
+                {
+                    Destroy(fx.Go);
+                    Destroy(fx.Wave1Go);
+                    Destroy(fx.Wave2Go);
+                    _ritualFx.RemoveAt(i);
+                }
+            }
+        }
+    }
+}

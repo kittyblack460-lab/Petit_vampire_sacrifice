@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    public partial class CrimsonCampusManager
+    {
+        private enum ParticleKind { Heart, BloodOrb, MiniBat, FangBite, PerfectDodgeRing, AscensionBeam }
+        private enum EnemyKind { Hunter, HunterElite, Werewolf, WerewolfAlpha, PackHound, Exorcist }
+
+        private class GirlEntity
+        {
+            public GirlArchetype Type;
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public SpriteRenderer HeartIndicatorSr;
+            public SpriteRenderer BarBgSr;
+            public SpriteRenderer BarFillSr;
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public int Dir;
+            public int Frame;
+            public float WalkTimer;
+            public float WanderTimer;
+            public bool Moving;
+            public bool Following;
+            public float CharmProgress;
+            public float Seed;
+            public int Variant;
+        }
+
+        private class SacrificeGhost
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public GameObject BeamGo;
+            public SpriteRenderer BeamSr;
+            public Vector2 CenterPos;
+            public float Angle;
+            public float StartRadius;
+            public float Elapsed;
+            public float Duration;
+        }
+
+        private class RitualSigilFx
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public GameObject Wave1Go;
+            public SpriteRenderer Wave1Sr;
+            public GameObject Wave2Go;
+            public SpriteRenderer Wave2Sr;
+            public Vector2 CenterPos;
+            public float Elapsed;
+            public float Duration;
+            public bool ClimaxDone;
+            public double PendingPayout;
+            public bool AtAltar;
+            public bool WasHunted;
+            public int SacrificedCount;
+        }
+
+        private class ParticleFx
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public float Life;
+            public float MaxLife;
+            public ParticleKind Kind;
+        }
+
+        private class FloatingLabel
+        {
+            public Vector2 WorldPos;
+            public string Text;
+            public Color Color;
+            public float Life;
+            public float MaxLife;
+        }
+
+        private class EnemyEntity
+        {
+            public EnemyKind Kind;
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public SpriteRenderer AlertRingSr;
+            public SpriteRenderer TelegraphSr;
+            public SpriteRenderer AuraSr;
+            public Vector2 Pos;
+            public float LifeLeft;
+            public float WalkTimer;
+            public float LungeTimer;
+            public float LungeActive;
+            public float TelegraphTimer;
+            public float StunTimer;
+            public Vector2 LungeDir;
+            public float AttackTimer;
+            public float CueTimer;
+            public float AfterimageTimer;
+            public bool PerfectDodgedThisDash;
+            public bool IsRaidUnit;
+        }
+
+        private class HolyWaterZoneEntity
+        {
+            public GameObject Go;
+            public SpriteRenderer RingSr;
+            public SpriteRenderer InnerSr;
+            public Vector2 Pos;
+            public float Radius;
+            public float TelegraphLeft;
+            public float TelegraphTotal;
+            public float ActiveLeft;
+            public float ActiveTotal;
+            public bool IsActive;
+        }
+
+        private class SolarSpotlightEntity
+        {
+            public string ZoneLabel;
+            public Vector2 Pivot;
+            public float MinAngleDeg;
+            public float MaxAngleDeg;
+            public float CurrentAngleDeg;
+            public float SweepSpeed;
+            public float SweepPhase;
+            public float Reach;
+            public float HalfAngleDeg;
+            public int MinThreatTier;
+            public int MinNightPhase;
+            public bool Active;
+            public GameObject Go;
+            public SpriteRenderer BeamSr;
+            public SpriteRenderer EmitterSr;
+        }
+
+        private class ProjectileEntity
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public float LifeLeft;
+        }
+    }
+}
