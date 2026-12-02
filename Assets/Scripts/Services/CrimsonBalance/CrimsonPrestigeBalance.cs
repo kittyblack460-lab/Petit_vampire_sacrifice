@@ -13,14 +13,16 @@ namespace CrimsonCampus
             int hunters = Math.Max(0, activeHunters);
             int wolves = Math.Max(0, activeWolves);
             int tier = Math.Max(0, threatTier);
+            int rank = s != null ? CrimsonRankBalance.CalcVampireRank(s) : 1;
+            double rankBonus = CrimsonRankBalance.CalcRankBloodRiskBonus(rank);
 
-            if (hunters == 0 && wolves == 0 && tier == 0) return 1.0;
+            if (hunters == 0 && wolves == 0 && tier == 0 && rankBonus <= 0.0) return 1.0;
 
             double threatBonus = tier * 0.08;
             double huntBonus = hunters * 0.25 + wolves * 0.12;
             double adrenalineMult = 1.0 + 0.20 * GetMetaLevel(s, "meta_adrenaline");
 
-            return 1.0 + (threatBonus + huntBonus) * adrenalineMult;
+            return 1.0 + (threatBonus + huntBonus + rankBonus) * adrenalineMult;
         }
 
         public static double CalcDeathSalvageRatio(SaveState s)

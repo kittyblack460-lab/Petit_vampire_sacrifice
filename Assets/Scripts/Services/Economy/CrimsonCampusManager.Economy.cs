@@ -50,7 +50,7 @@ namespace CrimsonCampus
             if (baseVal <= 0) return 0;
 
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
-            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
+            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, GetTotalGirls());
             double riskMult = CrimsonBalance.CalcRiskBloodMultiplier(_state, activeHunters, activeWolves, threatTier);
             return Math.Round(baseVal * GetBloodMultiplier() * GetCrowdComboMult() * riskMult * GetMysteryBloodBuffMult() * (atAltar ? 1.5 : 1.0));
         }
@@ -92,18 +92,60 @@ namespace CrimsonCampus
             return Math.Floor(rep.BaseCost * Math.Pow(rep.CostMult, GetRepLevel(rep.Id)));
         }
 
+        private string GetRepeatablePurchaseFeedback(string id, out Color col)
+        {
+            switch (id)
+            {
+                case "rep_glamour":
+                    col = GameCatalog.Hex("#ff6b8b");
+                    return CrimsonLoc.Pick("+10% SANG  +2 CHARME", "+10% BLOOD  +2 CHARM", "+10% SANGRE  +2 ENCANTO");
+                case "rep_boots":
+                    col = GameCatalog.Hex("#5eead4");
+                    return CrimsonLoc.Pick("+15% VITESSE  +AURA", "+15% SPEED  +AURA", "+15% VELOCIDAD  +AURA");
+                case "rep_party":
+                    col = GameCatalog.Hex("#fb7185");
+                    return CrimsonLoc.Pick("+4 ETUDIANTES  SPAWN+", "+4 STUDENTS  SPAWN+", "+4 ESTUDIANTES  SPAWN+");
+                case "rep_ritual":
+                    col = GameCatalog.Hex("#fbbf24");
+                    return CrimsonLoc.Pick("+12% COMBO SANG !", "+12% BLOOD COMBO!", "+12% COMBO SANGRE!");
+                case "rep_ward":
+                    col = GameCatalog.Hex("#93c5fd");
+                    return CrimsonLoc.Pick("SEUIL +1  DASH -8% CD", "SAFE +1  DASH -8% CD", "SEGURO +1  DASH -8% CD");
+                case "rep_tithe":
+                    col = GameCatalog.Hex("#ff9a76");
+                    return CrimsonLoc.Pick("+2.5% SANG/S PASSIF", "+2.5% PASSIVE BLOOD/S", "+2.5% SANGRE/S PASIVA");
+                default:
+                    col = GameCatalog.Hex("#fde047");
+                    return "+1";
+            }
+        }
+
+        private void OnRunUpgradePurchased(string floatEffectText, Color floatColor, bool spawnBurstFx = true)
+        {
+            if (spawnBurstFx)
+            {
+                SpawnBurst(_playerPos + Vector2.up * 0.8f, 8, floatColor);
+                _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
+            }
+            if (!string.IsNullOrEmpty(floatEffectText))
+                SpawnFloatLabel(_playerPos + Vector2.up * 1.65f, floatEffectText, floatColor);
+
+            NotifyRankProgressChanged();
+        }
+
         private void BuySexyUpgrade(SexyUpgrade u)
         {
             if (_state.upgrades.Contains(u.Id) || _state.blood < u.Cost) return;
             _state.blood -= u.Cost;
             _state.upgrades.Add(u.Id);
             _audio.Play("buy");
-            SpawnBurst(_playerPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#fde047"));
-            _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
+            int pct = Mathf.RoundToInt((float)((u.BloodMult - 1.0) * 100.0));
+            string fxTxt = CrimsonLoc.Pick($"+{pct}% SANG  +{u.Allure} CHARME", $"+{pct}% BLOOD  +{u.Allure} CHARM", $"+{pct}% SANGRE  +{u.Allure} ENCANTO");
+            OnRunUpgradePurchased(fxTxt, GameCatalog.Hex("#fde047"), true);
             ShowToast(CrimsonLoc.Pick(
-                "Amelioration acquise : " + u.Name + " (+" + u.Allure + " Charme)",
-                "Upgrade acquired: " + T(u.Name) + " (+" + u.Allure + " Charm)",
-                "Mejora adquirida: " + T(u.Name) + " (+" + u.Allure + " Encanto)"));
+                "Look acquis : " + u.Name + " (+" + pct + "% Sang, +" + u.Allure + " Charme)",
+                "Look acquired: " + T(u.Name) + " (+" + pct + "% Blood, +" + u.Allure + " Charm)",
+                "Estilo adquirido: " + T(u.Name) + " (+" + pct + "% Sangre, +" + u.Allure + " Encanto)"));
             RefreshPlayerSprite();
             NotifyTutorialUpgradeBought();
             NotifyMissionEvent(MissionEventType.UpgradeBought, 1.0);
@@ -127,7 +169,9 @@ namespace CrimsonCampus
             else if (rep.Id == "rep_tithe") _state.repTithe++;
 
             _audio.Play("buy");
-            ShowToast(T(rep.Name) + CrimsonLoc.Pick(" Niv.", " Lv.", " Nv.") + (lvl + 1));
+            string fxTxt = GetRepeatablePurchaseFeedback(rep.Id, out Color fxCol);
+            OnRunUpgradePurchased(fxTxt, fxCol, true);
+            ShowToast($"{T(rep.Name)} {CrimsonLoc.Pick("Niv.", "Lv.", "Nv.")}{lvl + 1}  ({fxTxt})");
             NotifyTutorialUpgradeBought();
             NotifyMissionEvent(MissionEventType.UpgradeBought, 1.0);
             TelemetryOnPurchase(rep.Id, "repeatable", cost, "blood", lvl + 1);

@@ -94,34 +94,22 @@ namespace CrimsonCampus
             return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
         }
 
-        private static float CalcTunedHoundSpeed(float playerSpeed, int threatTier)
-        {
-            int clamped = Math.Max(0, Math.Min(6, threatTier));
-            return 7.2f + clamped * 0.22f;
-        }
-
-        private static float CalcTunedExorcistSpeed(float playerSpeed, int threatTier)
-        {
-            int clamped = Math.Max(0, Math.Min(6, threatTier));
-            return 4.8f + clamped * 0.14f;
-        }
-
-        private static float GetBaseEnemySpeed(EnemyKind kind, float playerSpd, int threatTier, bool bloodMoonFrenzy)
+        private static float GetBaseEnemySpeed(EnemyKind kind, float playerSpd, int threatTier, int rank, bool bloodMoonFrenzy)
         {
             switch (kind)
             {
                 case EnemyKind.PackHound:
-                    return CalcTunedHoundSpeed(playerSpd, threatTier);
+                    return CrimsonBalance.CalcAdaptiveHoundSpeed(playerSpd, threatTier, rank);
                 case EnemyKind.Exorcist:
-                    return CalcTunedExorcistSpeed(playerSpd, threatTier);
+                    return CrimsonBalance.CalcAdaptiveExorcistSpeed(playerSpd, threatTier, rank);
                 case EnemyKind.Hunter:
-                    return CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, false, threatTier);
+                    return CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, false, threatTier, rank);
                 case EnemyKind.HunterElite:
-                    return CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, true, threatTier);
+                    return CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, true, threatTier, rank);
                 case EnemyKind.WerewolfAlpha:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, true, threatTier) * (bloodMoonFrenzy ? 1.05f : 1f);
+                    return CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, true, threatTier, rank) * (bloodMoonFrenzy ? 1.07f : 1f);
                 default:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, false, threatTier) * (bloodMoonFrenzy ? 1.05f : 1f);
+                    return CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, false, threatTier, rank) * (bloodMoonFrenzy ? 1.07f : 1f);
             }
         }
 
@@ -171,7 +159,9 @@ namespace CrimsonCampus
         private void UpdateActiveEnemies(float dt, int followersCount, int threatTier)
         {
             float playerSpd = GetPlayerSpeed();
-            float nightIntervalMult = GetNightAttackIntervalMult();
+            int rank = CrimsonBalance.CalcVampireRank(_state);
+            float nightIntervalMult = GetNightAttackIntervalMult() * CrimsonBalance.CalcRankEnemyAttackIntervalMult(rank);
+            int volleyTier = Math.Max(threatTier, rank + 1);
             bool altarRush = IsChannelingAltarSacrifice();
             bool bloodMoonFrenzy = _state != null && _state.moonTimeLeft > 0f;
             bool permHunt = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
@@ -189,7 +179,7 @@ namespace CrimsonCampus
                         activeWolfLungers++;
                 }
             }
-            int maxSimultaneousWolfLungers = activeWolfCount <= 3 ? 1 : 2;
+            int maxSimultaneousWolfLungers = rank >= 3 ? 3 : ((rank >= 2 || activeWolfCount > 3) ? 2 : 1);
 
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
@@ -241,7 +231,7 @@ namespace CrimsonCampus
                 // Reaction universelle de tous les ennemis quand le joueur grimpe a un arbre ou qu'ils abandonnent
                 if (IsEnemyTreeRetreating(e) || IsPlayerInTree())
                 {
-                    float baseSpdForTree = GetBaseEnemySpeed(e.Kind, playerSpd, threatTier, bloodMoonFrenzy);
+                    float baseSpdForTree = GetBaseEnemySpeed(e.Kind, playerSpd, threatTier, rank, bloodMoonFrenzy);
                     if (UpdateEnemyTreeBehavior(e, baseSpdForTree, GetMysteryEnemySpeedMult(), dt))
                         continue;
                 }
@@ -261,7 +251,7 @@ namespace CrimsonCampus
                 if (isHound)
                 {
                     // LIMIER : rapide, contournement large vers la file de fideles, ne tue jamais en 1 coup
-                    float baseHoundSpd = CalcTunedHoundSpeed(playerSpd, threatTier);
+                    float baseHoundSpd = CrimsonBalance.CalcAdaptiveHoundSpeed(playerSpd, threatTier, rank);
                     if (e.AttackTimer > 0f)
                     {
                         // Phase de repli circulaire apres avoir disperse des fideles
@@ -315,7 +305,7 @@ namespace CrimsonCampus
                 else if (isExorcist)
                 {
                     // EXORCISTE DE ZONE : maintient mi-distance et jette de l'eau benite vers le joueur
-                    float baseExoSpd = CalcTunedExorcistSpeed(playerSpd, threatTier);
+                    float baseExoSpd = CrimsonBalance.CalcAdaptiveExorcistSpeed(playerSpd, threatTier, rank);
                     if (e.TelegraphTimer > 0f)
                     {
                         e.TelegraphTimer -= dt;
@@ -363,7 +353,7 @@ namespace CrimsonCampus
                 }
                 else if (isHunter)
                 {
-                    float baseHunterSpd = CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, isElite, threatTier);
+                    float baseHunterSpd = CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, isElite, threatTier, rank);
                     spd = baseHunterSpd;
 
                     if (isElite)
@@ -380,15 +370,15 @@ namespace CrimsonCampus
                                 e.TelegraphSr.transform.localPosition = new Vector3(e.LungeDir.x * 1.15f, e.LungeDir.y * 1.15f + 0.4f, 0f);
                                 float ang = Mathf.Atan2(e.LungeDir.y, e.LungeDir.x) * Mathf.Rad2Deg;
                                 e.TelegraphSr.transform.rotation = Quaternion.Euler(0f, 0f, ang);
-                                float fanBoost = threatTier >= 5 ? 1.25f : (threatTier == 4 ? 1.12f : 1.0f);
+                                float fanBoost = volleyTier >= 5 ? 1.25f : (volleyTier == 4 ? 1.12f : 1.0f);
                                 float tp = (0.85f + 0.25f * Mathf.Sin(Time.time * 26f)) * fanBoost;
                                 e.TelegraphSr.transform.localScale = Vector3.one * tp;
                             }
                             if (e.TelegraphTimer <= 0f)
                             {
                                 if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
-                                FireInquisitorVolley(e.Pos + Vector2.up * 0.55f, e.LungeDir, threatTier);
-                                e.AttackTimer = Mathf.Max(2.2f, 4.0f * nightIntervalMult);
+                                FireInquisitorVolley(e.Pos + Vector2.up * 0.55f, e.LungeDir, volleyTier);
+                                e.AttackTimer = Mathf.Max(1.75f, 3.8f * nightIntervalMult);
                             }
                         }
                         else
@@ -452,9 +442,9 @@ namespace CrimsonCampus
                 }
                 else
                 {
-                    // LOUP-GAROU & ALPHA (+5% vitesse sous Lune de Sang "Frenesie")
-                    float baseWolfSpd = CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, isAlpha, threatTier);
-                    if (bloodMoonFrenzy) baseWolfSpd *= 1.05f;
+                    // LOUP-GAROU & ALPHA (+7% vitesse sous Lune de Sang "Frenesie")
+                    float baseWolfSpd = CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, isAlpha, threatTier, rank);
+                    if (bloodMoonFrenzy) baseWolfSpd *= 1.07f;
 
                     if (e.LungeActive > 0f)
                     {

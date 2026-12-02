@@ -11,9 +11,11 @@ namespace CrimsonCampus
         private void DrawMinimalTopLeftStats()
         {
             double passive = _state != null ? CrimsonBalance.CalcPassiveBloodPerSec(_state, GetBloodMultiplier()) : 0.0;
+            int girls = GetTotalGirls();
 
             float w = 188f;
             if (passive > 0.0) w += 68f;
+            if (girls >= 2) w += 66f;
 
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
             Rect r = new Rect(14f, 14f + introSlide, w, 46f);
@@ -42,13 +44,17 @@ namespace CrimsonCampus
                 x += 68f;
             }
 
-            // Meute (couleur progressive vers le seuil Chasseur)
-            int girls = GetTotalGirls();
+            // Meute (couleur progressive vers le seuil Chasseur) + badge Combo Sang en direct
             int hunterThresh = CrimsonBalance.CalcHunterThreshold(_state);
-            Color packCol = !_state.eternalNightAchieved && girls >= hunterThresh
+            bool packDanger = !_state.eternalNightAchieved && girls >= hunterThresh;
+            Color packCol = packDanger
                 ? Color.Lerp(GameCatalog.Hex("#ff3855"), Color.white, 0.35f + 0.35f * Mathf.Sin(Time.time * 7f))
                 : (girls >= followerRedStartCount ? GameCatalog.Hex("#ff8095") : GameCatalog.Hex("#f5e6e8"));
             DrawCompactStat(x, y, 64f, "heart", girls.ToString(), packCol, _girlsPopT);
+            if (girls >= 2)
+            {
+                DrawPackComboPill(x + 62f, y, girls, GetCrowdComboMult(), packDanger);
+            }
         }
 
         private void DrawCompactStat(float x, float y, float w, string iconKey, string val, Color textCol, float popT)
@@ -269,7 +275,7 @@ namespace CrimsonCampus
             if (_state.eternalNightAchieved) return;
 
             int followers = GetTotalGirls();
-            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
+            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, followers);
             double wolfThresh = CrimsonBalance.CalcWerewolfBloodThreshold(_state);
             bool wolfRisk = _state.blood >= wolfThresh;
             CountActivePredators(out int activeHunters, out int activeWolves, out int activeElites, out int activeAlphas);

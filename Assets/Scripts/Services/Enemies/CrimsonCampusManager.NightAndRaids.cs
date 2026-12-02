@@ -107,8 +107,10 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Declenchement des Battues a partir de 2h00 (phase >= 1) ou Pacte Traque Permanente apres 45s (jamais en arbre)
+            // Declenchement des Battues des le Rang 2+, 2h00 (phase >= 1), ou Pacte Traque Permanente apres 45s (jamais en arbre)
+            int rank = CrimsonBalance.CalcVampireRank(_state);
             bool canTriggerRaid = !IsPlayerClimbingOrDropping() && (_currentNightPhase >= 1
+                || rank >= 2
                 || (CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) && _state.runSurvivalTimeSec >= 45f));
             if (!canTriggerRaid) return;
 
@@ -123,19 +125,26 @@ namespace CrimsonCampus
         {
             _raidEverTriggeredThisRun = true;
             _inquisitionRaidTimeLeft = CrimsonNightPactBalance.InquisitionRaidDurationSec;
+            int rank = CrimsonBalance.CalcVampireRank(_state);
+            int effectivePhase = Math.Max(_currentNightPhase, Math.Min(3, rank - 1));
             bool fastDawn = CrimsonBalance.HasPact(_state, BloodPactFlags.FastDawn);
             bool permHunt = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
-            _inquisitionRaidCooldown = CrimsonBalance.CalcInquisitionRaidCooldown(_currentNightPhase, fastDawn, permHunt);
+            float baseCd = CrimsonBalance.CalcInquisitionRaidCooldown(effectivePhase, fastDawn, permHunt);
+            _inquisitionRaidCooldown = Mathf.Max(42f, baseCd * (rank >= 3 ? 0.88f : 1f));
 
             // Centre d'encerclement : entre la cour centrale (Autel) et le joueur
             Vector2 center = Vector2.Lerp(WorldConfig.AltarPos, _playerPos, 0.55f);
 
             EnemyKind[] squad;
-            if (_currentNightPhase >= 3)
+            if (rank >= 4)
+            {
+                squad = new[] { EnemyKind.HunterElite, EnemyKind.WerewolfAlpha, EnemyKind.PackHound, EnemyKind.Exorcist, EnemyKind.Hunter };
+            }
+            else if (effectivePhase >= 3)
             {
                 squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound, EnemyKind.Exorcist, EnemyKind.Hunter };
             }
-            else if (_currentNightPhase == 2)
+            else if (effectivePhase == 2)
             {
                 squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound, EnemyKind.Exorcist };
             }

@@ -100,6 +100,7 @@ namespace CrimsonCampus
             _state.moonCharge = 0f;
             _state.moonTimeLeft = 0f;
             _state.runMaxThreatTier = 0;
+            _state.runMaxRank = 1;
             _state.runHuntedSacrifices = 0;
             _state.runPerfectDodges = 0;
             _state.runSurvivalTimeSec = 0f;
@@ -144,6 +145,7 @@ namespace CrimsonCampus
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
+            ResetRankVisualState();
 
             for (int i = 0; i < 14; i++) SpawnRoamingGirl();
             RefreshPlayerSprite();
@@ -234,18 +236,26 @@ namespace CrimsonCampus
         private Rect GetTopLeftHudRect()
         {
             double passive = _state != null ? CrimsonBalance.CalcPassiveBloodPerSec(_state, GetBloodMultiplier()) : 0.0;
+            int girls = _state != null ? GetTotalGirls() : 0;
 
             float w = 188f;
             if (passive > 0.0) w += 68f;
+            if (girls >= 2) w += 66f;
 
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
             return new Rect(14f, 14f + introSlide, w, 46f);
         }
 
+        private Rect GetRankMiniBarRect()
+        {
+            float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
+            return new Rect(14f, 64f + introSlide, 188f, 28f);
+        }
+
         private Rect GetEternalMoonMiniBarRect()
         {
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(14f, 64f + introSlide, 188f, 26f);
+            return new Rect(14f, 96f + introSlide, 188f, 26f);
         }
 
         private Rect GetBottomDockRect()
@@ -269,6 +279,7 @@ namespace CrimsonCampus
                 if (m.x >= UiW - shopW * _drawerAnimT - 14f) return true;
             }
             if (GetTopLeftHudRect().Contains(m)) return true;
+            if (GetRankMiniBarRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
             if (GetEternalMoonMiniBarRect().Contains(m)) return true;
             if (GetBottomDockRect().Contains(m)) return true;

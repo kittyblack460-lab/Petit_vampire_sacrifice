@@ -44,12 +44,18 @@ namespace CrimsonCampus
             for (int i = _roamingGirls.Count - 1; i >= 0; i--)
             {
                 GirlEntity g = _roamingGirls[i];
-                if (myAllure >= g.Type.ReqAllure && Vector2.Distance(g.Pos, _playerPos) <= pulseRange)
+                if (Vector2.Distance(g.Pos, _playerPos) > pulseRange) continue;
+                if (myAllure >= g.Type.ReqAllure)
                 {
                     g.CharmProgress += 0.72f;
                     SpawnBurst(g.Pos + Vector2.up * 0.7f, 3, GameCatalog.Hex("#f43f5e"));
                     _fx?.SpawnCharmSparkle(g.Pos + Vector2.up * 0.7f);
                     if (g.CharmProgress >= 1f) CollectGirl(g, i);
+                }
+                else if (g.LockedFeedbackCooldown <= 0f)
+                {
+                    g.LockedFeedbackCooldown = 2.2f;
+                    NotifyLockedGirlAttempt(g, myAllure);
                 }
             }
             SpawnBurst(_playerPos + Vector2.up * 0.7f, 5, GameCatalog.Hex("#fb7185"));

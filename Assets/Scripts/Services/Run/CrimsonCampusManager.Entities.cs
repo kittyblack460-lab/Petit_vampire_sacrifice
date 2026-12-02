@@ -26,6 +26,7 @@ namespace CrimsonCampus
             public bool Moving;
             public bool Following;
             public float CharmProgress;
+            public float LockedFeedbackCooldown;
             public float Seed;
             public int Variant;
         }
@@ -59,6 +60,7 @@ namespace CrimsonCampus
             public bool AtAltar;
             public bool WasHunted;
             public int SacrificedCount;
+            public double ComboMult;
         }
 
         private class ParticleFx

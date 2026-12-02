@@ -194,6 +194,7 @@ namespace CrimsonCampus
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
+            ResetRankVisualState();
 
             InitTutorial();
             InitEternalMoon();
@@ -522,8 +523,10 @@ namespace CrimsonCampus
             DrawMysteryWorldPrompt();
             DrawTreeClimbHud();
             DrawMinimalTopLeftStats();
+            DrawTopLeftRankBar();
             DrawEternalMoonMiniBar();
             DrawMissionHudTracker();
+            DrawRankUpBanner();
             DrawMinimalTopRightTools();
             if (_bossActive) DrawBossHealthBar();
             else DrawMinimalThreatPill();

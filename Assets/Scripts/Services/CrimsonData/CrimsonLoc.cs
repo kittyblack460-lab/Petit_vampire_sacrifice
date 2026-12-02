@@ -220,6 +220,7 @@ namespace CrimsonCampus
             { "+4 Etudiantes | Spawn plus rapide", new[] { "+4 Students | Faster spawn", "+4 Estudiantes | Aparicion mas rapida" } },
             { "Calice de Ferveur", new[] { "Chalice of Fervor", "Caliz de Fervor" } },
             { "+10% Combo Meute | +15% Dime", new[] { "+10% Pack Combo | +15% Tithe", "+10% Combo Manada | +15% Diezmo" } },
+            { "+12% Combo Meute | +15% Dime", new[] { "+12% Pack Combo | +15% Tithe", "+12% Combo Manada | +15% Diezmo" } },
             { "Voile de Brume", new[] { "Mist Veil", "Velo de Bruma" } },
             { "+1 Chasseur | +25% Loups | -8% CD Dash", new[] { "+1 Hunter | +25% Wolves | -8% Dash CD", "+1 Cazador | +25% Lobos | -8% CD Dash" } },
             { "Dime de Sang", new[] { "Blood Tithe", "Diezmo de Sangre" } },

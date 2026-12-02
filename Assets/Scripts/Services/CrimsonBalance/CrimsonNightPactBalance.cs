@@ -115,18 +115,22 @@ namespace CrimsonCampus
             }
         }
 
-        public static float CalcAdaptiveHoundSpeed(float playerSpeed, int threatTier)
+        public static float CalcAdaptiveHoundSpeed(float playerSpeed, int threatTier, int rank = 1)
         {
-            int clamped = Math.Max(0, Math.Min(6, threatTier));
-            float ratio = 1.02f + clamped * 0.015f;
-            return Mathf.Max(7.6f, playerSpeed * Mathf.Min(1.12f, ratio));
+            int clamped = Math.Max(0, Math.Min(8, threatTier));
+            int rankTier = Math.Max(0, Math.Min(7, rank - 1));
+            float flat = 7.8f + rankTier * 0.55f + clamped * 0.16f;
+            float ratio = Mathf.Min(1.18f, 1.02f + rankTier * 0.036f + clamped * 0.012f);
+            return Mathf.Max(flat, playerSpeed * ratio);
         }
 
-        public static float CalcAdaptiveExorcistSpeed(float playerSpeed, int threatTier)
+        public static float CalcAdaptiveExorcistSpeed(float playerSpeed, int threatTier, int rank = 1)
         {
-            int clamped = Math.Max(0, Math.Min(6, threatTier));
-            float ratio = 0.72f + clamped * 0.014f;
-            return Mathf.Max(5.4f, playerSpeed * Mathf.Min(0.84f, ratio));
+            int clamped = Math.Max(0, Math.Min(8, threatTier));
+            int rankTier = Math.Max(0, Math.Min(7, rank - 1));
+            float flat = 5.2f + rankTier * 0.36f + clamped * 0.12f;
+            float ratio = Mathf.Min(0.88f, 0.72f + rankTier * 0.032f + clamped * 0.010f);
+            return Mathf.Max(flat, playerSpeed * ratio);
         }
     }
 }

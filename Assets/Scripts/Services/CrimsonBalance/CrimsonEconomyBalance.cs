@@ -87,8 +87,8 @@ namespace CrimsonCampus
             if (followers <= 1) return 1.0;
             int metaCourt = GetMetaLevel(s, "meta_court");
             int repRitual = s != null ? Math.Max(0, s.repRitual) : 0;
-            double extra = 0.12 * (followers - 1) + 0.018 * Math.Pow(followers - 1, 1.45);
-            double amp = 1.0 + 0.20 * metaCourt + 0.10 * repRitual;
+            double extra = 0.18 * (followers - 1) + 0.032 * Math.Pow(followers - 1, 1.52);
+            double amp = 1.0 + 0.20 * metaCourt + 0.12 * repRitual;
             return 1.0 + extra * amp;
         }
 

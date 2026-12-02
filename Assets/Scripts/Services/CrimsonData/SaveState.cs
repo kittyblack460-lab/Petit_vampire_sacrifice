@@ -24,6 +24,7 @@ namespace CrimsonCampus
         public float moonTimeLeft;
 
         public int runMaxThreatTier;
+        public int runMaxRank = 1;
         public int runHuntedSacrifices;
         public int runPerfectDodges;
         public float runSurvivalTimeSec;
@@ -39,6 +40,7 @@ namespace CrimsonCampus
         public int totalRuns;
         public double bestRunBlood;
         public int bestThreatTier;
+        public int bestRank = 1;
         public float bestSurvivalTimeSec;
         public double lifetimeBlood;
         public int lifetimeGirls;
@@ -91,6 +93,8 @@ namespace CrimsonCampus
             if (lifetimeRoses < roses) lifetimeRoses = roses;
             if (bestRunBlood < runBlood) bestRunBlood = runBlood;
             if (bestThreatTier < runMaxThreatTier) bestThreatTier = runMaxThreatTier;
+            if (runMaxRank < 1) runMaxRank = 1;
+            if (bestRank < runMaxRank) bestRank = runMaxRank;
             if (eternalMoonBlood < 0.0 || double.IsNaN(eternalMoonBlood)) eternalMoonBlood = 0.0;
             if (lunarSealsBroken < 0) lunarSealsBroken = 0;
             if (lunarSealsBroken > 5) lunarSealsBroken = 5;

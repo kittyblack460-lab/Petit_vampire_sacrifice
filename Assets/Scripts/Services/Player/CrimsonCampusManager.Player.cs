@@ -28,6 +28,7 @@ namespace CrimsonCampus
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 12, GameCatalog.Hex("#ff8095"));
             _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
             SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick("BAISER DE CHARME DEBLOQUE !", "CHARM KISS UNLOCKED!", "BESO DE ENCANTO DESBLOQUEADO!"), GameCatalog.Hex("#ff8095"));
+            NotifyRankProgressChanged();
             ShowToast(CrimsonLoc.Pick(
                 "Baiser de Charme acquis : onde de charme [A / ESPACE] debloquee !",
                 "Charm Kiss acquired: charm wave [A / SPACE] unlocked!",
@@ -55,6 +56,7 @@ namespace CrimsonCampus
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 12, GameCatalog.Hex("#c084fc"));
             _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
             SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick("DASH CHAUVE-SOURIS DEBLOQUE !", "BAT DASH UNLOCKED!", "DASH MURCIELAGO DESBLOQUEADO!"), GameCatalog.Hex("#c084fc"));
+            NotifyRankProgressChanged();
             ShowToast(CrimsonLoc.Pick(
                 "Forme Chauve-Souris acquise : Dash debloque !",
                 "Bat Form acquired: Dash unlocked!",

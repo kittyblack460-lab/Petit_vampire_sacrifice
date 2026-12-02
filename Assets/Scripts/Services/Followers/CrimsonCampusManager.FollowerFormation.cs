@@ -25,9 +25,11 @@ namespace CrimsonCampus
             {
                 g.Following = true;
                 g.CharmProgress = 0f;
+                g.LockedFeedbackCooldown = 0f;
                 g.BarBgSr.enabled = false;
                 g.BarFillSr.enabled = false;
                 g.HeartIndicatorSr.enabled = true;
+                if (g.Sr != null) g.Sr.color = Color.white;
                 g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, true, g.Dir, 0, g.Variant);
                 _followers.Add(g);
             }

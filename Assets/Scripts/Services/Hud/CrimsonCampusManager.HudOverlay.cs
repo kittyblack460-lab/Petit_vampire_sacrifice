@@ -114,6 +114,7 @@ namespace CrimsonCampus
             }
 
             DrawMerchantWorldLabels();
+            DrawLockedGirlWorldLabels();
 
             foreach (FloatingLabel fl in _floatLabels)
             {
@@ -123,6 +124,40 @@ namespace CrimsonCampus
                 Vector2 uiPt = WorldToUiPoint(fw);
                 Color col = new Color(fl.Color.r, fl.Color.g, fl.Color.b, Mathf.Clamp01(fl.Life / fl.MaxLife));
                 DrawShadowedWorldLabel(new Rect(uiPt.x - 130f, uiPt.y - 14f, 260f, 28f), fl.Text, col);
+            }
+        }
+
+        private void DrawLockedGirlWorldLabels()
+        {
+            if (_cam == null || _state == null || _roamingGirls.Count == 0) return;
+
+            int myAllure = GetAllure();
+            float auraR = GetCharmAuraRadius();
+            const float labelRange = 9.5f;
+
+            for (int i = 0; i < _roamingGirls.Count; i++)
+            {
+                GirlEntity g = _roamingGirls[i];
+                if (g == null || g.Type == null || myAllure >= g.Type.ReqAllure) continue;
+
+                float dist = Vector2.Distance(_playerPos, g.Pos);
+                if (dist > labelRange) continue;
+
+                Vector3 worldAnchor = new Vector3(g.Pos.x, g.Pos.y + 1.95f, 0f);
+                Vector3 sp = _cam.WorldToScreenPoint(worldAnchor);
+                if (sp.z <= 0f) continue;
+
+                Vector2 uiPt = WorldToUiPoint(worldAnchor);
+                bool close = dist <= auraR + 1.25f;
+                float fade = close ? 1f : Mathf.Clamp01((labelRange - dist) / 3.5f) * 0.85f;
+                int req = g.Type.ReqAllure;
+                string txt = close
+                    ? CrimsonLoc.Pick($"CHARME {req} ({myAllure}/{req})", $"CHARM {req} ({myAllure}/{req})", $"ENCANTO {req} ({myAllure}/{req})")
+                    : CrimsonLoc.Pick($"CHARME {req}", $"CHARM {req}", $"ENCANTO {req}");
+
+                Color baseCol = close ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#d8b4fe");
+                Color col = new Color(baseCol.r, baseCol.g, baseCol.b, fade);
+                DrawShadowedWorldLabel(new Rect(uiPt.x - 110f, uiPt.y - 13f, 220f, 26f), txt, col);
             }
         }
 

@@ -28,6 +28,18 @@ namespace CrimsonCampus
         public static float CalcDashInvulnBonus(SaveState s) => CrimsonMovementBalance.CalcDashInvulnBonus(s);
         public static int CalcMaxRoamingGirls(SaveState s) => CrimsonMovementBalance.CalcMaxRoamingGirls(s);
 
+        // RANG VAMPIRE (7 AMELIORATIONS = +1 RANG)
+        public const int UpgradesPerRank = CrimsonRankBalance.UpgradesPerRank;
+        public static int CalcRunUpgradesCount(SaveState s) => CrimsonRankBalance.CalcRunUpgradesCount(s);
+        public static int CalcVampireRank(SaveState s) => CrimsonRankBalance.CalcVampireRank(s);
+        public static int CalcRankProgressCount(SaveState s) => CrimsonRankBalance.CalcRankProgressCount(s);
+        public static float CalcRankProgress01(SaveState s) => CrimsonRankBalance.CalcRankProgress01(s);
+        public static float CalcRankEnemyAttackIntervalMult(int rank) => CrimsonRankBalance.CalcRankEnemyAttackIntervalMult(rank);
+        public static float CalcRankSilverBoltSpeed(int rank) => CrimsonRankBalance.CalcRankSilverBoltSpeed(rank);
+        public static double CalcRankBloodRiskBonus(int rank) => CrimsonRankBalance.CalcRankBloodRiskBonus(rank);
+        public static int CalcPackThreatBonusTier(int followers, int hunterThreshold) => CrimsonRankBalance.CalcPackThreatBonusTier(followers, hunterThreshold);
+        public static Color GetRankAccentColor(int rank) => CrimsonRankBalance.GetRankAccentColor(rank);
+
         // MENACES
         public static int CalcUpgradeEnemyStage(SaveState s) => CrimsonThreatBalance.CalcUpgradeEnemyStage(s);
         public static int CalcHunterThreshold(SaveState s) => CrimsonThreatBalance.CalcHunterThreshold(s);
@@ -37,13 +49,13 @@ namespace CrimsonCampus
         public static double CalcWerewolfBloodThreshold(SaveState s) => CrimsonThreatBalance.CalcWerewolfBloodThreshold(s);
         public static int CalcBloodThreatTier(SaveState s) => CrimsonThreatBalance.CalcBloodThreatTier(s);
         public static int CalcNightThreatTier(SaveState s) => CrimsonThreatBalance.CalcNightThreatTier(s);
-        public static int CalcEffectiveThreatTier(SaveState s) => CrimsonThreatBalance.CalcEffectiveThreatTier(s);
+        public static int CalcEffectiveThreatTier(SaveState s, int followers = 0) => CrimsonThreatBalance.CalcEffectiveThreatTier(s, followers);
         public static int CalcMaxWerewolves(int threatTier, SaveState s = null) => CrimsonThreatBalance.CalcMaxWerewolves(threatTier, s);
         public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null) => CrimsonThreatBalance.CalcTargetAlphaWolves(threatTier, s);
-        public static float CalcAdaptiveHunterSpeed(float playerSpeed, bool isElite, int threatTier) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(playerSpeed, isElite, threatTier);
-        public static float CalcAdaptiveWolfSpeed(float playerSpeed, bool isAlpha, int threatTier) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(playerSpeed, isAlpha, threatTier);
-        public static float CalcAdaptiveHoundSpeed(float playerSpeed, int threatTier) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(playerSpeed, threatTier);
-        public static float CalcAdaptiveExorcistSpeed(float playerSpeed, int threatTier) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(playerSpeed, threatTier);
+        public static float CalcAdaptiveHunterSpeed(float playerSpeed, bool isElite, int threatTier, int rank = 1) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(playerSpeed, isElite, threatTier, rank);
+        public static float CalcAdaptiveWolfSpeed(float playerSpeed, bool isAlpha, int threatTier, int rank = 1) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(playerSpeed, isAlpha, threatTier, rank);
+        public static float CalcAdaptiveHoundSpeed(float playerSpeed, int threatTier, int rank = 1) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(playerSpeed, threatTier, rank);
+        public static float CalcAdaptiveExorcistSpeed(float playerSpeed, int threatTier, int rank = 1) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(playerSpeed, threatTier, rank);
 
         // PALIERS DE NUIT, BATTUES & PACTES DE SANG
         public static bool HasPact(SaveState s, BloodPactFlags flag) => CrimsonNightPactBalance.HasPact(s, flag);

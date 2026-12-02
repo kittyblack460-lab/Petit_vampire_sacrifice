@@ -15,6 +15,7 @@ namespace CrimsonCampus
             if (count <= 0) return;
             if (!CanSacrificeAt(atAltar)) return;
 
+            double comboMult = GetCrowdComboMult();
             double payout = GetCrowdSacrificeValue(atAltar);
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
             bool wasHunted = (activeHunters + activeWolves) > 0 || _bossActive;
@@ -104,7 +105,8 @@ namespace CrimsonCampus
                 PendingPayout = payout,
                 AtAltar = atAltar,
                 WasHunted = wasHunted,
-                SacrificedCount = count
+                SacrificedCount = count,
+                ComboMult = comboMult
             });
 
             _audio.Play("sacrifice_start");
@@ -205,7 +207,11 @@ namespace CrimsonCampus
                         _audio.Play("sacrifice_boom");
                     }
 
-                    string tag = (fx.AtAltar ? CrimsonLoc.Pick(" (AUTEL +50%)", " (ALTAR +50%)", " (ALTAR +50%)") : "")
+                    string comboTag = fx.ComboMult >= 1.25
+                        ? $" (COMBO x{fx.ComboMult:0.0}!)"
+                        : "";
+                    string tag = comboTag
+                        + (fx.AtAltar ? CrimsonLoc.Pick(" (AUTEL +50%)", " (ALTAR +50%)", " (ALTAR +50%)") : "")
                         + (fx.WasHunted ? CrimsonLoc.Pick(" (TRAQUE !)", " (HUNTED!)", " (CAZADO!)") : "");
                     SpawnFloatLabel(_playerPos + Vector2.up * 1.8f, "+" + GameCatalog.FormatNumber(fx.PendingPayout) + " " + T("Sang").ToUpperInvariant() + tag, GameCatalog.Hex("#fde047"));
                     ShowToast(CrimsonLoc.Pick(

@@ -202,14 +202,6 @@ namespace CrimsonCampus
             }
             else if (_activeTab == 0)
             {
-                DrawGuideHeaderCard(
-                    "blood",
-                    CrimsonLoc.Pick("BOUTIQUE DE SANG", "BLOOD BOUTIQUE", "TIENDA DE SANGRE"),
-                    CrimsonLoc.Pick(
-                        "Achete Pouvoirs & Look avec ton SANG gagne aux sacrifices. Ton Charme debloque des etudiantes plus rares.",
-                        "Buy Powers & Look with BLOOD earned from sacrifices. Higher Charm attracts rarer students.",
-                        "Compra Poderes y Estilo con SANGRE de sacrificios. Mas Encanto atrae estudiantes mas raras."),
-                    GameCatalog.Hex("#ff8095"));
                 DrawShopTab();
             }
             else
@@ -417,30 +409,32 @@ namespace CrimsonCampus
                 new[] { T("POUVOIRS"), T("LOOK") },
                 new[] { HasAffordableRepeatable(), HasAffordableSexy() });
 
-            DrawCurrencyBanner("blood", "Monnaie Boutique : SANG (gagne par sacrifices)", GameCatalog.Hex("#ff8095"));
-            DrawShopStatLegend(false);
+            DrawShopRankProgressCard();
 
             if (_shopSubTab == 0)
             {
                 // 1. Pouvoir deblocable : Baiser de Charme [A / ESPACE]
                 bool pulseUnlocked = IsCharmPulseUnlocked();
                 bool canBuyPulse = !pulseUnlocked && _state.blood >= CharmPulseUnlockCost;
+                Color pulseRoleCol = GetUpgradeRoleColor("charm_pulse");
                 GUILayout.BeginVertical(canBuyPulse ? _cardBuyStyle : _cardStyle);
                 GUILayout.BeginHorizontal();
-                GUILayout.Box(PixelSpriteFactory.GetUiIcon("eye"), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                GUILayout.Space(4);
+                GUILayout.Box(PixelSpriteFactory.GetUiIcon("eye"), GUIStyle.none, GUILayout.Width(28), GUILayout.Height(28));
                 GUILayout.BeginVertical();
                 GUILayout.Label(pulseUnlocked
                     ? CrimsonLoc.Pick("Baiser de Charme  (Actif)", "Charm Kiss  (Active)", "Beso de Encanto  (Activo)")
                     : CrimsonLoc.Pick("Baiser de Charme  [A]", "Charm Kiss  [A]", "Beso de Encanto  [A]"), _boldStyle);
-                DrawUpgradeStatBadges(CharmPulseBadges);
-                GUILayout.Label(CrimsonLoc.Pick("Debloque l'onde de charme active", "Unlocks the active charm wave", "Desbloquea la onda de encanto activa"), _smallStyle);
+                DrawUpgradeStatBadges(GetCharmPulseBadges());
+                GUILayout.Label(GetSimpleUpgradeTagline("charm_pulse"), _smallStyle);
                 GUILayout.EndVertical();
                 string pulseBtnLbl = pulseUnlocked ? T("ACTIF") : GameCatalog.FormatNumber(CharmPulseUnlockCost) + "\n" + T("Sang");
-                if (DrawGrimoireActionButton("buy_charm_pulse", pulseBtnLbl, canBuyPulse ? _btnGoldStyle : _btnDarkStyle, canBuyPulse, GUILayout.Width(78), GUILayout.Height(34)))
+                if (DrawGrimoireActionButton("buy_charm_pulse", pulseBtnLbl, canBuyPulse ? _btnGoldStyle : _btnDarkStyle, canBuyPulse, GUILayout.Width(78), GUILayout.Height(36)))
                     BuyCharmPulseUnlock();
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
                 Rect pulseCardR = GUILayoutUtility.GetLastRect();
+                DrawUpgradeCardRoleStripe(pulseCardR, pulseRoleCol);
                 float pulseCardHov = TrackHudHover("card_charm_pulse", pulseCardR, true);
                 if (pulseCardHov > 0.01f) DrawBloodyHoverOverlay(pulseCardR, pulseCardHov * (canBuyPulse ? 0.90f : 0.35f), false);
                 GUILayout.Space(4);
@@ -448,22 +442,25 @@ namespace CrimsonCampus
                 // 2. Pouvoir deblocable : Forme Chauve-Souris (Dash)
                 bool dashUnlocked = IsDashUnlocked();
                 bool canBuyDash = !dashUnlocked && _state.blood >= BatDashUnlockCost;
+                Color dashRoleCol = GetUpgradeRoleColor("bat_dash");
                 GUILayout.BeginVertical(canBuyDash ? _cardBuyStyle : _cardStyle);
                 GUILayout.BeginHorizontal();
-                GUILayout.Box(PixelSpriteFactory.GetUiIcon("bat"), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                GUILayout.Space(4);
+                GUILayout.Box(PixelSpriteFactory.GetUiIcon("bat"), GUIStyle.none, GUILayout.Width(28), GUILayout.Height(28));
                 GUILayout.BeginVertical();
                 GUILayout.Label(dashUnlocked
                     ? CrimsonLoc.Pick("Forme Chauve-Souris  (Actif)", "Bat Form  (Active)", "Forma Murcielago  (Activo)")
                     : CrimsonLoc.Pick("Forme Chauve-Souris  (Dash)", "Bat Form  (Dash)", "Forma Murcielago  (Dash)"), _boldStyle);
-                DrawUpgradeStatBadges(BatDashBadges);
-                GUILayout.Label(CrimsonLoc.Pick("Debloque le Dash Chauve-Souris invincible", "Unlocks the invincible Bat Dash", "Desbloquea el Dash Murcielago invencible"), _smallStyle);
+                DrawUpgradeStatBadges(GetBatDashBadges());
+                GUILayout.Label(GetSimpleUpgradeTagline("bat_dash"), _smallStyle);
                 GUILayout.EndVertical();
                 string dashBtnLbl = dashUnlocked ? T("ACTIF") : GameCatalog.FormatNumber(BatDashUnlockCost) + "\n" + T("Sang");
-                if (DrawGrimoireActionButton("buy_bat_dash", dashBtnLbl, canBuyDash ? _btnGoldStyle : _btnDarkStyle, canBuyDash, GUILayout.Width(78), GUILayout.Height(34)))
+                if (DrawGrimoireActionButton("buy_bat_dash", dashBtnLbl, canBuyDash ? _btnGoldStyle : _btnDarkStyle, canBuyDash, GUILayout.Width(78), GUILayout.Height(36)))
                     BuyBatDashUnlock();
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
                 Rect dashCardR = GUILayoutUtility.GetLastRect();
+                DrawUpgradeCardRoleStripe(dashCardR, dashRoleCol);
                 float dashCardHov = TrackHudHover("card_bat_dash", dashCardR, true);
                 if (dashCardHov > 0.01f) DrawBloodyHoverOverlay(dashCardR, dashCardHov * (canBuyDash ? 0.90f : 0.35f), false);
                 GUILayout.Space(4);
@@ -474,21 +471,26 @@ namespace CrimsonCampus
                     bool maxed = lvl >= rep.MaxLevel;
                     double cost = GetRepCost(rep);
                     bool canBuy = !maxed && _state.blood >= cost;
+                    Color roleCol = GetUpgradeRoleColor(rep.Id);
 
                     GUILayout.BeginVertical(canBuy ? _cardBuyStyle : _cardStyle);
                     GUILayout.BeginHorizontal();
-                    GUILayout.Box(PixelSpriteFactory.GetUiIcon(rep.IconKey), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                    GUILayout.Space(4);
+                    GUILayout.Box(PixelSpriteFactory.GetUiIcon(rep.IconKey), GUIStyle.none, GUILayout.Width(28), GUILayout.Height(28));
                     GUILayout.BeginVertical();
                     GUILayout.Label($"{T(rep.Name)}  {CrimsonLoc.Pick("N.", "Lv.", "Nv.")}{lvl}/{rep.MaxLevel}", _boldStyle);
+                    DrawUpgradeLevelBar(lvl, rep.MaxLevel, roleCol);
                     DrawUpgradeStatBadges(GetRepeatableBadges(rep));
-                    GUILayout.Label(T(rep.Description), _smallStyle);
+                    string tag = GetSimpleUpgradeTagline(rep.Id);
+                    GUILayout.Label(string.IsNullOrEmpty(tag) ? T(rep.Description) : tag, _smallStyle);
                     GUILayout.EndVertical();
                     string repLbl = maxed ? "MAX" : GameCatalog.FormatNumber(cost) + "\n" + T("Sang");
-                    if (DrawGrimoireActionButton("buy_" + rep.Id, repLbl, canBuy ? _btnRedStyle : _btnDarkStyle, canBuy, GUILayout.Width(78), GUILayout.Height(34)))
+                    if (DrawGrimoireActionButton("buy_" + rep.Id, repLbl, canBuy ? _btnRedStyle : _btnDarkStyle, canBuy, GUILayout.Width(78), GUILayout.Height(36)))
                         BuyRepeatable(rep);
                     GUILayout.EndHorizontal();
                     GUILayout.EndVertical();
                     Rect cardR = GUILayoutUtility.GetLastRect();
+                    DrawUpgradeCardRoleStripe(cardR, roleCol);
                     float cardHov = TrackHudHover("card_" + rep.Id, cardR, true);
                     if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * (canBuy ? 0.85f : 0.35f), false);
                     GUILayout.Space(4);
@@ -500,21 +502,26 @@ namespace CrimsonCampus
                 {
                     bool owned = _state.upgrades.Contains(u.Id);
                     bool canBuy = !owned && _state.blood >= u.Cost;
+                    Color roleCol = GetUpgradeRoleColor(u.Id);
 
                     GUILayout.BeginVertical(canBuy ? _cardBuyStyle : _cardStyle);
                     GUILayout.BeginHorizontal();
-                    GUILayout.Box(PixelSpriteFactory.GetUiIcon(u.IconKey), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                    GUILayout.Space(4);
+                    GUILayout.Box(PixelSpriteFactory.GetUiIcon(u.IconKey), GUIStyle.none, GUILayout.Width(28), GUILayout.Height(28));
                     GUILayout.BeginVertical();
-                    GUILayout.Label(T(u.Name), _boldStyle);
+                    string titleSuffix = u.ChangesSprite ? "  [LOOK]" : "";
+                    GUILayout.Label(T(u.Name) + titleSuffix, _boldStyle);
                     DrawUpgradeStatBadges(GetSexyUpgradeBadges(u));
-                    GUILayout.Label(T(u.Description), _smallStyle);
+                    string tag = GetSimpleUpgradeTagline(u.Id);
+                    GUILayout.Label(string.IsNullOrEmpty(tag) ? T(u.Description) : tag, _smallStyle);
                     GUILayout.EndVertical();
                     string lbl = owned ? T("EQUIPE") : GameCatalog.FormatNumber(u.Cost) + "\n" + T("Sang");
-                    if (DrawGrimoireActionButton("buy_" + u.Id, lbl, canBuy ? _btnRedStyle : _btnDarkStyle, canBuy, GUILayout.Width(78), GUILayout.Height(34)))
+                    if (DrawGrimoireActionButton("buy_" + u.Id, lbl, canBuy ? _btnRedStyle : _btnDarkStyle, canBuy, GUILayout.Width(78), GUILayout.Height(36)))
                         BuySexyUpgrade(u);
                     GUILayout.EndHorizontal();
                     GUILayout.EndVertical();
                     Rect cardR = GUILayoutUtility.GetLastRect();
+                    DrawUpgradeCardRoleStripe(cardR, roleCol);
                     float cardHov = TrackHudHover("card_" + u.Id, cardR, true);
                     if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * (canBuy ? 0.90f : 0.35f), false);
                     GUILayout.Space(4);
@@ -760,6 +767,7 @@ namespace CrimsonCampus
                     GUILayout.Box(PixelSpriteFactory.GetUiIcon(def.IconKey), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
                     GUILayout.BeginVertical();
                     GUILayout.Label($"{T(def.Name)}  {lvl}/{def.MaxLevel}", _boldStyle);
+                    DrawUpgradeLevelBar(lvl, def.MaxLevel, GameCatalog.Hex("#f2cc72"));
                     DrawUpgradeStatBadges(GetMetaUpgradeBadges(def), 74f);
                     GUILayout.Label(T(def.Description), _smallStyle);
                     GUILayout.EndVertical();
@@ -784,6 +792,7 @@ namespace CrimsonCampus
             GUILayout.Space(4);
             GUILayout.Label(CrimsonLoc.Pick($"Run : {GameCatalog.FormatNumber(_state.runBlood)}  |  Record : {GameCatalog.FormatNumber(_state.bestRunBlood)}", $"Run: {GameCatalog.FormatNumber(_state.runBlood)}  |  Best: {GameCatalog.FormatNumber(_state.bestRunBlood)}", $"Partida: {GameCatalog.FormatNumber(_state.runBlood)}  |  Record: {GameCatalog.FormatNumber(_state.bestRunBlood)}"), _smallStyle);
             GUILayout.Label(CrimsonLoc.Pick($"Sang a vie : {GameCatalog.FormatNumber(_state.lifetimeBlood)}", $"Lifetime Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}", $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}"), _smallStyle);
+            GUILayout.Label(CrimsonLoc.Pick($"Rang Vampire : {_state.runMaxRank}  (Record {_state.bestRank})", $"Vampire Rank: {_state.runMaxRank}  (Best {_state.bestRank})", $"Rango Vampiro: {_state.runMaxRank}  (Record {_state.bestRank})"), _smallStyle);
             GUILayout.Label(CrimsonLoc.Pick($"Menace max : N.{_state.runMaxThreatTier}  (Record N.{_state.bestThreatTier})", $"Max Threat: Lv.{_state.runMaxThreatTier}  (Best Lv.{_state.bestThreatTier})", $"Amenaza max: Nv.{_state.runMaxThreatTier}  (Record Nv.{_state.bestThreatTier})"), _smallStyle);
             GUILayout.Label(CrimsonLoc.Pick($"Sacrifices traques : {_state.runHuntedSacrifices}  |  Esquives : {_state.runPerfectDodges}", $"Hunted sacrifices: {_state.runHuntedSacrifices}  |  Dodges: {_state.runPerfectDodges}", $"Sacrificios bajo caza: {_state.runHuntedSacrifices}  |  Esquives: {_state.runPerfectDodges}"), _smallStyle);
             GUILayout.Label(CrimsonLoc.Pick($"Combo meute : x{GetCrowdComboMult():0.00}  |  Runs : {_state.totalRuns}", $"Pack combo: x{GetCrowdComboMult():0.00}  |  Runs: {_state.totalRuns}", $"Combo manada: x{GetCrowdComboMult():0.00}  |  Partidas: {_state.totalRuns}"), _smallStyle);

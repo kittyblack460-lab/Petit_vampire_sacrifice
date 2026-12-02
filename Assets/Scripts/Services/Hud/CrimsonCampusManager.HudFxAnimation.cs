@@ -48,7 +48,8 @@ namespace CrimsonCampus
             float udt = Mathf.Min(0.06f, dt);
 
             // Clarte des notifications : 1 toast max, texte compact, masque pendant les bannieres majeures
-            ToastService.EnforceClarity(_toasts, _missionBannerTimer > 0f || _sealBreakBannerTimer > 0f);
+            ToastService.EnforceClarity(_toasts, _missionBannerTimer > 0f || _sealBreakBannerTimer > 0f || _rankUpBannerTimer > 0f);
+            UpdateRankHudAnimations(udt);
 
             // Navigation clavier / manette dans la fenetre de confirmation
             _modalClosedThisFrame = false;

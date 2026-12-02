@@ -83,7 +83,7 @@ namespace CrimsonCampus
             new RepeatableUpgrade
             {
                 Id = "rep_ritual", Name = "Calice de Ferveur",
-                Description = "+10% Combo Meute | +15% Dime",
+                Description = "+12% Combo Meute | +15% Dime",
                 BaseCost = 150, CostMult = 2.40, MaxLevel = 15, IconKey = "chalice"
             },
             new RepeatableUpgrade

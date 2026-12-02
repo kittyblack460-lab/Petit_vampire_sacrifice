@@ -36,12 +36,19 @@ namespace CrimsonCampus
             unlocked.Sort((a, b) => a.ReqAllure != b.ReqAllure ? a.ReqAllure.CompareTo(b.ReqAllure) : a.Index.CompareTo(b.Index));
 
             GirlArchetype chosen;
+            int lockedRoamingCount = 0;
+            for (int i = 0; i < _roamingGirls.Count; i++)
+            {
+                if (_roamingGirls[i].Type != null && myAllure < _roamingGirls[i].Type.ReqAllure)
+                    lockedRoamingCount++;
+            }
+
             if (_girlSpawnSeq < 15 && unlocked.Count > 1)
             {
                 // Ensure the opening campus crowd showcases every unlocked starter archetype (Etudiante, Pom-Pom, Geek, Gothique, Hipster)
                 chosen = unlocked[_girlSpawnSeq % unlocked.Count];
             }
-            else if (lockedNext != null && UnityEngine.Random.value < 0.15f)
+            else if (lockedNext != null && !IsTutorialSafePhase() && lockedRoamingCount < 2 && UnityEngine.Random.value < 0.12f)
             {
                 chosen = lockedNext;
             }
@@ -146,7 +153,17 @@ namespace CrimsonCampus
                 if (UpdatePanickedRoamingGirl(g, dt))
                     continue;
                 float dist = Vector2.Distance(g.Pos, _playerPos);
-                bool canWoo = myAllure >= g.Type.ReqAllure && !IsPlayerInTree();
+                bool lockedByAllure = g.Type != null && myAllure < g.Type.ReqAllure;
+                bool canWoo = !lockedByAllure && !IsPlayerInTree();
+
+                if (g.LockedFeedbackCooldown > 0f)
+                    g.LockedFeedbackCooldown = Mathf.Max(0f, g.LockedFeedbackCooldown - dt);
+
+                if (lockedByAllure && !IsPlayerInTree() && dist <= auraR && g.LockedFeedbackCooldown <= 0f)
+                {
+                    g.LockedFeedbackCooldown = 2.6f;
+                    NotifyLockedGirlAttempt(g, myAllure);
+                }
 
                 if (canWoo && dist <= auraR)
                 {
@@ -211,6 +228,7 @@ namespace CrimsonCampus
                 int order = Mathf.RoundToInt(-g.Pos.y * 100f);
                 g.Sr.sortingOrder = order;
                 g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, false, g.Dir, g.Moving ? g.Frame : 0, g.Variant);
+                g.Sr.color = lockedByAllure ? new Color(0.76f, 0.70f, 0.86f, 0.94f) : Color.white;
 
                 bool showBar = g.CharmProgress > 0.01f;
                 g.BarBgSr.enabled = showBar;
@@ -222,6 +240,18 @@ namespace CrimsonCampus
                     g.BarFillSr.transform.localScale = new Vector3(Mathf.Clamp01(g.CharmProgress), 0.12f, 1f);
                 }
             }
+        }
+
+        private void NotifyLockedGirlAttempt(GirlEntity g, int myAllure)
+        {
+            if (g == null || g.Type == null) return;
+            int req = g.Type.ReqAllure;
+            string label = CrimsonLoc.Pick(
+                $"CHARME {req} REQUIS ({myAllure}/{req})",
+                $"CHARM {req} REQ. ({myAllure}/{req})",
+                $"ENCANTO {req} REQ. ({myAllure}/{req})");
+            SpawnFloatLabel(g.Pos + Vector2.up * 1.55f, label, GameCatalog.Hex("#f2cc72"));
+            _audio?.Play("click");
         }
 
     }

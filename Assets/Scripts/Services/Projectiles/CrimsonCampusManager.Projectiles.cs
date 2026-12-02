@@ -17,13 +17,14 @@ namespace CrimsonCampus
             sr.sprite = PixelSpriteFactory.GetSilverBoltSprite();
             sr.sortingOrder = 5400;
 
+            float boltSpeed = CrimsonBalance.CalcRankSilverBoltSpeed(CrimsonBalance.CalcVampireRank(_state));
             _projectiles.Add(new ProjectileEntity
             {
                 Go = go,
                 Sr = sr,
                 Pos = origin,
-                Vel = norm * 13.5f,
-                LifeLeft = 1.8f
+                Vel = norm * boltSpeed,
+                LifeLeft = 1.9f
             });
             if (playSfx) _audio.Play("hunter_alert");
         }
