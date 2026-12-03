@@ -11,7 +11,7 @@ namespace CrimsonCampus
         // =====================================================================
         private void DrawFollowerBloodScreenFx()
         {
-            if (_followerRedIntensity <= 0.005f) return;
+            if (_isDead || _followerRedIntensity <= 0.005f) return;
 
             float pulseFreq = Mathf.Lerp(2.4f, 6.8f, _followerRedIntensity);
             float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.time * pulseFreq), 2f);
@@ -48,8 +48,8 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(Screen.width - border, 0, border, Screen.height), _whiteTex);
             }
 
-            // Liseret sanglant tres discret quand le seuil du Chasseur est atteint ou en Forme Sanglante
-            if (GetTotalGirls() >= CrimsonBalance.CalcHunterThreshold(_state) || IsBloodFormActive())
+            // Liseret sanglant tres discret quand le seuil du Chasseur est atteint
+            if (GetTotalGirls() >= CrimsonBalance.CalcHunterThreshold(_state))
             {
                 float rimA = (0.035f + 0.04f * beat) * _followerRedIntensity;
                 GUI.color = new Color(0.95f, 0.05f, 0.15f, rimA);
@@ -88,7 +88,7 @@ namespace CrimsonCampus
                     bool highlightGold = false;
                     if (atAltar && girls > 0)
                     {
-                        txt = $"[{GetActionHint("sacrifice")}] +50%";
+                        txt = CrimsonLoc.Pick("SACRIFICE... +50%", "SACRIFICE... +50%", "SACRIFICIO... +50%");
                         highlightGold = true;
                     }
                     else if (atAltar && bossReady)
@@ -142,17 +142,23 @@ namespace CrimsonCampus
                 }
             }
 
-            foreach (BuildingData b in GameCatalog.Buildings)
+            MapVariantDefinition activeMap = GetActiveMap();
+            if (activeMap.Buildings != null)
             {
-                float d = Vector2.Distance(_playerPos, b.Bounds.center);
-                if (d > 14f) continue;
-                Vector3 bw = new Vector3(b.Bounds.center.x, b.Bounds.yMax - 0.8f, 0f);
-                Vector3 bs = _cam.WorldToScreenPoint(bw);
-                if (bs.z > 0)
+                for (int i = 0; i < activeMap.Buildings.Length; i++)
                 {
-                    float fade = Mathf.Clamp01((14f - d) / 4f) * 0.72f;
-                    Vector2 uiPt = WorldToUiPoint(bw);
-                    DrawShadowedWorldLabel(new Rect(uiPt.x - 90f, uiPt.y - 13f, 180f, 26f), T(b.DisplayName), new Color(0.95f, 0.88f, 0.90f, fade));
+                    BuildingData b = activeMap.Buildings[i];
+                    if (b == null) continue;
+                    float d = Vector2.Distance(_playerPos, b.Bounds.center);
+                    if (d > 14f) continue;
+                    Vector3 bw = new Vector3(b.Bounds.center.x, b.Bounds.yMax - 0.8f, 0f);
+                    Vector3 bs = _cam.WorldToScreenPoint(bw);
+                    if (bs.z > 0)
+                    {
+                        float fade = Mathf.Clamp01((14f - d) / 4f) * 0.72f;
+                        Vector2 uiPt = WorldToUiPoint(bw);
+                        DrawShadowedWorldLabel(new Rect(uiPt.x - 90f, uiPt.y - 13f, 180f, 26f), T(b.DisplayName), new Color(0.95f, 0.88f, 0.90f, fade));
+                    }
                 }
             }
 

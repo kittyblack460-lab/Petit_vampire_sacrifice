@@ -1,0 +1,111 @@
+using System;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>
+    /// Ground surface patch (cobble road, plaza, marble ballroom, crimson carpet, pond, gravel, sidewalk, etc.).
+    /// </summary>
+    [Serializable]
+    public class MapSurfaceRect
+    {
+        public string Name;
+        public Vector2 Center;
+        public Vector2 Size;
+        public string SurfaceKind;
+        public Color Tint = Color.white;
+        public int SortingOrder = -9990;
+    }
+
+    /// <summary>
+    /// Rectangular architectural or environmental obstacle (hedges, cloister walls, balustrades, ponds, mausoleums, patio walls).
+    /// </summary>
+    [Serializable]
+    public class MapObstacleRect
+    {
+        public string Id;
+        public string DisplayName;
+        public Rect Bounds;
+        public string VisualKind;
+        public Color PrimaryColor = Color.white;
+        public Color AccentColor = Color.gray;
+        public Color TrimColor = Color.white;
+        public bool BlocksMovement = true;
+        public bool DrawOnMinimap = true;
+        public Color MinimapColor = new Color(0.24f, 0.14f, 0.28f, 1f);
+        public int SortingOrderOffset;
+    }
+
+    /// <summary>
+    /// Named zone rectangle for HUD zone readout and orientation.
+    /// </summary>
+    [Serializable]
+    public class MapZoneLabel
+    {
+        public Rect Bounds;
+        public string NameFr;
+        public string NameEn;
+        public string NameEs;
+    }
+
+    /// <summary>
+    /// Complete data-driven definition for a Crimson Campus map variant (same 103.95 x 75.075 world footprint).
+    /// </summary>
+    [Serializable]
+    public class MapVariantDefinition
+    {
+        public string Id;
+        public string DisplayNameFr;
+        public string DisplayNameEn;
+        public string DisplayNameEs;
+        public string TaglineFr;
+        public string TaglineEn;
+        public string TaglineEs;
+        public string VibeTagsFr;
+        public string VibeTagsEn;
+        public string VibeTagsEs;
+
+        public Color AccentColor = new Color(0.88f, 0.16f, 0.34f, 1f);
+        public Color CameraBgColor = new Color(0.03f, 0.015f, 0.05f, 1f);
+        public string BaseGroundKind = "grass";
+        public Color BaseGroundTint = Color.white;
+        public Color FenceTint = Color.white;
+        public Color LampGlowColor = new Color(1f, 0.76f, 0.42f, 0.34f);
+        public Color AltarGlowColor = new Color(0.95f, 0.14f, 0.32f, 0.42f);
+
+        public bool UseClassicCrossLayout;
+        public bool ShowPerimeterFence = true;
+        public bool EnableTrees;
+        public float NorthSouthGateGap = 6.2f;
+
+        public Vector2 AltarPos = WorldConfig.AltarPos;
+        public Vector2 PlayerStartPos = WorldConfig.PlayerStartPos;
+        public string DefaultZoneFr = "COUR CENTRALE";
+        public string DefaultZoneEn = "CENTRAL COURTYARD";
+        public string DefaultZoneEs = "PATIO CENTRAL";
+
+        public BuildingData[] Buildings = Array.Empty<BuildingData>();
+        public MapSurfaceRect[] Surfaces = Array.Empty<MapSurfaceRect>();
+        public MapObstacleRect[] RectObstacles = Array.Empty<MapObstacleRect>();
+        public CampusSceneryData.ExtraTree[] Trees = Array.Empty<CampusSceneryData.ExtraTree>();
+        public Vector2[] Lamps = Array.Empty<Vector2>();
+        public CampusSceneryData.PropPlacement[] Props = Array.Empty<CampusSceneryData.PropPlacement>();
+        public Vector2[] BloodSpots = Array.Empty<Vector2>();
+        public MapZoneLabel[] Zones = Array.Empty<MapZoneLabel>();
+
+        public string GetLocalizedName()
+        {
+            return CrimsonLoc.Pick(DisplayNameFr, DisplayNameEn, DisplayNameEs);
+        }
+
+        public string GetLocalizedTagline()
+        {
+            return CrimsonLoc.Pick(TaglineFr, TaglineEn, TaglineEs);
+        }
+
+        public string GetLocalizedVibeTags()
+        {
+            return CrimsonLoc.Pick(VibeTagsFr, VibeTagsEn, VibeTagsEs);
+        }
+    }
+}

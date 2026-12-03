@@ -503,6 +503,82 @@ public static class CrimsonCI
         EditorApplication.Exit(rc);
     }
 
+    // Exporte 5 captures HD de l'evolution de l'aura (0% Bleu simple -> 100% Rouge/Or royal).
+    public static void RecordAuraShowcase()
+    {
+        ConfigureMacPlayerSettings();
+        ScenePath();
+        SessionState.SetBool("cc_aura_showcase", true);
+        SessionState.SetBool("cc_aura_showcase_init", false);
+        SessionState.SetInt("cc_aura_showcase_stage", 0);
+        EditorApplication.isPlaying = true;
+    }
+
+    [InitializeOnLoadMethod]
+    static void HookAuraShowcase()
+    {
+        if (!SessionState.GetBool("cc_aura_showcase", false)) return;
+        const int width = 1280;
+        const int height = 800;
+        string[] names =
+        {
+            "aura_01_min_bleu.png",
+            "aura_02_debut_indigo.png",
+            "aura_03_milieu_magenta.png",
+            "aura_04_haut_cramoisi.png",
+            "aura_05_max_rouge_or.png"
+        };
+        RenderTexture rt = null;
+        Texture2D tex = null;
+
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            if (mgr == null) return;
+
+            if (!SessionState.GetBool("cc_aura_showcase_init", false))
+            {
+                SessionState.SetBool("cc_aura_showcase_init", true);
+                mgr.SetupAuraShowcase();
+                return;
+            }
+
+            int stage = SessionState.GetInt("cc_aura_showcase_stage", 0);
+            if (stage >= names.Length)
+            {
+                SessionState.SetBool("cc_aura_showcase", false);
+                if (rt != null) rt.Release();
+                EditorApplication.Exit(0);
+                return;
+            }
+
+            mgr.ApplyAuraShowcaseStage(stage);
+            Camera cam = mgr.GetDemoCamera();
+            if (cam != null)
+            {
+                if (rt == null) rt = new RenderTexture(width, height, 24);
+                if (tex == null) tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+
+                string outDir = Path.Combine(Arg("-buildOutput", "."), "aura_showcase");
+                Directory.CreateDirectory(outDir);
+                File.WriteAllBytes(Path.Combine(outDir, names[stage]), tex.EncodeToPNG());
+            }
+
+            SessionState.SetInt("cc_aura_showcase_stage", stage + 1);
+        };
+    }
+
     // Exporte les frames PNG pixel-perfect de tous les monstres (ennemis + boss) dans -buildOutput.
     public static void ExportMonsterSprites()
     {

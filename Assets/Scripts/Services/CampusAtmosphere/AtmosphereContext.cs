@@ -46,6 +46,12 @@ namespace CrimsonCampus
             }
         }
 
+        internal void DetachFromWorld()
+        {
+            if (_fxRoot != null && Host != null && _fxRoot.parent != Host)
+                _fxRoot.SetParent(Host, false);
+        }
+
         internal SpriteRenderer CreateAmbientRenderer(string objName, Sprite sprite, int sortingOrder)
         {
             EnsureContainers();

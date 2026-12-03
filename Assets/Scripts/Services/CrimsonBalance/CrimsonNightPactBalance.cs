@@ -120,8 +120,10 @@ namespace CrimsonCampus
             float refSpeed = CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
             float curve = CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
             float overtime = CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
-            float rankBonus = Mathf.Min(0.06f, Math.Max(0, rank - 1) * 0.015f);
-            float ratio = 0.68f + 0.40f * curve + overtime + rankBonus;
+            float ramp = Mathf.Clamp01((survivalTimeSec - 45f) / 75f);
+            int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
+            float powerBonus = Mathf.Min(0.14f + highRankTier * 0.03f, (Math.Max(0, rank - 1) * 0.030f + Math.Max(0, threatTier - 1) * 0.009f)) * ramp;
+            float ratio = 0.68f + 0.39f * curve + overtime + powerBonus;
             return refSpeed * ratio;
         }
 
@@ -130,8 +132,10 @@ namespace CrimsonCampus
             float refSpeed = CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
             float curve = CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
             float overtime = CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
-            float rankBonus = Mathf.Min(0.06f, Math.Max(0, rank - 1) * 0.015f);
-            float ratio = 0.54f + 0.32f * curve + overtime + rankBonus;
+            float ramp = Mathf.Clamp01((survivalTimeSec - 45f) / 75f);
+            int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
+            float powerBonus = Mathf.Min(0.13f + highRankTier * 0.03f, (Math.Max(0, rank - 1) * 0.028f + Math.Max(0, threatTier - 1) * 0.008f)) * ramp;
+            float ratio = 0.55f + 0.31f * curve + overtime + powerBonus;
             return refSpeed * ratio;
         }
     }

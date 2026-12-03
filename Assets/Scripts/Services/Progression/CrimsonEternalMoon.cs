@@ -86,18 +86,22 @@ namespace CrimsonCampus
             {
                 _hunterHeat = 0f;
                 _lastThreatTier = 0;
-                if (_enemies.Count > 0) ClearEnemies();
-                if (_projectiles.Count > 0) ClearProjectiles();
+                if (!IsVictorySequenceActive())
+                {
+                    if (_enemies.Count > 0) ClearEnemies();
+                    if (_projectiles.Count > 0) ClearProjectiles();
+                }
             }
         }
 
         private bool IsCurrentSealReadyForBoss()
         {
-            return _state != null
-                && !_state.eternalNightAchieved
-                && _state.lunarSealsBroken < GameCatalog.LunarSeals.Length
-                && _state.eternalMoonBlood >= GameCatalog.LunarSeals[_state.lunarSealsBroken].BloodReq
-                && !_bossActive;
+            return false;
+        }
+
+        private bool IsMoonOfferRowActive()
+        {
+            return false;
         }
 
         private void ComputeMoonOfferPreview(double fraction, out double spend, out double added)
@@ -229,22 +233,15 @@ namespace CrimsonCampus
 
             _state.eternalNightAchieved = true;
             _state.victoryModalDismissed = false;
-            _showVictoryOverlay = true;
+            _showVictoryOverlay = false;
             _hunterHeat = 0f;
             _lastThreatTier = 0;
-
-            ClearEnemies();
-            ClearProjectiles();
-
-            _audio?.Play("eternal_night");
-            _crimsonFlashAlpha = 0.65f;
-            TriggerShake(0.6f, 0.45f);
-            SpawnBurst(_playerPos + Vector2.up * 1.0f, 24, GameCatalog.Hex("#f2cc72"));
-            SpawnParticle(_playerPos + Vector2.up * 0.3f, Vector2.zero, 1.8f, GameCatalog.Hex("#f2cc72"), ParticleKind.AscensionBeam, 2.1f);
 
             _state.EnsureValid();
             NotifyMissionEvent(MissionEventType.BossDefeated, 1);
             SaveGame(false);
+
+            StartVictoryInGameSequence();
         }
 
         private static string FormatPlayTime(float totalSec)
@@ -426,21 +423,26 @@ namespace CrimsonCampus
                     ComputeMoonOfferPreview(0.50, out _, out double add50);
                     ComputeMoonOfferPreview(1.00, out _, out double add100);
 
-                    GUILayout.BeginHorizontal();
                     string sWord = T("Sang");
                     string lbl25 = add25 > 0.0 ? $"25% {sWord}\n+{GameCatalog.FormatNumber(add25)}" : $"25% {sWord}\n0";
                     string lbl50 = add50 > 0.0 ? $"50% {sWord}\n+{GameCatalog.FormatNumber(add50)}" : $"50% {sWord}\n0";
                     string lbl100 = add100 > 0.0 ? $"100% {sWord}\n+{GameCatalog.FormatNumber(add100)}" : $"100% {sWord}\n0";
 
-                    if (DrawGrimoireActionButton("moon_offer_25", lbl25, add25 > 0.0 ? _btnRedStyle : _btnDarkStyle, add25 > 0.0, GUILayout.Height(36)))
+                    Rect rowR = GUILayoutUtility.GetRect(10f, 44f, GUILayout.ExpandWidth(true));
+                    const float offerGap = 5f;
+                    float offerW = Mathf.Max(40f, (rowR.width - offerGap * 2f) / 3f);
+                    Rect r25 = new Rect(rowR.x, rowR.y, offerW, rowR.height);
+                    Rect r50 = new Rect(rowR.x + offerW + offerGap, rowR.y, offerW, rowR.height);
+                    Rect r100 = new Rect(rowR.x + (offerW + offerGap) * 2f, rowR.y, Mathf.Max(40f, rowR.width - (offerW + offerGap) * 2f), rowR.height);
+
+                    if (DrawGrimoireActionButtonRect("moon_offer_25", r25, lbl25, add25 > 0.0 ? _btnRedStyle : _btnDarkStyle, add25 > 0.0, true))
                         OfferBloodToEternalMoon(0.25);
                     if (add25 > 0.0 && IsTutorialHighlightMorganaOffer())
-                        DrawTutorialInlineButtonHighlight(GUILayoutUtility.GetLastRect(), GameCatalog.Hex("#fde047"));
-                    if (DrawGrimoireActionButton("moon_offer_50", lbl50, add50 > 0.0 ? _btnRedStyle : _btnDarkStyle, add50 > 0.0, GUILayout.Height(36)))
+                        DrawTutorialInlineButtonHighlight(r25, GameCatalog.Hex("#fde047"));
+                    if (DrawGrimoireActionButtonRect("moon_offer_50", r50, lbl50, add50 > 0.0 ? _btnRedStyle : _btnDarkStyle, add50 > 0.0, true))
                         OfferBloodToEternalMoon(0.50);
-                    if (DrawGrimoireActionButton("moon_offer_100", lbl100, add100 > 0.0 ? _btnGoldStyle : _btnDarkStyle, add100 > 0.0, GUILayout.Height(36)))
+                    if (DrawGrimoireActionButtonRect("moon_offer_100", r100, lbl100, add100 > 0.0 ? _btnGoldStyle : _btnDarkStyle, add100 > 0.0, true))
                         OfferBloodToEternalMoon(1.00);
-                    GUILayout.EndHorizontal();
                 }
                 GUILayout.EndVertical();
             }
@@ -486,8 +488,8 @@ namespace CrimsonCampus
                 GUILayout.EndVertical();
 
                 Rect cardR = GUILayoutUtility.GetLastRect();
-                float cardHov = TrackHudHover("seal_card_" + seal.Id, cardR, true);
-                if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * (current ? 0.72f : 0.30f), false);
+                float cardHov = TrackHudHover("seal_card_" + seal.Id, cardR, true, false);
+                if (cardHov > 0.01f) DrawCleanHoverOverlay(cardR, cardHov * (current ? 0.72f : 0.35f), GameCatalog.Hex("#f2cc72"));
                 GUILayout.Space(4);
             }
         }
@@ -540,7 +542,7 @@ namespace CrimsonCampus
             GUI.color = Color.white;
 
             float w = Mathf.Min(580f, UiW - 28f);
-            float h = Mathf.Min(480f, UiH - 28f);
+            float h = Mathf.Min(522f, UiH - 24f);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
 
             float glowPulse = 0.25f + 0.15f * Mathf.Sin(Time.unscaledTime * 3.5f);
@@ -563,7 +565,7 @@ namespace CrimsonCampus
                 topY += 8f;
             }
 
-            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 34f), CrimsonLoc.Pick("LA LUNE ETERNELLE ACHEVEE", "THE ETERNAL MOON COMPLETED", "LA LUNA ETERNA COMPLETADA"), _moonVictoryTitleStyle);
+            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 34f), CrimsonLoc.Pick("OBJECTIF 10T DE SANG ATTEINT !", "10T BLOOD GOAL REACHED!", "OBJETIVO 10T DE SANGRE ALCANZADO!"), _moonVictoryTitleStyle);
             topY += 32f;
             GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 24f), T("NUIT ETERNELLE"), _moonVictorySubStyle);
             topY += 28f;
@@ -571,24 +573,24 @@ namespace CrimsonCampus
             GUI.Label(
                 new Rect(r.x + 24f, topY, w - 48f, 34f),
                 CrimsonLoc.Pick(
-                    "Aube abolie. Campus sans danger | x2 Sang | +25% Vitesse.",
-                    "Dawn abolished. Safe campus | x2 Blood | +25% Speed.",
-                    "Alba abolida. Campus sin peligro | x2 Sangre | +25% Velocidad."),
+                    "10T de Sang accumules ! Campus sans danger | x2 Sang | +25% Vitesse.",
+                    "10T Blood gathered! Safe campus | x2 Blood | +25% Speed.",
+                    "10T de Sangre reunidos! Campus sin peligro | x2 Sangre | +25% Velocidad."),
                 _centerBoldStyle);
             topY += 38f;
 
             // Tableau recapitulatif de la campagne
-            float statsH = Mathf.Max(118f, r.yMax - topY - 82f);
+            float statsH = Mathf.Max(114f, r.yMax - topY - 112f);
             Rect statsBox = new Rect(r.x + 22f, topY, w - 44f, statsH);
             GUI.Box(statsBox, GUIContent.none, _cardStyle);
 
             float sy = statsBox.y + 10f;
             float lineH = 21f;
-            string s1 = CrimsonLoc.Pick($"Temps total : {FormatPlayTime(_state.totalPlayTimeSec)}   (Objectif : 03:00:00)", $"Total time: {FormatPlayTime(_state.totalPlayTimeSec)}   (Goal: 03:00:00)", $"Tiempo total: {FormatPlayTime(_state.totalPlayTimeSec)}   (Objetivo: 03:00:00)");
-            string s2 = CrimsonLoc.Pick($"Lune Eternelle : {GameCatalog.FormatNumber(_state.eternalMoonBlood)} / 50 B Sang   |   Runs : {Math.Max(1, _state.totalRuns + 1)}", $"Eternal Moon: {GameCatalog.FormatNumber(_state.eternalMoonBlood)} / 50 B Blood   |   Runs: {Math.Max(1, _state.totalRuns + 1)}", $"Luna Eterna: {GameCatalog.FormatNumber(_state.eternalMoonBlood)} / 50 B Sangre   |   Partidas: {Math.Max(1, _state.totalRuns + 1)}");
-            string s3 = CrimsonLoc.Pick($"Boss vaincus : {_state.lifetimeBossesDefeated}   |   Ascensions : {_state.semesters}", $"Bosses defeated: {_state.lifetimeBossesDefeated}   |   Ascensions: {_state.semesters}", $"Jefes vencidos: {_state.lifetimeBossesDefeated}   |   Ascensiones: {_state.semesters}");
+            string s1 = CrimsonLoc.Pick($"Temps de run : {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}   |   Total : {FormatPlayTime(_state.totalPlayTimeSec)}", $"Run time: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}   |   Total: {FormatPlayTime(_state.totalPlayTimeSec)}", $"Tiempo partida: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}   |   Total: {FormatPlayTime(_state.totalPlayTimeSec)}");
+            string s2 = CrimsonLoc.Pick($"Sang de la run : {GameCatalog.FormatNumber(_state.runBlood)} / 10T   |   Runs : {Math.Max(1, _state.totalRuns + 1)}", $"Run Blood: {GameCatalog.FormatNumber(_state.runBlood)} / 10T   |   Runs: {Math.Max(1, _state.totalRuns + 1)}", $"Sangre partida: {GameCatalog.FormatNumber(_state.runBlood)} / 10T   |   Partidas: {Math.Max(1, _state.totalRuns + 1)}");
+            string s3 = CrimsonLoc.Pick($"Ascensions : {_state.semesters}   |   Reliques : {CrimsonBalance.CalcTotalMetaLevelsBought(_state)}", $"Ascensions: {_state.semesters}   |   Relics: {CrimsonBalance.CalcTotalMetaLevelsBought(_state)}", $"Ascensiones: {_state.semesters}   |   Reliquias: {CrimsonBalance.CalcTotalMetaLevelsBought(_state)}");
             string s4 = CrimsonLoc.Pick($"Missions : {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Contrats : {_state.completedRunContracts}", $"Missions: {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Contracts: {_state.completedRunContracts}", $"Misiones: {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Contratos: {_state.completedRunContracts}");
-            string s5 = CrimsonLoc.Pick($"Sang a vie : {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Roses a vie : {_state.lifetimeRoses}", $"Lifetime Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Lifetime Roses: {_state.lifetimeRoses}", $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Rosas totales: {_state.lifetimeRoses}");
+            string s5 = CrimsonLoc.Pick($"Sang a vie : {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Roses : {_state.roses}", $"Lifetime Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Roses: {_state.roses}", $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Rosas: {_state.roses}");
 
             GUI.color = GameCatalog.Hex("#f2cc72");
             GUI.Label(new Rect(statsBox.x + 10f, sy, statsBox.width - 20f, lineH), s1, _centerBoldStyle);
@@ -600,13 +602,14 @@ namespace CrimsonCampus
             GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 4f, statsBox.width - 20f, lineH), s5, _centerBoldStyle);
             GUI.color = Color.white;
 
-            // Boutons d'action
-            float btnY = r.yMax - 58f;
+            // Boutons d'action (2 rangees : Continuer en avant, puis Revoir la cinematique + Nouvelle partie)
+            float innerW = w - 44f;
+            float row1Y = r.yMax - 98f;
+            float row2Y = r.yMax - 52f;
             float btnGap = 12f;
-            float continueW = (w - 44f - btnGap) * 0.64f;
-            float resetW = (w - 44f - btnGap) - continueW;
+            float halfW = (innerW - btnGap) * 0.5f;
 
-            if (DrawBloodyButton("victory_continue", new Rect(r.x + 22f, btnY, continueW, 42f), CrimsonLoc.Pick("CONTINUER (NUIT ETERNELLE)", "CONTINUE (ETERNAL NIGHT)", "CONTINUAR (NOCHE ETERNA)"), _btnGoldStyle))
+            if (DrawBloodyButton("victory_continue", new Rect(r.x + 22f, row1Y, innerW, 38f), CrimsonLoc.Pick("CONTINUER (NUIT ETERNELLE)", "CONTINUE (ETERNAL NIGHT)", "CONTINUAR (NOCHE ETERNA)"), _btnGoldStyle))
             {
                 _showVictoryOverlay = false;
                 _state.victoryModalDismissed = true;
@@ -614,7 +617,12 @@ namespace CrimsonCampus
                 ShowToast(CrimsonLoc.Pick("NUIT ETERNELLE ACTIVE", "ETERNAL NIGHT ACTIVE", "NOCHE ETERNA ACTIVA"));
             }
 
-            if (DrawBloodyButton("victory_newgame", new Rect(r.x + 22f + continueW + btnGap, btnY, resetW, 42f), CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA"), _btnRedStyle))
+            if (DrawBloodyButton("victory_replay_cinematic", new Rect(r.x + 22f, row2Y, halfW, 36f), CrimsonLoc.Pick("REVOIR LA CINEMATIQUE", "REPLAY CINEMATIC", "VER CINEMATICA"), _btnPurpleStyle))
+            {
+                OpenVictoryStoryCinematic(returnToPause: false, returnToVictoryOverlay: true, isReplay: true);
+            }
+
+            if (DrawBloodyButton("victory_newgame", new Rect(r.x + 22f + halfW + btnGap, row2Y, halfW, 36f), CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA"), _btnRedStyle))
             {
                 OpenConfirm(
                     T("Reinitialiser ?"),

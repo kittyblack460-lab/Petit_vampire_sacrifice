@@ -74,6 +74,8 @@ namespace CrimsonCampus
         private SpriteRenderer _bossSr;
         private SpriteRenderer _bossAuraSr;
         private SpriteRenderer _bossTelegraphSr;
+        private SpriteRenderer _bossIceSr;
+        private readonly Dictionary<BossProjectile, Color> _frozenBossProjColors = new Dictionary<BossProjectile, Color>();
 
         private float _bossAnimTimer;
         private float _bossAttackPoseTimer;
@@ -138,6 +140,8 @@ namespace CrimsonCampus
             _bossSr = null;
             _bossAuraSr = null;
             _bossTelegraphSr = null;
+            _bossIceSr = null;
+            _frozenBossProjColors.Clear();
 
             for (int i = 0; i < _bossProjectiles.Count; i++)
             {
@@ -238,6 +242,15 @@ namespace CrimsonCampus
             _bossTelegraphSr.sortingOrder = 5300;
             _bossTelegraphSr.enabled = false;
 
+            GameObject iceGo = new GameObject("BossIcePrison");
+            iceGo.transform.SetParent(_bossGo.transform);
+            iceGo.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            iceGo.transform.localScale = Vector3.one * 1.65f;
+            _bossIceSr = iceGo.AddComponent<SpriteRenderer>();
+            _bossIceSr.sprite = GetIcePrisonSprite();
+            _bossIceSr.sortingOrder = _bossSr.sortingOrder + 2;
+            _bossIceSr.enabled = false;
+
             _bossActive = true;
 
             _audio?.Play("boss_spawn");
@@ -302,6 +315,54 @@ namespace CrimsonCampus
             // 1. Runes Lunaires d'Arene (toujours actives)
             UpdateBossArenaRunes(dt);
             if (!_bossActive || _isDead) return;
+
+            // 1b. Gel Glacial : fige totalement le boss et ses projectiles sans blesser au contact
+            if (IsFreezeSuperActive())
+            {
+                _bossTelegraphTimer = 0f;
+                _bossLungeTimer = 0f;
+                _bossLungeChainLeft = 0;
+                _bossSpiralShotsLeft = 0;
+                _bossPendingAction = BossPendingAction.None;
+                if (_bossTelegraphSr != null) _bossTelegraphSr.enabled = false;
+
+                Color frostTint = GameCatalog.Hex("#bae6fd");
+                for (int i = 0; i < _bossProjectiles.Count; i++)
+                {
+                    BossProjectile bp = _bossProjectiles[i];
+                    if (bp == null || bp.Sr == null) continue;
+                    if (!_frozenBossProjColors.ContainsKey(bp))
+                        _frozenBossProjColors[bp] = bp.Sr.color;
+                    bp.Sr.color = frostTint;
+                }
+
+                if (_bossSr != null)
+                {
+                    _bossSr.sortingOrder = Mathf.RoundToInt(-_bossWorldPos.y * 100f);
+                    _bossSr.color = new Color(0.64f, 0.90f, 1f, 1f);
+                }
+                if (_bossIceSr != null)
+                {
+                    if (_bossIceSr.sprite == null) _bossIceSr.sprite = GetIcePrisonSprite();
+                    _bossIceSr.enabled = true;
+                    if (_bossSr != null) _bossIceSr.sortingOrder = _bossSr.sortingOrder + 2;
+                    float shimmer = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7.0f);
+                    _bossIceSr.color = new Color(0.84f, 0.96f, 1f, shimmer);
+                }
+                return;
+            }
+
+            if (_bossIceSr != null && _bossIceSr.enabled)
+                _bossIceSr.enabled = false;
+            if (_frozenBossProjColors.Count > 0)
+            {
+                foreach (KeyValuePair<BossProjectile, Color> kv in _frozenBossProjColors)
+                {
+                    if (kv.Key != null && kv.Key.Sr != null)
+                        kv.Key.Sr.color = kv.Value;
+                }
+                _frozenBossProjColors.Clear();
+            }
 
             // 2. Projectiles & Zones de Danger du Boss
             UpdateBossProjectiles(bossDt);

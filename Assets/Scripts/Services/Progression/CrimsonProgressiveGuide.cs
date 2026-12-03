@@ -42,14 +42,7 @@ namespace CrimsonCampus
 
         private bool IsMoonTabUnlocked()
         {
-            return _state != null && (
-                _state.eternalMoonBlood > 0.0
-                || _state.lunarSealsBroken > 0
-                || _state.runBlood >= 350.0
-                || _state.lifetimeBlood >= 450.0
-                || _state.completedStoryMissions >= 2
-                || _state.semesters > 0
-                || IsTutorialMorganaStepOrBeyond());
+            return false;
         }
 
         private bool IsSeleneAwake()

@@ -84,6 +84,9 @@ namespace CrimsonCampus
             if (propKind == "fence_pillar") return EnvFenceSprites.GetFencePillarSprite();
             if (propKind == "campus_gate") return EnvFenceSprites.GetCampusGateSprite();
 
+            Sprite variantProp = EnvMapVariantProps.TryGetVariantPropSprite(propKind, animFrame);
+            if (variantProp != null) return variantProp;
+
             int frame = (propKind == "fountain" || propKind == "brazier") ? Mod(animFrame, 3) : 0;
             string key = $"env_prop_{propKind}_{frame}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;

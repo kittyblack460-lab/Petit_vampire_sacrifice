@@ -8,11 +8,12 @@ namespace CrimsonCampus
     {
         private static readonly HashSet<string> AtlasIconKeys = new HashSet<string>
         {
-            "blood", "heart", "star", "rose", "eye", "cape", "wings",
+            "blood", "heart", "girl", "star", "rose", "eye", "cape", "wings",
             "boots", "hunter", "wolf", "dash", "altar", "moon",
             "stat_aura", "stat_speed", "stat_combo", "stat_tithe", "stat_charm_speed", "stat_spawn",
             "pact", "sun", "lure",
-            "double_dash", "charm_plus", "super_invis", "super_slowmo", "super_bloodform"
+            "double_dash", "charm_plus", "super_invis", "super_slowmo", "super_freeze", "super_cd",
+            "teddy", "teddy_dark", "varehim"
         };
 
         internal static Texture2D GetUiTexture(string name)

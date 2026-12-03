@@ -48,6 +48,8 @@ namespace CrimsonCampus
             for (int i = 0; i < GameCatalog.GirlTypes.Length; i++)
                 baseVal += _state.girlCounts[i] * GameCatalog.GirlTypes[i].SacrificeBlood;
             if (baseVal <= 0) return 0;
+            if (_teddyBonusSacrificeBlood > 0.0)
+                baseVal += _teddyBonusSacrificeBlood;
 
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
             int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, GetTotalGirls());
@@ -71,7 +73,6 @@ namespace CrimsonCampus
             float spd = CrimsonBalance.CalcPlayerSpeed(_state);
             if (_inHolyWater && _dashTimer <= 0f) spd *= 0.68f;
             spd *= GetTreeWeaknessSpeedMult();
-            if (IsBloodFormActive()) spd *= 1.20f;
             return spd;
         }
 
@@ -204,7 +205,17 @@ namespace CrimsonCampus
             _audio.Play("meta_buy");
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#f2cc72"));
             _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
-            ShowToast($"{T(def.Name)} {CrimsonLoc.Pick("Niv.", "Lv.", "Nv.")}{lvl + 1}/{def.MaxLevel}");
+            if (def.Id == "meta_radar" && lvl + 1 >= def.MaxLevel)
+            {
+                ShowToast(CrimsonLoc.Pick(
+                    $"{T(def.Name)} MAX : toute la carte revelee !",
+                    $"{T(def.Name)} MAX: entire map revealed!",
+                    $"{T(def.Name)} MAX: todo el mapa revelado!"));
+            }
+            else
+            {
+                ShowToast($"{T(def.Name)} {CrimsonLoc.Pick("Niv.", "Lv.", "Nv.")}{lvl + 1}/{def.MaxLevel}");
+            }
             NotifyTutorialMetaBought();
             NotifyMissionEvent(MissionEventType.MetaUpgradeBought, 1.0);
             TelemetryOnPurchase(def.Id, "meta_relic", cost, "roses", lvl + 1);

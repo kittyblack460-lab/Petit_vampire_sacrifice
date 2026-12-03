@@ -23,6 +23,16 @@ namespace CrimsonCampus
             return VfxLightSprites.GetWindowSpillSprite(color);
         }
 
+        public static Sprite GetCrimsonGroundPoolSprite()
+        {
+            return VfxLightSprites.GetCrimsonGroundPoolSprite();
+        }
+
+        public static Sprite GetCrimsonSkyBeamSprite()
+        {
+            return VfxLightSprites.GetCrimsonSkyBeamSprite();
+        }
+
         public static Sprite GetSakuraPetalSprite(int variant)
         {
             return VfxAmbientParticleSprites.GetSakuraPetalSprite(variant);
@@ -116,6 +126,11 @@ namespace CrimsonCampus
         public static Sprite GetCharmAuraSprite(bool bloodMoon)
         {
             return VfxCharmAuraSprites.GetCharmAuraSprite(bloodMoon);
+        }
+
+        public static Sprite GetCharmAuraSprite(float power01)
+        {
+            return VfxCharmAuraSprites.GetCharmAuraSprite(power01);
         }
 
         public static Sprite GetAltarSanctuaryAuraSprite()

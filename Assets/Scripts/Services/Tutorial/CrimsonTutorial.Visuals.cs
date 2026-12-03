@@ -79,7 +79,7 @@ namespace CrimsonCampus
 
         private bool TutorialStepHasIconFlow(int step)
         {
-            return step == 1 || step == 2 || step == 3 || step == 5 || step == 6 || step == 7 || step == 8;
+            return step == 1 || step == 2 || step == 3 || step == 5 || step == 6 || step == 7;
         }
 
         private Rect GetTutorialOverlayRect()
@@ -112,9 +112,8 @@ namespace CrimsonCampus
         {
             if (_state == null || !_state.tutorialStarterGiftsGranted) return false;
             if (step == 5 && !HasAffordableSexy() && !HasAffordableRepeatable()) return true;
-            if (step == 6 && _state.blood < 1.0) return true;
-            if (step == 7 && CrimsonBalance.CalcRunPrestigePoints(_state, true, false) < 1) return true;
-            if (step == 8 && !HasAffordableMetaUpgrade()) return true;
+            if (step == 6 && CrimsonBalance.CalcRunPrestigePoints(_state, true, false) < 1) return true;
+            if (step == 7 && !HasAffordableMetaUpgrade()) return true;
             return false;
         }
 
@@ -327,26 +326,17 @@ namespace CrimsonCampus
                 case 6:
                     return new[]
                     {
-                        new TutorialFlowNode { IconKey = "morgana_sprite", Label = "Morgana", Accent = GameCatalog.Hex("#c084fc") },
-                        new TutorialFlowNode { IconKey = "blood_anim", Label = T("Sang"), Accent = GameCatalog.Hex("#ff4563") },
-                        new TutorialFlowNode { IconKey = "eternal_moon", Label = "5 " + T("SCEAUX"), Accent = GameCatalog.Hex("#e9d5ff") },
-                        new TutorialFlowNode { IconKey = "boss", Label = CrimsonLoc.Pick("Boss", "Boss", "Jefes"), Accent = GameCatalog.Hex("#f2cc72") }
-                    };
-
-                case 7:
-                    return new[]
-                    {
                         new TutorialFlowNode { IconKey = "ascend", Label = CrimsonLoc.Pick("Toi-meme", "Yourself", "Tu mismo"), Accent = GameCatalog.Hex("#fb7185") },
                         new TutorialFlowNode { IconKey = "rose_anim", Label = "+2 " + T("Roses"), Accent = GameCatalog.Hex("#f2cc72") },
                         new TutorialFlowNode { IconKey = "crown", Label = CrimsonLoc.Pick("+Fort !", "Stronger!", "+Fuerte!"), Accent = GameCatalog.Hex("#fde047") }
                     };
 
-                case 8:
+                case 7:
                     return new[]
                     {
                         new TutorialFlowNode { IconKey = "rose_anim", Label = T("Roses"), Accent = GameCatalog.Hex("#f2cc72") },
                         new TutorialFlowNode { IconKey = "crown", Label = T("RELIQUES"), Accent = GameCatalog.Hex("#fde047") },
-                        new TutorialFlowNode { IconKey = "star", Label = CrimsonLoc.Pick("A vie !", "Forever!", "Siempre!"), Accent = GameCatalog.Hex("#86efac") }
+                        new TutorialFlowNode { IconKey = "star", Label = CrimsonLoc.Pick("Garde !", "Keep!", "Guarda!"), Accent = GameCatalog.Hex("#86efac") }
                     };
 
                 default:
@@ -444,12 +434,12 @@ namespace CrimsonCampus
                     }
                     else
                     {
-                        keyBadge = GetActionHint("sacrifice");
+                        keyBadge = "";
                         actionVerb = IsPlayerAtAltar()
-                            ? T("Sacrifier") + " !"
-                            : T("Autel") + " -> " + T("Sacrifier");
+                            ? CrimsonLoc.Pick("Sacrifice au centre !", "Sacrificing at center!", "Sacrificando en el centro!")
+                            : CrimsonLoc.Pick("Va a l'Autel (centre)", "Go to Altar (center)", "Ve al Altar (centro)");
                         accent = GameCatalog.Hex("#f2cc72");
-                        padHighlightMask = 8;
+                        padHighlightMask = 1;
                     }
                     break;
 
@@ -469,9 +459,9 @@ namespace CrimsonCampus
                     }
                     else
                     {
-                        keyBadge = GetActionHint("sacrifice");
-                        actionVerb = CrimsonLoc.Pick("Gagne Sang -> Dash", "Earn Blood -> Dash", "Gana Sangre -> Dash");
-                        padHighlightMask = 8;
+                        keyBadge = "";
+                        actionVerb = CrimsonLoc.Pick("Autel -> Sang -> Dash", "Altar -> Blood -> Dash", "Altar -> Sangre -> Dash");
+                        padHighlightMask = 1;
                     }
                     accent = GameCatalog.Hex("#c084fc");
                     break;
@@ -504,29 +494,6 @@ namespace CrimsonCampus
                     break;
 
                 case 6:
-                    iconKey = "morgana_sprite";
-                    if (_drawerOpen && _activeTab == GrimoireTabMoon)
-                    {
-                        keyBadge = _usingGamepad ? CrimsonGamepadLabels.Confirm() : "";
-                        actionVerb = CrimsonLoc.Pick("Offre 25% a la Lune !", "Offer 25% to Moon!", "Ofrece 25% a la Luna!");
-                        padHighlightMask = 2;
-                    }
-                    else if (Vector2.Distance(_playerPos, GetMorganaPos()) <= MerchantInteractRadius)
-                    {
-                        keyBadge = GetActionHint("interact");
-                        actionVerb = CrimsonLoc.Pick("Parle a Morgana", "Talk to Morgana", "Habla con Morgana");
-                        padHighlightMask = 2;
-                    }
-                    else
-                    {
-                        keyBadge = _usingGamepad ? "STICK" : moveKb;
-                        actionVerb = CrimsonLoc.Pick("Va voir Morgana (Nord)", "Go to Morgana (North)", "Ve con Morgana (Norte)");
-                        padHighlightMask = 1;
-                    }
-                    accent = GameCatalog.Hex("#c084fc");
-                    break;
-
-                case 7:
                     iconKey = "rose_anim";
                     if (_drawerOpen && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0)
                     {
@@ -582,28 +549,22 @@ namespace CrimsonCampus
             if (!ShouldDrawTutorialOverlay()) return;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
 
-            if (step == 2 && !_drawerOpen && IsPlayerAtAltar() && GetTotalGirls() > 0 && _tutorialRectSacrificeSlot.width > 4f)
-            {
-                DrawTutorialSpotlightFrame(_tutorialRectSacrificeSlot, GameCatalog.Hex("#fde047"), true, false);
-                return;
-            }
-
             bool wantGrimoireOpen =
                 (step == 3 && !IsDashUnlocked() && _state.blood >= BatDashUnlockCost)
                 || (step == 5 && (HasAffordableSexy() || HasAffordableRepeatable()))
-                || (step == 7 && IsPlayerAtAltar())
-                || (step == 8 && HasAffordableMetaUpgrade());
+                || (step == 6 && IsPlayerAtAltar())
+                || (step == 7 && HasAffordableMetaUpgrade());
 
             if (wantGrimoireOpen && !_drawerOpen && _tutorialRectGrimoireBtn.width > 4f)
             {
-                Color c = (step == 7 || step == 8) ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#ff8095");
+                Color c = (step == 6 || step == 7) ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#ff8095");
                 DrawTutorialSpotlightFrame(_tutorialRectGrimoireBtn, c, false, true);
                 return;
             }
 
             if (_drawerOpen)
             {
-                if ((step == 7 || step == 8) && _activeTab != GrimoireTabEternal && _tutorialRectEternalTab.width > 4f)
+                if ((step == 6 || step == 7) && _activeTab != GrimoireTabEternal && _tutorialRectEternalTab.width > 4f)
                 {
                     DrawTutorialSpotlightFrame(_tutorialRectEternalTab, GameCatalog.Hex("#fde047"), true, false);
                 }
@@ -616,18 +577,18 @@ namespace CrimsonCampus
             int step = _state.tutorialStep;
             if (step == 3 && id == "bat_dash") return true;
             if (step == 5 && (id == "hair" || id == "eyes" || id == "rep_glamour")) return true;
-            if (step == 8 && id.StartsWith("meta_")) return true;
+            if (step == 7 && id.StartsWith("meta_")) return true;
             return false;
         }
 
         private bool IsTutorialHighlightMorganaOffer()
         {
-            return ShouldDrawTutorialOverlay() && _state.tutorialStep == 6 && _activeTab == GrimoireTabMoon;
+            return false;
         }
 
         private bool IsTutorialHighlightAscendButton()
         {
-            return ShouldDrawTutorialOverlay() && _state.tutorialStep == 7 && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0;
+            return ShouldDrawTutorialOverlay() && _state.tutorialStep == 6 && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0;
         }
 
         private void DrawTutorialInlineHighlight(Rect cardR, Rect btnR)

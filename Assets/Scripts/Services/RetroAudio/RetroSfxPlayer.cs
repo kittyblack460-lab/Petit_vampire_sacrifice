@@ -22,6 +22,8 @@ namespace CrimsonCampus
             public float StartTime;
             public float EndTime;
             public float BaseVolume;
+            public float BasePitch;
+            public bool IgnoreGlobalPitch;
         }
 
         private readonly struct SfxProfile
@@ -35,6 +37,7 @@ namespace CrimsonCampus
             public readonly float[] ComboSemitones;
             public readonly float TensionPulse;
             public readonly float DuckAmount;
+            public readonly bool IgnoreGlobalPitch;
 
             public SfxProfile(
                 float gain,
@@ -45,7 +48,8 @@ namespace CrimsonCampus
                 float comboWindow = 0f,
                 float[] comboSemitones = null,
                 float tensionPulse = 0f,
-                float duckAmount = 0f)
+                float duckAmount = 0f,
+                bool ignoreGlobalPitch = false)
             {
                 Gain = gain;
                 Priority = priority;
@@ -56,6 +60,7 @@ namespace CrimsonCampus
                 ComboSemitones = comboSemitones;
                 TensionPulse = tensionPulse;
                 DuckAmount = duckAmount;
+                IgnoreGlobalPitch = ignoreGlobalPitch;
             }
         }
 
@@ -83,6 +88,7 @@ namespace CrimsonCampus
         private RetroMusicPlayer _music;
         private bool _wasSoundEnabled = true;
         private float _sfxVolume = 1f;
+        private float _globalPitchMultiplier = 1f;
 
         public RetroSfxPlayer(GameObject host, RetroSfxBank bank)
         {
@@ -132,6 +138,31 @@ namespace CrimsonCampus
                 AudioSource src = _voices[i].Source;
                 if (src != null && src.isPlaying)
                     src.volume = Mathf.Clamp(_voices[i].BaseVolume * _sfxVolume, 0f, 0.92f);
+            }
+        }
+
+        public void SetGlobalPitchMultiplier(float pitchMultiplier)
+        {
+            float clamped = Mathf.Clamp(pitchMultiplier, 0.45f, 1.5f);
+            if (Mathf.Approximately(clamped, _globalPitchMultiplier)) return;
+            _globalPitchMultiplier = clamped;
+            float now = Time.unscaledTime;
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                AudioSource src = _voices[i].Source;
+                if (src == null || _voices[i].IgnoreGlobalPitch) continue;
+                bool active = src.isPlaying || now < _voices[i].EndTime;
+                if (!active) continue;
+
+                float oldPitch = Mathf.Max(0.25f, src.pitch);
+                float basePitch = _voices[i].BasePitch > 0.01f ? _voices[i].BasePitch : 1f;
+                float newPitch = Mathf.Clamp(basePitch * _globalPitchMultiplier, 0.42f, 2.25f);
+                src.pitch = newPitch;
+                if (_voices[i].EndTime > now)
+                {
+                    float remaining = _voices[i].EndTime - now;
+                    _voices[i].EndTime = now + remaining * (oldPitch / newPitch);
+                }
             }
         }
 
@@ -225,7 +256,9 @@ namespace CrimsonCampus
             float pitchJitter = _rng.NextSigned() * profile.PitchJitter;
             float volJitter = 1f + _rng.NextSigned() * profile.VolJitter;
 
-            float finalPitch = Mathf.Clamp(comboPitchMult * (1f + pitchJitter), 0.72f, 2.15f);
+            float basePitch = Mathf.Clamp(comboPitchMult * (1f + pitchJitter), 0.72f, 2.15f);
+            float appliedGlobalPitch = profile.IgnoreGlobalPitch ? 1f : _globalPitchMultiplier;
+            float finalPitch = Mathf.Clamp(basePitch * appliedGlobalPitch, 0.42f, 2.25f);
             float baseVolume = Mathf.Clamp(MasterVolume * profile.Gain * volJitter, 0.02f, 0.92f);
             float finalVolume = Mathf.Clamp(baseVolume * _sfxVolume, 0f, 0.92f);
 
@@ -244,6 +277,8 @@ namespace CrimsonCampus
             _voices[voiceIndex].StartTime = now;
             _voices[voiceIndex].EndTime = now + duration;
             _voices[voiceIndex].BaseVolume = baseVolume;
+            _voices[voiceIndex].BasePitch = basePitch;
+            _voices[voiceIndex].IgnoreGlobalPitch = profile.IgnoreGlobalPitch;
 
             state.LastPlayTime = now;
             state.LastVariant = chosenVariant;
@@ -334,9 +369,23 @@ namespace CrimsonCampus
                 { "mystery_chime",   new SfxProfile(0.84f, PrioNormal,   0.085f, 0.014f, 0.05f) },
                 { "mission_complete",new SfxProfile(0.94f, PrioHigh,     0.120f, 0.008f, 0.04f, 0f, null, 0f, 0.30f) },
                 { "prestige_ascend", new SfxProfile(1.08f, PrioCritical, 0.000f, 0.005f, 0.02f, 0f, null, 0.50f, 0.75f) },
-                { "eternal_night",   new SfxProfile(1.12f, PrioCritical, 0.000f, 0.004f, 0.02f, 0f, null, 1.00f, 0.80f) },
-                { "death",           new SfxProfile(1.08f, PrioCritical, 0.000f, 0.008f, 0.02f, 0f, null, 0f, 0.90f) },
-                { "splash_bite",     new SfxProfile(1.10f, PrioCritical, 0.000f, 0.005f, 0.02f, 0f, null, 0.55f, 0.50f) }
+                { "eternal_night",      new SfxProfile(1.12f, PrioCritical, 0.000f, 0.004f, 0.02f, 0f, null, 1.00f, 0.80f) },
+                { "victory_moon_quake", new SfxProfile(1.15f, PrioCritical, 0.000f, 0.003f, 0.02f, 0f, null, 1.00f, 0.85f, ignoreGlobalPitch: true) },
+                { "death",              new SfxProfile(1.08f, PrioCritical, 0.000f, 0.008f, 0.02f, 0f, null, 0f, 0.90f) },
+                { "splash_bite",     new SfxProfile(1.10f, PrioCritical, 0.000f, 0.005f, 0.02f, 0f, null, 0.55f, 0.50f) },
+
+                // Cinematique d'histoire (doux et feerique, en harmonie avec la valse)
+                { "story_page_turn",         new SfxProfile(0.42f, PrioNormal, 0.180f, 0.008f, 0.03f) },
+                { "story_ink_sketch",        new SfxProfile(0.48f, PrioNormal, 0.250f, 0.003f, 0.03f) },
+                { "story_watercolor_splash", new SfxProfile(0.42f, PrioNormal, 0.250f, 0.003f, 0.03f) },
+                { "story_ink_reveal",        new SfxProfile(0.56f, PrioHigh,   0.300f, 0.002f, 0.02f, 0f, null, 0f, 0.12f) },
+
+                // Super-pouvoirs (Temps Ralenti, Gel Glacial, Invisibilite)
+                { "clock_tick",      new SfxProfile(0.88f, PrioHigh,     0.080f, 0.008f, 0.03f, 0f, null, 0f, 0f, ignoreGlobalPitch: true) },
+                { "clock_tock",      new SfxProfile(0.86f, PrioHigh,     0.080f, 0.008f, 0.03f, 0f, null, 0f, 0f, ignoreGlobalPitch: true) },
+                { "ice_freeze",      new SfxProfile(1.04f, PrioHigh,     0.120f, 0.020f, 0.04f, 0f, null, 0.50f, 0.25f) },
+                { "ice_shatter",     new SfxProfile(0.96f, PrioHigh,     0.120f, 0.025f, 0.05f, 0f, null, 0.25f, 0f) },
+                { "invis_enter",     new SfxProfile(0.94f, PrioHigh,     0.120f, 0.016f, 0.04f, 0f, null, 0.35f, 0.18f) }
             };
         }
     }

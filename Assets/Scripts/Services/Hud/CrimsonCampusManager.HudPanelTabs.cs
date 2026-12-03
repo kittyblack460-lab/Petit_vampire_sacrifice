@@ -221,6 +221,7 @@ namespace CrimsonCampus
                         IsDone = owned,
                         IsLocked = locked,
                         IsGoldStyle = false,
+                        DisableBloodFx = true,
                         CurrencyIconKey = "blood",
                         CurrencyLabel = T("Sang"),
                         PriceText = priceTxt,
@@ -290,9 +291,10 @@ namespace CrimsonCampus
                 $"Roses : {_state.roses}  (A vie : {effLifetimeRoses}  |  +{rosePct:0}% Sang)",
                 $"Roses: {_state.roses}  (Lifetime: {effLifetimeRoses}  |  +{rosePct:0}% Blood)",
                 $"Rosas: {_state.roses}  (Totales: {effLifetimeRoses}  |  +{rosePct:0}% Sangre)"), _boldStyle);
+            int altarPct = 10 + 15 * CrimsonBalance.GetMetaLevel(_state, "meta_testament");
             string altarHint = atAltar
-                ? CrimsonLoc.Pick("BONUS AUTEL +10% ACTIF", "ALTAR +10% BONUS ACTIVE", "BONO ALTAR +10% ACTIVO")
-                : CrimsonLoc.Pick($"Ici : +{gainHere}  |  Autel (+10%) : +{gainAltar}", $"Here: +{gainHere}  |  Altar (+10%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+10%): +{gainAltar}");
+                ? CrimsonLoc.Pick($"BONUS AUTEL +{altarPct}% ACTIF", $"ALTAR +{altarPct}% BONUS ACTIVE", $"BONO ALTAR +{altarPct}% ACTIVO")
+                : CrimsonLoc.Pick($"Ici : +{gainHere}  |  Autel (+{altarPct}%) : +{gainAltar}", $"Here: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}");
             int pactPct = CrimsonBalance.CalcBloodPactBonusPct(_state.activeBloodPacts);
             if (pactPct > 0)
                 altarHint += CrimsonLoc.Pick($"  |  Pactes +{pactPct}%", $"  |  Pacts +{pactPct}%", $"  |  Pactos +{pactPct}%");

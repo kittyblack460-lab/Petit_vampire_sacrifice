@@ -2,6 +2,12 @@ using UnityEngine;
 
 namespace CrimsonCampus
 {
+    public enum StoryChapterId
+    {
+        Intro = 0,
+        Victory = 1
+    }
+
     public enum StoryPageFxKind
     {
         SunBeams = 0,
@@ -9,7 +15,11 @@ namespace CrimsonCampus
         MorganaOrb = 2,
         NightMist = 3,
         CampusLanterns = 4,
-        VampireGlint = 5
+        VampireGlint = 5,
+        VictoryBloodMoon = 6,
+        VictoryCastleRise = 7,
+        VictoryVampiresFree = 8,
+        VictoryVampireKing = 9
     }
 
     public readonly struct StoryPageDef
@@ -72,7 +82,7 @@ namespace CrimsonCampus
     /// Catalog of the 6 illustrated ink-on-parchment storybook pages narrating the origin
     /// of Vampire Ascension / Crimson Campus, with trilingual captions and Ken Burns cues.
     /// </summary>
-    public static class StoryPageCatalog
+    public static partial class StoryPageCatalog
     {
         public const int PageCount = 6;
 
@@ -184,14 +194,34 @@ namespace CrimsonCampus
         private static readonly Texture2D[] TextureCache = new Texture2D[PageCount];
         private static readonly bool[] LoadAttempted = new bool[PageCount];
 
+        public static int GetPageCount(StoryChapterId chapter)
+        {
+            return chapter == StoryChapterId.Victory ? VictoryPageCount : PageCount;
+        }
+
         public static StoryPageDef GetPage(int index)
         {
+            return GetPage(StoryChapterId.Intro, index);
+        }
+
+        public static StoryPageDef GetPage(StoryChapterId chapter, int index)
+        {
+            if (chapter == StoryChapterId.Victory)
+                return GetVictoryPage(index);
             int clamped = Mathf.Clamp(index, 0, PageCount - 1);
             return Pages[clamped];
         }
 
         public static Texture2D GetPageTexture(int index)
         {
+            return GetPageTexture(StoryChapterId.Intro, index);
+        }
+
+        public static Texture2D GetPageTexture(StoryChapterId chapter, int index)
+        {
+            if (chapter == StoryChapterId.Victory)
+                return GetVictoryPageTexture(index);
+
             if (index < 0 || index >= PageCount) return null;
             if (TextureCache[index] != null) return TextureCache[index];
             if (LoadAttempted[index]) return null;
@@ -207,8 +237,14 @@ namespace CrimsonCampus
 
         public static void PreloadAll()
         {
-            for (int i = 0; i < PageCount; i++)
-                GetPageTexture(i);
+            PreloadChapter(StoryChapterId.Intro);
+        }
+
+        public static void PreloadChapter(StoryChapterId chapter)
+        {
+            int count = GetPageCount(chapter);
+            for (int i = 0; i < count; i++)
+                GetPageTexture(chapter, i);
         }
     }
 }

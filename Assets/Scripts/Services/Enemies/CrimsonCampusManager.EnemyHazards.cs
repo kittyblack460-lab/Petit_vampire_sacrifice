@@ -248,6 +248,7 @@ namespace CrimsonCampus
 
                 GirlEntity f = _followers[bestIdx];
                 _followers.RemoveAt(bestIdx);
+                OnTeddyFollowerRemovedFromPack(f);
                 if (f.Type != null && f.Type.Index >= 0 && f.Type.Index < _state.girlCounts.Length)
                     _state.girlCounts[f.Type.Index] = Math.Max(0, _state.girlCounts[f.Type.Index] - 1);
 
@@ -270,6 +271,8 @@ namespace CrimsonCampus
                     f.Pos = scatterPos;
                 f.Go.transform.position = new Vector3(f.Pos.x, f.Pos.y, 0f);
                 f.Sr.sprite = PixelSpriteFactory.GetGirlSprite(f.Type, false, f.Dir, 0, f.Variant);
+                if (f.IsTeddyBearGirl)
+                    UpdateTeddyBearIndicatorVisual(f, Mathf.RoundToInt(-f.Pos.y * 100f));
 
                 _roamingGirls.Add(f);
                 SpawnBurst(f.Pos + Vector2.up * 0.6f, 5, GameCatalog.Hex("#a3e635"));
@@ -301,10 +304,10 @@ namespace CrimsonCampus
         {
             ClearSolarSpotlights();
 
-            CreateSolarSpotlight("BIBLIOTHEQUE", new Vector2(25.5f, 52.8f), -138f, -52f, 0.52f, 0.0f, 11.8f, 17f, 3, 2);
-            CreateSolarSpotlight("OBSERVATOIRE", new Vector2(73.2f, 19.2f), 42f, 128f, 0.56f, 1.7f, 11.8f, 17f, 3, 2);
-            CreateSolarSpotlight("COULOIR OUEST", new Vector2(34.5f, 41.5f), -142f, -62f, 0.62f, 0.8f, 10.5f, 15f, 5, 3);
-            CreateSolarSpotlight("COULOIR EST", new Vector2(64.5f, 30.0f), 38f, 118f, 0.64f, 2.5f, 10.5f, 15f, 5, 3);
+            CreateSolarSpotlight("BIBLIOTHEQUE", new Vector2(26.44f, 55.76f), -138f, -52f, 0.52f, 0.0f, 11.8f, 17f, 3, 2);
+            CreateSolarSpotlight("OBSERVATOIRE", new Vector2(77.18f, 19.83f), 42f, 128f, 0.56f, 1.7f, 11.8f, 17f, 3, 2);
+            CreateSolarSpotlight("COULOIR OUEST", new Vector2(36.23f, 43.58f), -142f, -62f, 0.62f, 0.8f, 10.5f, 15f, 5, 3);
+            CreateSolarSpotlight("COULOIR EST", new Vector2(67.73f, 31.50f), 38f, 118f, 0.64f, 2.5f, 10.5f, 15f, 5, 3);
             _solarSpotlightsAnnounced = false;
             _inSolarBeam = false;
             _solarBeamFxCooldown = 0f;
@@ -463,22 +466,28 @@ namespace CrimsonCampus
                 SolarSpotlightEntity sp = _solarSpotlights[i];
                 if (!sp.Active) continue;
 
-                float px = ix + sp.Pivot.x * sx;
-                float py = iy + ih - sp.Pivot.y * sy;
                 float rad = sp.CurrentAngleDeg * Mathf.Deg2Rad;
                 Vector2 mid = sp.Pivot + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * (sp.Reach * 0.55f);
-                float mx = ix + mid.x * sx;
-                float my = iy + ih - mid.y * sy;
-
-                GUI.color = new Color(1f, 0.90f, 0.35f, 0.55f * alphaMult);
-                GUI.DrawTexture(new Rect(mx - 3f, my - 3f, 6f, 6f), _whiteTex);
-                GUI.color = new Color(1f, 0.96f, 0.65f, 0.90f * alphaMult);
-                GUI.DrawTexture(new Rect(px - 2f, py - 2f, 4f, 4f), _whiteTex);
+                if (IsWithinRadarRange(mid))
+                {
+                    float mx = ix + mid.x * sx;
+                    float my = iy + ih - mid.y * sy;
+                    GUI.color = new Color(1f, 0.90f, 0.35f, 0.55f * alphaMult);
+                    GUI.DrawTexture(new Rect(mx - 3f, my - 3f, 6f, 6f), _whiteTex);
+                }
+                if (IsWithinRadarRange(sp.Pivot))
+                {
+                    float px = ix + sp.Pivot.x * sx;
+                    float py = iy + ih - sp.Pivot.y * sy;
+                    GUI.color = new Color(1f, 0.96f, 0.65f, 0.90f * alphaMult);
+                    GUI.DrawTexture(new Rect(px - 2f, py - 2f, 4f, 4f), _whiteTex);
+                }
             }
 
             for (int i = 0; i < _holyWaterZones.Count; i++)
             {
                 HolyWaterZoneEntity z = _holyWaterZones[i];
+                if (!IsWithinRadarRange(z.Pos)) continue;
                 float zx = ix + z.Pos.x * sx;
                 float zy = iy + ih - z.Pos.y * sy;
                 float s = z.IsActive ? 5f : 3.5f;

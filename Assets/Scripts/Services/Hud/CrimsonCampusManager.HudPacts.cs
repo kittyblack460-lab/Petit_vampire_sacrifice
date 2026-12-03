@@ -140,11 +140,20 @@ namespace CrimsonCampus
                 GUILayout.EndVertical();
 
                 string btnLbl = isPendingOn ? T("ACTIF") : CrimsonLoc.Pick("ACTIVER", "ENABLE", "ACTIVAR");
-                if (DrawGrimoireActionButton("pact_" + i, btnLbl, isPendingOn ? _btnRedStyle : _btnDarkStyle, true, GUILayout.Width(76), GUILayout.Height(34)))
+                int pactActionIdx = _grimoireFrameActionCursor;
+                bool pactFocused = (_usingGamepad || _grimoireKeyboardFocus) && _drawerOpen && pactActionIdx == _grimoireFocusIdx;
+                if (DrawGrimoireActionButton("pact_" + i, btnLbl, isPendingOn ? _btnRedStyle : _btnDarkStyle, true, false, isPendingOn, true, GUILayout.Width(76), GUILayout.Height(34)))
                     ToggleBloodPact(p.Flag);
+                Rect pactBtnR = GUILayoutUtility.GetLastRect();
 
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
+                Rect pactCardR = GUILayoutUtility.GetLastRect();
+                if (Event.current != null && Event.current.type == EventType.Repaint && pactFocused)
+                {
+                    DrawGrimoireCardFocusHighlight(pactCardR);
+                    DrawGrimoireFocusFrame(pactBtnR);
+                }
                 GUILayout.Space(4);
             }
 
@@ -189,50 +198,13 @@ namespace CrimsonCampus
             if (_deathPadRepeatH > 0f)
                 _deathPadRepeatH = Mathf.Max(0f, _deathPadRepeatH - udt);
 
-            int navH = 0;
-            if (PadDown(PadButton.LB) || PadDown(PadButton.DpadLeft) || Input.GetKeyDown(KeyCode.LeftArrow))
-            {
-                navH = -1;
-                _deathPadRepeatH = 0.22f;
-            }
-            else if (PadDown(PadButton.RB) || PadDown(PadButton.DpadRight) || Input.GetKeyDown(KeyCode.RightArrow))
-            {
-                navH = 1;
-                _deathPadRepeatH = 0.22f;
-            }
-            else
-            {
-                float ax = CrimsonGamepad.MoveVector.x;
-                if (Mathf.Abs(ax) > 0.55f)
-                {
-                    if (_deathPadRepeatH <= 0f)
-                    {
-                        navH = ax > 0f ? 1 : -1;
-                        _deathPadRepeatH = 0.20f;
-                    }
-                }
-                else _deathPadRepeatH = 0f;
-            }
-
-            if (navH != 0)
-            {
-                _deathPactFocusIdx = (_deathPactFocusIdx + navH + BloodPactCatalog.Length) % BloodPactCatalog.Length;
-                _audio?.Play("woo");
-                return;
-            }
-            if ((PadDown(PadButton.Y) || Input.GetKeyDown(KeyCode.E)) && _state != null)
-            {
-                int idx = Mathf.Clamp(_deathPactFocusIdx, 0, BloodPactCatalog.Length - 1);
-                int bit = (int)BloodPactCatalog[idx].Flag;
-                _state.pendingBloodPacts ^= bit;
-                _audio?.Play((_state.pendingBloodPacts & bit) != 0 ? "meta_buy" : "buy");
-                SaveGame(false);
-                return;
-            }
-
-            if (PadDown(PadButton.X) || PadDown(PadButton.Select) || Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Tab))
-                RestartAfterDeath(true);
-            else if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A) || PadDown(PadButton.Start))
+            if (Input.GetKeyDown(KeyCode.R)
+                || Input.GetKeyDown(KeyCode.Return)
+                || Input.GetKeyDown(KeyCode.KeypadEnter)
+                || Input.GetKeyDown(KeyCode.Space)
+                || PadDown(PadButton.A)
+                || PadDown(PadButton.Start)
+                || PadDown(PadButton.X))
                 RestartAfterDeath(false);
         }
 

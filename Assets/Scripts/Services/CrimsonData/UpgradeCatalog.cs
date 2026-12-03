@@ -130,22 +130,22 @@ namespace CrimsonCampus
             {
                 Id = "super_invis", Name = "Invisibilite",
                 Cost = 4500, RequiredRank = 2,
-                DurationSec = 5.5f, CooldownSec = 65.0f,
-                IconKey = "super_invis", AccentHex = "#67e8f9"
+                DurationSec = 5.5f, CooldownSec = 90.0f,
+                IconKey = "super_invis", AccentHex = "#818cf8"
             },
             new SuperPowerDef
             {
                 Id = "super_slowmo", Name = "Temps Ralenti",
                 Cost = 22000, RequiredRank = 3,
-                DurationSec = 3.0f, CooldownSec = 50.0f,
-                IconKey = "super_slowmo", AccentHex = "#a855f7"
+                DurationSec = 3.0f, CooldownSec = 90.0f,
+                IconKey = "super_slowmo", AccentHex = "#c084fc"
             },
             new SuperPowerDef
             {
-                Id = "super_bloodform", Name = "Forme Sanglante",
+                Id = "super_freeze", Name = "Gel Glacial",
                 Cost = 120000, RequiredRank = 4,
-                DurationSec = 7.0f, CooldownSec = 70.0f,
-                IconKey = "super_bloodform", AccentHex = "#ff2a55"
+                DurationSec = 5.0f, CooldownSec = 90.0f,
+                IconKey = "super_freeze", AccentHex = "#38bdf8"
             }
         };
     }

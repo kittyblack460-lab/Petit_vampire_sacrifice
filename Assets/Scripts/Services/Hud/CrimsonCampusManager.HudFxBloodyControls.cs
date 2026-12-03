@@ -93,5 +93,65 @@ namespace CrimsonCampus
             GUI.enabled = prevEn;
             return clicked;
         }
+
+        // Survol propre sans gouttes ni cadre sanglant (pour onglets, cartes et boutons dores / neutres)
+        private void DrawCleanHoverOverlay(Rect r, float hoverT, Color accent)
+        {
+            if (hoverT <= 0.01f || r.width <= 4f || r.height <= 4f) return;
+
+            float e = EaseOutCubic(hoverT);
+            float pulse = 0.84f + 0.16f * Mathf.Sin(Time.unscaledTime * 6.5f);
+            Color prev = GUI.color;
+
+            // Halo externe doux
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.18f * e * pulse);
+            GUI.DrawTexture(new Rect(r.x - 2.5f, r.y - 2.5f, r.width + 5f, r.height + 5f), _whiteTex);
+
+            // Lavis interieur discret
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.09f * e);
+            GUI.DrawTexture(new Rect(r.x + 1.5f, r.y + 1.5f, r.width - 3f, r.height - 3f), _whiteTex);
+
+            // Bordure nette
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.84f * e * pulse);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.yMax - 1.5f, r.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.y, 1.5f, r.height), _whiteTex);
+            GUI.DrawTexture(new Rect(r.xMax - 1.5f, r.y, 1.5f, r.height), _whiteTex);
+
+            // Fin reflet lumineux sur le bord superieur
+            GUI.color = Color.Lerp(accent, Color.white, 0.45f) * new Color(1f, 1f, 1f, 0.58f * e);
+            GUI.DrawTexture(new Rect(r.x + 3f, r.y + 1f, Mathf.Max(1f, r.width - 6f), 1f), _whiteTex);
+
+            GUI.color = prev;
+        }
+
+        private bool DrawCleanButton(string id, Rect r, string label, GUIStyle style, Color hoverAccent, bool enabled = true)
+        {
+            bool prevEn = GUI.enabled;
+            GUI.enabled = prevEn && enabled;
+
+            float hov = TrackHudHover(id, r, prevEn && enabled, false);
+            Rect animR = ApplyHoverTransform(r, hov, 1f, 1f);
+
+            bool clicked = GUI.Button(animR, label, style);
+            DrawCleanHoverOverlay(animR, hov, hoverAccent);
+
+            GUI.enabled = prevEn;
+            return clicked;
+        }
+
+        private bool DrawCleanLayoutButton(string id, string label, GUIStyle style, Color hoverAccent, bool enabled, params GUILayoutOption[] options)
+        {
+            bool prevEn = GUI.enabled;
+            GUI.enabled = prevEn && enabled;
+
+            bool clicked = GUILayout.Button(label, style, options);
+            Rect lastR = GUILayoutUtility.GetLastRect();
+            float hov = TrackHudHover(id, lastR, prevEn && enabled, false);
+            DrawCleanHoverOverlay(lastR, hov, hoverAccent);
+
+            GUI.enabled = prevEn;
+            return clicked;
+        }
     }
 }

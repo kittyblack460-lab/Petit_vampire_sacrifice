@@ -17,6 +17,13 @@ namespace CrimsonCampus
             _ctx = ctx;
         }
 
+        public void ClearAll()
+        {
+            _swayObjects.Clear();
+            _flickerLights.Clear();
+            _animSprites.Clear();
+        }
+
         public void RegisterSwayObject(Transform t, float strength = 2.4f, float speed = 1.5f)
         {
             if (t == null) return;

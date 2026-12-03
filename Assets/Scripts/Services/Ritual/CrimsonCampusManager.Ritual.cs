@@ -17,6 +17,7 @@ namespace CrimsonCampus
 
             double comboMult = GetCrowdComboMult();
             double payout = GetCrowdSacrificeValue(atAltar);
+            _teddyBonusSacrificeBlood = 0.0;
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
             bool wasHunted = (activeHunters + activeWolves) > 0 || _bossActive;
             if (wasHunted)
@@ -38,11 +39,14 @@ namespace CrimsonCampus
             }
             _state.lifetimeSacrificed += count;
             _altarTimer = 0f;
+            _hunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
+            _packWarningShownForCycle = false;
             NotifyHudSlotTriggered(2);
 
             foreach (GirlEntity f in _followers)
             {
                 f.HeartIndicatorSr.enabled = false;
+                if (f.TeddyIndicatorSr != null) f.TeddyIndicatorSr.enabled = false;
                 Vector2 rel = f.Pos - center;
                 float ang = Mathf.Atan2(rel.y, rel.x);
                 float rad = Mathf.Max(0.8f, rel.magnitude);
@@ -173,6 +177,7 @@ namespace CrimsonCampus
                         _state.bestSingleSacrifice = fx.PendingPayout;
 
                     OnBossSacrificeTriggered(fx.SacrificedCount, fx.AtAltar);
+                    int retreatedEnemies = DisperseEnemiesAfterSacrifice(fx.SacrificedCount, fx.AtAltar, fx.CenterPos);
                     NotifyTutorialSacrificed();
                     NotifyMissionEvent(MissionEventType.SacrificeDone, fx.SacrificedCount);
                     TelemetryOnSacrifice(fx.SacrificedCount, fx.PendingPayout, fx.AtAltar, fx.WasHunted);
@@ -214,11 +219,17 @@ namespace CrimsonCampus
                     string tag = comboTag
                         + (fx.AtAltar ? CrimsonLoc.Pick(" (AUTEL +50%)", " (ALTAR +50%)", " (ALTAR +50%)") : "")
                         + (fx.WasHunted ? CrimsonLoc.Pick(" (TRAQUE !)", " (HUNTED!)", " (CAZADO!)") : "");
+                    string retreatTag = retreatedEnemies > 0
+                        ? CrimsonLoc.Pick(
+                            $" | {retreatedEnemies} ennemi(s) quittent le campus !",
+                            $" | {retreatedEnemies} enemy(s) leave campus!",
+                            $" | {retreatedEnemies} enemigo(s) se retiran!")
+                        : "";
                     SpawnFloatLabel(_playerPos + Vector2.up * 1.8f, "+" + GameCatalog.FormatNumber(fx.PendingPayout) + " " + T("Sang").ToUpperInvariant() + tag, GameCatalog.Hex("#fde047"));
                     ShowToast(CrimsonLoc.Pick(
-                        $"{fx.SacrificedCount} fidele(s) sacrifiee(s) : +{GameCatalog.FormatNumber(fx.PendingPayout)} Sang{tag}",
-                        $"{fx.SacrificedCount} follower(s) sacrificed: +{GameCatalog.FormatNumber(fx.PendingPayout)} Blood{tag}",
-                        $"{fx.SacrificedCount} fiel(es) sacrificado(s): +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangre{tag}"));
+                        $"{fx.SacrificedCount} fidele(s) sacrifiee(s) : +{GameCatalog.FormatNumber(fx.PendingPayout)} Sang{tag}{retreatTag}",
+                        $"{fx.SacrificedCount} follower(s) sacrificed: +{GameCatalog.FormatNumber(fx.PendingPayout)} Blood{tag}{retreatTag}",
+                        $"{fx.SacrificedCount} fiel(es) sacrificado(s): +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangre{tag}{retreatTag}"));
                     SaveGame(false);
                 }
 

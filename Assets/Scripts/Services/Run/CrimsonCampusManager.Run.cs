@@ -6,23 +6,32 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private void TriggerDeath(EnemyKind killer, string deathSource = "melee", string bossName = null)
+        private void TriggerDeath(EnemyKind killer, string deathSource = "melee", string bossName = null, Vector2? killerPos = null)
         {
-            if (IsAscensionAnimActive()) return;
+            if (IsAscensionAnimActive() || _isDead || IsVictorySequenceActive()) return;
             RecordRunEndTelemetry("death", killer, deathSource, bossName);
             ResetTreeClimbState();
+            ResetSuperPowersState();
             _isDead = true;
-            _deathInputGraceTimer = 0.40f;
             _deathPadRepeatH = 0f;
             _pointerTarget = null;
             _dashTimer = 0f;
-            _crimsonFlashAlpha = 0.7f;
+            _crimsonFlashAlpha = 0.78f;
             TriggerShake(0.45f, 0.55f);
             TriggerHapticDeath();
             _audio.Play("death");
+            StartDeathFallSequence(killerPos);
 
-            _deathTitle = T("VOUS ETES MORT");
-            if (killer == EnemyKind.HunterElite)
+            _deathTitle = "GAME OVER";
+            if (killer == EnemyKind.Varehim)
+            {
+                float huntDur = Mathf.Max(VarehimHuntDurationSec, _activeVarehimMaxDurationSec);
+                _deathReason = CrimsonLoc.Pick(
+                    $"Varehim vous a rattrape et execute ! Fuyez ou esquivez au Bat Dash pendant {huntDur:0.#}s !",
+                    $"Varehim caught and executed you! Flee or dodge with Bat Dash for {huntDur:0.#}s!",
+                    $"Varehim te alcanzo y ejecuto! Huye o esquiva con Bat Dash durante {huntDur:0.#}s!");
+            }
+            else if (killer == EnemyKind.HunterElite)
                 _deathReason = CrimsonLoc.Pick(
                     "Un Inquisiteur d'Argent vous a transperce. Esquivez ses salves d'argent au Bat Dash !",
                     "A Silver Inquisitor pierced you. Dodge his silver volleys with Bat Dash!",
@@ -54,14 +63,26 @@ namespace CrimsonCampus
                     "Un Hombre Lobo atraido por tu sangre te devoro. Gasta tu sangre o inicia una Ascension!");
 
             int potential = CrimsonBalance.CalcRunPrestigePoints(_state, false, false);
-            int salvaged = CrimsonBalance.CalcRunPrestigePoints(_state, false, true);
-            _state.roses += salvaged;
-            _state.lifetimeRoses += salvaged;
+            int bankedRoses = Math.Max(0, _state.roses);
+            int ownedRelicLevels = CrimsonBalance.CalcTotalMetaLevelsBought(_state);
+
+            // Mort punitive : perte totale des ameliorations (Boutique + Reliques) et de toutes les Roses
+            // (seule une Ascension / resurrection volontaire permet de conserver Reliques et Roses)
+            _deathSalvagedRoses = 0;
+            _deathLostRoses = bankedRoses + potential;
+            _deathLostRelics = ownedRelicLevels;
+
+            _state.roses = 0;
+            _state.lifetimeRoses = 0;
+            if (_state.metaUpgrades != null) _state.metaUpgrades.Clear();
+            _state.semesters = 0;
+            _state.activeBloodPacts = 0;
+            _state.pendingBloodPacts = 0;
+            _state.eternalNightAchieved = false;
+            _state.varehimSurvivedCount = 0;
             _state.totalRuns++;
             _state.runInProgressAlive = false;
             _state.EnsureValid();
-            _deathSalvagedRoses = salvaged;
-            _deathLostRoses = Math.Max(0, potential - salvaged);
 
             SaveGame(false);
         }
@@ -71,16 +92,17 @@ namespace CrimsonCampus
             _isDead = false;
             ResetRunKeepMeta();
             SaveGame(false);
-            if (openEternalGrimoire)
+            if (openEternalGrimoire && IsSeleneAwake())
             {
                 OpenGrimoireTab(GrimoireTabEternal, 0);
                 ShowToast(CrimsonLoc.Pick("Grimoire Eternel ouvert. Investis tes Roses Eternelles !", "Eternal Grimoire opened. Invest your Eternal Roses!", "Grimorio Eterno abierto. Invierte tus Rosas Eternas!"));
             }
             else
             {
-                ShowToast(IsDashUnlocked()
-                    ? CrimsonLoc.Pick("Nouvelle run commencee. Utilise le Dash Chauve-Souris pour esquiver !", "New run started. Use Bat Dash to dodge!", "Nueva partida iniciada. Usa el Dash Murcielago para esquivar!")
-                    : CrimsonLoc.Pick("Nouvelle run commencee. Sacrifie a l'Autel pour debloquer le Dash !", "New run started. Sacrifice at the Altar to unlock Dash!", "Nueva partida iniciada. Sacrifica en el Altar para desbloquear el Dash!"));
+                ShowToast(CrimsonLoc.Pick(
+                    "Nouvelle run a zero ! Fais une Ascension volontaire avant de mourir pour garder tes Roses.",
+                    "Fresh run from scratch! Trigger a voluntary Ascension before dying to keep your Roses.",
+                    "Nueva partida desde cero! Haz una Ascension voluntaria antes de morir para conservar tus Rosas."));
             }
         }
 
@@ -95,6 +117,7 @@ namespace CrimsonCampus
                 _state.sacrificedCounts[i] = 0;
             }
             _state.upgrades.Clear();
+            _state.equippedSuperPowerId = "";
             _state.repGlamour = 0;
             _state.repBoots = 0;
             _state.repParty = 0;
@@ -123,11 +146,15 @@ namespace CrimsonCampus
             ClearBossEntities();
             ClearRitualsAndParticles();
             CancelAscensionAnim();
+            CleanupDeathVisuals();
+            CleanupVictorySequence();
             ResetTreeClimbState();
             ResetTreeReactionsState();
             ResetNightAndRaidsState();
             ResetSolarSpotlightsForRun();
             _specialEnemyCheckTimer = 8f;
+            _postSacrificeSpawnGraceTimer = 0f;
+            _packWarningShownForCycle = false;
 
             _playerPos = WorldConfig.PlayerStartPos;
             _pointerTarget = null;
@@ -148,15 +175,19 @@ namespace CrimsonCampus
             _isDead = false;
             _deathSalvagedRoses = 0;
             _deathLostRoses = 0;
+            _deathLostRelics = 0;
             CrimsonGamepad.StopHaptics();
 
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
             ResetRankVisualState();
+            ResetBloodGoalVisualState();
             ResetSpiderChartVisualState();
 
-            for (int i = 0; i < 14; i++) SpawnRoamingGirl();
+            int initialGirls = Math.Min(GetMaxRoamingGirls(), 14 + CrimsonBalance.GetMetaLevel(_state, "meta_bloom") * 2);
+            for (int i = 0; i < initialGirls; i++) SpawnRoamingGirl();
+            ResetTeddyVarehimRunState(true);
             RefreshPlayerSprite();
             ResetRunTelemetry();
         }
@@ -218,10 +249,17 @@ namespace CrimsonCampus
 
         private string GetCurrentZoneName()
         {
-            if (_playerPos.x < 34f && _playerPos.y > 38f) return "BIBLIOTHEQUE";
-            if (_playerPos.x > 56f && _playerPos.y > 38f) return "CAFE LUNAIRE";
-            if (_playerPos.x < 34f && _playerPos.y < 27f) return "SORORITE";
-            if (_playerPos.x > 56f && _playerPos.y < 27f) return "OBSERVATOIRE";
+            MapVariantDefinition map = GetActiveMap();
+            if (map != null && map.Zones != null)
+            {
+                for (int i = 0; i < map.Zones.Length; i++)
+                {
+                    MapZoneLabel z = map.Zones[i];
+                    if (z != null && z.Bounds.Contains(_playerPos))
+                        return CrimsonLoc.Pick(z.NameFr, z.NameEn, z.NameEs);
+                }
+                return CrimsonLoc.Pick(map.DefaultZoneFr, map.DefaultZoneEn, map.DefaultZoneEs);
+            }
             return "COUR CENTRALE";
         }
 
@@ -258,7 +296,6 @@ namespace CrimsonCampus
                     _state.blood >= u.Cost)
                     return true;
             }
-            if (IsCurrentSealReadyForBoss()) return true;
             if (CrimsonBalance.CalcRunPrestigePoints(_state, IsPlayerAtAltar(), false) >= 1) return true;
             foreach (MetaUpgradeDef m in GameCatalog.MetaUpgrades)
             {
@@ -284,7 +321,7 @@ namespace CrimsonCampus
         private Rect GetRankMiniBarRect()
         {
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(14f, 64f + introSlide, 188f, 28f);
+            return new Rect(14f, 66f + introSlide, 116f, 26f);
         }
 
         private Rect GetEternalMoonMiniBarRect()
@@ -295,7 +332,7 @@ namespace CrimsonCampus
 
         private Rect GetBottomDockRect()
         {
-            float dockW = 232f;
+            float dockW = 168f;
             float dockH = 84f;
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
@@ -305,7 +342,7 @@ namespace CrimsonCampus
 
         private bool IsPointerOverUi()
         {
-            if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal)
+            if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal)
                 return true;
             float s = GetUiScale();
             Vector2 m = new Vector2(Input.mousePosition.x / s, (Screen.height - Input.mousePosition.y) / s);
@@ -317,7 +354,8 @@ namespace CrimsonCampus
             if (GetTopLeftHudRect().Contains(m)) return true;
             if (GetRankMiniBarRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
-            if (GetEternalMoonMiniBarRect().Contains(m)) return true;
+            if (!_isDead && !_showVictoryOverlay && GetMapQuickSwitcherRect().Contains(m)) return true;
+            if (GetBloodGoalBarRect().Contains(m)) return true;
             Rect firstAscR = GetFirstAscensionIndicatorRect();
             if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
             if (GetBottomDockRect().Contains(m)) return true;

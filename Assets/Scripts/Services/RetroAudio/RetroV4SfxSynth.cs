@@ -333,220 +333,232 @@ namespace CrimsonCampus
             return ProceduralDsp.CreateClip(name, wet, sr);
         }
 
-        // Tourne de page parchemin antique (cinematique d'histoire):
-        // froissement passe-bande organique + léger glissement des fibres + repose douce du feuillet (zero clic).
+        // Note douce de harpe / boite a musique gothique (timbre pur, attaque veloutee, zero stridence).
+        private static void AddStoryHarpNote(
+            float[] data,
+            int sr,
+            float startSec,
+            float durationSec,
+            float freq,
+            float amp,
+            float decayRate = 3.6f,
+            float attackSec = 0.009f,
+            bool musicBoxSparkle = true)
+        {
+            if (data == null || durationSec <= 0.01f || freq <= 40f) return;
+            int start = Mathf.Max(0, Mathf.RoundToInt(startSec * sr));
+            int len = Mathf.Min(data.Length - start, Mathf.RoundToInt(durationSec * sr));
+            if (len <= 0) return;
+
+            var lp = new ProceduralDsp.OnePoleLowPass();
+            float p1 = 0f, p1b = 0f, p2 = 0f, p3 = 0f, pSub = 0f;
+            float safeAttack = Mathf.Max(0.003f, attackSec);
+            float fStartLp = Mathf.Min(4200f, freq * 4.6f);
+            float fEndLp = Mathf.Min(2100f, freq * 2.0f);
+
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)sr;
+                float u = i / (float)len;
+
+                float att = t < safeAttack
+                    ? (0.5f - 0.5f * Mathf.Cos(Mathf.PI * (t / safeAttack)))
+                    : 1f;
+                float decay = Mathf.Exp(-t * decayRate);
+                float tailFade = u > 0.80f
+                    ? (0.5f + 0.5f * Mathf.Cos(Mathf.PI * ((u - 0.80f) / 0.20f)))
+                    : 1f;
+                float env = att * decay * tailFade;
+
+                p1 += ProceduralDsp.TwoPi * freq / sr;
+                p1b += ProceduralDsp.TwoPi * (freq * 1.0022f) / sr;
+                p2 += ProceduralDsp.TwoPi * (freq * 2.0f) / sr;
+                p3 += ProceduralDsp.TwoPi * (freq * 3.0f) / sr;
+                pSub += ProceduralDsp.TwoPi * (freq * 0.5f) / sr;
+
+                float h2Env = Mathf.Exp(-t * (decayRate * 1.55f));
+                float h3Env = Mathf.Exp(-t * (decayRate * 2.75f));
+
+                float tone = ProceduralDsp.Sine(p1) * 0.62f
+                    + ProceduralDsp.Sine(p1b) * 0.18f
+                    + ProceduralDsp.Sine(p2) * 0.20f * h2Env;
+
+                if (musicBoxSparkle)
+                    tone += ProceduralDsp.Sine(p3) * 0.075f * h3Env;
+
+                if (freq >= 440f)
+                    tone += ProceduralDsp.Sine(pSub) * 0.07f;
+
+                float cutoff = Mathf.Lerp(fStartLp, fEndLp, u);
+                float warm = lp.Process(tone, cutoff, sr);
+                data[start + i] += warm * env * amp;
+            }
+        }
+
+        // Tourne de page tres douce et feutree (cinematique d'histoire):
+        // souffle soyeux de parchemin filtre passe-bas (zero gresillement) + minuscule effleurement de harpe.
         public static AudioClip CreateStoryPageTurnClip(string name)
         {
             int sr = ProceduralDsp.SampleRate;
-            float duration = 0.32f;
+            float duration = 0.26f;
             int total = Mathf.RoundToInt(sr * duration);
             float[] data = new float[total];
 
             var rngSweep = new ProceduralDsp.DeterministicRng(9211);
-            var rngGrain = new ProceduralDsp.DeterministicRng(9227);
             var rngSettle = new ProceduralDsp.DeterministicRng(9241);
+            var pinkLp = new ProceduralDsp.OnePoleLowPass();
             var sweepSvf = new ProceduralDsp.StateVariableFilter();
-            var grainSvf = new ProceduralDsp.StateVariableFilter();
             var settleSvf = new ProceduralDsp.StateVariableFilter();
             var cleanHp = new ProceduralDsp.OnePoleHighPass();
-            var smoothLp = new ProceduralDsp.OnePoleLowPass();
+            var smoothLp1 = new ProceduralDsp.OnePoleLowPass();
+            var smoothLp2 = new ProceduralDsp.OnePoleLowPass();
 
             for (int i = 0; i < total; i++)
             {
                 float t = i / (float)sr;
                 float p = i / (float)total;
 
-                // Arc de frequence doux lorsque la page se souleve puis retombe
+                // Bruit adouci (teinte rose/velours) sans aucune stridence haute frequence
+                float softNoise = pinkLp.Process(rngSweep.NextSigned(), 1250f, sr);
+
+                // Souffle veloute lorsque la page glisse doucement
                 float liftArc = Mathf.Sin(Mathf.PI * p);
-                float sweepHz = Mathf.Lerp(920f, 2350f, liftArc);
-                float sweepEnv = ProceduralDsp.AttackDecayEnv(t, 0.055f, duration, 1.45f);
-                float sweep = sweepSvf.ProcessBandPass(rngSweep.NextSigned(), sweepHz, 1.35f, sr) * sweepEnv * 0.78f;
+                float sweepHz = Mathf.Lerp(430f, 1020f, liftArc);
+                float sweepEnv = ProceduralDsp.AttackDecayEnv(t, 0.065f, duration, 1.55f);
+                float sweep = sweepSvf.ProcessBandPass(softNoise, sweepHz, 0.92f, sr) * sweepEnv * 0.64f;
 
-                // Grain subtil de papier ancien (fibres froissees aigus adoucis)
-                float flutter = 0.74f + 0.26f * Mathf.Sin(ProceduralDsp.TwoPi * 11.5f * t);
-                float grainEnv = ProceduralDsp.AttackDecayEnv(Mathf.Max(0f, t - 0.015f), 0.040f, 0.24f, 1.75f);
-                float grainHz = Mathf.Lerp(2600f, 4100f, liftArc);
-                float grain = grainSvf.ProcessBandPass(rngGrain.NextSigned(), grainHz, 1.85f, sr) * grainEnv * flutter * 0.30f;
+                // Repose feutree du feuillet en fin de geste
+                float settleT = Mathf.Max(0f, t - 0.105f);
+                float settleEnv = ProceduralDsp.AttackDecayEnv(settleT, 0.036f, 0.145f, 1.85f);
+                float settleHz = Mathf.Lerp(270f, 165f, Mathf.Clamp01(settleT / 0.145f));
+                float settle = settleSvf.ProcessBandPass(rngSettle.NextSigned(), settleHz, 0.95f, sr) * settleEnv * 0.28f;
 
-                // Repose douce du feuillet et pli de parchemin en fin de geste
-                float settleEnv = ProceduralDsp.AttackDecayEnv(Mathf.Max(0f, t - 0.135f), 0.032f, 0.175f, 1.85f);
-                float settleHz = Mathf.Lerp(320f, 175f, Mathf.Clamp01((t - 0.135f) / 0.175f));
-                float settle = settleSvf.ProcessBandPass(rngSettle.NextSigned(), settleHz, 1.25f, sr) * settleEnv * 0.40f;
-
-                float sample = sweep + grain + settle;
-                sample = cleanHp.Process(sample, 115f, sr);
-                sample = smoothLp.Process(sample, 5400f, sr);
+                float sample = sweep + settle;
+                sample = cleanHp.Process(sample, 130f, sr);
+                sample = smoothLp1.Process(sample, 2400f, sr);
+                sample = smoothLp2.Process(sample, 2200f, sr);
                 data[i] = sample;
             }
 
-            // Courte reverb de bibliotheque intime (~0.40s total)
-            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.08f, 0.36f, 0.62f, 0.14f, 6f);
-            ProceduralDsp.FinalizeBuffer(wet, sr, 1.05f, 0.62f, 0.014f, 0.045f);
+            // Tres discret soupir harmonique de harpe en Sol mineur (D5) pour adoucir la transition
+            AddStoryHarpNote(data, sr, 0.045f, 0.20f, 587.33f, amp: 0.075f, decayRate: 7.5f, attackSec: 0.018f, musicBoxSparkle: false);
+
+            // Courte reverb intime de bibliotheque (~0.36s total)
+            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.10f, 0.34f, 0.72f, 0.16f, 6f);
+            ProceduralDsp.FinalizeBuffer(wet, sr, 1.00f, 0.38f, 0.022f, 0.065f);
             return ProceduralDsp.CreateClip(name, wet, sr);
         }
 
-        // Revelation a l'encre (cinematique d'histoire — Morgana & revelation finale du campus):
-        // celesta / harpe gothique en Re mineur 9e avec halo aerien et decroissance cristalline.
+        // Revelation feerique (cinematique d'histoire — Morgana & revelation finale):
+        // arpege de harpe et boite a musique en Sol mineur add9 (en harmonie avec la valse) + voile doux.
         public static AudioClip CreateStoryInkRevealClip(string name)
         {
             int sr = ProceduralDsp.SampleRate;
-            float duration = 0.44f;
+            float duration = 1.06f;
             int total = Mathf.RoundToInt(sr * duration);
             float[] data = new float[total];
 
-            // Arpege delicat en Re mineur add9 (D5, F5, A5, C6, E6)
-            float[] notes = { 587.33f, 698.46f, 880.00f, 1046.50f, 1318.51f };
+            // Arpege feerique en Sol mineur add9 (G4, Bb4, D5, G5, A5, D6)
+            float[] notes = { 392.00f, 466.16f, 587.33f, 783.99f, 880.00f, 1174.66f };
             for (int n = 0; n < notes.Length; n++)
             {
-                RetroToneSynth.AddBellNote(
+                AddStoryHarpNote(
                     data, sr,
-                    startSec: 0.01f + n * 0.048f,
-                    durationSec: 0.34f - n * 0.025f,
+                    startSec: 0.015f + n * 0.082f,
+                    durationSec: Mathf.Max(0.45f, duration - (0.015f + n * 0.082f)),
                     freq: notes[n],
-                    amp: 0.25f - n * 0.015f,
-                    modRatio: 2.0f,
-                    modIndex: 0.65f,
-                    decayCurve: 2.0f,
-                    sparkleNoise: 0.018f,
-                    rngSeed: 9300 + n);
+                    amp: 0.24f - n * 0.012f,
+                    decayRate: 2.65f + n * 0.18f,
+                    attackSec: 0.009f,
+                    musicBoxSparkle: true);
             }
 
-            // Voile harmonique doux (D4, A4, F5) + scintillement d'air filtre
-            var rngAir = new ProceduralDsp.DeterministicRng(9351);
-            var airSvf = new ProceduralDsp.StateVariableFilter();
-            float pRoot = 0f, pFifth = 0f, pMinorThird = 0f;
+            // Voile harmonique veloute (G3, D4, Bb4) sans souffle agressif
+            float pRoot = 0f, pFifth = 0f, pThird = 0f;
+            var padLp = new ProceduralDsp.OnePoleLowPass();
             for (int i = 0; i < total; i++)
             {
                 float t = i / (float)sr;
-                float p = i / (float)total;
+                pRoot += ProceduralDsp.TwoPi * 196.00f / sr;
+                pFifth += ProceduralDsp.TwoPi * 293.66f / sr;
+                pThird += ProceduralDsp.TwoPi * 466.16f / sr;
 
-                pRoot += ProceduralDsp.TwoPi * 293.66f / sr;
-                pFifth += ProceduralDsp.TwoPi * 440.00f / sr;
-                pMinorThird += ProceduralDsp.TwoPi * 698.46f / sr;
-
-                float padEnv = ProceduralDsp.AdsrEnv(t, duration, 0.055f, 0.12f, 0.45f, 0.20f);
-                float pad = (ProceduralDsp.Sine(pRoot) * 0.48f
-                    + ProceduralDsp.Sine(pFifth) * 0.32f
-                    + ProceduralDsp.Sine(pMinorThird) * 0.20f) * padEnv * 0.22f;
-
-                float airEnv = ProceduralDsp.AttackDecayEnv(t, 0.045f, duration, 1.8f);
-                float air = airSvf.ProcessBandPass(rngAir.NextSigned(), Mathf.Lerp(2600f, 4400f, p), 2.8f, sr) * airEnv * 0.07f;
-
-                data[i] += pad + air;
+                float padEnv = ProceduralDsp.AdsrEnv(t, duration, 0.14f, 0.22f, 0.42f, 0.44f);
+                float padRaw = ProceduralDsp.Sine(pRoot) * 0.46f
+                    + ProceduralDsp.Sine(pFifth) * 0.34f
+                    + ProceduralDsp.Sine(pThird) * 0.20f;
+                data[i] += padLp.Process(padRaw, 1200f, sr) * padEnv * 0.18f;
             }
 
-            ProceduralDsp.ApplyChorus(data, sr, 10f, 2.0f, 2.2f, 0.24f);
-            // Queue etheree (~0.80s total)
-            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.36f, 0.62f, 0.28f, 0.36f, 14f);
-            ProceduralDsp.FinalizeBuffer(wet, sr, 1.08f, 0.72f, 0.008f, 0.06f);
+            ProceduralDsp.ApplyChorus(data, sr, 12f, 1.9f, 1.4f, 0.22f);
+            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.48f, 0.64f, 0.42f, 0.36f, 14f);
+
+            var finalLp = new ProceduralDsp.OnePoleLowPass();
+            for (int i = 0; i < wet.Length; i++)
+                wet[i] = finalLp.Process(wet[i], 4800f, sr);
+
+            ProceduralDsp.FinalizeBuffer(wet, sr, 1.02f, 0.60f, 0.018f, 0.11f);
             return ProceduralDsp.CreateClip(name, wet, sr);
         }
 
-        // Esquisse a la plume d'acier sur parchemin antique (cinematique d'histoire):
-        // 4 a 5 traits calligraphiques organiques en friction passe-bande (1800-4200 Hz)
-        // + discrete resonance boisee du porte-plume (520-780 Hz), texture artisanale sans clic (~1.25s).
+        // Motif de page d'histoire (remplace l'ancien grattement de plume):
+        // doux arpege de harpe / boite a musique gothique en Sol mineur, feerique et aerien (~1.16s).
         public static AudioClip CreateStoryInkSketchClip(string name, int variant = 0)
         {
             int sr = ProceduralDsp.SampleRate;
-            float dryDuration = 1.17f;
+            float dryDuration = 0.80f;
             int total = Mathf.RoundToInt(sr * dryDuration);
             float[] data = new float[total];
 
             int v = variant & 1;
-            int strokeCount = v == 0 ? 5 : 4;
-
+            // Deux phrases complementaires en Sol mineur (en parfaite harmonie avec la valse)
+            float[] notes = v == 0
+                ? new float[] { 392.00f, 587.33f, 880.00f, 932.33f }   // G4 - D5 - A5 - Bb5
+                : new float[] { 587.33f, 783.99f, 932.33f, 1174.66f }; // D5 - G5 - Bb5 - D6
             float[] starts = v == 0
-                ? new float[] { 0.025f, 0.295f, 0.505f, 0.785f, 0.955f }
-                : new float[] { 0.030f, 0.345f, 0.605f, 0.920f };
-            float[] durs = v == 0
-                ? new float[] { 0.220f, 0.170f, 0.240f, 0.150f, 0.190f }
-                : new float[] { 0.260f, 0.210f, 0.270f, 0.220f };
-            float[] hzFrom = v == 0
-                ? new float[] { 2250f, 3350f, 1950f, 3650f, 2150f }
-                : new float[] { 2050f, 3550f, 2300f, 3400f };
-            float[] hzTo = v == 0
-                ? new float[] { 3500f, 2150f, 3950f, 2400f, 3250f }
-                : new float[] { 3700f, 2000f, 4050f, 2250f };
-            float[] woodHzArr = v == 0
-                ? new float[] { 610f, 690f, 555f, 745f, 595f }
-                : new float[] { 575f, 720f, 535f, 665f };
+                ? new float[] { 0.012f, 0.125f, 0.245f, 0.370f }
+                : new float[] { 0.015f, 0.135f, 0.260f, 0.395f };
             float[] amps = v == 0
-                ? new float[] { 0.78f, 0.68f, 0.86f, 0.64f, 0.72f }
-                : new float[] { 0.80f, 0.72f, 0.86f, 0.70f };
+                ? new float[] { 0.24f, 0.23f, 0.21f, 0.19f }
+                : new float[] { 0.23f, 0.22f, 0.20f, 0.17f };
 
-            // Traits de plume individuels avec grain de fibres et corps boise
-            for (int s = 0; s < strokeCount; s++)
+            for (int n = 0; n < notes.Length; n++)
             {
-                int startIdx = Mathf.Clamp(Mathf.RoundToInt(starts[s] * sr), 0, total - 1);
-                int strokeLen = Mathf.Max(1, Mathf.RoundToInt(durs[s] * sr));
-                int endIdx = Mathf.Min(total, startIdx + strokeLen);
-                float dur = durs[s];
-
-                var rngNib = new ProceduralDsp.DeterministicRng(9411 + v * 173 + s * 41);
-                var rngTip = new ProceduralDsp.DeterministicRng(9497 + v * 191 + s * 53);
-                var rngWood = new ProceduralDsp.DeterministicRng(9587 + v * 211 + s * 67);
-                var nibSvf = new ProceduralDsp.StateVariableFilter();
-                var tipSvf = new ProceduralDsp.StateVariableFilter();
-                var woodSvf = new ProceduralDsp.StateVariableFilter();
-
-                float toothRateA = 21f + s * 3.1f + v * 2.4f;
-                float toothRateB = 49f + s * 4.7f - v * 3.2f;
-                float phaseA = s * 1.37f + v * 0.9f;
-                float phaseB = s * 2.11f + v * 0.5f;
-
-                for (int i = startIdx; i < endIdx; i++)
-                {
-                    float u = (i - startIdx) / (float)sr;
-                    float sp = Mathf.Clamp01(u / dur);
-
-                    float env = ProceduralDsp.AttackDecayEnv(u, dur * 0.24f, dur, 1.35f);
-                    float arc = Mathf.Sin(Mathf.PI * sp);
-                    float tooth = 0.78f
-                        + 0.14f * Mathf.Sin(ProceduralDsp.TwoPi * toothRateA * u + phaseA)
-                        + 0.08f * Mathf.Sin(ProceduralDsp.TwoPi * toothRateB * u + phaseB);
-
-                    float nibHz = Mathf.Clamp(Mathf.Lerp(hzFrom[s], hzTo[s], sp) + arc * 190f, 1800f, 4200f);
-                    float tipHz = Mathf.Clamp(nibHz * 1.12f, 2050f, 4200f);
-                    float woodHz = Mathf.Clamp(woodHzArr[s] * (0.96f + 0.08f * arc), 520f, 780f);
-
-                    float nib = nibSvf.ProcessBandPass(rngNib.NextSigned(), nibHz, 2.15f, sr) * 0.74f;
-                    float tip = tipSvf.ProcessBandPass(rngTip.NextSigned(), tipHz, 3.30f, sr) * 0.24f;
-                    float wood = woodSvf.ProcessBandPass(rngWood.NextSigned(), woodHz, 3.80f, sr) * 0.30f;
-
-                    data[i] += (nib + tip + wood) * env * tooth * amps[s];
-                }
+                AddStoryHarpNote(
+                    data, sr,
+                    startSec: starts[n],
+                    durationSec: Mathf.Max(0.35f, dryDuration - starts[n]),
+                    freq: notes[n],
+                    amp: amps[n],
+                    decayRate: 3.1f + n * 0.25f,
+                    attackSec: 0.009f,
+                    musicBoxSparkle: true);
             }
 
-            // Tres discret glissement de main/parchemin + lissage spectral chaleureux
-            var rngBed = new ProceduralDsp.DeterministicRng(9643 + v * 89);
-            var bedSvf = new ProceduralDsp.StateVariableFilter();
-            var cleanHp = new ProceduralDsp.OnePoleHighPass();
-            var smoothLp = new ProceduralDsp.OnePoleLowPass();
-
+            // Tres leger coussin harmonique (G3 + D4) pour une sensation de conte enchante
+            float pRoot = 0f, pFifth = 0f;
             for (int i = 0; i < total; i++)
             {
                 float t = i / (float)sr;
-                float p = i / (float)total;
-
-                float bedEnv = ProceduralDsp.AttackDecayEnv(t, 0.08f, dryDuration, 1.3f);
-                float bedHz = Mathf.Lerp(1050f, 1380f, Mathf.Sin(Mathf.PI * p));
-                float bed = bedSvf.ProcessBandPass(rngBed.NextSigned(), bedHz, 1.25f, sr) * bedEnv * 0.045f;
-
-                float sample = data[i] + bed;
-                sample = cleanHp.Process(sample, 165f, sr);
-                sample = smoothLp.Process(sample, 5200f, sr);
-                data[i] = sample;
+                pRoot += ProceduralDsp.TwoPi * 196.00f / sr;
+                pFifth += ProceduralDsp.TwoPi * 293.66f / sr;
+                float padEnv = ProceduralDsp.AdsrEnv(t, dryDuration, 0.10f, 0.18f, 0.36f, 0.36f);
+                data[i] += (ProceduralDsp.Sine(pRoot) * 0.58f + ProceduralDsp.Sine(pFifth) * 0.42f) * padEnv * 0.09f;
             }
 
-            // Courte reverb intime de table d'enlumineur (~1.25s total)
-            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.08f, 0.32f, 0.68f, 0.11f, 5f);
-            ProceduralDsp.FinalizeBuffer(wet, sr, 1.02f, 0.56f, 0.015f, 0.055f);
+            ProceduralDsp.ApplyChorus(data, sr, 11f, 1.8f, 1.35f, 0.18f);
+            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.38f, 0.60f, 0.46f, 0.32f, 12f);
+
+            var finalLp = new ProceduralDsp.OnePoleLowPass();
+            for (int i = 0; i < wet.Length; i++)
+                wet[i] = finalLp.Process(wet[i], 4400f, sr);
+
+            ProceduralDsp.FinalizeBuffer(wet, sr, 1.00f, 0.54f, 0.015f, 0.095f);
             return ProceduralDsp.CreateClip(name, wet, sr);
         }
 
-        // Lavis d'aquarelle humide sur papier coton (cinematique d'histoire):
-        // glissement liquide de pinceau (360 -> 1350 -> 480 Hz) avec ondulation d'eau
-        // + 3 a 4 micro-gouttelettes douces + queue d'absorption aerienne (~0.68s).
+        // Eclat doux de celesta (remplace l'ancien bruit d'eclaboussures/bulles d'aquarelle):
+        // conserve la cle compatible mais avec un scintillement feerique tres doux en Sol mineur.
         public static AudioClip CreateStoryWatercolorSplashClip(string name, int variant = 0)
         {
             int sr = ProceduralDsp.SampleRate;
@@ -555,116 +567,121 @@ namespace CrimsonCampus
             float[] data = new float[total];
 
             int v = variant & 1;
-            var rngWash = new ProceduralDsp.DeterministicRng(9719 + v * 137);
-            var rngBody = new ProceduralDsp.DeterministicRng(9767 + v * 149);
-            var rngSoak = new ProceduralDsp.DeterministicRng(9811 + v * 163);
-            var rngMist = new ProceduralDsp.DeterministicRng(9857 + v * 179);
+            float[] notes = v == 0
+                ? new float[] { 466.16f, 587.33f, 783.99f } // Bb4 - D5 - G5
+                : new float[] { 392.00f, 440.00f, 587.33f }; // G4 - A4 - D5
 
-            var washSvf = new ProceduralDsp.StateVariableFilter();
-            var bodySvf = new ProceduralDsp.StateVariableFilter();
-            var soakSvf = new ProceduralDsp.StateVariableFilter();
-            var mistSvf = new ProceduralDsp.StateVariableFilter();
+            for (int n = 0; n < notes.Length; n++)
+            {
+                AddStoryHarpNote(
+                    data, sr,
+                    startSec: 0.015f + n * 0.095f,
+                    durationSec: Mathf.Max(0.28f, dryDuration - (0.015f + n * 0.095f)),
+                    freq: notes[n],
+                    amp: 0.21f - n * 0.02f,
+                    decayRate: 3.6f,
+                    attackSec: 0.010f,
+                    musicBoxSparkle: true);
+            }
 
-            float brushDur = v == 0 ? 0.43f : 0.46f;
-            float peakFrac = v == 0 ? 0.36f : 0.40f;
-            float rippleRateA = v == 0 ? 9.5f : 10.8f;
-            float rippleRateB = v == 0 ? 17.3f : 15.6f;
+            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.30f, 0.56f, 0.48f, 0.28f, 10f);
+            var finalLp = new ProceduralDsp.OnePoleLowPass();
+            for (int i = 0; i < wet.Length; i++)
+                wet[i] = finalLp.Process(wet[i], 4200f, sr);
 
-            // Couche 1: glissement liquide de pinceau + Couche 3: absorption aerienne du papier coton
+            ProceduralDsp.FinalizeBuffer(wet, sr, 1.00f, 0.46f, 0.014f, 0.08f);
+            return ProceduralDsp.CreateClip(name, wet, sr);
+        }
+
+        // Climax de victoire "La lune s'est revelee" (~3.6s):
+        // grondement sismique profond (sub-bass descendante + grondement filtre),
+        // grand accord d'orgue gothique cramoisi et carillon lunaire grave.
+        public static AudioClip CreateVictoryMoonQuakeClip(string name)
+        {
+            int sr = ProceduralDsp.SampleRate;
+            float duration = 3.25f;
+            int total = Mathf.RoundToInt(sr * duration);
+            float[] data = new float[total];
+
+            var rng = new ProceduralDsp.DeterministicRng(99431);
+            var rumbleLp = new ProceduralDsp.OnePoleLowPass();
+            var rumbleHp = new ProceduralDsp.OnePoleHighPass();
+            var organLp = new ProceduralDsp.OnePoleLowPass();
+
+            float pSub = 0f;
+            float pSubOct = 0f;
+            float[] organFreqs = { 98.00f, 146.83f, 196.00f, 233.08f, 293.66f, 392.00f }; // G2, D3, G3, Bb3, D4, G4
+            float[] organPhases = new float[organFreqs.Length];
+
             for (int i = 0; i < total; i++)
             {
                 float t = i / (float)sr;
 
-                float washSample = 0f;
-                if (t < brushDur)
+                // 1. Sub-bass seismic drop & resonant earth tremor
+                float subFreq = Mathf.Lerp(74f, 36f, Mathf.Clamp01(t / 1.45f))
+                    + Mathf.Sin(t * 7.2f) * 2.2f;
+                pSub += ProceduralDsp.TwoPi * subFreq / sr;
+                pSubOct += ProceduralDsp.TwoPi * (subFreq * 1.5f) / sr;
+
+                float shock1 = Mathf.Exp(-t * 2.2f);
+                float shock2 = Mathf.Exp(-Mathf.Pow((t - 1.55f) / 0.28f, 2f)) * 0.65f;
+                float shock3 = Mathf.Exp(-Mathf.Pow((t - 2.45f) / 0.30f, 2f)) * 0.45f;
+                float quakeEnv = Mathf.Clamp01(ProceduralDsp.AdsrEnv(t, duration, 0.03f, 0.45f, 0.42f, 0.95f) + shock1 * 0.55f + shock2 * 0.45f + shock3 * 0.30f);
+
+                float noise = rng.NextSigned();
+                float lowRumble = rumbleLp.Process(noise, 135f + 95f * shock1, sr);
+                lowRumble = rumbleHp.Process(lowRumble, 26f, sr);
+
+                float subTone = ProceduralDsp.Sine(pSub) * 0.72f + ProceduralDsp.Triangle(pSubOct) * 0.24f;
+                float seismic = (subTone * 0.56f + lowRumble * 1.65f) * quakeEnv * 0.68f;
+
+                // 2. Grand Gothic pipe organ swell (enters dramatically at t = 0.28s)
+                float organSample = 0f;
+                if (t >= 0.24f)
                 {
-                    float bp = t / brushDur;
-                    float washHz;
-                    if (bp < peakFrac)
+                    float ot = t - 0.24f;
+                    float oDur = duration - 0.24f;
+                    float oEnv = ProceduralDsp.AdsrEnv(ot, oDur, 0.42f, 0.35f, 0.68f, 1.05f);
+                    float vibrato = 1f + Mathf.Sin(ot * 5.2f) * 0.0025f;
+                    float chord = 0f;
+                    for (int k = 0; k < organFreqs.Length; k++)
                     {
-                        float rp = bp / peakFrac;
-                        float ease = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * rp);
-                        washHz = Mathf.Lerp(360f, 1350f, ease);
+                        organPhases[k] += ProceduralDsp.TwoPi * organFreqs[k] * vibrato / sr;
+                        float p = organPhases[k];
+                        float pipe = ProceduralDsp.GothicOrgan(p) * 0.62f
+                            + ProceduralDsp.Sine(p * 2f) * 0.18f
+                            + ProceduralDsp.Triangle(p * 3f) * 0.10f
+                            + ProceduralDsp.WarmSaw(p) * 0.10f;
+                        float weight = k < 2 ? 0.22f : (k < 4 ? 0.17f : 0.12f);
+                        chord += pipe * weight;
                     }
-                    else
-                    {
-                        float dp = (bp - peakFrac) / Mathf.Max(0.01f, 1f - peakFrac);
-                        float ease = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * dp);
-                        washHz = Mathf.Lerp(1350f, 480f, ease);
-                    }
-
-                    float ripple = 0.78f
-                        + 0.14f * Mathf.Sin(ProceduralDsp.TwoPi * rippleRateA * t + v * 1.1f)
-                        + 0.08f * Mathf.Sin(ProceduralDsp.TwoPi * rippleRateB * t + 0.6f);
-
-                    float washEnv = ProceduralDsp.AttackDecayEnv(t, 0.048f, brushDur, 1.55f);
-                    float wash = washSvf.ProcessBandPass(rngWash.NextSigned(), washHz, 1.55f, sr) * 0.74f;
-                    float body = bodySvf.ProcessBandPass(rngBody.NextSigned(), Mathf.Max(220f, washHz * 0.58f), 1.15f, sr) * 0.34f;
-                    washSample = (wash + body) * washEnv * ripple;
+                    float cutoff = Mathf.Lerp(900f, 2400f, Mathf.Clamp01(ot / 1.1f));
+                    organSample = organLp.Process(chord, cutoff, sr) * oEnv * 0.48f;
                 }
 
-                float soakT = Mathf.Max(0f, t - 0.09f);
-                float soakDur = dryDuration - 0.09f;
-                float soakP = Mathf.Clamp01(soakT / soakDur);
-                float soakEnv = ProceduralDsp.AttackDecayEnv(soakT, 0.12f, soakDur, 1.45f);
-                float soakHz = Mathf.Lerp(2850f, 1520f, soakP) * (v == 0 ? 1.0f : 1.04f);
-                float mistHz = Mathf.Lerp(4100f, 2550f, soakP);
-                float soak = soakSvf.ProcessBandPass(rngSoak.NextSigned(), soakHz, 1.40f, sr) * soakEnv * 0.25f;
-                float mist = mistSvf.ProcessBandPass(rngMist.NextSigned(), mistHz, 2.15f, sr) * soakEnv * 0.08f;
-
-                data[i] = washSample + soak + mist;
+                data[i] = seismic + organSample;
             }
 
-            // Couche 2: 3 a 4 micro-gouttelettes d'eau douces (petites bulles ascendantes arrondies)
-            int dropCount = v == 0 ? 4 : 3;
-            float[] dropStarts = v == 0
-                ? new float[] { 0.095f, 0.175f, 0.265f, 0.360f }
-                : new float[] { 0.080f, 0.195f, 0.315f };
-            float[] dropDurs = v == 0
-                ? new float[] { 0.032f, 0.028f, 0.036f, 0.030f }
-                : new float[] { 0.034f, 0.030f, 0.038f };
-            float[] dropF0 = v == 0
-                ? new float[] { 620f, 790f, 540f, 860f }
-                : new float[] { 680f, 580f, 820f };
-            float[] dropF1 = v == 0
-                ? new float[] { 1180f, 1460f, 1020f, 1540f }
-                : new float[] { 1290f, 1100f, 1480f };
-            float[] dropAmps = v == 0
-                ? new float[] { 0.15f, 0.13f, 0.16f, 0.11f }
-                : new float[] { 0.16f, 0.14f, 0.13f };
-
-            for (int d = 0; d < dropCount; d++)
+            // 3. Resonant deep lunar cathedral bell chime + royal overtone
+            float[] bellNotes = { 196.00f, 293.66f, 392.00f, 587.33f }; // G3, D4, G4, D5
+            float[] bellTimes = { 0.08f, 0.52f, 1.05f, 1.68f };
+            float[] bellAmps = { 0.30f, 0.24f, 0.22f, 0.18f };
+            for (int n = 0; n < bellNotes.Length; n++)
             {
-                int startIdx = Mathf.Clamp(Mathf.RoundToInt(dropStarts[d] * sr), 0, total - 1);
-                int dropLen = Mathf.Max(1, Mathf.RoundToInt(dropDurs[d] * sr));
-                int endIdx = Mathf.Min(total, startIdx + dropLen);
-                float dur = dropDurs[d];
-                float phase = 0f;
-
-                for (int i = startIdx; i < endIdx; i++)
-                {
-                    float u = (i - startIdx) / (float)sr;
-                    float dp = Mathf.Clamp01(u / dur);
-                    float freq = Mathf.Lerp(dropF0[d], dropF1[d], dp * dp);
-                    phase += ProceduralDsp.TwoPi * freq / sr;
-                    float env = ProceduralDsp.AttackDecayEnv(u, 0.005f, dur, 2.2f);
-                    data[i] += ProceduralDsp.Sine(phase) * env * dropAmps[d];
-                }
+                AddStoryHarpNote(
+                    data, sr,
+                    startSec: bellTimes[n],
+                    durationSec: Mathf.Max(0.8f, duration - bellTimes[n]),
+                    freq: bellNotes[n],
+                    amp: bellAmps[n],
+                    decayRate: 1.55f + n * 0.22f,
+                    attackSec: 0.012f,
+                    musicBoxSparkle: true);
             }
 
-            // Nettoyage grave et veloute aigu
-            var cleanHp = new ProceduralDsp.OnePoleHighPass();
-            var smoothLp = new ProceduralDsp.OnePoleLowPass();
-            for (int i = 0; i < total; i++)
-            {
-                float sample = cleanHp.Process(data[i], 105f, sr);
-                sample = smoothLp.Process(sample, 5600f, sr);
-                data[i] = sample;
-            }
-
-            // Queue humide douce sur papier coton (~0.68s total)
-            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.12f, 0.44f, 0.58f, 0.22f, 7f);
-            ProceduralDsp.FinalizeBuffer(wet, sr, 1.06f, 0.64f, 0.012f, 0.065f);
+            ProceduralDsp.ApplyChorus(data, sr, 14f, 1.4f, 1.6f, 0.24f);
+            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.58f, 0.72f, 0.46f, 0.38f, 18f);
+            ProceduralDsp.FinalizeBuffer(wet, sr, 1.08f, 0.88f, 0.012f, 0.14f);
             return ProceduralDsp.CreateClip(name, wet, sr);
         }
     }

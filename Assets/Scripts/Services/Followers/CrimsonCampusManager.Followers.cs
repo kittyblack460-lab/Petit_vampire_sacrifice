@@ -16,10 +16,17 @@ namespace CrimsonCampus
             _spawnTimer -= dt;
             if (_spawnTimer <= 0f)
             {
-                _spawnTimer = Mathf.Max(0.38f, 1.15f - _state.repParty * 0.06f);
-                if (_roamingGirls.Count < GetMaxRoamingGirls())
+                _spawnTimer = CrimsonBalance.CalcGirlSpawnInterval(_state);
+                int maxGirls = GetMaxRoamingGirls();
+                if (_roamingGirls.Count < maxGirls)
+                {
                     SpawnRoamingGirl();
+                    float extraChance = CrimsonBalance.CalcGirlExtraSpawnChance(_state);
+                    if (extraChance > 0f && _roamingGirls.Count < maxGirls && UnityEngine.Random.value < extraChance)
+                        SpawnRoamingGirl();
+                }
             }
+            EnsureTeddyBearGirlOnMap(dt);
         }
 
         private void SpawnRoamingGirl(GirlArchetype forcedType = null)
@@ -173,9 +180,10 @@ namespace CrimsonCampus
                 if (canWoo && dist <= auraR)
                 {
                     g.Moving = false;
-                    g.CharmProgress += (dt / g.Type.CharmTime) * charmSpeed;
+                    float effectiveCharmTime = g.Type.CharmTime * (g.IsTeddyBearGirl ? TeddyCharmTimeMultiplier : 1f);
+                    g.CharmProgress += (dt / effectiveCharmTime) * charmSpeed;
                     if (UnityEngine.Random.value < dt * 5f)
-                        SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, GameCatalog.Hex("#fda4af"), ParticleKind.Heart, 0.6f);
+                        SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, g.IsTeddyBearGirl ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#fda4af"), ParticleKind.Heart, 0.6f);
                     if (UnityEngine.Random.value < dt * 7f)
                         _fx?.SpawnCharmSparkle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(0.4f, 1.3f)));
 
@@ -256,7 +264,12 @@ namespace CrimsonCampus
                     g.BarBgSr.sortingOrder = order + 50;
                     g.BarFillSr.sortingOrder = order + 51;
                     g.BarFillSr.transform.localScale = new Vector3(Mathf.Clamp01(g.CharmProgress), 0.12f, 1f);
+                    g.BarFillSr.color = g.IsTeddyBearGirl
+                        ? Color.Lerp(GameCatalog.Hex("#9333ea"), GameCatalog.Hex("#be123c"), Mathf.Clamp01(g.CharmProgress))
+                        : Color.white;
                 }
+                if (g.IsTeddyBearGirl)
+                    UpdateTeddyBearIndicatorVisual(g, order, dt);
             }
         }
 

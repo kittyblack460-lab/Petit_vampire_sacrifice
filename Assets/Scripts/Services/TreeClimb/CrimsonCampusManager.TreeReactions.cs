@@ -146,6 +146,7 @@ namespace CrimsonCampus
             {
                 GirlEntity f = _followers[i];
                 if (f == null) continue;
+                OnTeddyFollowerRemovedFromPack(f);
 
                 if (_state != null && _state.girlCounts != null && f.Type != null &&
                     f.Type.Index >= 0 && f.Type.Index < _state.girlCounts.Length)
@@ -245,6 +246,8 @@ namespace CrimsonCampus
         {
             switch (kind)
             {
+                case EnemyKind.Varehim:
+                    return PixelSpriteFactory.GetVarehimSprite(frame);
                 case EnemyKind.PackHound:
                     return PixelSpriteFactory.GetPackHoundSprite(frame, activePose);
                 case EnemyKind.Exorcist:
@@ -480,6 +483,12 @@ namespace CrimsonCampus
         private static string PickEnemyFrustratedLabel(EnemyKind kind)
         {
             int r = UnityEngine.Random.Range(0, 3);
+            if (kind == EnemyKind.Varehim)
+            {
+                if (r == 0) return CrimsonLoc.Pick("TU NE FUIRAS PAS !", "YOU CAN'T HIDE!", "NO ESCAPARAS!");
+                if (r == 1) return CrimsonLoc.Pick("DESCENDS !", "GET DOWN!", "BAJA!!");
+                return "...";
+            }
             if (kind == EnemyKind.Werewolf || kind == EnemyKind.WerewolfAlpha || kind == EnemyKind.PackHound)
             {
                 if (r == 0) return "GRRR!";

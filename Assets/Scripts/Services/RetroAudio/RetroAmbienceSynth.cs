@@ -121,6 +121,7 @@ namespace CrimsonCampus
         private float _duck;
         private float _musicAtten;
         private float _breathPhase;
+        private float _pitchMultiplier = 1f;
 
         public RetroAmbiencePlayer(GameObject host, AudioClip ambienceClip)
         {
@@ -143,6 +144,11 @@ namespace CrimsonCampus
         public void Duck(float amount)
         {
             _duck = Mathf.Clamp01(Mathf.Max(_duck, amount));
+        }
+
+        public void SetPitchMultiplier(float pitchMultiplier)
+        {
+            _pitchMultiplier = Mathf.Clamp(pitchMultiplier, 0.45f, 1.5f);
         }
 
         public void Tick(float dt, bool soundEnabled, bool musicActive = false, float sfxVolume = 1f)
@@ -181,7 +187,8 @@ namespace CrimsonCampus
             float targetVol = (BaseVolume * breath + _tension * MaxTensionBoost) * duckMult * musicMult * clampedSfx * _fadeFactor;
 
             _source.volume = Mathf.Clamp(targetVol, 0f, 0.14f);
-            _source.pitch = 1f + _tension * 0.035f + 0.008f * Mathf.Sin(_breathPhase * 0.5f);
+            float basePitch = 1f + _tension * 0.035f + 0.008f * Mathf.Sin(_breathPhase * 0.5f);
+            _source.pitch = Mathf.Clamp(basePitch * _pitchMultiplier, 0.40f, 1.60f);
         }
     }
 }

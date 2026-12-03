@@ -49,6 +49,14 @@ namespace CrimsonCampus
             }
         }
 
+        public void PrepareWorldRebuild()
+        {
+            _ctx.Host = transform;
+            _ctx.DetachFromWorld();
+            _props.ClearAll();
+            _ambient.ClearWorldBoundEmitters();
+        }
+
         public void RegisterSwayObject(Transform t, float strength = 2.4f, float speed = 1.5f)
         {
             _props.RegisterSwayObject(t, strength, speed);
@@ -124,7 +132,9 @@ namespace CrimsonCampus
             bool holyWarning = false,
             bool invisActive = false,
             bool slowMoActive = false,
-            bool bloodFormActive = false)
+            bool freezeActive = false,
+            float slowMoClockPulse = 0f,
+            float victoryMoonAwakenIntensity = 0f)
         {
             _overlay.DrawScreenOverlay(
                 bloodMoonActive,
@@ -136,7 +146,9 @@ namespace CrimsonCampus
                 holyWarning,
                 invisActive,
                 slowMoActive,
-                bloodFormActive);
+                freezeActive,
+                slowMoClockPulse,
+                victoryMoonAwakenIntensity);
         }
 
         // =====================================================================

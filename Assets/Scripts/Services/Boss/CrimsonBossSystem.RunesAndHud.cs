@@ -197,7 +197,7 @@ namespace CrimsonCampus
             float w = Mathf.Min(450f, UiW - 28f);
             float h = 82f;
             float x = cx - w * 0.5f;
-            float y = 50f;
+            float y = 74f;
 
             Rect panelR = new Rect(x, y, w, h);
             Color prevCol = GUI.color;
@@ -290,18 +290,21 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(rx - 1.5f, ry - 1.5f, 3f, 3f), _whiteTex);
             }
 
-            // Marqueur or/cramoisi pulsant pour le Boss
-            float bx = ix + _bossWorldPos.x * sx;
-            float by = iy + ih - _bossWorldPos.y * sy;
-            float wave = Mathf.Repeat(Time.unscaledTime * 1.8f, 1f);
-            float ping = 6f + wave * 11f;
-            GUI.color = new Color(0.95f, 0.14f, 0.28f, (1f - wave) * 0.70f * alphaMult);
-            GUI.DrawTexture(new Rect(bx - ping * 0.5f, by - ping * 0.5f, ping, ping), _whiteTex);
+            // Marqueur or/cramoisi pulsant pour le Boss (si dans le rayon radar)
+            if (IsWithinRadarRange(_bossWorldPos))
+            {
+                float bx = ix + _bossWorldPos.x * sx;
+                float by = iy + ih - _bossWorldPos.y * sy;
+                float wave = Mathf.Repeat(Time.unscaledTime * 1.8f, 1f);
+                float ping = 6f + wave * 11f;
+                GUI.color = new Color(0.95f, 0.14f, 0.28f, (1f - wave) * 0.70f * alphaMult);
+                GUI.DrawTexture(new Rect(bx - ping * 0.5f, by - ping * 0.5f, ping, ping), _whiteTex);
 
-            GUI.color = new Color(0.90f, 0.10f, 0.24f, alphaMult);
-            GUI.DrawTexture(new Rect(bx - 4f, by - 4f, 8f, 8f), _whiteTex);
-            GUI.color = new Color(0.96f, 0.82f, 0.44f, alphaMult);
-            GUI.DrawTexture(new Rect(bx - 2.5f, by - 2.5f, 5f, 5f), _whiteTex);
+                GUI.color = new Color(0.90f, 0.10f, 0.24f, alphaMult);
+                GUI.DrawTexture(new Rect(bx - 4f, by - 4f, 8f, 8f), _whiteTex);
+                GUI.color = new Color(0.96f, 0.82f, 0.44f, alphaMult);
+                GUI.DrawTexture(new Rect(bx - 2.5f, by - 2.5f, 5f, 5f), _whiteTex);
+            }
 
             GUI.color = prevCol;
         }

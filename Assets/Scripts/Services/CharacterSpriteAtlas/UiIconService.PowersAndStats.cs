@@ -304,6 +304,153 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 11, 2, frameMid);
                     return true;
                 }
+                case "super_freeze":
+                {
+                    // Gothic ice crystal / snowflake in glacier blues with dazzling white core
+                    Color deep = PixelDraw.Hex("#0284c7");
+                    Color mid = PixelDraw.Hex("#38bdf8");
+                    Color hi = PixelDraw.Hex("#bae6fd");
+                    Color dark = PixelDraw.Hex("#0c4a6e");
+
+                    // Subtle dark backing diamond for contrast on any HUD surface
+                    PixelDraw.FillRect(tex, 5, 5, 6, 6, dark);
+
+                    // Diagonal 45-degree crystal rays
+                    PixelDraw.DrawLine(tex, 3, 3, 12, 12, deep);
+                    PixelDraw.DrawLine(tex, 3, 12, 12, 3, deep);
+                    PixelDraw.SetPx(tex, 4, 4, mid);
+                    PixelDraw.SetPx(tex, 11, 11, mid);
+                    PixelDraw.SetPx(tex, 4, 11, mid);
+                    PixelDraw.SetPx(tex, 11, 4, mid);
+                    PixelDraw.SetPx(tex, 3, 3, hi);
+                    PixelDraw.SetPx(tex, 12, 12, hi);
+                    PixelDraw.SetPx(tex, 3, 12, hi);
+                    PixelDraw.SetPx(tex, 12, 3, hi);
+
+                    // Vertical crystal axis (x = 7..8, y = 1..14)
+                    PixelDraw.FillRect(tex, 7, 1, 2, 14, mid);
+                    PixelDraw.SetPx(tex, 7, 14, hi);
+                    PixelDraw.SetPx(tex, 8, 14, hi);
+                    PixelDraw.SetPx(tex, 7, 1, hi);
+                    PixelDraw.SetPx(tex, 8, 1, hi);
+                    PixelDraw.SetPx(tex, 7, 13, Color.white);
+                    PixelDraw.SetPx(tex, 8, 2, Color.white);
+
+                    // Horizontal crystal axis (y = 7..8, x = 1..14)
+                    PixelDraw.FillRect(tex, 1, 7, 14, 2, mid);
+                    PixelDraw.SetPx(tex, 1, 7, hi);
+                    PixelDraw.SetPx(tex, 1, 8, hi);
+                    PixelDraw.SetPx(tex, 14, 7, hi);
+                    PixelDraw.SetPx(tex, 14, 8, hi);
+                    PixelDraw.SetPx(tex, 2, 8, Color.white);
+                    PixelDraw.SetPx(tex, 13, 7, Color.white);
+
+                    // Gothic crystal barbs on all 4 cardinal arms
+                    // Top barbs
+                    PixelDraw.SetPx(tex, 6, 11, hi);
+                    PixelDraw.SetPx(tex, 5, 12, mid);
+                    PixelDraw.SetPx(tex, 5, 13, deep);
+                    PixelDraw.SetPx(tex, 9, 11, hi);
+                    PixelDraw.SetPx(tex, 10, 12, mid);
+                    PixelDraw.SetPx(tex, 10, 13, deep);
+                    // Bottom barbs
+                    PixelDraw.SetPx(tex, 6, 4, hi);
+                    PixelDraw.SetPx(tex, 5, 3, mid);
+                    PixelDraw.SetPx(tex, 5, 2, deep);
+                    PixelDraw.SetPx(tex, 9, 4, hi);
+                    PixelDraw.SetPx(tex, 10, 3, mid);
+                    PixelDraw.SetPx(tex, 10, 2, deep);
+                    // Left barbs
+                    PixelDraw.SetPx(tex, 4, 9, hi);
+                    PixelDraw.SetPx(tex, 3, 10, mid);
+                    PixelDraw.SetPx(tex, 2, 10, deep);
+                    PixelDraw.SetPx(tex, 4, 6, hi);
+                    PixelDraw.SetPx(tex, 3, 5, mid);
+                    PixelDraw.SetPx(tex, 2, 5, deep);
+                    // Right barbs
+                    PixelDraw.SetPx(tex, 11, 9, hi);
+                    PixelDraw.SetPx(tex, 12, 10, mid);
+                    PixelDraw.SetPx(tex, 13, 10, deep);
+                    PixelDraw.SetPx(tex, 11, 6, hi);
+                    PixelDraw.SetPx(tex, 12, 5, mid);
+                    PixelDraw.SetPx(tex, 13, 5, deep);
+
+                    // Faceted inner frost diamond & radiant white core
+                    PixelDraw.FillRect(tex, 6, 6, 4, 4, hi);
+                    PixelDraw.SetPx(tex, 6, 6, deep);
+                    PixelDraw.SetPx(tex, 9, 6, deep);
+                    PixelDraw.SetPx(tex, 6, 9, mid);
+                    PixelDraw.SetPx(tex, 9, 9, mid);
+                    PixelDraw.FillRect(tex, 7, 7, 2, 2, Color.white);
+                    return true;
+                }
+                case "super_cd":
+                {
+                    // Crimson & rose-gold gothic hourglass (Sablier Ecarlate relic)
+                    Color frameDark = PixelDraw.Hex("#881337");
+                    Color roseGold = PixelDraw.Hex("#fb7185");
+                    Color goldMid = PixelDraw.Hex("#f59e0b");
+                    Color goldHi = PixelDraw.Hex("#fef08a");
+                    Color glassRim = PixelDraw.Hex("#fda4af");
+                    Color sandDark = PixelDraw.Hex("#9f1239");
+                    Color sandMid = PixelDraw.Hex("#e11d48");
+                    Color sandBright = PixelDraw.Hex("#ff2a55");
+                    Color sandHi = PixelDraw.Hex("#ffe4e6");
+
+                    // Ornate top & bottom rose-gold caps
+                    PixelDraw.FillRect(tex, 3, 13, 10, 2, frameDark);
+                    PixelDraw.FillRect(tex, 4, 14, 8, 1, goldMid);
+                    PixelDraw.FillRect(tex, 5, 14, 6, 1, goldHi);
+                    PixelDraw.FillRect(tex, 4, 13, 8, 1, roseGold);
+
+                    PixelDraw.FillRect(tex, 3, 1, 10, 2, frameDark);
+                    PixelDraw.FillRect(tex, 4, 2, 8, 1, roseGold);
+                    PixelDraw.FillRect(tex, 4, 1, 8, 1, goldMid);
+                    PixelDraw.FillRect(tex, 5, 1, 6, 1, goldHi);
+
+                    // Twin slender rose-gold reliquary side pillars
+                    PixelDraw.FillRect(tex, 3, 3, 1, 10, frameDark);
+                    PixelDraw.FillRect(tex, 12, 3, 1, 10, frameDark);
+                    PixelDraw.FillRect(tex, 3, 5, 1, 6, goldMid);
+                    PixelDraw.FillRect(tex, 12, 5, 1, 6, goldMid);
+                    PixelDraw.SetPx(tex, 3, 8, goldHi);
+                    PixelDraw.SetPx(tex, 12, 8, goldHi);
+
+                    // Upper glass chamber & crimson sand
+                    PixelDraw.FillRect(tex, 5, 10, 6, 3, sandDark);
+                    PixelDraw.FillRect(tex, 5, 11, 1, 2, glassRim);
+                    PixelDraw.FillRect(tex, 10, 11, 1, 2, glassRim);
+                    PixelDraw.FillRect(tex, 6, 10, 4, 2, sandMid);
+                    PixelDraw.FillRect(tex, 6, 9, 4, 1, sandBright);
+                    PixelDraw.SetPx(tex, 6, 11, sandHi);
+                    PixelDraw.SetPx(tex, 7, 10, sandBright);
+
+                    // Pinch waist & luminous scarlet sand stream
+                    PixelDraw.FillRect(tex, 7, 7, 2, 2, sandBright);
+                    PixelDraw.SetPx(tex, 7, 8, Color.white);
+                    PixelDraw.SetPx(tex, 8, 7, sandHi);
+                    PixelDraw.SetPx(tex, 7, 6, sandBright);
+                    PixelDraw.SetPx(tex, 8, 6, sandMid);
+
+                    // Lower glass chamber & rich crimson sand mound
+                    PixelDraw.FillRect(tex, 5, 3, 6, 3, sandDark);
+                    PixelDraw.FillRect(tex, 5, 4, 1, 2, glassRim);
+                    PixelDraw.FillRect(tex, 10, 4, 1, 2, glassRim);
+                    PixelDraw.FillRect(tex, 6, 3, 4, 2, sandMid);
+                    PixelDraw.FillRect(tex, 7, 4, 2, 2, sandBright);
+                    PixelDraw.SetPx(tex, 7, 4, sandHi);
+                    PixelDraw.SetPx(tex, 8, 3, sandBright);
+                    PixelDraw.SetPx(tex, 6, 3, Color.white);
+
+                    // Corner ruby studs & glints
+                    PixelDraw.SetPx(tex, 3, 14, sandBright);
+                    PixelDraw.SetPx(tex, 12, 14, sandBright);
+                    PixelDraw.SetPx(tex, 3, 1, sandBright);
+                    PixelDraw.SetPx(tex, 12, 1, sandBright);
+                    PixelDraw.SetPx(tex, 14, 12, goldHi);
+                    PixelDraw.SetPx(tex, 1, 4, roseGold);
+                    return true;
+                }
                 case "super_bloodform":
                 {
                     // Fierce monstrous crimson horned demon skull with blazing eyes and blood fangs

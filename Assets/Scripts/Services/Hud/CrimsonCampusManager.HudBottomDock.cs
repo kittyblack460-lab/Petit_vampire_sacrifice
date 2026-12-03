@@ -6,13 +6,13 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        // Dock minimal centre en bas : fine barre Lune de Sang animee + 3 icones gothiques a hoover sanglant
+        // Dock minimal centre en bas : fine barre Lune de Sang animee + 2 icones gothiques (Dash & Baiser)
         private void DrawMinimalBottomDock()
         {
             Rect dock = GetBottomDockRect();
 
             // Fine jauge Lune de Sang (7px) lissee avec reflet mobile
-            float barW = 212f;
+            float barW = 152f;
             float barX = dock.x + (dock.width - barW) * 0.5f;
             float barY = dock.y + 2f;
             float fillW = (barW - 2f) * Mathf.Clamp01(_displayedMoonFill);
@@ -51,10 +51,10 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
-            // 3 slots carres 64x64 : Dash, Clin d'oeil, Sacrifice
+            // 2 slots carres 64x64 : Dash & Baiser de Charme (le sacrifice se fait au centre sur l'Autel)
             float slotS = 64f;
-            float gap = 12f;
-            float startX = dock.x + (dock.width - (slotS * 3f + gap * 2f)) * 0.5f;
+            float gap = 16f;
+            float startX = dock.x + (dock.width - (slotS * 2f + gap)) * 0.5f;
             float slotY = dock.y + 15f;
 
             // 1. Bat Dash [SHIFT / B] — verrouille tant que "Forme Chauve-Souris" n'est pas debloquee
@@ -115,42 +115,6 @@ namespace CrimsonCampus
                     {
                         OpenGrimoireTab(GrimoireTabShop, 0);
                     }
-                }
-            }
-
-            // 3. Sacrifice [F / X]
-            bool atAltar = IsPlayerAtAltar();
-            int girls = GetTotalGirls();
-            bool canSacrifice = girls > 0 && CanSacrificeAt(atAltar);
-            double sacVal = GetCrowdSacrificeValue(atAltar || !WorldConfig.SacrificeOutsideAltarEnabled);
-            string sacBadge = girls > 0 ? "+" + GameCatalog.FormatNumber(sacVal) : null;
-            Color sacTint = (atAltar && girls > 0)
-                ? Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 8f))
-                : (canSacrifice ? GameCatalog.Hex("#ffccd5") : new Color(0.5f, 0.45f, 0.5f, 0.7f));
-            Rect sacR = new Rect(startX + (slotS + gap) * 2f, slotY, slotS, slotS);
-            _tutorialRectSacrificeSlot = sacR;
-            if (DrawGothicActionSlot("slot_sacrifice", sacR, "sacrifice", GetActionHint("sacrifice"), canSacrifice, 0f, 1f, sacBadge, sacTint, _slotSacRecoil, (atAltar && girls > 0) ? (0.4f + 0.4f * Mathf.Sin(Time.unscaledTime * 7f)) : 0f))
-                SacrificeCrowd(atAltar);
-
-            // Rappel contextuel ultra-court sur l'Autel (sans texte permanent ailleurs)
-            if (atAltar && girls == 0 && !_state.eternalNightAchieved && _state.tutorialCompleted && IsMoonTabUnlocked())
-            {
-                bool bossReady = IsCurrentSealReadyForBoss();
-                if (bossReady)
-                {
-                    Rect pill = new Rect(dock.x + (dock.width - 154f) * 0.5f, dock.y - 28f, 154f, 24f);
-                    Color prev = GUI.color;
-                    GUI.color = GameCatalog.Hex("#f2cc72");
-                    GUI.Box(pill, $"[{GetActionHint("sacrifice")}] BOSS", _cardStyle);
-                    GUI.color = prev;
-                }
-                else if (_state.blood > 0.0)
-                {
-                    Rect pill = new Rect(dock.x + (dock.width - 168f) * 0.5f, dock.y - 28f, 168f, 24f);
-                    Color prev = GUI.color;
-                    GUI.color = GameCatalog.Hex("#ff8095");
-                    GUI.Box(pill, $"[{GetActionHint("offer")}] {T("OFFRIR")} 50%", _cardStyle);
-                    GUI.color = prev;
                 }
             }
 

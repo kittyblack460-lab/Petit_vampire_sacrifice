@@ -119,6 +119,7 @@ namespace CrimsonCampus
                 }
             }
             if (g.HeartIndicatorSr != null) g.HeartIndicatorSr.enabled = false;
+            if (g.IsTeddyBearGirl) UpdateTeddyBearIndicatorVisual(g, order, dt);
 
             st.DustTimer -= dt;
             if (st.DustTimer <= 0f)

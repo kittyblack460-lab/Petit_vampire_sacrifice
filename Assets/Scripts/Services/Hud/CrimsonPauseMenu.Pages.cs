@@ -16,10 +16,10 @@ namespace CrimsonCampus
                 ? 400f
                 : (_pausePage == PausePage.Help && _pauseHelpTab == 0 ? 748f : 540f);
             float targetH = _pausePage == PausePage.Main
-                ? 360f
+                ? 414f
                 : (_pausePage == PausePage.Help
                     ? (_pauseHelpTab == 0 ? 506f : 494f)
-                    : (_pauseOptionsTab == 0 ? 410f : 334f));
+                    : (_pauseOptionsTab == 0 ? 450f : 334f));
             float w = Mathf.Min(targetW, maxW);
             float h = Mathf.Min(targetH, maxH);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
@@ -105,8 +105,16 @@ namespace CrimsonCampus
                 SetPaused(false);
             y += bh + gap;
 
+            string mapLbl = CrimsonLoc.Pick("CARTES (MODE TEST)", "MAPS (TEST MODE)", "MAPAS (MODO PRUEBA)");
+            if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 1 ? _btnGoldStyle : _btnDarkStyle, 1))
+            {
+                SetPaused(false);
+                OpenMapSelectorModal();
+            }
+            y += bh + gap;
+
             string helpLbl = CrimsonLoc.Pick("COMMANDES & AIDE", "CONTROLS & HELP", "CONTROLES Y AYUDA");
-            if (DrawPauseMenuButton("pm_help", new Rect(bx, y, bw, bh), helpLbl, _pauseFocusIdx == 1 ? _btnRedStyle : _btnDarkStyle, 1))
+            if (DrawPauseMenuButton("pm_help", new Rect(bx, y, bw, bh), helpLbl, _pauseFocusIdx == 2 ? _btnRedStyle : _btnDarkStyle, 2))
             {
                 _pausePage = PausePage.Help;
                 _pauseHelpTab = 0;
@@ -115,7 +123,7 @@ namespace CrimsonCampus
             }
             y += bh + gap;
 
-            if (DrawPauseMenuButton("pm_options", new Rect(bx, y, bw, bh), T("OPTIONS"), _pauseFocusIdx == 2 ? _btnRedStyle : _btnDarkStyle, 2))
+            if (DrawPauseMenuButton("pm_options", new Rect(bx, y, bw, bh), T("OPTIONS"), _pauseFocusIdx == 3 ? _btnRedStyle : _btnDarkStyle, 3))
             {
                 _pausePage = PausePage.Options;
                 _pauseOptionsTab = 0;
@@ -127,7 +135,7 @@ namespace CrimsonCampus
             Rect restartRect = new Rect(bx, y, bw, bh);
             if (!_isDead)
             {
-                if (DrawPauseMenuButton("pm_restart_run", restartRect, restartLbl, _pauseFocusIdx == 3 ? _btnRedStyle : _btnDarkStyle, 3))
+                if (DrawPauseMenuButton("pm_restart_run", restartRect, restartLbl, _pauseFocusIdx == 4 ? _btnRedStyle : _btnDarkStyle, 4))
                     TriggerRestartRunFromPause();
             }
             else
@@ -139,7 +147,7 @@ namespace CrimsonCampus
             }
             y += bh + gap;
 
-            if (DrawPauseMenuButton("pm_quit", new Rect(bx, y, bw, bh), T("QUITTER"), _pauseFocusIdx == 4 ? _btnRedStyle : _btnDarkStyle, 4))
+            if (DrawPauseMenuButton("pm_quit", new Rect(bx, y, bw, bh), T("QUITTER"), _pauseFocusIdx == 5 ? _btnRedStyle : _btnDarkStyle, 5))
                 TriggerQuitConfirm();
         }
 
@@ -232,13 +240,13 @@ namespace CrimsonCampus
 
         private static readonly string[,] QuickGuideEntries =
         {
-            { "blood",        "Les 3 Monnaies",  "Sang (Boutique & Lune) | Charme (etudiantes) | Roses (Reliques perm.)" },
-            { "altar",        "Autel Cramoisi",  "Sacrifice +50% Sang | Ascension +10% Roses (conserve tes Reliques)" },
-            { "eternal_moon", "Lune & Boss",     "Offre du Sang dans Grimoire > Lune pour briser 5 Sceaux et defier les Boss" },
+            { "blood",        "Les 3 Monnaies",  "Sang (Boutique) | Charme (etudiantes) | Roses (Reliques perm.)" },
+            { "altar",        "Autel Cramoisi",  "Sacrifice +50% Sang | Ascension volontaire = garde Reliques & Roses" },
+            { "eternal_moon", "Objectif 10T",    "Remplis le curseur jusqu'a 10T Sang ! Mourir efface tout (Ascension avant !)" },
             { "hunter",       "Inquisition",     "Chasseur, Limier et Exorciste arrivent quand ta meute grossit" },
             { "wolf",         "Loup-Garou",      "Attire si tu gardes trop de Sang | Enrage pendant la Lune de Sang" },
             { "moon",         "Lune de Sang",    "Jauge pleine = x2 Sang et Vitesse pendant 18s" },
-            { "pact",         "Pactes de Sang",  "Defis optionnels (+25% a +100% Roses) dans Eternel > Pactes ou ecran Mort" }
+            { "pact",         "Pactes de Sang",  "Defis optionnels (+25% a +100% Roses) dans Eternel > Pactes" }
         };
 
         private void DrawPauseQuickGuideTab(Rect r)
@@ -265,16 +273,38 @@ namespace CrimsonCampus
             }
 
             float btnY = r.yMax - 64f;
-            float halfW = (w - 12f) * 0.5f;
             string storyLbl = CrimsonLoc.Pick("REVOIR L'HISTOIRE", "REPLAY STORY", "VER HISTORIA");
-            if (DrawPauseMenuButton("px_story", new Rect(x, btnY, halfW, 34f), storyLbl, _btnPurpleStyle, 0))
+            if (CanReplayVictoryInPause())
             {
-                OpenStoryCinematic(true);
+                const float gap = 8f;
+                float thirdW = (w - gap * 2f) / 3f;
+                string victoryLbl = CrimsonLoc.Pick("REVOIR LA VICTOIRE", "REPLAY VICTORY", "VER VICTORIA");
+                if (DrawPauseMenuButton("px_story", new Rect(x, btnY, thirdW, 34f), storyLbl, _btnPurpleStyle, 0))
+                {
+                    OpenStoryCinematic(true);
+                }
+                if (DrawPauseMenuButton("px_victory_story", new Rect(x + thirdW + gap, btnY, thirdW, 34f), victoryLbl, _btnGoldStyle, 1))
+                {
+                    OpenVictoryStoryCinematic(returnToPause: true, returnToVictoryOverlay: false, isReplay: true);
+                }
+                if (DrawPauseMenuButton("px_back", new Rect(x + (thirdW + gap) * 2f, btnY, thirdW, 34f), T("RETOUR"), _btnRedStyle, 2))
+                {
+                    _pausePage = PausePage.Main;
+                    _pauseFocusIdx = 1;
+                }
             }
-            if (DrawPauseMenuButton("px_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 1))
+            else
             {
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 1;
+                float halfW = (w - 12f) * 0.5f;
+                if (DrawPauseMenuButton("px_story", new Rect(x, btnY, halfW, 34f), storyLbl, _btnPurpleStyle, 0))
+                {
+                    OpenStoryCinematic(true);
+                }
+                if (DrawPauseMenuButton("px_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 1))
+                {
+                    _pausePage = PausePage.Main;
+                    _pauseFocusIdx = 1;
+                }
             }
         }
 
@@ -302,7 +332,7 @@ namespace CrimsonCampus
         private void DrawPauseOptionsAudioGameTab(Rect r)
         {
             float x = r.x + 24f;
-            float lw = 148f;
+            float lw = 168f;
             float cx = x + lw;
             float cw = r.width - 48f - lw;
             float y = r.y + 96f;
@@ -372,14 +402,22 @@ namespace CrimsonCampus
                 }
             }
 
-            // 5 & 6. Effacer progression + Retour
+            // 5. Flag de test : Rose Scellee & Varehim
+            y += stepY;
+            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Test : Rose & Varehim", "Test: Rose & Varehim", "Test: Rosa y Varehim"), _boldStyle);
+            if (DrawPauseMenuButton("po_teddy_varehim", new Rect(cx, y, 108f, 28f), _teddyVarehimTestEnabled ? T("OUI") : T("NON"), _teddyVarehimTestEnabled ? _btnRedStyle : _btnDarkStyle, 5))
+            {
+                ToggleTeddyVarehimTestFlag();
+            }
+
+            // 6 & 7. Effacer progression + Retour
             float btnY = r.yMax - 64f;
             float totalW = r.width - 48f;
             float halfW = (totalW - 12f) * 0.5f;
-            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 5))
+            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 6))
                 TriggerEraseConfirm();
 
-            if (DrawPauseMenuButton("po_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 6))
+            if (DrawPauseMenuButton("po_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 7))
             {
                 _pausePage = PausePage.Main;
                 _pauseFocusIdx = 2;

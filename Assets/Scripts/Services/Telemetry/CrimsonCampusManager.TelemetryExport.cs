@@ -190,6 +190,7 @@ namespace CrimsonCampus
                     case EnemyKind.WerewolfAlpha: alphas++; break;
                     case EnemyKind.PackHound: hounds++; break;
                     case EnemyKind.Exorcist: exorcists++; break;
+                    case EnemyKind.Varehim: break;
                 }
 
                 enemySnaps.Add(new EnemyTelemetrySnapshot

@@ -31,9 +31,19 @@ namespace CrimsonCampus
 
         private void UpdateProjectiles(float dt)
         {
+            bool frozen = IsFreezeSuperActive();
+            Color frostTint = GameCatalog.Hex("#bae6fd");
             for (int i = _projectiles.Count - 1; i >= 0; i--)
             {
                 ProjectileEntity p = _projectiles[i];
+                if (frozen)
+                {
+                    if (p.Sr != null) p.Sr.color = frostTint;
+                    continue;
+                }
+                if (p.Sr != null && p.Sr.color != Color.white)
+                    p.Sr.color = Color.white;
+
                 p.LifeLeft -= dt;
                 p.Pos += p.Vel * dt;
 
@@ -72,7 +82,7 @@ namespace CrimsonCampus
                     }
                     else
                     {
-                        TriggerDeath(EnemyKind.HunterElite, "silver_bolt");
+                        TriggerDeath(EnemyKind.HunterElite, "silver_bolt", null, p.Pos);
                         return;
                     }
                 }

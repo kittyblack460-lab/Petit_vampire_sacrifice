@@ -44,13 +44,19 @@ namespace CrimsonCampus
                 x += 68f;
             }
 
-            // Meute (couleur progressive vers le seuil Chasseur) + badge Combo Sang en direct
+            // Fin separateur vertical entre le Sang et le compteur de filles
+            Color prevSep = GUI.color;
+            GUI.color = new Color(0.72f, 0.35f, 0.48f, 0.36f);
+            GUI.DrawTexture(new Rect(x - 5f, r.y + 10f, 1f, r.height - 20f), _whiteTex);
+            GUI.color = prevSep;
+
+            // Compteur de filles (icone fille pixel-art + couleur progressive vers le seuil Chasseur) + badge Combo Sang
             int hunterThresh = CrimsonBalance.CalcHunterThreshold(_state);
             bool packDanger = !_state.eternalNightAchieved && girls >= hunterThresh;
             Color packCol = packDanger
                 ? Color.Lerp(GameCatalog.Hex("#ff3855"), Color.white, 0.35f + 0.35f * Mathf.Sin(Time.time * 7f))
                 : (girls >= followerRedStartCount ? GameCatalog.Hex("#ff8095") : GameCatalog.Hex("#f5e6e8"));
-            DrawCompactStat(x, y, 64f, "heart", girls.ToString(), packCol, _girlsPopT);
+            DrawCompactStat(x, y, 64f, "girl", girls.ToString(), packCol, _girlsPopT);
             if (girls >= 2)
             {
                 DrawPackComboPill(x + 62f, y, girls, GetCrowdComboMult(), packDanger);
@@ -216,36 +222,29 @@ namespace CrimsonCampus
             return includeTenths ? $"{m:00}:{s:00}.{tenths}" : $"{m:00}:{s:00}";
         }
 
+        private GUIStyle _timerDigitStyle;
+
+        private void EnsureTimerDigitStyle()
+        {
+            if (_timerDigitStyle != null || !_stylesInit) return;
+            _timerDigitStyle = new GUIStyle(_centerBoldStyle)
+            {
+                fontSize = 15,
+                alignment = TextAnchor.MiddleLeft,
+                wordWrap = false
+            };
+        }
+
         private Rect GetSurvivalTimerRect()
         {
-            float shopW = GetDrawerWidth();
-            float drawerEase = EaseOutCubic(_drawerAnimT);
-            float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, drawerEase);
-            bool slowMo = IsMenuSlowMotionActive();
-            bool hasHours = _state != null && _state.runSurvivalTimeSec >= 3600f;
-            int pactPct = _state != null ? CrimsonBalance.CalcBloodPactBonusPct(_state.activeBloodPacts) : 0;
-            float baseW = slowMo ? (hasHours ? 222f : 200f) : (hasHours ? 176f : 156f);
-            if (pactPct > 0) baseW += 48f;
-            float w = baseW;
-            float h = 30f;
-            float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -58f;
-            float y = 14f + introSlide;
-
-            float x = cx - w * 0.5f;
-            float minX = GetTopLeftHudRect().xMax + 10f;
-            float maxX = Mathf.Min(UiW - shopW * drawerEase - 16f - w, GetMinimapRect().x - 10f - w);
-            if (minX <= maxX)
-                x = Mathf.Clamp(x, minX, maxX);
-            else
-                x = Mathf.Max(14f, Mathf.Min(x, maxX));
-
-            return new Rect(x, y, w, h);
+            Rect mm = GetMinimapRect();
+            return new Rect(mm.x, mm.yMax + 6f, mm.width, 30f);
         }
 
         private float GetTopCenterBelowTimerY()
         {
-            float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -58f;
-            return 50f + introSlide;
+            float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
+            return 74f + introSlide;
         }
 
         private static Color GetNightPhaseAccentColor(int phase)
@@ -259,14 +258,15 @@ namespace CrimsonCampus
             }
         }
 
-        // Chrono de survie + heure de la nuit en haut au centre (ralenti a x0.10 dans les menus)
+        // Chrono de survie epure a droite sous la minimap : uniquement sablier + chiffres
         private void DrawSurvivalTimerPill()
         {
             if (_state == null || _isDead || _showVictoryOverlay) return;
+            EnsureTimerDigitStyle();
 
             bool slowMo = IsMenuSlowMotionActive();
             int phase = _currentNightPhase;
-            int pactPct = CrimsonBalance.CalcBloodPactBonusPct(_state.activeBloodPacts);
+            bool hasHours = _state.runSurvivalTimeSec >= 3600f;
             Rect r = GetSurvivalTimerRect();
             float hov = TrackHudHover("hud_survival_timer", r, !slowMo);
 
@@ -275,126 +275,53 @@ namespace CrimsonCampus
             GUI.Box(r, GUIContent.none, _panelStyle);
             if (hov > 0.01f) DrawBloodyHoverOverlay(r, hov * 0.45f, false);
 
-            // Fin liseret superieur (or doux en ralenti menu, sinon couleur du palier de nuit)
+            // Fin liseret superieur discret (or doux en ralenti menu, sinon teinte de la nuit)
             Color accent = slowMo ? GameCatalog.Hex("#f2cc72") : GetNightPhaseAccentColor(phase);
-            float accentAlpha = slowMo ? (0.65f + 0.30f * Mathf.Sin(Time.unscaledTime * 3.5f)) : 0.78f;
+            float accentAlpha = slowMo ? (0.65f + 0.30f * Mathf.Sin(Time.unscaledTime * 3.5f)) : 0.72f;
             GUI.color = new Color(accent.r, accent.g, accent.b, accentAlpha);
             GUI.DrawTexture(new Rect(r.x + 5f, r.y + 2f, r.width - 10f, 2f), _whiteTex);
 
-            // Icone sablier gothique
+            // Bloc centre : icone sablier + chiffres uniquement (ex. 01:03)
+            float iconX = r.x + (hasHours ? 18f : 28f);
             Texture2D icon = PixelSpriteFactory.GetUiIcon("hourglass");
             if (icon != null)
             {
                 GUI.color = slowMo ? GameCatalog.Hex("#f2cc72") : Color.white;
-                GUI.DrawTexture(new Rect(r.x + 8f, r.y + 7f, 16f, 16f), icon);
+                GUI.DrawTexture(new Rect(iconX, r.y + 7f, 16f, 16f), icon);
             }
 
-            // Badge heure de la nuit (00h / 02h / 04h / AUBE)
-            string phaseTxt = _state.eternalNightAchieved
-                ? CrimsonLoc.Pick("ETERN.", "ETERN.", "ETERN.")
-                : CrimsonBalance.GetNightPhaseShortLabel(phase);
-            GUI.color = _state.eternalNightAchieved ? GameCatalog.Hex("#c084fc") : GetNightPhaseAccentColor(phase);
-            GUI.Label(new Rect(r.x + 25f, r.y + 5f, 38f, r.height - 10f), phaseTxt, _keyStyle);
-
-            string timeTxt = FormatSurvivalTime(_state.runSurvivalTimeSec, slowMo);
-            float rightReserve = (slowMo ? 34f : 0f) + (pactPct > 0 ? 48f : 0f);
+            string timeTxt = FormatSurvivalTime(_state.runSurvivalTimeSec, false);
             GUI.color = slowMo ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#f5e6e8");
-            GUI.Label(new Rect(r.x + 62f, r.y + 3f, r.width - 68f - rightReserve, r.height - 6f), timeTxt, _centerBoldStyle);
-
-            float rightCursor = r.xMax - 4f;
-            if (slowMo)
-            {
-                rightCursor -= 34f;
-                GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.88f);
-                GUI.Label(new Rect(rightCursor, r.y + 5f, 34f, r.height - 10f), "x0.1", _keyStyle);
-            }
-            if (pactPct > 0)
-            {
-                rightCursor -= 48f;
-                GUI.color = GameCatalog.Hex("#ff6b8b");
-                GUI.Label(new Rect(rightCursor, r.y + 5f, 48f, r.height - 10f), $"+{pactPct}%R", _keyStyle);
-            }
+            GUI.Label(new Rect(iconX + 22f, r.y + 2f, r.xMax - (iconX + 26f), r.height - 4f), timeTxt, _timerDigitStyle ?? _centerBoldStyle);
 
             GUI.color = prev;
         }
 
-        // Jauge de Menace compacte & puces predateurs en haut-centre ("Show, don't tell")
+        // Alertes temporaires de combat (predateurs actifs, Varehim & battue) sous la barre de Sang centrale
         private void DrawMinimalThreatPill()
         {
-            if (_state.eternalNightAchieved) return;
+            bool varehimActive = GetActiveVarehimTimeLeft() > 0f;
+            if (_state.eternalNightAchieved && !varehimActive) return;
 
-            int followers = GetTotalGirls();
-            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, followers);
-            double wolfThresh = CrimsonBalance.CalcWerewolfBloodThreshold(_state);
-            bool wolfRisk = _state.blood >= wolfThresh;
             CountActivePredators(out int activeHunters, out int activeWolves, out int activeElites, out int activeAlphas);
             CountSpecialEnemies(out int activeHounds, out int activeExorcists);
+            bool raidActive = !_state.eternalNightAchieved && IsInquisitionRaidActive();
+            bool showNormalPredators = !_state.eternalNightAchieved && (activeHunters > 0 || activeWolves > 0);
 
-            // Cache la jauge tant qu'aucune tension n'est presente
-            if (_hunterHeat <= 2f && threatTier <= 0 && _enemies.Count == 0 && !wolfRisk && !IsInquisitionRaidActive()) return;
+            if (!varehimActive && !showNormalPredators && !raidActive) return;
 
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
-            float y = GetTopCenterBelowTimerY();
+            float nextBannerY = GetTopCenterBelowTimerY();
 
-            double riskMult = CrimsonBalance.CalcRiskBloodMultiplier(_state, activeHunters, activeWolves, threatTier);
-            float boxW = wolfRisk ? 242f : 216f;
-            float boxH = 30f;
-            Rect boxR = new Rect(cx - boxW * 0.5f, y, boxW, boxH);
-            GUI.Box(boxR, GUIContent.none, _panelStyle);
-
-            Color prev = GUI.color;
-            // Icone menace + niveau compact
-            GUI.DrawTexture(new Rect(boxR.x + 8f, y + 6f, 18f, 18f), PixelSpriteFactory.GetUiIcon("threat"));
-            float barX = boxR.x + 30f;
-            if (threatTier > 0)
+            if (varehimActive)
             {
-                GUI.color = threatTier >= 4 ? GameCatalog.Hex("#ff4563") : GameCatalog.Hex("#f2cc72");
-                GUI.Label(new Rect(boxR.x + 26f, y + 5f, 36f, 20f), "N." + threatTier, _keyStyle);
-                barX = boxR.x + 62f;
+                nextBannerY = DrawVarehimHuntBanner(cx, nextBannerY);
+                GUI.color = Color.white;
             }
 
-            float rightPad = wolfRisk ? 28f : 9f;
-            float barW = Mathf.Max(74f, boxR.xMax - rightPad - barX);
-            Rect frameR = new Rect(barX, y + 5f, barW, 20f);
-
-            float heatFrac = Mathf.Clamp01(_hunterHeat / 100f);
-            GUI.color = new Color(0.08f, 0.02f, 0.09f, 0.92f);
-            GUI.DrawTexture(new Rect(frameR.x + 2f, frameR.y + 2f, frameR.width - 4f, frameR.height - 4f), _whiteTex);
-
-            if (heatFrac > 0.005f)
-            {
-                Color fillCol = heatFrac >= 0.75f
-                    ? Color.Lerp(GameCatalog.Hex("#ef1d42"), GameCatalog.Hex("#f2cc72"), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f))
-                    : Color.Lerp(GameCatalog.Hex("#38bdf8"), GameCatalog.Hex("#ef1d42"), heatFrac);
-                GUI.color = fillCol;
-                GUI.DrawTexture(new Rect(frameR.x + 3f, frameR.y + 3f, (frameR.width - 6f) * heatFrac, frameR.height - 6f), _whiteTex);
-            }
-
-            GUI.color = Color.white;
-            if (_threatBarFrameTex != null)
-                GUI.DrawTexture(frameR, _threatBarFrameTex, ScaleMode.StretchToFill);
-
-            int thresh = CrimsonBalance.CalcHunterThreshold(_state);
-            string gaugeTxt = riskMult > 1.05
-                ? $"{followers}/{thresh}  x{riskMult:0.0}"
-                : $"{followers}/{thresh}";
-            GUI.color = _hunterHeat >= 80f ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f5e6e8");
-            GUI.Label(new Rect(frameR.x, frameR.y + 1f, frameR.width, frameR.height - 2f), gaugeTxt, _keyStyle);
-
-            // Indicateur visuel Loup-Garou (icone pulsante sans texte)
-            if (wolfRisk)
-            {
-                float wp = 0.60f + 0.40f * Mathf.Sin(Time.unscaledTime * 7f);
-                GUI.color = new Color(1f, 0.72f, 0.35f, wp);
-                GUI.DrawTexture(new Rect(boxR.xMax - 24f, y + 6f, 18f, 18f), PixelSpriteFactory.GetUiIcon("wolf"));
-            }
-
-            GUI.color = prev;
-
-            // Puces compactes cote-a-cote pour les predateurs actifs (1-2 mots + icone)
-            float nextBannerY = boxR.yMax + 5f;
-            if (activeHunters > 0 || activeWolves > 0)
+            // Puces compactes cote-a-cote uniquement quand des predateurs sont actifs
+            if (showNormalPredators)
             {
                 float chipY = nextBannerY;
                 float chipH = 26f;
@@ -431,7 +358,7 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
-            if (IsInquisitionRaidActive())
+            if (raidActive)
             {
                 DrawInquisitionRaidBanner(cx, nextBannerY);
             }

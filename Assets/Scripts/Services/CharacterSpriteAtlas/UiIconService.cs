@@ -17,7 +17,10 @@ namespace CrimsonCampus
 
             Texture2D tex = PixelDraw.CreateBlank(16, 16);
 
-            if (!TryDrawCoreIcon(k, tex) && !TryDrawPowerAndStatIcon(k, tex))
+            if (!TryDrawCoreIcon(k, tex)
+                && !TryDrawPowerAndStatIcon(k, tex)
+                && !SealedRoseVarehimSpriteService.TryDrawUiIcon(k, tex)
+                && !TeddyVarehimSpriteService.TryDrawTeddyVarehimUiIcon(k, tex))
                 DrawDefaultGemIcon(tex);
 
             PixelDraw.AddPixelOutline(tex, OutlineCol, 0);
@@ -63,6 +66,66 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 11, 6, 2, 3, cDark);
                     PixelDraw.FillRect(tex, 4, 10, 2, 2, cHi);
                     PixelDraw.SetPx(tex, 4, 11, Color.white);
+                    return true;
+                }
+                case "girl":
+                {
+                    // Cute 16x16 shaded student girl portrait for the follower counter
+                    Color hairDark = PixelDraw.Hex("#5c2414");
+                    Color hairMid = PixelDraw.Hex("#9a3e20");
+                    Color hairHi = PixelDraw.Hex("#e08a4b");
+                    Color skinMid = PixelDraw.Hex("#fcd5bd");
+                    Color skinHi = PixelDraw.Hex("#ffedd5");
+                    Color skinShade = PixelDraw.Hex("#e0a386");
+                    Color blush = PixelDraw.Hex("#fb7185");
+                    Color eyeCol = PixelDraw.Hex("#1f1024");
+                    Color dressDark = PixelDraw.Hex("#9f1239");
+                    Color dressMid = PixelDraw.Hex("#e11d48");
+                    Color dressHi = PixelDraw.Hex("#fb7185");
+                    Color collar = PixelDraw.Hex("#f8fafc");
+                    Color bowCol = PixelDraw.Hex("#ff4d7d");
+                    Color bowHi = PixelDraw.Hex("#fda4af");
+
+                    // Flowing hair locks framing shoulders
+                    PixelDraw.FillRect(tex, 3, 5, 2, 7, hairDark);
+                    PixelDraw.FillRect(tex, 11, 5, 2, 7, hairDark);
+                    PixelDraw.FillRect(tex, 4, 6, 1, 5, hairMid);
+                    PixelDraw.FillRect(tex, 11, 6, 1, 5, hairMid);
+
+                    // Crimson campus dress & white collar
+                    PixelDraw.FillRect(tex, 3, 1, 10, 2, dressDark);
+                    PixelDraw.FillRect(tex, 4, 2, 8, 3, dressMid);
+                    PixelDraw.FillRect(tex, 5, 2, 2, 2, dressHi);
+                    PixelDraw.FillRect(tex, 6, 4, 4, 1, collar);
+                    PixelDraw.FillRect(tex, 7, 3, 2, 1, collar);
+
+                    // Neck & face
+                    PixelDraw.FillRect(tex, 7, 5, 2, 1, skinShade);
+                    PixelDraw.FillRect(tex, 6, 6, 4, 1, skinMid);
+                    PixelDraw.FillRect(tex, 5, 7, 6, 4, skinMid);
+                    PixelDraw.FillRect(tex, 6, 10, 4, 1, skinHi);
+                    PixelDraw.SetPx(tex, 5, 7, blush);
+                    PixelDraw.SetPx(tex, 10, 7, blush);
+
+                    // Expressive dark eyes with subtle catchlight
+                    PixelDraw.FillRect(tex, 6, 8, 1, 2, eyeCol);
+                    PixelDraw.FillRect(tex, 9, 8, 1, 2, eyeCol);
+                    PixelDraw.SetPx(tex, 6, 9, Color.Lerp(eyeCol, Color.white, 0.35f));
+                    PixelDraw.SetPx(tex, 9, 9, Color.Lerp(eyeCol, Color.white, 0.35f));
+
+                    // Hair crown, bangs & shine
+                    PixelDraw.FillRect(tex, 4, 11, 8, 3, hairMid);
+                    PixelDraw.FillRect(tex, 5, 14, 6, 1, hairMid);
+                    PixelDraw.SetPx(tex, 4, 11, hairDark);
+                    PixelDraw.SetPx(tex, 11, 11, hairDark);
+                    PixelDraw.SetPx(tex, 7, 11, skinHi);
+                    PixelDraw.SetPx(tex, 8, 11, skinHi);
+                    PixelDraw.FillRect(tex, 5, 13, 4, 1, hairHi);
+                    PixelDraw.SetPx(tex, 6, 13, Color.Lerp(hairHi, Color.white, 0.45f));
+
+                    // Small crimson hairbow accent
+                    PixelDraw.FillRect(tex, 10, 12, 2, 2, bowCol);
+                    PixelDraw.SetPx(tex, 10, 13, bowHi);
                     return true;
                 }
                 case "star":

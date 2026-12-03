@@ -12,6 +12,10 @@ namespace CrimsonCampus
     {
         public static Sprite GetGrassTileSprite() { return EnvTerrainSprites.GetGrassTileSprite(); }
 
+        public static Sprite GetGroundTileSprite(string kind) { return EnvMapVariantTiles.GetGroundTileSprite(kind); }
+
+        public static Sprite GetRectObstacleSprite(MapObstacleRect obs) { return EnvMapVariantTiles.GetRectObstacleSprite(obs); }
+
         public static Sprite GetCobbleTileSprite(bool isPlaza = false) { return EnvTerrainSprites.GetCobbleTileSprite(isPlaza); }
 
         public static Sprite GetPathBorderSprite(bool horizontal) { return EnvTerrainSprites.GetPathBorderSprite(horizontal); }

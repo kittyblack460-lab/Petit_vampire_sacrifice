@@ -20,7 +20,9 @@ namespace CrimsonCampus
         Hunter,
         Wolf,
         Shield,
-        Roses
+        Roses,
+        SuperCd,
+        Ice
     }
 
     internal readonly struct UpgradeStatBadge
@@ -93,6 +95,8 @@ namespace CrimsonCampus
                 case UpgradeStatKind.Wolf: return "wolf";
                 case UpgradeStatKind.Shield: return "shield";
                 case UpgradeStatKind.Roses: return "prestige";
+                case UpgradeStatKind.SuperCd: return "super_cd";
+                case UpgradeStatKind.Ice: return "super_freeze";
                 default: return "star";
             }
         }
@@ -116,6 +120,8 @@ namespace CrimsonCampus
                 case UpgradeStatKind.Wolf: return GameCatalog.Hex("#cbd5e1");
                 case UpgradeStatKind.Shield: return GameCatalog.Hex("#fca5a5");
                 case UpgradeStatKind.Roses: return GameCatalog.Hex("#f2cc72");
+                case UpgradeStatKind.SuperCd: return GameCatalog.Hex("#fbbf24");
+                case UpgradeStatKind.Ice: return GameCatalog.Hex("#38bdf8");
                 default: return GameCatalog.Hex("#ede0d8");
             }
         }
@@ -128,9 +134,9 @@ namespace CrimsonCampus
                 case "bat_dash": return GameCatalog.Hex("#c084fc");
                 case "double_dash": return GameCatalog.Hex("#c084fc");
                 case "charm_wave_plus": return GameCatalog.Hex("#f472b6");
-                case "super_invis": return GameCatalog.Hex("#67e8f9");
-                case "super_slowmo": return GameCatalog.Hex("#a855f7");
-                case "super_bloodform": return GameCatalog.Hex("#ff2a55");
+                case "super_invis": return GameCatalog.Hex("#818cf8");
+                case "super_slowmo": return GameCatalog.Hex("#c084fc");
+                case "super_freeze": return GameCatalog.Hex("#38bdf8");
                 case "rep_glamour": return GameCatalog.Hex("#ff6b8b");
                 case "rep_boots": return GameCatalog.Hex("#5eead4");
                 case "rep_party": return GameCatalog.Hex("#fb7185");
@@ -155,11 +161,11 @@ namespace CrimsonCampus
                 case "charm_wave_plus":
                     return CrimsonLoc.Pick("Onde de charme geante & puissante", "Giant & stronger charm wave", "Onda de encanto gigante y potente");
                 case "super_invis":
-                    return CrimsonLoc.Pick("Les ennemis perdent ta trace 5.5s", "Enemies stop chasing you for 5.5s", "Los enemigos pierden tu rastro 5.5s");
+                    return CrimsonLoc.Pick("Fantome translucide 5.5s : ennemis aveugles & sons graves", "Translucent phantom 5.5s: blind enemies & deep muffled audio", "Fantasma translucido 5.5s: enemigos ciegos y sonido grave");
                 case "super_slowmo":
-                    return CrimsonLoc.Pick("Monde 2x plus lent, pas toi !", "World 2x slower except you!", "Mundo 2x mas lento, tu no!");
-                case "super_bloodform":
-                    return CrimsonLoc.Pick("Monstre sanglant : tue autour de toi", "Blood beast: instant-kills nearby girls", "Bestia sangrienta: mata chicas cercanas");
+                    return CrimsonLoc.Pick("Monde x0.5 (3s) : horloge & musique ralentie, pas toi !", "World x0.5 (3s): ticking clock & slowed music, not you!", "Mundo x0.5 (3s): reloj y musica lenta, tu no!");
+                case "super_freeze":
+                    return CrimsonLoc.Pick("Gele tous les ennemis dans la glace 5s", "Freezes all enemies in solid ice for 5s", "Congela a todos los enemigos en hielo 5s");
                 case "rep_glamour":
                     return CrimsonLoc.Pick("Plus de sang et filles plus rares", "More blood & unlock rarer girls", "Mas sangre y chicas mas raras");
                 case "rep_boots":
@@ -341,6 +347,13 @@ namespace CrimsonCampus
                         new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("+3 Filles", "+3 Girls", "+3 Chicas"))
                     };
                     break;
+                case "meta_bloom":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("+25% Apparition", "+25% Spawn Rate", "+25% Aparicion")),
+                        new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("+4 Filles max", "+4 Max Girls", "+4 Chicas max"))
+                    };
+                    break;
                 case "meta_reflex":
                     res = new[]
                     {
@@ -352,6 +365,13 @@ namespace CrimsonCampus
                     res = new[]
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("+8% Vit.", "+8% Spd.", "+8% Vel."))
+                    };
+                    break;
+                case "meta_radar":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Rayon Map +", "Map Radius +", "Radio Mapa +")),
+                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Niv.4 : Tout voir", "Lv.4: Full Map", "Nv.4: Todo Mapa"))
                     };
                     break;
                 case "meta_veil":
@@ -371,14 +391,21 @@ namespace CrimsonCampus
                 case "meta_testament":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("Sauve 25-95% Roses", "Keep 25-95% Roses", "Salva 25-95% Rosas")),
-                        new UpgradeStatBadge(UpgradeStatKind.Shield, CrimsonLoc.Pick("A la mort", "On Death", "Al Morir"))
+                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("+15% Roses (Autel)", "+15% Roses (Altar)", "+15% Rosas (Altar)")),
+                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Ascension", "Ascension", "Ascension"))
                     };
                     break;
                 case "meta_chalice":
                     res = new[]
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("+20% Roses", "+20% Roses", "+20% Rosas"))
+                    };
+                    break;
+                case "meta_super_cd":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.SuperCd, CrimsonLoc.Pick("-6s Recharge", "-6s Cooldown", "-6s Recarga")),
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, "1m30 -> 1m00")
                     };
                     break;
                 default:
@@ -422,11 +449,30 @@ namespace CrimsonCampus
             return res;
         }
 
+        private static string FormatBadgeCooldown(float seconds)
+        {
+            int total = Mathf.Max(1, Mathf.RoundToInt(seconds));
+            int mins = total / 60;
+            int secs = total % 60;
+            if (mins > 0) return $"{mins}m{secs:00}";
+            return $"{secs}s";
+        }
+
         private static UpgradeStatBadge[] GetSuperPowerBadges(SuperPowerDef def)
+        {
+            return GetSuperPowerBadges(def, def != null ? def.CooldownSec : 90f);
+        }
+
+        private static UpgradeStatBadge[] GetSuperPowerBadges(SuperPowerDef def, float actualCooldownSec)
         {
             EnsureBadgeCacheLanguage();
             if (def == null || string.IsNullOrEmpty(def.Id)) return Array.Empty<UpgradeStatBadge>();
-            if (SuperPowerBadgeCache.TryGetValue(def.Id, out UpgradeStatBadge[] cached)) return cached;
+            int cdKey = Mathf.Max(1, Mathf.RoundToInt(actualCooldownSec));
+            string cacheKey = $"{def.Id}_{cdKey}";
+            if (SuperPowerBadgeCache.TryGetValue(cacheKey, out UpgradeStatBadge[] cached)) return cached;
+
+            string cdStr = FormatBadgeCooldown(actualCooldownSec);
+            string cdBadge = CrimsonLoc.Pick($"Recharge {cdStr}", $"Cooldown {cdStr}", $"Recarga {cdStr}");
 
             UpgradeStatBadge[] res;
             switch (def.Id)
@@ -435,7 +481,7 @@ namespace CrimsonCampus
                     res = new[]
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Duree 5.5s", "Dur. 5.5s", "Dur. 5.5s")),
-                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge 65s", "Cooldown 65s", "Recarga 65s")),
+                        new UpgradeStatBadge(UpgradeStatKind.SuperCd, cdBadge),
                         new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Furtif", "Stealth", "Sigilo"))
                     };
                     break;
@@ -444,16 +490,15 @@ namespace CrimsonCampus
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Duree 3s", "Dur. 3s", "Dur. 3s")),
                         new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Monde x0.5", "World x0.5", "Mundo x0.5")),
-                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge 50s", "Cooldown 50s", "Recarga 50s"))
+                        new UpgradeStatBadge(UpgradeStatKind.SuperCd, cdBadge)
                     };
                     break;
-                case "super_bloodform":
+                case "super_freeze":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Duree 7s", "Dur. 7s", "Dur. 7s")),
-                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge 70s", "Cooldown 70s", "Recarga 70s")),
-                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Vit. +20%", "Spd. +20%", "Vel. +20%")),
-                        new UpgradeStatBadge(UpgradeStatKind.Combo, CrimsonLoc.Pick("Kill Instant", "Instant Kill", "Muerte Inst."))
+                        new UpgradeStatBadge(UpgradeStatKind.Ice, CrimsonLoc.Pick("Gele 5s", "Freeze 5s", "Hielo 5s")),
+                        new UpgradeStatBadge(UpgradeStatKind.SuperCd, cdBadge),
+                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Tous Ennemis", "All Enemies", "Todos Enem."))
                     };
                     break;
                 default:
@@ -461,7 +506,7 @@ namespace CrimsonCampus
                     break;
             }
 
-            SuperPowerBadgeCache[def.Id] = res;
+            SuperPowerBadgeCache[cacheKey] = res;
             return res;
         }
     }

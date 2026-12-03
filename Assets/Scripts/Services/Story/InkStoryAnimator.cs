@@ -5,27 +5,23 @@ namespace CrimsonCampus
 {
     /// <summary>
     /// Renders the full-screen illustrated ink-on-parchment storybook strictly in logical UiW x UiH space:
-    /// dark leather desk backdrop, centered 16:9 aged parchment stage with double ink borders & corner flourishes,
-    /// Ken Burns living artwork, scene-specific procedural ink/light overlays, 0.65s page-turn curl wipe,
-    /// flickering candlelight vignette, illuminated manuscript vellum caption ribbon, wax-seal pips,
-    /// and interactive Prev / Next / Auto / Skip controls.
+    /// edge-to-edge 100% fullscreen antique parchment folio with double ink borders & corner flourishes,
+    /// live-drawn & watercolor-splashed 16:9 illustration filling the folio, seamless parchment wash &
+    /// borderless gothic calligraphy inscribed directly onto the parchment below (zero text window/box),
+    /// subtle wax-seal pips, and discreet gothic ink controls.
     /// </summary>
     public sealed class InkStoryAnimator
     {
-        private const float TargetAspect = 16f / 9f;
-
         private static readonly Color DeskLeather = CatalogColors.Hex("#120b09");
-        private static readonly Color DeskGlow = CatalogColors.Hex("#261610");
         private static readonly Color ParchmentBase = CatalogColors.Hex("#ead9b7");
         private static readonly Color ParchmentEdge = CatalogColors.Hex("#c8ae82");
-        private static readonly Color InkDark = CatalogColors.Hex("#24150e");
-        private static readonly Color InkMid = CatalogColors.Hex("#4d3020");
+        private static readonly Color InkDark = CatalogColors.Hex("#21130c");
+        private static readonly Color InkMid = CatalogColors.Hex("#563624");
         private static readonly Color InkCrimson = CatalogColors.Hex("#7c121e");
         private static readonly Color CrimsonWax = CatalogColors.Hex("#991426");
         private static readonly Color CrimsonWaxBright = CatalogColors.Hex("#cf2439");
         private static readonly Color AntiqueGold = CatalogColors.Hex("#c69a4b");
         private static readonly Color AntiqueGoldSoft = CatalogColors.Hex("#e6c782");
-        private static readonly Color VellumRibbon = CatalogColors.Hex("#f2e4c7");
 
         private readonly StoryWatercolorFx _watercolorFx = new StoryWatercolorFx();
 
@@ -35,9 +31,9 @@ namespace CrimsonCampus
 
         private GUIStyle _titleStyle;
         private GUIStyle _bodyStyle;
-        private GUIStyle _pillStyle;
+        private GUIStyle _linkRightStyle;
+        private GUIStyle _linkLeftStyle;
         private GUIStyle _romanStyle;
-        private GUIStyle _hintStyle;
         private readonly StringBuilder _revealBuilder = new StringBuilder(256);
 
         public void Draw(
@@ -48,53 +44,55 @@ namespace CrimsonCampus
             EnsureProceduralTextures();
 
             Color prevColor = GUI.color;
-            Rect stage = ComputeStageRect(uiW, uiH);
-            float scale = Mathf.Clamp(stage.height / 720f, 0.52f, 1.45f);
+            ComputeFolioLayout(uiW, uiH, out Rect stage, out Rect innerRect, out Rect artRect, out Rect textZone, out float scale);
             EnsureStyles(scale, displayFont, bodyBoldFont, bodyFont);
 
-            // 1. Dark leather desk backdrop with warm flickering candle pool
-            GUI.color = DeskLeather;
-            GUI.DrawTexture(new Rect(0f, 0f, uiW, uiH), whiteTex);
-            if (_softGlowTex != null)
-            {
-                float flicker = 0.88f + 0.08f * Mathf.Sin(state.TotalElapsed * 4.9f) + 0.04f * Mathf.Sin(state.TotalElapsed * 11.7f);
-                GUI.color = new Color(DeskGlow.r, DeskGlow.g, DeskGlow.b, 0.72f * flicker);
-                GUI.DrawTexture(new Rect(stage.x - stage.width * 0.14f, stage.y - stage.height * 0.14f, stage.width * 1.28f, stage.height * 1.28f), _softGlowTex);
-            }
-
-            // 2. Parchment drop shadow, aged parchment sheet & edge patina
-            float shadowPad = 12f * scale;
-            GUI.color = new Color(0.03f, 0.01f, 0.01f, 0.65f);
-            GUI.DrawTexture(new Rect(stage.x - shadowPad * 0.4f, stage.y + shadowPad * 0.55f, stage.width + shadowPad * 0.8f, stage.height + shadowPad * 0.55f), whiteTex);
+            // 1. Fullscreen antique parchment folio base (100% edge-to-edge, no dark letterbox bars)
             GUI.color = ParchmentBase;
             GUI.DrawTexture(stage, whiteTex);
-            DrawEdgeGradients(stage, 16f * scale, new Color(ParchmentEdge.r, ParchmentEdge.g, ParchmentEdge.b, 0.45f));
 
-            // 3. Inner artwork viewport inside double ink borders
-            float framePad = Mathf.Round(14f * scale);
-            Rect artRect = new Rect(
-                stage.x + framePad, stage.y + framePad,
-                Mathf.Max(32f, stage.width - framePad * 2f),
-                Mathf.Max(32f, stage.height - framePad * 2f));
-
-            // 4. Ken Burns living illustration, 0.65s page-turn curl & scene-specific FX
+            // 2. Live-drawn & watercolor-splashed illustration filling the full folio with page-turn curl
             DrawIllustrationWithTransition(state, artRect, whiteTex, scale);
 
-            // 5. Flickering candlelight vignette & double ink border with corner flourishes
+            // 3. Soft seamless parchment feather around edges, delicate top mist for header inks & bottom wash for calligraphy
+            DrawEdgeGradients(artRect, 16f * scale, new Color(ParchmentBase.r, ParchmentBase.g, ParchmentBase.b, 0.72f));
+            if (_vertGradTex != null)
+            {
+                float topFeather = 44f * scale;
+                GUI.color = new Color(ParchmentBase.r, ParchmentBase.g, ParchmentBase.b, 0.74f);
+                GUI.DrawTexture(new Rect(artRect.x, artRect.y, artRect.width, topFeather), _vertGradTex);
+
+                float washRampH = 60f * scale;
+                float solidTop = Mathf.Min(innerRect.yMax, textZone.y + 18f * scale);
+                float rampTop = Mathf.Max(artRect.y, solidTop - washRampH);
+                GUI.color = new Color(ParchmentBase.r, ParchmentBase.g, ParchmentBase.b, 0.94f);
+                GUI.DrawTextureWithTexCoords(
+                    new Rect(innerRect.x, rampTop, innerRect.width, solidTop - rampTop),
+                    _vertGradTex,
+                    new Rect(0f, 1f, 1f, -1f));
+                if (innerRect.yMax > solidTop)
+                    GUI.DrawTexture(new Rect(innerRect.x, solidTop, innerRect.width, innerRect.yMax - solidTop), whiteTex);
+            }
+
+            // Clean parchment folio outer margin & aged edge patina so zoomed artwork stays neatly framed
+            DrawOuterParchmentMargin(stage, innerRect, whiteTex);
+            DrawEdgeGradients(stage, 24f * scale, new Color(ParchmentEdge.r, ParchmentEdge.g, ParchmentEdge.b, 0.48f));
+
+            // 4. Subtle flickering candlelight vignette & double ink folio border with corner flourishes
             float candleFlicker = 0.86f + 0.08f * Mathf.Sin(state.TotalElapsed * 5.7f) + 0.06f * Mathf.Sin(state.TotalElapsed * 13.1f + 1.3f);
-            DrawEdgeGradients(artRect, 48f * scale, new Color(0.16f, 0.08f, 0.04f, 0.36f * candleFlicker));
-            DrawDoubleInkBorder(stage, artRect, whiteTex, scale);
+            DrawEdgeGradients(innerRect, 42f * scale, new Color(0.16f, 0.08f, 0.04f, 0.28f * candleFlicker));
+            DrawDoubleInkBorder(stage, innerRect, whiteTex, scale);
 
-            // 6. Top header medallion + Auto / Skip pills
-            DrawHeaderStrip(state, artRect, whiteTex, scale, usingGamepad, out Rect autoRect, out Rect skipRect);
+            // 5. Discreet borderless gothic header inks (chapter numeral & Auto / Skip)
+            DrawHeaderStrip(state, innerRect, whiteTex, scale, usingGamepad, out Rect autoRect, out Rect skipRect);
 
-            // 7. Bottom illuminated manuscript vellum ribbon + wax-seal pips + Prev / Next
-            DrawCaptionAndFooter(state, artRect, whiteTex, scale, usingGamepad, out Rect ribbonRect, out Rect prevRect, out Rect nextRect);
+            // 6. Gothic calligraphy written directly onto the parchment below the illustration (zero text window/box)
+            DrawGothicCaptionBelow(state, textZone, whiteTex, scale, usingGamepad, out Rect prevRect, out Rect nextRect);
 
-            // 8. Click on artwork / caption advances or finishes text reveal
-            HandleCanvasClick(state, artRect, autoRect, skipRect, ribbonRect, prevRect, nextRect);
+            // 7. Click anywhere on folio / artwork / text advances or completes live drawing & reveal
+            HandleCanvasClick(state, stage, autoRect, skipRect, prevRect, nextRect);
 
-            // 9. Smooth fade-in / fade-out overlay
+            // 8. Smooth fade-in / fade-out overlay
             float fadeAlpha = state.FadeOverlayAlpha;
             if (fadeAlpha > 0.004f)
             {
@@ -111,6 +109,7 @@ namespace CrimsonCampus
             {
                 DrawSinglePageClipped(
                     artRect,
+                    state.Chapter,
                     state.PageIndex,
                     state.PageElapsed,
                     state.PaintElapsed,
@@ -130,6 +129,7 @@ namespace CrimsonCampus
             // Incoming page revealed beneath the turning sheet with soft sepia lift
             DrawSinglePageClipped(
                 artRect,
+                state.Chapter,
                 state.PageIndex,
                 state.PageElapsed,
                 state.PaintElapsed,
@@ -148,6 +148,7 @@ namespace CrimsonCampus
             {
                 DrawSinglePageClipped(
                     outClip,
+                    state.Chapter,
                     state.OutgoingPageIndex,
                     state.OutgoingPageElapsed,
                     state.OutgoingPaintElapsed,
@@ -194,6 +195,7 @@ namespace CrimsonCampus
 
         private void DrawSinglePageClipped(
             Rect clipRect,
+            StoryChapterId chapter,
             int pageIndex,
             float pageElapsed,
             float paintElapsed,
@@ -206,13 +208,23 @@ namespace CrimsonCampus
         {
             if (clipRect.width <= 1f || clipRect.height <= 1f) return;
 
-            StoryPageDef def = StoryPageCatalog.GetPage(pageIndex);
-            Texture2D tex = StoryPageCatalog.GetPageTexture(pageIndex);
+            StoryPageDef def = StoryPageCatalog.GetPage(chapter, pageIndex);
+            Texture2D tex = StoryPageCatalog.GetPageTexture(chapter, pageIndex);
             float kbT = SmoothStep(Mathf.Clamp01(pageElapsed / Mathf.Max(4f, def.AutoDurationSec)));
             float zoom = Mathf.Lerp(def.StartZoom, def.EndZoom, kbT);
             Vector2 pan = Vector2.Lerp(def.StartPan, def.EndPan, kbT);
             float offX = fullArtRect.x - clipRect.x;
             float offY = fullArtRect.y - clipRect.y;
+
+            // Subtle vertical emergence tremor for Victory Page II (Castle rising from the earth)
+            float castleTrembleY = 0f;
+            float castleTrembleX = 0f;
+            if (!isOutgoing && def.FxKind == StoryPageFxKind.VictoryCastleRise)
+            {
+                float env = Mathf.Clamp01(1f - pageElapsed / 5.2f) * Mathf.Clamp01(pageElapsed / 0.35f);
+                castleTrembleY = Mathf.Sin(globalTime * 29f) * 2.4f * scale * env;
+                castleTrembleX = Mathf.Cos(globalTime * 23f + 0.6f) * 1.2f * scale * env;
+            }
 
             float sketchProgress = InkStoryCinematic.ComputeSketchProgress(paintElapsed);
             float washProgress = InkStoryCinematic.ComputeWashProgress(paintElapsed);
@@ -232,8 +244,8 @@ namespace CrimsonCampus
                     float drawH = baseH * zoom;
                     float slackX = Mathf.Max(0f, (drawW - fullArtRect.width) * 0.5f);
                     float slackY = Mathf.Max(0f, (drawH - fullArtRect.height) * 0.5f);
-                    float drawX = offX + (fullArtRect.width - drawW) * 0.5f + Mathf.Clamp(pan.x, -1f, 1f) * slackX;
-                    float drawY = offY + (fullArtRect.height - drawH) * 0.5f + Mathf.Clamp(pan.y, -1f, 1f) * slackY;
+                    float drawX = offX + (fullArtRect.width - drawW) * 0.5f + Mathf.Clamp(pan.x, -1f, 1f) * slackX + castleTrembleX;
+                    float drawY = offY + (fullArtRect.height - drawH) * 0.5f + Mathf.Clamp(pan.y, -1f, 1f) * slackY + castleTrembleY;
                     Rect drawRect = new Rect(drawX, drawY, drawW, drawH);
 
                     _watercolorFx.DrawLiveIllustratedPage(
@@ -341,111 +353,122 @@ namespace CrimsonCampus
         }
 
         private void DrawHeaderStrip(
-            InkStoryCinematic state, Rect artRect, Texture2D whiteTex, float scale,
+            InkStoryCinematic state, Rect innerRect, Texture2D whiteTex, float scale,
             bool usingGamepad, out Rect autoRect, out Rect skipRect)
         {
-            StoryPageDef def = StoryPageCatalog.GetPage(state.PageIndex);
-            float pad = 12f * scale;
-            float pillH = 28f * scale;
+            StoryPageDef def = StoryPageCatalog.GetPage(state.Chapter, state.PageIndex);
+            float padX = 16f * scale;
+            float topY = innerRect.y + 3f * scale;
+            float rowH = 22f * scale;
 
-            // Top-left Roman numeral badge
-            Rect badgeRect = new Rect(artRect.x + pad, artRect.y + pad, 92f * scale, pillH);
-            GUI.color = new Color(VellumRibbon.r, VellumRibbon.g, VellumRibbon.b, 0.86f);
-            GUI.DrawTexture(badgeRect, whiteTex);
-            DrawRectOutline(badgeRect, 1.2f, InkMid, whiteTex);
-            GUI.color = InkCrimson;
-            GUI.Label(badgeRect, def.RomanNumeral + "  -  " + (state.PageIndex + 1) + "/" + StoryPageCatalog.PageCount, _pillStyle);
+            // Top-left discreet gothic chapter numeral directly on parchment (zero box)
+            Rect badgeRect = new Rect(innerRect.x + padX, topY, 110f * scale, rowH);
+            GUI.color = new Color(InkCrimson.r, InkCrimson.g, InkCrimson.b, 0.86f);
+            GUI.Label(badgeRect, def.RomanNumeral + " / " + state.PageCount, _linkLeftStyle);
 
-            // Top-right Skip & Auto pills
+            // Top-right discreet borderless gothic ink links for Auto & Skip
             string skipKey = usingGamepad ? CrimsonGamepadLabels.CancelShort() : CrimsonLoc.Pick("ECHAP", "ESC", "ESC");
-            string skipLabel = CrimsonLoc.Pick("PASSER", "SKIP", "OMITIR") + " [" + skipKey + "]";
-            float skipW = 136f * scale;
-            skipRect = new Rect(artRect.xMax - pad - skipW, artRect.y + pad, skipW, pillH);
+            string skipLabel = CrimsonLoc.Pick("Passer", "Skip", "Omitir") + " [" + skipKey + "]";
+            float skipW = 132f * scale;
+            skipRect = new Rect(innerRect.xMax - padX - skipW, topY, skipW, rowH);
 
             string autoState = state.AutoPlay
-                ? CrimsonLoc.Pick("AUTO: OUI", "AUTO: ON", "AUTO: SI")
-                : CrimsonLoc.Pick("AUTO: NON", "AUTO: OFF", "AUTO: NO");
-            string autoLabel = usingGamepad ? autoState : autoState + " [TAB]";
+                ? CrimsonLoc.Pick("Auto : Oui", "Auto: On", "Auto: Si")
+                : CrimsonLoc.Pick("Auto : Non", "Auto: Off", "Auto: No");
+            string autoLabel = usingGamepad ? autoState : autoState + " [Tab]";
             float autoW = (usingGamepad ? 104f : 148f) * scale;
-            autoRect = new Rect(skipRect.x - 8f * scale - autoW, artRect.y + pad, autoW, pillH);
+            autoRect = new Rect(skipRect.x - 14f * scale - autoW, topY, autoW, rowH);
 
-            if (DrawParchmentPillButton(autoRect, autoLabel, state.AutoPlay, false, whiteTex)) state.ToggleAuto();
-            if (DrawParchmentPillButton(skipRect, skipLabel, false, true, whiteTex)) state.Skip();
+            if (DrawGothicInkLink(autoRect, autoLabel, true, state.AutoPlay, _linkRightStyle, whiteTex)) state.ToggleAuto();
+            if (DrawGothicInkLink(skipRect, skipLabel, true, false, _linkRightStyle, whiteTex)) state.Skip();
         }
 
-        private void DrawCaptionAndFooter(
-            InkStoryCinematic state, Rect artRect, Texture2D whiteTex, float scale, bool usingGamepad,
-            out Rect ribbonRect, out Rect prevRect, out Rect nextRect)
+        private void DrawGothicCaptionBelow(
+            InkStoryCinematic state, Rect textZone, Texture2D whiteTex, float scale, bool usingGamepad,
+            out Rect prevRect, out Rect nextRect)
         {
-            StoryPageDef def = StoryPageCatalog.GetPage(state.PageIndex);
-            float ribbonH = Mathf.Clamp(artRect.height * 0.265f, 134f * scale, 198f * scale);
-            ribbonRect = new Rect(artRect.x, artRect.yMax - ribbonH, artRect.width, ribbonH);
+            StoryPageDef def = StoryPageCatalog.GetPage(state.Chapter, state.PageIndex);
 
-            float featherH = 26f * scale;
-            if (_vertGradTex != null)
-            {
-                GUI.color = new Color(VellumRibbon.r, VellumRibbon.g, VellumRibbon.b, 0.88f);
-                GUI.DrawTextureWithTexCoords(new Rect(ribbonRect.x, ribbonRect.y - featherH, ribbonRect.width, featherH), _vertGradTex, new Rect(0f, 1f, 1f, -1f));
-            }
+            // Delicate centered gothic ink ornament separating artwork from calligraphy (no window/box)
+            float ornY = textZone.y + 4f * scale;
+            float ornHalfW = Mathf.Min(textZone.width * 0.24f, 150f * scale);
+            float cx = textZone.x + textZone.width * 0.5f;
+            float diamond = 4.5f * scale;
+            GUI.color = new Color(InkMid.r, InkMid.g, InkMid.b, 0.34f);
+            GUI.DrawTexture(new Rect(cx - ornHalfW, ornY, ornHalfW - diamond * 2.2f, 1f), whiteTex);
+            GUI.DrawTexture(new Rect(cx + diamond * 2.2f, ornY, ornHalfW - diamond * 2.2f, 1f), whiteTex);
+            GUI.color = new Color(InkCrimson.r, InkCrimson.g, InkCrimson.b, 0.72f);
+            GUI.DrawTexture(new Rect(cx - diamond * 0.5f, ornY - diamond * 0.5f + 0.5f, diamond, diamond), whiteTex);
 
-            GUI.color = new Color(VellumRibbon.r, VellumRibbon.g, VellumRibbon.b, 0.92f);
-            GUI.DrawTexture(ribbonRect, whiteTex);
-            GUI.color = InkCrimson;
-            GUI.DrawTexture(new Rect(ribbonRect.x, ribbonRect.y, ribbonRect.width, Mathf.Max(1.5f, 2f * scale)), whiteTex);
-            GUI.color = AntiqueGold;
-            GUI.DrawTexture(new Rect(ribbonRect.x + 14f * scale, ribbonRect.y + 4f * scale, ribbonRect.width - 28f * scale, 1f), whiteTex);
-
+            // Subtle auto-advance crimson ink thread tucked along the center ornament
             if (state.AutoPlay && state.AutoAdvanceProgress > 0.005f)
             {
-                GUI.color = new Color(CrimsonWaxBright.r, CrimsonWaxBright.g, CrimsonWaxBright.b, 0.72f);
-                GUI.DrawTexture(new Rect(ribbonRect.x, ribbonRect.y, ribbonRect.width * state.AutoAdvanceProgress, Mathf.Max(2f, 2.5f * scale)), whiteTex);
+                float progW = ornHalfW * 2f * state.AutoAdvanceProgress;
+                GUI.color = new Color(CrimsonWaxBright.r, CrimsonWaxBright.g, CrimsonWaxBright.b, 0.65f);
+                GUI.DrawTexture(new Rect(cx - ornHalfW, ornY - 0.5f, progW, Mathf.Max(1.5f, 1.8f * scale)), whiteTex);
             }
 
-            float padX = 24f * scale;
-            float contentX = ribbonRect.x + padX + 10f * scale;
-            float contentW = ribbonRect.width - padX * 2f - 10f * scale;
-            float titleY = ribbonRect.y + 10f * scale;
-            float titleH = 30f * scale;
+            float padX = Mathf.Max(26f * scale, textZone.width * 0.06f);
+            float contentW = Mathf.Min(Mathf.Max(120f, textZone.width - padX * 2f), 900f * scale);
+            float contentX = cx - contentW * 0.5f;
 
-            GUI.color = InkCrimson;
-            GUI.DrawTexture(new Rect(ribbonRect.x + padX, titleY + 3f * scale, 3.5f * scale, ribbonH - 54f * scale), whiteTex);
-
+            // Centered gothic chapter title written directly on the antique parchment
+            float titleY = ornY + 6f * scale;
+            float titleH = 28f * scale;
             string title = def.RomanNumeral + ".  " + def.GetTitle();
-            GUI.color = new Color(1f, 0.97f, 0.88f, 0.7f);
+            GUI.color = new Color(1f, 0.96f, 0.86f, 0.55f);
             GUI.Label(new Rect(contentX + 1f, titleY + 1f, contentW, titleH), title, _titleStyle);
             GUI.color = InkCrimson;
             GUI.Label(new Rect(contentX, titleY, contentW, titleH), title, _titleStyle);
 
-            float bodyY = titleY + titleH + 2f * scale;
-            float footerH = 36f * scale;
-            float bodyH = Mathf.Max(34f * scale, ribbonRect.yMax - footerH - bodyY - 4f * scale);
+            // Centered gothic narrative calligraphy inscribed directly onto the parchment (zero text box)
+            float footerH = 26f * scale;
+            float bodyY = titleY + titleH + 1f * scale;
+            float bodyH = Mathf.Max(38f * scale, textZone.yMax - footerH - bodyY - 2f * scale);
+            string revealedText = BuildInkRevealRichText(def.GetCaption(), state.TextRevealProgress);
+            GUI.color = new Color(1f, 0.97f, 0.89f, 0.42f);
+            GUI.Label(new Rect(contentX + 0.8f, bodyY + 0.8f, contentW, bodyH), revealedText, _bodyStyle);
             GUI.color = InkDark;
-            GUI.Label(new Rect(contentX, bodyY, contentW, bodyH), BuildInkRevealRichText(def.GetCaption(), state.TextRevealProgress), _bodyStyle);
+            GUI.Label(new Rect(contentX, bodyY, contentW, bodyH), revealedText, _bodyStyle);
 
-            float footerY = ribbonRect.yMax - footerH - 4f * scale;
-            float btnH = 29f * scale;
+            // Discreet bottom gothic ink navigation & wax-seal pips directly on the parchment
+            float footerY = textZone.yMax - footerH;
+            float navPadX = 16f * scale;
 
             string prevKey = usingGamepad ? CrimsonGamepadLabels.LeftBumper() : "<-";
-            string prevLabel = "< " + CrimsonLoc.Pick("PREC.", "PREV", "ANT.") + " [" + prevKey + "]";
-            prevRect = new Rect(ribbonRect.x + padX, footerY, 132f * scale, btnH);
-            if (DrawParchmentNavButton(prevRect, prevLabel, state.PageIndex > 0, false, whiteTex)) state.PrevPage();
+            string prevLabel = "< " + CrimsonLoc.Pick("Préc.", "Prev", "Ant.") + " [" + prevKey + "]";
+            prevRect = new Rect(textZone.x + navPadX, footerY, 138f * scale, footerH);
+            if (DrawGothicInkLink(prevRect, prevLabel, state.PageIndex > 0, false, _linkLeftStyle, whiteTex)) state.PrevPage();
 
-            bool isLast = state.PageIndex >= StoryPageCatalog.PageCount - 1;
-            string nextKey = usingGamepad ? CrimsonGamepadLabels.Confirm() : CrimsonLoc.Pick("ESPACE", "SPACE", "ESPACIO");
+            bool isLast = state.PageIndex >= state.PageCount - 1;
+            string nextKey = usingGamepad ? CrimsonGamepadLabels.Confirm() : CrimsonLoc.Pick("Espace", "Space", "Espacio");
+            string lastWord;
+            if (state.Chapter == StoryChapterId.Victory)
+            {
+                lastWord = (state.ReturnToPause || state.IsReplay)
+                    ? CrimsonLoc.Pick("Fermer", "Close", "Cerrar")
+                    : CrimsonLoc.Pick("Régner", "Reign", "Reinar");
+            }
+            else
+            {
+                lastWord = state.ReturnToPause
+                    ? CrimsonLoc.Pick("Terminer", "Finish", "Cerrar")
+                    : CrimsonLoc.Pick("Commencer", "Begin", "Comenzar");
+            }
             string nextWord = !isLast
-                ? CrimsonLoc.Pick("SUIVANT >", "NEXT >", "SIGUIENTE >")
-                : (state.ReturnToPause ? CrimsonLoc.Pick("TERMINER", "FINISH", "CERRAR") : CrimsonLoc.Pick("COMMENCER", "BEGIN", "COMENZAR"));
-            float nextW = 196f * scale;
-            nextRect = new Rect(ribbonRect.xMax - padX - nextW, footerY, nextW, btnH);
-            if (DrawParchmentNavButton(nextRect, nextWord + " [" + nextKey + "]", true, true, whiteTex)) state.NextOrReveal();
+                ? CrimsonLoc.Pick("Suivant >", "Next >", "Siguiente >")
+                : lastWord;
+            float nextW = 192f * scale;
+            nextRect = new Rect(textZone.xMax - navPadX - nextW, footerY, nextW, footerH);
+            if (DrawGothicInkLink(nextRect, nextWord + " [" + nextKey + "]", true, true, _linkRightStyle, whiteTex)) state.NextOrReveal();
 
-            DrawWaxSealPips(state, ribbonRect.x + ribbonRect.width * 0.5f, footerY + btnH * 0.5f, whiteTex, scale);
+            DrawWaxSealPips(state, cx, footerY + footerH * 0.5f, whiteTex, scale);
         }
 
         private void DrawWaxSealPips(InkStoryCinematic state, float centerX, float centerY, Texture2D whiteTex, float scale)
         {
-            int count = StoryPageCatalog.PageCount;
-            float spacing = 28f * scale;
+            int count = state.PageCount;
+            float spacing = 26f * scale;
             float startX = centerX - (count - 1) * spacing * 0.5f;
             Event ev = Event.current;
 
@@ -454,27 +477,27 @@ namespace CrimsonCampus
                 bool active = i == state.PageIndex;
                 bool visited = i < state.PageIndex;
                 float px = startX + i * spacing;
-                float size = (active ? 15f : 11f) * scale;
-                Rect hitRect = new Rect(px - 12f * scale, centerY - 12f * scale, 24f * scale, 24f * scale);
+                float size = (active ? 13f : 9.5f) * scale;
+                Rect hitRect = new Rect(px - 11f * scale, centerY - 11f * scale, 22f * scale, 22f * scale);
                 bool hovered = ev != null && hitRect.Contains(ev.mousePosition);
 
                 if (active && _softGlowTex != null)
-                    DrawCenteredGlow(px, centerY, 12f * scale, new Color(CrimsonWaxBright.r, CrimsonWaxBright.g, CrimsonWaxBright.b, 0.42f));
+                    DrawCenteredGlow(px, centerY, 11f * scale, new Color(CrimsonWaxBright.r, CrimsonWaxBright.g, CrimsonWaxBright.b, 0.36f));
 
                 if (i < count - 1)
                 {
                     GUI.color = i < state.PageIndex
-                        ? new Color(InkCrimson.r, InkCrimson.g, InkCrimson.b, 0.55f)
-                        : new Color(InkMid.r, InkMid.g, InkMid.b, 0.25f);
-                    GUI.DrawTexture(new Rect(px + size * 0.5f, centerY - 0.75f, spacing - size, 1.5f), whiteTex);
+                        ? new Color(InkCrimson.r, InkCrimson.g, InkCrimson.b, 0.52f)
+                        : new Color(InkMid.r, InkMid.g, InkMid.b, 0.24f);
+                    GUI.DrawTexture(new Rect(px + size * 0.5f, centerY - 0.5f, spacing - size, 1.2f), whiteTex);
                 }
 
                 Rect pipRect = new Rect(px - size * 0.5f, centerY - size * 0.5f, size, size);
                 GUI.color = active ? CrimsonWaxBright
                     : (visited ? (hovered ? CrimsonWaxBright : CrimsonWax)
-                    : (hovered ? InkMid : new Color(InkMid.r, InkMid.g, InkMid.b, 0.34f)));
+                    : (hovered ? InkMid : new Color(InkMid.r, InkMid.g, InkMid.b, 0.32f)));
                 GUI.DrawTexture(pipRect, whiteTex);
-                DrawRectOutline(pipRect, active ? 1.5f : 1f, active ? AntiqueGoldSoft : InkDark, whiteTex);
+                DrawRectOutline(pipRect, active ? 1.4f : 1f, active ? AntiqueGoldSoft : InkDark, whiteTex);
 
                 if (ev != null && ev.type == EventType.MouseDown && ev.button == 0 && hovered)
                 {
@@ -484,51 +507,29 @@ namespace CrimsonCampus
             }
         }
 
-        private bool DrawParchmentPillButton(Rect rect, string label, bool active, bool crimsonAccent, Texture2D whiteTex)
-        {
-            Event ev = Event.current;
-            bool hovered = ev != null && rect.Contains(ev.mousePosition);
-
-            GUI.color = active
-                ? (hovered ? new Color(0.60f, 0.14f, 0.20f, 0.94f) : new Color(0.50f, 0.10f, 0.16f, 0.90f))
-                : (crimsonAccent && hovered
-                    ? new Color(0.54f, 0.12f, 0.18f, 0.92f)
-                    : (hovered ? new Color(0.96f, 0.90f, 0.76f, 0.95f) : new Color(VellumRibbon.r, VellumRibbon.g, VellumRibbon.b, 0.84f)));
-            GUI.DrawTexture(rect, whiteTex);
-            DrawRectOutline(rect, 1.2f, active ? AntiqueGold : (hovered ? InkCrimson : InkMid), whiteTex);
-            GUI.color = (active || (crimsonAccent && hovered)) ? new Color(0.98f, 0.93f, 0.84f, 1f) : InkDark;
-            GUI.Label(rect, label, _pillStyle);
-
-            if (ev != null && ev.type == EventType.MouseDown && ev.button == 0 && hovered)
-            {
-                ev.Use();
-                return true;
-            }
-            return false;
-        }
-
-        private bool DrawParchmentNavButton(Rect rect, string label, bool enabled, bool primaryCrimson, Texture2D whiteTex)
+        private static bool DrawGothicInkLink(
+            Rect rect, string label, bool enabled, bool crimsonAccent, GUIStyle style, Texture2D whiteTex)
         {
             Event ev = Event.current;
             bool hovered = enabled && ev != null && rect.Contains(ev.mousePosition);
 
             if (!enabled)
             {
-                GUI.color = new Color(ParchmentEdge.r, ParchmentEdge.g, ParchmentEdge.b, 0.42f);
-                GUI.DrawTexture(rect, whiteTex);
-                DrawRectOutline(rect, 1f, new Color(InkMid.r, InkMid.g, InkMid.b, 0.35f), whiteTex);
-                GUI.color = new Color(InkMid.r, InkMid.g, InkMid.b, 0.45f);
-                GUI.Label(rect, label, _hintStyle);
+                GUI.color = new Color(InkMid.r, InkMid.g, InkMid.b, 0.32f);
+                GUI.Label(rect, label, style);
                 return false;
             }
 
-            GUI.color = primaryCrimson
-                ? (hovered ? CrimsonWaxBright : CrimsonWax)
-                : (hovered ? new Color(0.96f, 0.90f, 0.78f, 0.96f) : new Color(ParchmentBase.r, ParchmentBase.g, ParchmentBase.b, 0.88f));
-            GUI.DrawTexture(rect, whiteTex);
-            DrawRectOutline(rect, primaryCrimson ? 1.5f : 1.2f, primaryCrimson ? (hovered ? AntiqueGoldSoft : AntiqueGold) : (hovered ? InkCrimson : InkMid), whiteTex);
-            GUI.color = primaryCrimson ? new Color(0.99f, 0.95f, 0.86f, 1f) : InkDark;
-            GUI.Label(rect, label, _hintStyle);
+            GUI.color = crimsonAccent
+                ? (hovered ? CrimsonWaxBright : InkCrimson)
+                : (hovered ? InkCrimson : InkMid);
+            GUI.Label(rect, label, style);
+
+            if (hovered)
+            {
+                GUI.color = new Color(InkCrimson.r, InkCrimson.g, InkCrimson.b, 0.65f);
+                GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 1.2f), whiteTex);
+            }
 
             if (ev != null && ev.type == EventType.MouseDown && ev.button == 0 && hovered)
             {
@@ -539,8 +540,8 @@ namespace CrimsonCampus
         }
 
         private static void HandleCanvasClick(
-            InkStoryCinematic state, Rect artRect, Rect autoRect, Rect skipRect,
-            Rect footerPanelRect, Rect prevRect, Rect nextRect)
+            InkStoryCinematic state, Rect innerRect, Rect autoRect, Rect skipRect,
+            Rect prevRect, Rect nextRect)
         {
             Event ev = Event.current;
             if (ev == null || ev.type != EventType.MouseDown || ev.button != 0) return;
@@ -549,7 +550,7 @@ namespace CrimsonCampus
             if (autoRect.Contains(pos) || skipRect.Contains(pos) || prevRect.Contains(pos) || nextRect.Contains(pos))
                 return;
 
-            if (artRect.Contains(pos) || footerPanelRect.Contains(pos))
+            if (innerRect.Contains(pos))
             {
                 state.NextOrReveal();
                 ev.Use();
@@ -590,15 +591,14 @@ namespace CrimsonCampus
         {
             GUIStyle baseLabel = GUI.skin != null ? GUI.skin.label : GUIStyle.none;
             Font fallback = baseLabel != null ? baseLabel.font : null;
-            Font disp = displayFont ?? bodyBoldFont ?? fallback;
-            Font bold = bodyBoldFont ?? displayFont ?? fallback;
-            Font body = bodyFont ?? bodyBoldFont ?? fallback;
+            Font gothic = displayFont ?? bodyBoldFont ?? bodyFont ?? fallback;
+            FontStyle gothicStyle = gothic != null ? FontStyle.Normal : FontStyle.Bold;
 
-            EnsureLabelStyle(ref _titleStyle, baseLabel, disp, disp != null ? FontStyle.Normal : FontStyle.Bold, Mathf.Clamp(Mathf.RoundToInt(23f * scale), 14, 34), TextAnchor.MiddleLeft, false, false);
-            EnsureLabelStyle(ref _bodyStyle, baseLabel, body, FontStyle.Normal, Mathf.Clamp(Mathf.RoundToInt(17f * scale), 12, 26), TextAnchor.UpperLeft, true, true);
-            EnsureLabelStyle(ref _pillStyle, baseLabel, bold, bold != null ? FontStyle.Normal : FontStyle.Bold, Mathf.Clamp(Mathf.RoundToInt(12.5f * scale), 10, 18), TextAnchor.MiddleCenter, false, false);
-            EnsureLabelStyle(ref _hintStyle, baseLabel, bold, bold != null ? FontStyle.Normal : FontStyle.Bold, Mathf.Clamp(Mathf.RoundToInt(13f * scale), 10, 19), TextAnchor.MiddleCenter, false, false);
-            EnsureLabelStyle(ref _romanStyle, baseLabel, disp, disp != null ? FontStyle.Normal : FontStyle.Bold, Mathf.Clamp(Mathf.RoundToInt(74f * scale), 36, 110), TextAnchor.MiddleCenter, false, false);
+            EnsureLabelStyle(ref _titleStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(22f * scale), 14, 34), TextAnchor.MiddleCenter, false, false);
+            EnsureLabelStyle(ref _bodyStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(18.5f * scale), 12, 28), TextAnchor.UpperCenter, true, true);
+            EnsureLabelStyle(ref _linkLeftStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(13.5f * scale), 10, 20), TextAnchor.MiddleLeft, false, false);
+            EnsureLabelStyle(ref _linkRightStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(13.5f * scale), 10, 20), TextAnchor.MiddleRight, false, false);
+            EnsureLabelStyle(ref _romanStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(74f * scale), 36, 110), TextAnchor.MiddleCenter, false, false);
         }
 
         private static void EnsureLabelStyle(
@@ -676,15 +676,52 @@ namespace CrimsonCampus
             };
         }
 
-        private static Rect ComputeStageRect(float uiW, float uiH)
+        private static void DrawOuterParchmentMargin(Rect stage, Rect innerRect, Texture2D whiteTex)
         {
-            if (uiW <= 1f || uiH <= 1f) return new Rect(0f, 0f, Mathf.Max(1f, uiW), Mathf.Max(1f, uiH));
-            float maxW = uiW * 0.955f;
-            float maxH = uiH * 0.945f;
-            float w = maxW;
-            float h = w / TargetAspect;
-            if (h > maxH) { h = maxH; w = h * TargetAspect; }
-            return new Rect((uiW - w) * 0.5f, (uiH - h) * 0.5f, w, h);
+            GUI.color = ParchmentBase;
+            float topH = Mathf.Max(0f, innerRect.y - stage.y);
+            float botH = Mathf.Max(0f, stage.yMax - innerRect.yMax);
+            float leftW = Mathf.Max(0f, innerRect.x - stage.x);
+            float rightW = Mathf.Max(0f, stage.xMax - innerRect.xMax);
+            if (topH > 0f) GUI.DrawTexture(new Rect(stage.x, stage.y, stage.width, topH), whiteTex);
+            if (botH > 0f) GUI.DrawTexture(new Rect(stage.x, innerRect.yMax, stage.width, botH), whiteTex);
+            if (leftW > 0f) GUI.DrawTexture(new Rect(stage.x, innerRect.y, leftW, innerRect.height), whiteTex);
+            if (rightW > 0f) GUI.DrawTexture(new Rect(innerRect.xMax, innerRect.y, rightW, innerRect.height), whiteTex);
+        }
+
+        private static void ComputeFolioLayout(
+            float uiW, float uiH,
+            out Rect stage, out Rect innerRect, out Rect artRect, out Rect textZone, out float scale)
+        {
+            if (uiW <= 1f || uiH <= 1f)
+            {
+                stage = new Rect(0f, 0f, Mathf.Max(1f, uiW), Mathf.Max(1f, uiH));
+                innerRect = stage;
+                artRect = stage;
+                textZone = stage;
+                scale = 1f;
+                return;
+            }
+
+            stage = new Rect(0f, 0f, uiW, uiH);
+            scale = Mathf.Clamp(uiH / 700f, 0.54f, 1.45f);
+
+            float framePad = Mathf.Round(12f * scale);
+            innerRect = new Rect(
+                stage.x + framePad,
+                stage.y + framePad,
+                Mathf.Max(32f, stage.width - framePad * 2f),
+                Mathf.Max(32f, stage.height - framePad * 2f));
+
+            artRect = innerRect;
+
+            float textH = Mathf.Clamp(innerRect.height * 0.225f, 132f * scale, 182f * scale);
+            float textY = Mathf.Max(innerRect.y + 36f * scale, innerRect.yMax - textH - 4f * scale);
+            textZone = new Rect(
+                innerRect.x,
+                textY,
+                innerRect.width,
+                Mathf.Max(60f, innerRect.yMax - textY - 4f * scale));
         }
 
         private static void DrawRectOutline(Rect r, float thickness, Color c, Texture2D whiteTex)

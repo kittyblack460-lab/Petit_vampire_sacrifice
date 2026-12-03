@@ -77,6 +77,25 @@ namespace CrimsonCampus
                 pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
         }
 
+        public static Sprite GetVampireDeathSprite(
+            VampireDeathPose pose,
+            int frame,
+            bool hasHair,
+            bool hasEyes,
+            bool hasFangs,
+            bool hasCape,
+            bool hasRose,
+            bool hasWings)
+        {
+            return CharacterSpriteAtlas.GetVampireDeathSprite(
+                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
+        }
+
+        public static Sprite GetDeathFloorBloodPoolSprite()
+        {
+            return CharacterSpriteAtlas.GetDeathFloorBloodPoolSprite();
+        }
+
         public static Sprite GetGirlSprite(GirlArchetype type, bool isFollowing, int dir, int frame, int variant = 0)
         {
             return CharacterSpriteAtlas.GetGirlSprite(type, isFollowing, dir, frame, variant);
@@ -120,6 +139,21 @@ namespace CrimsonCampus
         public static Sprite GetExorcistSprite(int frame, bool isCasting = false)
         {
             return CharacterSpriteAtlas.GetExorcistSprite(frame, isCasting);
+        }
+
+        public static Sprite GetTeddyBearSprite(bool isDark)
+        {
+            return CharacterSpriteAtlas.GetTeddyBearSprite(isDark);
+        }
+
+        public static Sprite GetSealedRoseSprite(int wiltStage, int animFrame)
+        {
+            return CharacterSpriteAtlas.GetSealedRoseSprite(wiltStage, animFrame);
+        }
+
+        public static Sprite GetVarehimSprite(int frame)
+        {
+            return CharacterSpriteAtlas.GetVarehimSprite(frame);
         }
 
         // =====================================================================
@@ -181,6 +215,11 @@ namespace CrimsonCampus
         public static Sprite GetCharmAuraSprite(bool bloodMoon = false)
         {
             return VfxSpriteAtlas.GetCharmAuraSprite(bloodMoon);
+        }
+
+        public static Sprite GetCharmAuraSprite(float power01)
+        {
+            return VfxSpriteAtlas.GetCharmAuraSprite(power01);
         }
 
         public static Sprite GetLightBeamSprite()

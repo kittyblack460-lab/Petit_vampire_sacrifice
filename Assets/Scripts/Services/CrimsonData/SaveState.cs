@@ -33,6 +33,7 @@ namespace CrimsonCampus
         public int bloodShieldsLeft;
         public int activeBloodPacts;
         public int pendingBloodPacts;
+        public string equippedSuperPowerId = "";
 
         // --- Etat Permanent (Meta-progression conservee entre les runs) ---
         public int roses;
@@ -83,6 +84,13 @@ namespace CrimsonCampus
 
         // --- V4 : Cinematique d'Histoire (parchemin a l'encre) ---
         public bool introStorySeen;
+        public bool victoryStorySeen;
+
+        // --- Selecteur de variante de carte (test en jeu) ---
+        public string selectedMapId = "classic";
+
+        // --- Flag de test Ours & Varehim : escalade +10% de duree par survie (conserve en Ascension, reinitialise a la mort) ---
+        public int varehimSurvivedCount;
 
         public void EnsureValid()
         {
@@ -92,6 +100,38 @@ namespace CrimsonCampus
             if (sacrificedCounts == null) sacrificedCounts = new int[girlTypeCount];
             else if (sacrificedCounts.Length != girlTypeCount) Array.Resize(ref sacrificedCounts, girlTypeCount);
             if (upgrades == null) upgrades = new List<string>();
+
+            // Migration retro-compatible : super_bloodform -> super_freeze
+            bool hadBloodForm = false;
+            for (int i = upgrades.Count - 1; i >= 0; i--)
+            {
+                if (upgrades[i] == "super_bloodform")
+                {
+                    upgrades.RemoveAt(i);
+                    hadBloodForm = true;
+                }
+            }
+            if (hadBloodForm && !upgrades.Contains("super_freeze"))
+                upgrades.Add("super_freeze");
+
+            if (equippedSuperPowerId == "super_bloodform")
+                equippedSuperPowerId = "super_freeze";
+            if (equippedSuperPowerId == null)
+                equippedSuperPowerId = "";
+            if (!string.IsNullOrEmpty(equippedSuperPowerId) && !upgrades.Contains(equippedSuperPowerId))
+                equippedSuperPowerId = "";
+            if (string.IsNullOrEmpty(equippedSuperPowerId) && GameCatalog.SuperPowers != null)
+            {
+                for (int i = 0; i < GameCatalog.SuperPowers.Length; i++)
+                {
+                    string spId = GameCatalog.SuperPowers[i].Id;
+                    if (upgrades.Contains(spId))
+                    {
+                        equippedSuperPowerId = spId;
+                        break;
+                    }
+                }
+            }
             if (repLure < 0) repLure = 0;
             if (metaUpgrades == null) metaUpgrades = new List<MetaUpgradeLevel>();
             if (discoveredMysteries == null) discoveredMysteries = new List<string>();
@@ -127,6 +167,8 @@ namespace CrimsonCampus
             const int validPactMask = (int)(BloodPactFlags.NoShield | BloodPactFlags.FastDawn | BloodPactFlags.PermanentHunt);
             activeBloodPacts &= validPactMask;
             pendingBloodPacts &= validPactMask;
+            if (string.IsNullOrEmpty(selectedMapId)) selectedMapId = "classic";
+            if (varehimSurvivedCount < 0) varehimSurvivedCount = 0;
         }
     }
 }

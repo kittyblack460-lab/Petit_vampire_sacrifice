@@ -5,15 +5,14 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         // =====================================================================
-        // TUTORIEL VISUEL INTERACTIF EN 9 ETAPES ("SHOW, DON'T TELL")
+        // TUTORIEL VISUEL INTERACTIF EN 8 ETAPES ("SHOW, DON'T TELL")
         // 0: Bouger -> 1: Charmer -> 2: Sacrifier (Autel) -> 3: Acheter Dash
-        // -> 4: Tester Dash -> 5: Optimiser Vampire (Look) -> 6: Morgana (Lune)
-        // -> 7: Auto-Sacrifice / Ascension (+2 Roses) -> 8: Relique Permanente
+        // -> 4: Tester Dash -> 5: Optimiser Vampire (Look)
+        // -> 6: Auto-Sacrifice / Ascension (+2 Roses) -> 7: Relique Permanente
         // =====================================================================
-        private const int TutorialTotalSteps = 9;
+        private const int TutorialTotalSteps = 8;
         private const float TutorialMoveTarget = 3.5f;
         private const double TutorialLookBloodTarget = 180.0;
-        private const double TutorialMorganaBloodTarget = 40.0;
         private const double TutorialWelcomeBlood = 150.0;
 
         private GameObject _tutorialArrowGo;
@@ -78,20 +77,15 @@ namespace CrimsonCampus
             return _state != null && !_state.tutorialCompleted;
         }
 
-        private bool IsTutorialMorganaStepOrBeyond()
-        {
-            return _state != null && !_state.tutorialCompleted && _state.tutorialStep >= 6;
-        }
-
         private bool IsTutorialAscensionStepOrBeyond()
         {
-            return _state != null && !_state.tutorialCompleted && _state.tutorialStep >= 7;
+            return _state != null && !_state.tutorialCompleted && _state.tutorialStep >= 6;
         }
 
         private int GetTutorialGuaranteedAscensionRoses()
         {
             if (_state == null || _state.tutorialCompleted) return 0;
-            if (_state.tutorialStep == 7 && !_state.tutorialStarterGiftsGranted && _state.semesters == 0)
+            if (_state.tutorialStep == 6 && !_state.tutorialStarterGiftsGranted && _state.semesters == 0)
                 return 2;
             return 0;
         }
@@ -172,7 +166,7 @@ namespace CrimsonCampus
                     _grimoireAutoFocusFirstAffordable = true;
                     _tutorialAutoNavigatedStep = true;
                 }
-                else if (step == 7)
+                else if (step == 6)
                 {
                     _activeTab = GrimoireTabEternal;
                     _prestigeSubTab = 0;
@@ -180,7 +174,7 @@ namespace CrimsonCampus
                     _grimoireAutoFocusFirstAffordable = true;
                     _tutorialAutoNavigatedStep = true;
                 }
-                else if (step == 8)
+                else if (step == 7)
                 {
                     _activeTab = GrimoireTabEternal;
                     _prestigeSubTab = 0;
@@ -278,31 +272,13 @@ namespace CrimsonCampus
                     break;
 
                 case 6:
-                    if (_state.eternalNightAchieved)
-                    {
-                        AdvanceTutorialStep(7);
-                    }
-                    else if (_state.blood < 1.0 && !CanGrantTutorialStarterGift())
-                    {
-                        if (GetTotalGirls() > 0)
-                            UpdateTutorialTargetArrow(WorldConfig.AltarPos, GameCatalog.Hex("#f2cc72"));
-                        else
-                            UpdateTutorialTargetArrow(FindNearestCharmableGirlPos(), GameCatalog.Hex("#ff8095"));
-                    }
-                    else
-                    {
-                        UpdateTutorialTargetArrow(GetMorganaPos(), GameCatalog.Hex("#c084fc"));
-                    }
-                    break;
-
-                case 7:
                     if (!IsPlayerAtAltar())
                         UpdateTutorialTargetArrow(WorldConfig.AltarPos, GameCatalog.Hex("#f2cc72"));
                     else
                         SetTutorialArrowVisible(false);
                     break;
 
-                case 8:
+                case 7:
                     SetTutorialArrowVisible(false);
                     break;
             }
@@ -469,32 +445,26 @@ namespace CrimsonCampus
             if (_state.tutorialStep == 5)
             {
                 CloseDrawerAndMerchant();
-                if (CanGrantTutorialStarterGift())
-                    EnsureTutorialBloodAtLeast(TutorialMorganaBloodTarget);
                 AdvanceTutorialStep(6);
-                SpawnBurst(GetMorganaPos() + Vector2.up * 0.75f, 16, GameCatalog.Hex("#c084fc"));
-                StartTutorialCameraGlance(GetMorganaPos(), 1.15f);
+                SpawnBurst(WorldConfig.AltarPos + Vector2.up * 0.8f, 16, GameCatalog.Hex("#f2cc72"));
+                StartTutorialCameraGlance(WorldConfig.AltarPos, 0.95f);
             }
         }
 
         private void NotifyTutorialMoonOffered()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 6) return;
-            CloseDrawerAndMerchant();
-            AdvanceTutorialStep(7);
-            SpawnBurst(WorldConfig.AltarPos + Vector2.up * 0.8f, 16, GameCatalog.Hex("#f2cc72"));
-            StartTutorialCameraGlance(WorldConfig.AltarPos, 0.95f);
+            // Etape Lune retiree
         }
 
         private void NotifyTutorialAscended()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 7) return;
-            AdvanceTutorialStep(8);
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 6) return;
+            AdvanceTutorialStep(7);
         }
 
         private void NotifyTutorialMetaBought()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 8) return;
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 7) return;
             CompleteTutorial();
         }
 

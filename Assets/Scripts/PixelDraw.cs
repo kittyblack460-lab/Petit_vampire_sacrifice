@@ -94,6 +94,12 @@ namespace CrimsonCampus
                     tex.SetPixel(px, py, c);
         }
 
+        public static void FillRect(Texture2D tex, int x, int y, int w, int h, Color c, bool blend)
+        {
+            if (blend) FillRectBlend(tex, x, y, w, h, c);
+            else FillRect(tex, x, y, w, h, c);
+        }
+
         public static void FillRectBlend(Texture2D tex, int x, int y, int w, int h, Color c)
         {
             int x0 = Mathf.Clamp(x, 0, tex.width);

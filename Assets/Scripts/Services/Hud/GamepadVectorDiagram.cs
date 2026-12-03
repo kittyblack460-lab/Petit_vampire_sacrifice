@@ -359,11 +359,11 @@ namespace CrimsonCampus
 
             DrawCalloutCard(lbBox, lblLB, dashAction, CrimsonLoc.Pick("SHIFT / Onglet", "SHIFT / Tab", "SHIFT / Pestana"), dashCol, actLB, cardStyle, whiteTex);
             DrawCalloutCard(lsBox, "L", CrimsonLoc.Pick("Deplacer", "Move", "Mover"), CrimsonLoc.Pick("ZQSD / Clic G.", "WASD / L-Click", "WASD / Clic I."), stickCol, actLS, cardStyle, whiteTex);
-            DrawCalloutCard(dpBox, "+", CrimsonLoc.Pick("Super Pouvoirs", "Super Powers", "Super Poderes"), "1 / 2 / 3", dpadCol, actDP, cardStyle, whiteTex);
+            DrawCalloutCard(dpBox, "+", CrimsonLoc.Pick("Changer Pouvoir", "Switch Power", "Cambiar Poder"), "< / >", dpadCol, actDP, cardStyle, whiteTex);
 
             DrawCalloutCard(rbBox, lblRB, dashAction, CrimsonLoc.Pick("Clic D. / Onglet", "R-Click / Tab", "Clic Der. / Pestana"), dashCol, actRB, cardStyle, whiteTex);
-            DrawCalloutCard(yBox, lblY, CrimsonLoc.Pick("Offrir Lune", "Offer Moon", "Ofrecer Luna"), CrimsonLoc.Pick("G (Autel)", "G (Altar)", "G (Altar)"), colY, actY, cardStyle, whiteTex);
-            DrawCalloutCard(xBox, lblX, CrimsonLoc.Pick("Sacrifier / Boss", "Sacrifice / Boss", "Sacrificar / Jefe"), "F", colX, actX, cardStyle, whiteTex);
+            DrawCalloutCard(yBox, lblY, CrimsonLoc.Pick("Sacrifier", "Sacrifice", "Sacrificar"), "F", colY, actY, cardStyle, whiteTex);
+            DrawCalloutCard(xBox, lblX, CrimsonLoc.Pick("Super Pouvoir", "Super Power", "Super Poder"), "X", colX, actX, cardStyle, whiteTex);
             DrawCalloutCard(bBox, lblB, CrimsonLoc.Pick("Dash / Retour", "Dash / Back", "Dash / Volver"), CrimsonLoc.Pick("SHIFT / ECHAP", "SHIFT / ESC", "SHIFT / ESC"), colB, actB, cardStyle, whiteTex);
             DrawCalloutCard(aBox, lblA, pulseAction, CrimsonLoc.Pick("ESPACE / E", "SPACE / E", "ESPACIO / E"), colA, actA, cardStyle, whiteTex);
 
@@ -399,14 +399,14 @@ namespace CrimsonCampus
             live[(int)DiagBtn.RT] = CrimsonGamepad.GetButton(PadButton.RT);
             live[(int)DiagBtn.LB] = CrimsonGamepad.GetButton(PadButton.LB) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             live[(int)DiagBtn.RB] = CrimsonGamepad.GetButton(PadButton.RB) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            live[(int)DiagBtn.DpadUp] = CrimsonGamepad.GetButton(PadButton.DpadUp) || Input.GetKey(KeyCode.Alpha1) || Input.GetKey(KeyCode.Keypad1);
-            live[(int)DiagBtn.DpadRight] = CrimsonGamepad.GetButton(PadButton.DpadRight) || Input.GetKey(KeyCode.Alpha2) || Input.GetKey(KeyCode.Keypad2);
-            live[(int)DiagBtn.DpadLeft] = CrimsonGamepad.GetButton(PadButton.DpadLeft) || Input.GetKey(KeyCode.Alpha3) || Input.GetKey(KeyCode.Keypad3);
+            live[(int)DiagBtn.DpadUp] = CrimsonGamepad.GetButton(PadButton.DpadUp);
+            live[(int)DiagBtn.DpadRight] = CrimsonGamepad.GetButton(PadButton.DpadRight);
+            live[(int)DiagBtn.DpadLeft] = CrimsonGamepad.GetButton(PadButton.DpadLeft);
             live[(int)DiagBtn.DpadDown] = CrimsonGamepad.GetButton(PadButton.DpadDown);
             live[(int)DiagBtn.Select] = CrimsonGamepad.GetButton(PadButton.Select) || Input.GetKey(KeyCode.Tab) || Input.GetKey(KeyCode.B);
             live[(int)DiagBtn.Start] = CrimsonGamepad.GetButton(PadButton.Start) || Input.GetKey(KeyCode.P);
-            live[(int)DiagBtn.Y] = CrimsonGamepad.GetButton(PadButton.Y) || Input.GetKey(KeyCode.G);
-            live[(int)DiagBtn.X] = CrimsonGamepad.GetButton(PadButton.X) || Input.GetKey(KeyCode.F);
+            live[(int)DiagBtn.Y] = CrimsonGamepad.GetButton(PadButton.Y) || Input.GetKey(KeyCode.F);
+            live[(int)DiagBtn.X] = CrimsonGamepad.GetButton(PadButton.X) || Input.GetKey(KeyCode.X);
             live[(int)DiagBtn.B] = CrimsonGamepad.GetButton(PadButton.B) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             live[(int)DiagBtn.A] = CrimsonGamepad.GetButton(PadButton.A) || Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.E);
 
@@ -566,10 +566,8 @@ namespace CrimsonCampus
                     stick = new Vector2(Mathf.Cos(now * 3.2f), Mathf.Sin(now * 3.2f)) * 0.92f;
                     break;
                 case 4:
-                    int arm = Mathf.FloorToInt(now * 2.4f) % 3;
-                    if (arm == 0) target[(int)DiagBtn.DpadUp] = true;
-                    else if (arm == 1) target[(int)DiagBtn.DpadRight] = true;
-                    else target[(int)DiagBtn.DpadLeft] = true;
+                    if (Mathf.FloorToInt(now * 2.4f) % 2 == 0) target[(int)DiagBtn.DpadLeft] = true;
+                    else target[(int)DiagBtn.DpadRight] = true;
                     break;
                 case 5:
                     target[(int)DiagBtn.RB] = true;
@@ -594,7 +592,7 @@ namespace CrimsonCampus
                 case 1: // Baiser / OK (A)
                     target[(int)DiagBtn.A] = true;
                     break;
-                case 2: // Sacrifier / Boss (X)
+                case 2: // Super Pouvoir (X)
                     target[(int)DiagBtn.X] = true;
                     break;
                 case 3: // Dash (B + LB + RB)
@@ -602,12 +600,11 @@ namespace CrimsonCampus
                     target[(int)DiagBtn.LB] = frac < 0.45f;
                     target[(int)DiagBtn.RB] = frac >= 0.25f;
                     break;
-                case 4: // Super Pouvoirs (Croix Haut -> Droite -> Gauche)
-                    if (frac < 0.25f) target[(int)DiagBtn.DpadUp] = true;
-                    else if (frac < 0.50f) target[(int)DiagBtn.DpadRight] = true;
-                    else target[(int)DiagBtn.DpadLeft] = true;
+                case 4: // Changer Pouvoir (Croix Gauche / Droite)
+                    if (frac < 0.50f) target[(int)DiagBtn.DpadLeft] = true;
+                    else target[(int)DiagBtn.DpadRight] = true;
                     break;
-                case 5: // Offrir Lune (Y)
+                case 5: // Sacrifier (Y)
                     target[(int)DiagBtn.Y] = true;
                     break;
                 case 6: // Grimoire (Select)

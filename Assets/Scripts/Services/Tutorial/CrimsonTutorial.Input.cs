@@ -10,12 +10,44 @@ namespace CrimsonCampus
         private bool _usingGamepad;
 
         // Etat de navigation manette / clavier dans le Grimoire (onglets, sous-onglets & focus)
+        private const float GrimoireHoldRepeatInterval = 0.125f;
         private float _grimoirePadRepeatH;
         private float _grimoirePadRepeatV;
         private int _grimoireFocusIdx;
         private int _grimoireActionCount;
         private bool _grimoireSubmitRequested;
+        private bool _grimoireSubmitIsRepeat;
+        private bool _grimoireSubmitHolding;
+        private float _grimoireSubmitHoldTimer;
+        private int _grimoireSubmitHoldFocusIdx = -1;
+        private int _grimoireSubmitHoldTab = -1;
+        private int _grimoireSubmitHoldSubTab = -1;
         private bool _grimoireKeyboardFocus;
+
+        private int GetActiveGrimoireSubTab()
+        {
+            if (_activeTab == GrimoireTabShop) return _shopSubTab;
+            if (_activeTab == GrimoireTabEternal) return _prestigeSubTab;
+            return 0;
+        }
+
+        private void ResetGrimoireSubmitHold()
+        {
+            _grimoireSubmitHolding = false;
+            _grimoireSubmitHoldTimer = 0f;
+            _grimoireSubmitHoldFocusIdx = -1;
+            _grimoireSubmitHoldTab = -1;
+            _grimoireSubmitHoldSubTab = -1;
+            _grimoireSubmitIsRepeat = false;
+        }
+
+        private void ResetGrimoireHoldState()
+        {
+            ResetGrimoireSubmitHold();
+            _grimoireSubmitRequested = false;
+            _mouseHoldBtnId = null;
+            _mouseHoldConsumedClick = false;
+        }
 
         private static bool DetectConnectedJoystick()
         {
@@ -93,7 +125,7 @@ namespace CrimsonCampus
 
             if (!_drawerOpen)
             {
-                _grimoireSubmitRequested = false;
+                ResetGrimoireHoldState();
                 return false;
             }
 
@@ -128,16 +160,14 @@ namespace CrimsonCampus
             {
                 if (PadDown(PadButton.RB)) _usingGamepad = true;
                 else _grimoireKeyboardFocus = true;
-                if (Input.GetKeyDown(KeyCode.Alpha2))
-                    SwitchMainTab(IsMoonTabUnlocked() ? GrimoireTabMoon : GrimoireTabEternal);
-                else if (Input.GetKeyDown(KeyCode.Alpha3))
+                if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Alpha3))
                     SwitchMainTab(GrimoireTabEternal);
                 else
                     StepGrimoireMainTab(1);
                 return true;
             }
 
-            // LT / RT : changer de sous-onglet rapidement
+            // LT / RT : changer de sous-onglet
             if (PadDown(PadButton.LT))
             {
                 _usingGamepad = true;
@@ -152,36 +182,42 @@ namespace CrimsonCampus
             }
 
             Vector2 padMove = CrimsonGamepad.MoveVector;
-            // Stick/D-Pad/Clavier Horizontal : changer de sous-onglet
+            // Stick/D-Pad/Clavier Horizontal : deplacer la selection sur la ligne 25%/50%/100% de la Lune, sinon changer de sous-onglet
             float h = padMove.x;
             bool kbLeft = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.Q);
             bool kbRight = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D);
+            int navH = 0;
             if (PadDown(PadButton.DpadLeft) || kbLeft)
             {
                 if (PadDown(PadButton.DpadLeft)) _usingGamepad = true;
                 else _grimoireKeyboardFocus = true;
-                StepGrimoireSubTab(-1);
-                _grimoirePadRepeatH = 0.22f;
+                navH = -1;
+                _grimoirePadRepeatH = 0.20f;
             }
             else if (PadDown(PadButton.DpadRight) || kbRight)
             {
                 if (PadDown(PadButton.DpadRight)) _usingGamepad = true;
                 else _grimoireKeyboardFocus = true;
-                StepGrimoireSubTab(1);
-                _grimoirePadRepeatH = 0.22f;
+                navH = 1;
+                _grimoirePadRepeatH = 0.20f;
             }
             else if (Mathf.Abs(h) > 0.55f)
             {
                 _usingGamepad = true;
                 if (_grimoirePadRepeatH <= 0f)
                 {
-                    StepGrimoireSubTab(h > 0f ? 1 : -1);
-                    _grimoirePadRepeatH = 0.22f;
+                    navH = h > 0f ? 1 : -1;
+                    _grimoirePadRepeatH = 0.20f;
                 }
             }
             else
             {
                 _grimoirePadRepeatH = 0f;
+            }
+
+            if (navH != 0)
+            {
+                StepGrimoireSubTab(navH);
             }
 
             // Stick/D-Pad/Clavier Vertical : deplacer le focus + scroller
@@ -195,6 +231,7 @@ namespace CrimsonCampus
                 _grimoireFocusIdx = (_grimoireFocusIdx - 1 + _grimoireActionCount) % _grimoireActionCount;
                 _grimoireAutoScrollPending = true;
                 _grimoirePadRepeatV = 0.22f;
+                ResetGrimoireSubmitHold();
             }
             else if ((PadDown(PadButton.DpadDown) || kbDown) && _grimoireActionCount > 0)
             {
@@ -203,6 +240,7 @@ namespace CrimsonCampus
                 _grimoireFocusIdx = (_grimoireFocusIdx + 1) % _grimoireActionCount;
                 _grimoireAutoScrollPending = true;
                 _grimoirePadRepeatV = 0.22f;
+                ResetGrimoireSubmitHold();
             }
             else if (Mathf.Abs(v) > 0.35f)
             {
@@ -214,6 +252,7 @@ namespace CrimsonCampus
                     _grimoireFocusIdx = (_grimoireFocusIdx + dir + _grimoireActionCount) % _grimoireActionCount;
                     _grimoireAutoScrollPending = true;
                     _grimoirePadRepeatV = 0.18f;
+                    ResetGrimoireSubmitHold();
                 }
             }
             else
@@ -221,14 +260,46 @@ namespace CrimsonCampus
                 _grimoirePadRepeatV = 0f;
             }
 
-            // A / Entree / Espace : activer le bouton/carte selectionne dans le Grimoire
-            bool kbConfirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || (_grimoireKeyboardFocus && Input.GetKeyDown(KeyCode.Space));
-            if (PadDown(PadButton.A) || kbConfirm)
+            // A / Entree / Espace : activer le bouton/carte selectionne (+ achat repete toutes les 0.125s en maintenant appuye)
+            bool padConfirmDown = PadDown(PadButton.A);
+            bool padConfirmHeld = PadHeld(PadButton.A);
+            bool kbConfirmDown = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || (_grimoireKeyboardFocus && Input.GetKeyDown(KeyCode.Space));
+            bool kbConfirmHeld = Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter) || (_grimoireKeyboardFocus && Input.GetKey(KeyCode.Space));
+
+            if (padConfirmDown || kbConfirmDown)
             {
-                if (PadDown(PadButton.A)) _usingGamepad = true;
+                if (padConfirmDown) _usingGamepad = true;
                 else _grimoireKeyboardFocus = true;
                 _grimoireSubmitRequested = true;
+                _grimoireSubmitIsRepeat = false;
+                _grimoireSubmitHolding = true;
+                _grimoireSubmitHoldTimer = GrimoireHoldRepeatInterval;
+                _grimoireSubmitHoldFocusIdx = _grimoireFocusIdx;
+                _grimoireSubmitHoldTab = _activeTab;
+                _grimoireSubmitHoldSubTab = GetActiveGrimoireSubTab();
                 return true;
+            }
+
+            if (_grimoireSubmitHolding)
+            {
+                bool stillHeld = padConfirmHeld || kbConfirmHeld;
+                bool sameTarget = _grimoireFocusIdx == _grimoireSubmitHoldFocusIdx
+                    && _activeTab == _grimoireSubmitHoldTab
+                    && GetActiveGrimoireSubTab() == _grimoireSubmitHoldSubTab;
+                if (stillHeld && sameTarget)
+                {
+                    _grimoireSubmitHoldTimer -= udt;
+                    if (_grimoireSubmitHoldTimer <= 0f)
+                    {
+                        _grimoireSubmitHoldTimer = GrimoireHoldRepeatInterval;
+                        _grimoireSubmitRequested = true;
+                        _grimoireSubmitIsRepeat = true;
+                    }
+                }
+                else
+                {
+                    ResetGrimoireSubmitHold();
+                }
             }
 
             return true;

@@ -396,7 +396,7 @@ namespace CrimsonCampus
 
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
-            float y = GetTopCenterBelowTimerY() + 68f;
+            float y = GetTopCenterBelowTimerY() + 6f;
 
             float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 6.5f);
             float w = 276f;

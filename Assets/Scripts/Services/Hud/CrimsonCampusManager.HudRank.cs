@@ -28,7 +28,7 @@ namespace CrimsonCampus
 
             _rankMiniLabelStyle = new GUIStyle(_keyStyle)
             {
-                fontSize = 11,
+                fontSize = 12,
                 alignment = TextAnchor.MiddleLeft,
                 wordWrap = false
             };
@@ -194,7 +194,7 @@ namespace CrimsonCampus
             GUI.color = prev;
         }
 
-        // Plaque compacte Rang Vampire juste sous le Sang/Meute en haut-gauche
+        // Badge compact Rang Vampire (ex. Rang 2/9) juste sous le Sang/Filles en haut-gauche
         private void DrawTopLeftRankBar()
         {
             if (_state == null || _showVictoryOverlay) return;
@@ -202,8 +202,6 @@ namespace CrimsonCampus
 
             Rect r = GetRankMiniBarRect();
             int rank = CrimsonBalance.CalcVampireRank(_state);
-            int prog = CrimsonBalance.CalcRankProgressCount(_state);
-            int total = CrimsonBalance.UpgradesPerRank;
             Color accent = CrimsonBalance.GetRankAccentColor(rank);
 
             float hov = TrackHudHover("hud_rank_mini", r, true);
@@ -221,25 +219,22 @@ namespace CrimsonCampus
 
             Color prev = GUI.color;
             // Liseret gauche colore selon le Rang
-            GUI.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.88f);
             GUI.DrawTexture(new Rect(r.x + 2f, r.y + 3f, 3f, r.height - 6f), _whiteTex);
 
             Texture2D icon = PixelSpriteFactory.GetUiIcon("threat");
             if (icon != null)
             {
                 GUI.color = Color.Lerp(Color.white, accent, 0.35f + _rankPopT * 0.45f);
-                GUI.DrawTexture(new Rect(r.x + 8f, r.y + 6f, 15f, 15f), icon);
+                GUI.DrawTexture(new Rect(r.x + 9f, r.y + (r.height - 15f) * 0.5f, 15f, 15f), icon);
             }
 
-            GUI.color = Color.Lerp(accent, Color.white, _rankPopT * 0.5f);
-            string rankLbl = CrimsonLoc.Pick($"RANG {rank}", $"RANK {rank}", $"RANGO {rank}");
-            GUI.Label(new Rect(r.x + 25f, r.y + 4f, 56f, 19f), rankLbl, _rankMiniLabelStyle);
-
-            Rect barR = new Rect(r.x + 81f, r.y + 8f, r.width - 116f, 12f);
-            DrawSegmentedRankBar(barR, prog, total, accent, _rankPopT);
-
-            GUI.color = GameCatalog.Hex("#e8d5dc");
-            GUI.Label(new Rect(r.xMax - 33f, r.y + 4f, 27f, 19f), $"{prog}/{total}", _rankMiniCountStyle);
+            GUI.color = Color.Lerp(accent, Color.white, 0.15f + _rankPopT * 0.5f);
+            string rankLbl = CrimsonLoc.Pick(
+                $"Rang {rank}/{CrimsonBalance.MaxRank}",
+                $"Rank {rank}/{CrimsonBalance.MaxRank}",
+                $"Rango {rank}/{CrimsonBalance.MaxRank}");
+            GUI.Label(new Rect(r.x + 28f, r.y + 2f, r.width - 34f, r.height - 4f), rankLbl, _rankMiniLabelStyle);
             GUI.color = prev;
         }
 
@@ -255,7 +250,7 @@ namespace CrimsonCampus
             bool hasUnlock = !string.IsNullOrEmpty(unlockSummary);
             float bw = Mathf.Min(hasUnlock ? 430f : 390f, UiW - 32f);
             float bh = hasUnlock ? 68f : 52f;
-            float by = _bossActive ? 138f : 114f;
+            float by = _bossActive ? 162f : 78f;
             Rect br = new Rect((UiW - bw) * 0.5f, by, bw, bh);
 
             Color prev = GUI.color;

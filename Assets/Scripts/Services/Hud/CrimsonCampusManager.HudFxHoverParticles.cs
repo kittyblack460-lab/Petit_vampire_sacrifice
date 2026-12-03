@@ -11,13 +11,15 @@ namespace CrimsonCampus
             return 1f - inv * inv * inv;
         }
 
-        private float TrackHudHover(string id, Rect localRect, bool interactive = true)
+        private float TrackHudHover(string id, Rect localRect, bool interactive = true, bool emitBlood = true)
         {
             if (interactive && Event.current != null && Event.current.type == EventType.Repaint)
             {
                 if (localRect.Contains(Event.current.mousePosition))
                 {
                     _hudHoveredNow.Add(id);
+                    if (emitBlood)
+                        _hudBloodyHoverNow.Add(id);
                     Vector2 uiPos = GuiLocalToUiPoint(new Vector2(localRect.x, localRect.y));
                     _hudHoverRects[id] = new Rect(uiPos.x, uiPos.y, localRect.width, localRect.height);
                 }

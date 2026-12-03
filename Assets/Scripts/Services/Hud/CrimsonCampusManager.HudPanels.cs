@@ -19,6 +19,12 @@ namespace CrimsonCampus
         private bool _grimoireAutoScrollPending;
         private GUIStyle _currencyCaptionStyle;
 
+        // Etat d'achat repete en maintenant clique (toutes les 0.125s)
+        private string _mouseHoldBtnId;
+        private bool _mouseHoldConsumedClick;
+        private float _mouseHoldNextTime;
+        private int _mouseHoldLastTriggerFrame = -1;
+
         private bool IsPactsSubTabUnlocked()
         {
             return _state != null && (_state.semesters > 0 || _state.activeBloodPacts != 0 || _state.pendingBloodPacts != 0);
@@ -26,7 +32,6 @@ namespace CrimsonCampus
 
         private bool IsGrimoireTabVisible(int tab)
         {
-            if (tab == GrimoireTabMoon) return IsMoonTabUnlocked();
             return tab == GrimoireTabShop || tab == GrimoireTabEternal;
         }
 
@@ -65,13 +70,12 @@ namespace CrimsonCampus
             _grimoireFocusIdx = 0;
             _grimoireAutoFocusFirstAffordable = true;
             _pointerTarget = null;
+            ResetGrimoireHoldState();
         }
 
         private void StepGrimoireMainTab(int delta)
         {
-            int[] visibleTabs = IsMoonTabUnlocked()
-                ? new[] { GrimoireTabShop, GrimoireTabMoon, GrimoireTabEternal }
-                : new[] { GrimoireTabShop, GrimoireTabEternal };
+            int[] visibleTabs = { GrimoireTabShop, GrimoireTabEternal };
 
             int curIdx = 0;
             for (int i = 0; i < visibleTabs.Length; i++)
@@ -118,31 +122,153 @@ namespace CrimsonCampus
             _shopScroll.y = 0f;
             _grimoireFocusIdx = 0;
             _grimoireAutoFocusFirstAffordable = true;
+            ResetGrimoireHoldState();
         }
 
         private bool DrawGrimoireActionButton(string id, string label, GUIStyle style, bool enabled, params GUILayoutOption[] options)
+        {
+            bool bloodyFx = style != _btnGoldStyle && style != _btnDarkStyle;
+            return DrawGrimoireActionButton(id, label, style, enabled, false, bloodyFx, false, options);
+        }
+
+        private bool DrawGrimoireActionButton(string id, string label, GUIStyle style, bool enabled, bool allowHoldRepeat, params GUILayoutOption[] options)
+        {
+            bool bloodyFx = style != _btnGoldStyle && style != _btnDarkStyle;
+            return DrawGrimoireActionButton(id, label, style, enabled, allowHoldRepeat, bloodyFx, false, options);
+        }
+
+        private bool DrawGrimoireActionButton(string id, string label, GUIStyle style, bool enabled, bool allowHoldRepeat, bool bloodyFx, bool deferFocusFrame, params GUILayoutOption[] options)
         {
             int idx = _grimoireFrameActionCursor++;
             if (enabled && _firstAffordableActionIdx < 0)
                 _firstAffordableActionIdx = idx;
 
+            bool wasLeftMouseDown = Event.current != null
+                && Event.current.type == EventType.MouseDown
+                && Event.current.button == 0;
+
+            bool rawClicked;
+            if (bloodyFx)
+            {
+                rawClicked = DrawBloodyLayoutButton(id, label, style, enabled, options);
+            }
+            else
+            {
+                Color hoverAccent = style == _btnGoldStyle
+                    ? GameCatalog.Hex("#fde047")
+                    : (enabled ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#d4c4cc"));
+                rawClicked = DrawCleanLayoutButton(id, label, style, hoverAccent, enabled, options);
+            }
+
+            Rect lastR = GUILayoutUtility.GetLastRect();
+            bool buttonAcceptedMouseDown = wasLeftMouseDown
+                && Event.current != null
+                && Event.current.type == EventType.Used;
+
+            return FinalizeGrimoireActionButton(id, idx, lastR, enabled, allowHoldRepeat, bloodyFx, deferFocusFrame, rawClicked, buttonAcceptedMouseDown);
+        }
+
+        private bool DrawGrimoireActionButtonRect(string id, Rect r, string label, GUIStyle style, bool enabled, bool allowHoldRepeat = false)
+        {
+            int idx = _grimoireFrameActionCursor++;
+            if (enabled && _firstAffordableActionIdx < 0)
+                _firstAffordableActionIdx = idx;
+
+            bool bloodyFx = style != _btnGoldStyle && style != _btnDarkStyle;
+
+            bool wasLeftMouseDown = Event.current != null
+                && Event.current.type == EventType.MouseDown
+                && Event.current.button == 0;
+
+            bool prevEn = GUI.enabled;
+            GUI.enabled = prevEn && enabled;
+            float hov = TrackHudHover(id, r, prevEn && enabled, bloodyFx);
+            bool rawClicked = GUI.Button(r, label, style);
+            if (bloodyFx)
+            {
+                DrawBloodyHoverOverlay(r, hov, false);
+                if (rawClicked && Event.current != null)
+                {
+                    Vector2 uiPos = GuiLocalToUiPoint(new Vector2(r.x, r.y));
+                    SpawnHudBloodBurst(new Rect(uiPos.x, uiPos.y, r.width, r.height), 7);
+                }
+            }
+            else
+            {
+                Color hoverAccent = style == _btnGoldStyle ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72");
+                DrawCleanHoverOverlay(r, hov, hoverAccent);
+            }
+            GUI.enabled = prevEn;
+
+            bool buttonAcceptedMouseDown = wasLeftMouseDown
+                && Event.current != null
+                && Event.current.type == EventType.Used;
+
+            return FinalizeGrimoireActionButton(id, idx, r, enabled, allowHoldRepeat, bloodyFx, false, rawClicked, buttonAcceptedMouseDown);
+        }
+
+        private bool FinalizeGrimoireActionButton(string id, int idx, Rect lastR, bool enabled, bool allowHoldRepeat, bool bloodyFx, bool deferFocusFrame, bool rawClicked, bool buttonAcceptedMouseDown)
+        {
+            bool clicked = false;
+
+            if (buttonAcceptedMouseDown && enabled && allowHoldRepeat)
+            {
+                _mouseHoldBtnId = id;
+                _mouseHoldConsumedClick = true;
+                _mouseHoldNextTime = Time.unscaledTime + GrimoireHoldRepeatInterval;
+                _mouseHoldLastTriggerFrame = Time.frameCount;
+                _grimoireFocusIdx = idx;
+                clicked = true;
+                if (bloodyFx)
+                {
+                    Vector2 uiPos = GuiLocalToUiPoint(new Vector2(lastR.x, lastR.y));
+                    SpawnHudBloodBurst(new Rect(uiPos.x, uiPos.y, lastR.width, lastR.height), 7);
+                }
+            }
+            else if (rawClicked)
+            {
+                if (allowHoldRepeat && _mouseHoldBtnId == id && _mouseHoldConsumedClick)
+                {
+                    _mouseHoldBtnId = null;
+                    _mouseHoldConsumedClick = false;
+                }
+                else
+                {
+                    clicked = true;
+                    _grimoireFocusIdx = idx;
+                }
+            }
+
             bool focused = (_usingGamepad || _grimoireKeyboardFocus) && _drawerOpen && idx == _grimoireFocusIdx;
 
-            bool clicked = DrawBloodyLayoutButton(id, label, style, enabled, options);
-
-            if (focused)
+            if (Event.current != null && Event.current.type == EventType.Repaint)
             {
-                Rect lastR = GUILayoutUtility.GetLastRect();
-                Color prev = GUI.color;
-                float p = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 8f);
-                GUI.color = new Color(0.96f, 0.82f, 0.42f, p);
-                GUI.DrawTexture(new Rect(lastR.x - 1f, lastR.y - 1f, lastR.width + 2f, 2f), _whiteTex);
-                GUI.DrawTexture(new Rect(lastR.x - 1f, lastR.yMax - 1f, lastR.width + 2f, 2f), _whiteTex);
-                GUI.DrawTexture(new Rect(lastR.x - 1f, lastR.y - 1f, 2f, lastR.height + 2f), _whiteTex);
-                GUI.DrawTexture(new Rect(lastR.xMax - 1f, lastR.y - 1f, 2f, lastR.height + 2f), _whiteTex);
-                GUI.color = prev;
+                Vector2 mp = Event.current.mousePosition;
+                bool inVisibleViewport = mp.y >= _shopScroll.y && mp.y <= _shopScroll.y + _grimoireViewH;
+                bool inVisibleButton = inVisibleViewport && lastR.Contains(mp);
+                bool isMouseHoldingThis = allowHoldRepeat && _mouseHoldBtnId == id && Input.GetMouseButton(0)
+                    && _drawerOpen && !_showConfirmModal && !_paused && !_isDead;
 
-                if (Event.current != null && Event.current.type == EventType.Repaint)
+                if (isMouseHoldingThis)
+                {
+                    if (!enabled || !inVisibleButton)
+                    {
+                        _mouseHoldNextTime = Time.unscaledTime + GrimoireHoldRepeatInterval;
+                    }
+                    else if (Time.unscaledTime >= _mouseHoldNextTime && _mouseHoldLastTriggerFrame != Time.frameCount)
+                    {
+                        _mouseHoldNextTime = Time.unscaledTime + GrimoireHoldRepeatInterval;
+                        _mouseHoldLastTriggerFrame = Time.frameCount;
+                        clicked = true;
+                        if (bloodyFx)
+                        {
+                            Vector2 uiPos = GuiLocalToUiPoint(new Vector2(lastR.x, lastR.y));
+                            SpawnHudBloodBurst(new Rect(uiPos.x, uiPos.y, lastR.width, lastR.height), 7);
+                        }
+                    }
+                }
+
+                if (focused)
                 {
                     if (_grimoireAutoScrollPending && _grimoireViewH > 40f && lastR.height > 1f)
                     {
@@ -153,15 +279,196 @@ namespace CrimsonCampus
                         _grimoireAutoScrollPending = false;
                     }
 
-                    if (_grimoireSubmitRequested && enabled)
+                    if (_grimoireSubmitRequested)
                     {
-                        _grimoireSubmitRequested = false;
-                        clicked = true;
+                        if (enabled && (!_grimoireSubmitIsRepeat || allowHoldRepeat))
+                        {
+                            _grimoireSubmitRequested = false;
+                            _grimoireSubmitIsRepeat = false;
+                            clicked = true;
+                            if (bloodyFx)
+                            {
+                                Vector2 uiPos = GuiLocalToUiPoint(new Vector2(lastR.x, lastR.y));
+                                SpawnHudBloodBurst(new Rect(uiPos.x, uiPos.y, lastR.width, lastR.height), 7);
+                            }
+                        }
+                        else if (_grimoireSubmitIsRepeat)
+                        {
+                            _grimoireSubmitRequested = false;
+                            _grimoireSubmitIsRepeat = false;
+                            ResetGrimoireSubmitHold();
+                        }
                     }
+
+                    if ((!enabled || !allowHoldRepeat) && _grimoireSubmitHolding && _grimoireSubmitHoldFocusIdx == idx)
+                    {
+                        ResetGrimoireSubmitHold();
+                    }
+
+                    if (!deferFocusFrame)
+                        DrawGrimoireFocusFrame(lastR);
+                }
+
+                bool showHoldBar = false;
+                float holdFill01 = 0f;
+                if (isMouseHoldingThis && enabled && inVisibleButton)
+                {
+                    showHoldBar = true;
+                    holdFill01 = 1f - Mathf.Clamp01((_mouseHoldNextTime - Time.unscaledTime) / GrimoireHoldRepeatInterval);
+                }
+                else if (focused && enabled && allowHoldRepeat && _grimoireSubmitHolding && _grimoireSubmitHoldFocusIdx == idx)
+                {
+                    showHoldBar = true;
+                    holdFill01 = 1f - Mathf.Clamp01(_grimoireSubmitHoldTimer / GrimoireHoldRepeatInterval);
+                }
+
+                if (showHoldBar && lastR.width > 12f && lastR.height > 10f)
+                {
+                    Color prev = GUI.color;
+                    Rect trackR = new Rect(lastR.x + 3f, lastR.yMax - 4.5f, lastR.width - 6f, 3f);
+                    GUI.color = new Color(0.05f, 0.01f, 0.08f, 0.90f);
+                    GUI.DrawTexture(trackR, _whiteTex);
+                    if (holdFill01 > 0.01f)
+                    {
+                        GUI.color = Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.35f * holdFill01);
+                        GUI.DrawTexture(new Rect(trackR.x, trackR.y, trackR.width * holdFill01, trackR.height), _whiteTex);
+                    }
+                    GUI.color = prev;
                 }
             }
 
             return clicked;
+        }
+
+        private void DrawGrimoireCardFocusHighlight(Rect cardR)
+        {
+            if (cardR.width <= 4f || cardR.height <= 4f) return;
+            Color prev = GUI.color;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
+
+            // Voile dore doux sur toute la carte selectionnee
+            GUI.color = new Color(1f, 0.86f, 0.30f, 0.10f + 0.06f * pulse);
+            GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 2f, cardR.width - 4f, cardR.height - 4f), _whiteTex);
+
+            // Bande laterale gauche or vif
+            GUI.color = Color.Lerp(GameCatalog.Hex("#fbbf24"), GameCatalog.Hex("#fef9c3"), 0.35f * pulse);
+            GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 2f, 5f, cardR.height - 4f), _whiteTex);
+
+            // Cadre dore net autour de la carte (2px)
+            Color rim = Color.Lerp(GameCatalog.Hex("#fbbf24"), GameCatalog.Hex("#fffbeb"), 0.30f + 0.25f * pulse);
+            rim.a = 0.95f;
+            GUI.color = rim;
+            GUI.DrawTexture(new Rect(cardR.x, cardR.y, cardR.width, 2f), _whiteTex);
+            GUI.DrawTexture(new Rect(cardR.x, cardR.yMax - 2f, cardR.width, 2f), _whiteTex);
+            GUI.DrawTexture(new Rect(cardR.x, cardR.y, 2f, cardR.height), _whiteTex);
+            GUI.DrawTexture(new Rect(cardR.xMax - 2f, cardR.y, 2f, cardR.height), _whiteTex);
+
+            GUI.color = prev;
+        }
+
+        private void DrawGrimoireFocusFrame(Rect lastR)
+        {
+            if (lastR.width <= 2f || lastR.height <= 2f) return;
+            Color prev = GUI.color;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
+            float bright = 0.84f + 0.16f * pulse;
+
+            // 1. Double halo dore lumineux autour du bouton selectionne
+            GUI.color = new Color(0.98f, 0.72f, 0.14f, 0.30f * bright);
+            GUI.DrawTexture(new Rect(lastR.x - 6f, lastR.y - 6f, lastR.width + 12f, lastR.height + 12f), _whiteTex);
+            GUI.color = new Color(1f, 0.88f, 0.34f, 0.44f * bright);
+            GUI.DrawTexture(new Rect(lastR.x - 3.5f, lastR.y - 3.5f, lastR.width + 7f, lastR.height + 7f), _whiteTex);
+
+            // 2. Voile dore lumineux + reflet glissant sur la surface du bouton
+            GUI.color = new Color(1f, 0.89f, 0.38f, 0.17f + 0.08f * pulse);
+            GUI.DrawTexture(new Rect(lastR.x + 2f, lastR.y + 2f, Mathf.Max(1f, lastR.width - 4f), Mathf.Max(1f, lastR.height - 4f)), _whiteTex);
+
+            float sweep = Mathf.Repeat(Time.unscaledTime * 1.15f, 1.9f);
+            if (sweep < 1f && lastR.width > 20f)
+            {
+                float sw = Mathf.Clamp(lastR.width * 0.28f, 10f, 34f);
+                float sx = Mathf.Lerp(lastR.x - sw, lastR.xMax, sweep);
+                float c0 = Mathf.Max(lastR.x + 2f, sx);
+                float c1 = Mathf.Min(lastR.xMax - 2f, sx + sw);
+                if (c1 > c0)
+                {
+                    GUI.color = new Color(1f, 0.96f, 0.72f, 0.26f * Mathf.Sin(sweep * Mathf.PI));
+                    GUI.DrawTexture(new Rect(c0, lastR.y + 2f, c1 - c0, Mathf.Max(1f, lastR.height - 4f)), _whiteTex);
+                }
+            }
+
+            // 3. Liseret sombre obsidienne de fort contraste (lisible sur bouton or, rouge ou sombre)
+            GUI.color = new Color(0.05f, 0.02f, 0.08f, 0.96f);
+            GUI.DrawTexture(new Rect(lastR.x - 3f, lastR.y - 3f, lastR.width + 6f, 2f), _whiteTex);
+            GUI.DrawTexture(new Rect(lastR.x - 3f, lastR.yMax + 1f, lastR.width + 6f, 2f), _whiteTex);
+            GUI.DrawTexture(new Rect(lastR.x - 3f, lastR.y - 3f, 2f, lastR.height + 6f), _whiteTex);
+            GUI.DrawTexture(new Rect(lastR.xMax + 1f, lastR.y - 3f, 2f, lastR.height + 6f), _whiteTex);
+
+            // 4. Bordure doree epaisse (3px) vive et pulsante
+            Color borderCol = Color.Lerp(GameCatalog.Hex("#fbbf24"), GameCatalog.Hex("#fffbeb"), 0.35f + 0.35f * pulse);
+            borderCol.a = 1f;
+            GUI.color = borderCol;
+            GUI.DrawTexture(new Rect(lastR.x - 1.5f, lastR.y - 1.5f, lastR.width + 3f, 3f), _whiteTex);
+            GUI.DrawTexture(new Rect(lastR.x - 1.5f, lastR.yMax - 1.5f, lastR.width + 3f, 3f), _whiteTex);
+            GUI.DrawTexture(new Rect(lastR.x - 1.5f, lastR.y - 1.5f, 3f, lastR.height + 3f), _whiteTex);
+            GUI.DrawTexture(new Rect(lastR.xMax - 1.5f, lastR.y - 1.5f, 3f, lastR.height + 3f), _whiteTex);
+
+            // 5. Equerres d'angles en or clair aux 4 coins
+            float leg = Mathf.Min(9f, Mathf.Min(lastR.width, lastR.height) * 0.32f);
+            if (leg >= 4f)
+            {
+                GUI.color = GameCatalog.Hex("#fef9c3");
+                float bx0 = lastR.x - 2f;
+                float by0 = lastR.y - 2f;
+                float bx1 = lastR.xMax + 2f;
+                float by1 = lastR.yMax + 2f;
+                const float ct = 2.5f;
+                GUI.DrawTexture(new Rect(bx0, by0, leg, ct), _whiteTex);
+                GUI.DrawTexture(new Rect(bx0, by0, ct, leg), _whiteTex);
+                GUI.DrawTexture(new Rect(bx1 - leg, by0, leg, ct), _whiteTex);
+                GUI.DrawTexture(new Rect(bx1 - ct, by0, ct, leg), _whiteTex);
+                GUI.DrawTexture(new Rect(bx0, by1 - ct, leg, ct), _whiteTex);
+                GUI.DrawTexture(new Rect(bx0, by1 - leg, ct, leg), _whiteTex);
+                GUI.DrawTexture(new Rect(bx1 - leg, by1 - ct, leg, ct), _whiteTex);
+                GUI.DrawTexture(new Rect(bx1 - ct, by1 - leg, ct, leg), _whiteTex);
+            }
+
+            // 6. Curseur triangulaire dore anime pointant sur le bouton selectionne
+            float bob = Mathf.Round(Mathf.Sin(Time.unscaledTime * 7.5f) * 1.6f);
+            float tipX = lastR.x >= 12f ? (lastR.x - 4f + bob) : (lastR.x + 12f + bob);
+            float midY = Mathf.Round(lastR.center.y);
+            GUI.color = new Color(0.05f, 0.02f, 0.08f, 0.95f);
+            GUI.DrawTexture(new Rect(tipX - 7f, midY - 6f, 3f, 12f), _whiteTex);
+            GUI.DrawTexture(new Rect(tipX - 5f, midY - 4f, 3f, 8f), _whiteTex);
+            GUI.DrawTexture(new Rect(tipX - 3f, midY - 2f, 3f, 4f), _whiteTex);
+            GUI.color = Color.Lerp(GameCatalog.Hex("#fde047"), Color.white, 0.35f * pulse);
+            GUI.DrawTexture(new Rect(tipX - 6f, midY - 4.5f, 2f, 9f), _whiteTex);
+            GUI.DrawTexture(new Rect(tipX - 4f, midY - 3f, 2f, 6f), _whiteTex);
+            GUI.DrawTexture(new Rect(tipX - 2f, midY - 1.5f, 2f, 3f), _whiteTex);
+
+            GUI.color = prev;
+        }
+
+        private void DrawGrimoireActiveTabHighlight(Rect r, bool goldMain = false)
+        {
+            if (r.width <= 4f || r.height <= 4f) return;
+            Color prev = GUI.color;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.2f);
+            Color gold = Color.Lerp(GameCatalog.Hex("#f59e0b"), GameCatalog.Hex("#fef08a"), 0.45f + 0.25f * pulse);
+
+            // Lavis dore leger + cadre dore net + barre doree epaisse en bas
+            GUI.color = new Color(1f, 0.88f, 0.38f, goldMain ? 0.18f : 0.11f);
+            GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), _whiteTex);
+
+            GUI.color = new Color(gold.r, gold.g, gold.b, 0.95f);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.y, 1.5f, r.height), _whiteTex);
+            GUI.DrawTexture(new Rect(r.xMax - 1.5f, r.y, 1.5f, r.height), _whiteTex);
+
+            GUI.color = GameCatalog.Hex("#fde047");
+            GUI.DrawTexture(new Rect(r.x + 1f, r.yMax - 2.5f, r.width - 2f, 2.5f), _whiteTex);
+
+            GUI.color = prev;
         }
 
         private int DrawSubTabBar(string idPrefix, int active, string[] labels, bool[] dots = null, int[] counts = null)
@@ -174,7 +481,8 @@ namespace CrimsonCampus
                 int cnt = (counts != null && i < counts.Length) ? counts[i] : 0;
                 string btnLabel = cnt > 0 ? $"{labels[i]} ({cnt})" : labels[i];
                 GUIStyle st = isSel ? _tabActiveStyle : _tabInactiveStyle;
-                if (DrawBloodyLayoutButton(idPrefix + "_" + i, btnLabel, st, true, GUILayout.Height(26)))
+                Color hoverCol = isSel ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72");
+                if (DrawCleanLayoutButton(idPrefix + "_" + i, btnLabel, st, hoverCol, true, GUILayout.Height(26)))
                 {
                     if (active != i)
                     {
@@ -182,13 +490,14 @@ namespace CrimsonCampus
                         _shopScroll.y = 0f;
                         _grimoireFocusIdx = 0;
                         _grimoireAutoFocusFirstAffordable = true;
+                        ResetGrimoireHoldState();
                     }
                 }
                 Rect r = GUILayoutUtility.GetLastRect();
                 if (isRepaint && r.width > 4f)
                 {
                     if (isSel)
-                        DrawLandingStyleFocusGlow(r, GameCatalog.Hex("#e11d48"), 0.55f);
+                        DrawGrimoireActiveTabHighlight(r, false);
 
                     if (idPrefix == "shop_sub" && i == 1 && !isSel && ShouldDrawTutorialOverlay() && _state.tutorialStep == 5)
                         DrawTutorialSpotlightFrame(r, GameCatalog.Hex("#fb7185"), false, false);
@@ -196,7 +505,7 @@ namespace CrimsonCampus
                     if (cnt > 0)
                     {
                         Color prev = GUI.color;
-                        GUI.color = isSel ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72");
+                        GUI.color = isSel ? GameCatalog.Hex("#fef08a") : GameCatalog.Hex("#f2cc72");
                         GUI.DrawTexture(new Rect(r.x + 4f, r.y + 1f, r.width - 8f, 2f), _whiteTex);
                         GUI.color = prev;
                     }
@@ -228,7 +537,7 @@ namespace CrimsonCampus
                     && !GetMinimapRect().Contains(mp)
                     && !GetTopLeftHudRect().Contains(mp)
                     && !GetRankMiniBarRect().Contains(mp)
-                    && !GetEternalMoonMiniBarRect().Contains(mp)
+                    && !GetBloodGoalBarRect().Contains(mp)
                     && !(firstAscR.width > 1f && firstAscR.Contains(mp))
                     && !GetSurvivalTimerRect().Contains(mp))
                 {
@@ -240,14 +549,13 @@ namespace CrimsonCampus
 
             DrawSarcophagusDrawerFrame(new Rect(x, y, w, h));
 
-            // 1. En-tete unifie sous la crete ailee (2 onglets au depart, puis 3 avec LUNE)
+            // 1. En-tete unifie sous la crete ailee (2 onglets : BOUTIQUE & ETERNEL)
             const float topInset = 24f;
             float tabY = y + topInset;
             float closeW = 28f;
             _activeTab = NormalizeVisibleGrimoireTab(_activeTab);
 
-            bool showMoonTab = IsMoonTabUnlocked();
-            int tabCount = showMoonTab ? 3 : 2;
+            const int tabCount = 2;
             float gap = 5f;
             float tabW = (w - 24f - closeW - gap * tabCount) / tabCount;
             float tx = x + 10f;
@@ -256,36 +564,13 @@ namespace CrimsonCampus
             int shopCnt = CountAffordableShopTotal();
             string shopLbl = shopCnt > 0 ? $"{T("BOUTIQUE")} ({shopCnt})" : T("BOUTIQUE");
             Rect tabShopR = new Rect(tx, tabY, tabW, 28f);
-            if (DrawBloodyButton("tab_shop", tabShopR, shopLbl, _activeTab == GrimoireTabShop ? _tabActiveStyle : _tabInactiveStyle))
+            if (DrawCleanButton("tab_shop", tabShopR, shopLbl, _activeTab == GrimoireTabShop ? _tabActiveStyle : _tabInactiveStyle, GameCatalog.Hex("#f2cc72")))
                 SwitchMainTab(GrimoireTabShop);
             if (_activeTab == GrimoireTabShop)
-                DrawLandingStyleFocusGlow(tabShopR, GameCatalog.Hex("#e11d48"), 0.85f);
+                DrawGrimoireActiveTabHighlight(tabShopR, false);
             tx += tabW + gap;
 
-            // Onglet 2 (progressif) : LUNE (Morgana)
-            if (showMoonTab)
-            {
-                bool bossReady = IsCurrentSealReadyForBoss();
-                string moonLbl = bossReady
-                    ? CrimsonLoc.Pick("LUNE !", "MOON!", "LUNA!")
-                    : T("LUNE");
-                GUIStyle moonStyle = _activeTab == GrimoireTabMoon ? _btnPurpleStyle : _tabInactiveStyle;
-                Rect tabMoonR = new Rect(tx, tabY, tabW, 28f);
-                if (DrawBloodyButton("tab_moon", tabMoonR, moonLbl, moonStyle))
-                    SwitchMainTab(GrimoireTabMoon);
-                if (_activeTab == GrimoireTabMoon)
-                {
-                    DrawLandingStyleFocusGlow(tabMoonR, GameCatalog.Hex("#c084fc"), 0.85f);
-                }
-                else if (bossReady)
-                {
-                    float bossPulse = 0.50f + 0.50f * Mathf.Sin(Time.unscaledTime * 6.5f);
-                    DrawLandingStyleFocusGlow(tabMoonR, GameCatalog.Hex("#f2cc72"), 0.55f + 0.45f * bossPulse);
-                }
-                tx += tabW + gap;
-            }
-
-            // Onglet 3 : ETERNEL
+            // Onglet 2 : ETERNEL
             bool seleneUnlocked = IsSeleneAwake();
             int etCnt = seleneUnlocked ? CountAffordableEternalTotal() : 0;
             string baseEternalLbl = seleneUnlocked
@@ -297,12 +582,12 @@ namespace CrimsonCampus
             _tutorialRectEternalTab = tabEternalR;
             Color prevT = GUI.color;
             if (!seleneUnlocked) GUI.color = new Color(0.70f, 0.64f, 0.74f, 0.88f);
-            if (DrawBloodyButton("tab_eternal", tabEternalR, eternalLbl, eternalStyle))
+            if (DrawCleanButton("tab_eternal", tabEternalR, eternalLbl, eternalStyle, GameCatalog.Hex("#fde047")))
                 SwitchMainTab(GrimoireTabEternal);
             GUI.color = prevT;
             if (_activeTab == GrimoireTabEternal && seleneUnlocked)
             {
-                DrawLandingStyleFocusGlow(tabEternalR, GameCatalog.Hex("#f2cc72"), 0.85f);
+                DrawGrimoireActiveTabHighlight(tabEternalR, true);
             }
             else if (IsFirstSelfSacrificeReady())
             {
@@ -310,7 +595,7 @@ namespace CrimsonCampus
                 DrawLandingStyleFocusGlow(tabEternalR, GameCatalog.Hex("#fde047"), 0.55f + 0.45f * firstAscPulse);
             }
 
-            if (DrawBloodyButton("btn_close", new Rect(x + w - closeW - 10f, tabY, closeW, 28f), "X", _tabInactiveStyle))
+            if (DrawCleanButton("btn_close", new Rect(x + w - closeW - 10f, tabY, closeW, 28f), "X", _tabInactiveStyle, GameCatalog.Hex("#e5d5dc")))
                 CloseDrawerAndMerchant();
 
             // 2. Trois cartouches sarcophage distinctes des monnaies (Sang, Charme, Roses)
@@ -319,7 +604,7 @@ namespace CrimsonCampus
             const float curGap = 5f;
             float curX = x + 10f;
             float cellW = (w - 20f - curGap * 2f) / 3f;
-            bool hlBlood = _activeTab == GrimoireTabShop || _activeTab == GrimoireTabMoon;
+            bool hlBlood = _activeTab == GrimoireTabShop;
             bool hlCharm = _activeTab == GrimoireTabShop && _shopSubTab == 1;
             bool hlRoses = _activeTab == GrimoireTabEternal;
 
@@ -364,11 +649,7 @@ namespace CrimsonCampus
             GUILayout.BeginArea(contentRect);
             _shopScroll = GUILayout.BeginScrollView(_shopScroll);
 
-            if (_activeTab == GrimoireTabMoon && showMoonTab)
-            {
-                DrawEternalMoonTab();
-            }
-            else if (_activeTab == GrimoireTabShop)
+            if (_activeTab == GrimoireTabShop)
             {
                 DrawShopTab();
             }
@@ -413,6 +694,12 @@ namespace CrimsonCampus
                     }
                 }
                 _grimoireSubmitRequested = false;
+                _grimoireSubmitIsRepeat = false;
+                if (_mouseHoldBtnId != null && !Input.GetMouseButton(0))
+                {
+                    _mouseHoldBtnId = null;
+                    _mouseHoldConsumedClick = false;
+                }
             }
 
             if (_usingGamepad)
@@ -423,15 +710,21 @@ namespace CrimsonCampus
                 string ltRt = $"{CrimsonGamepadLabels.LeftTrigger()}/{CrimsonGamepadLabels.RightTrigger()}";
                 string okBtn = CrimsonGamepadLabels.Confirm();
                 string backBtn = CrimsonGamepadLabels.CancelShort();
-                string footerHint = HasActiveTabSubTabs()
-                    ? CrimsonLoc.Pick(
+                string footerHint;
+                if (HasActiveTabSubTabs())
+                {
+                    footerHint = CrimsonLoc.Pick(
                         $"[{lbRb}] Onglet   [{ltRt}] Sous-onglet   [{okBtn}] Valider   [{backBtn}] Fermer",
                         $"[{lbRb}] Tab   [{ltRt}] Sub-tab   [{okBtn}] Confirm   [{backBtn}] Close",
-                        $"[{lbRb}] Pestana   [{ltRt}] Subpestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar")
-                    : CrimsonLoc.Pick(
+                        $"[{lbRb}] Pestana   [{ltRt}] Subpestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar");
+                }
+                else
+                {
+                    footerHint = CrimsonLoc.Pick(
                         $"[{lbRb}] Onglet   [{okBtn}] Valider   [{backBtn}] Fermer",
                         $"[{lbRb}] Tab   [{okBtn}] Confirm   [{backBtn}] Close",
                         $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar");
+                }
                 GUI.Label(new Rect(x + 8f, y + h - 22f, w - 16f, 18f), footerHint, _keyStyle);
                 GUI.color = prev;
             }
@@ -445,6 +738,7 @@ namespace CrimsonCampus
                 _shopScroll.y = 0f;
                 _grimoireFocusIdx = 0;
                 _grimoireAutoFocusFirstAffordable = true;
+                ResetGrimoireHoldState();
             }
         }
 

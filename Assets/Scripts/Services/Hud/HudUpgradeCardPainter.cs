@@ -33,6 +33,7 @@ namespace CrimsonCampus
             public bool IsDone;
             public bool IsLocked;
             public bool IsGoldStyle;
+            public bool DisableBloodFx;
             public string CurrencyIconKey;
             public string CurrencyLabel;
             public string PriceText;
@@ -144,7 +145,8 @@ namespace CrimsonCampus
 
             GUILayout.Space(4f);
             int actionIdx = _grimoireFrameActionCursor;
-            DrawGrimoireActionButton("buy_" + spec.Id, "", _btnDarkStyle, false, GUILayout.Width(88f), GUILayout.Height(30f));
+            bool isFocused = (_usingGamepad || _grimoireKeyboardFocus) && _drawerOpen && actionIdx == _grimoireFocusIdx;
+            DrawGrimoireActionButton("buy_" + spec.Id, "", _btnDarkStyle, false, false, false, true, GUILayout.Width(88f), GUILayout.Height(30f));
             Rect btnR = GUILayoutUtility.GetLastRect();
             if (isRepaint)
             {
@@ -161,19 +163,26 @@ namespace CrimsonCampus
             Rect cardR = GUILayoutUtility.GetLastRect();
             if (isRepaint && cardR.height > 4f)
             {
-                Color prevS = GUI.color;
-                GUI.color = new Color(stripeCol.r, stripeCol.g, stripeCol.b, 0.42f);
-                GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
-                GUI.color = prevS;
+                if (isFocused)
+                {
+                    DrawGrimoireCardFocusHighlight(cardR);
+                    DrawGrimoireFocusFrame(btnR);
+                }
+                else
+                {
+                    Color prevS = GUI.color;
+                    GUI.color = new Color(stripeCol.r, stripeCol.g, stripeCol.b, 0.42f);
+                    GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
+                    GUI.color = prevS;
+                }
             }
 
-            float cardHov = TrackHudHover("card_" + spec.Id, cardR, true);
-            if (cardHov > 0.01f)
-                DrawBloodyHoverOverlay(cardR, cardHov * 0.24f, false);
+            float cardHov = TrackHudHover("card_" + spec.Id, cardR, true, false);
+            if (!isFocused && cardHov > 0.01f)
+                DrawCleanHoverOverlay(cardR, cardHov * 0.45f, GameCatalog.Hex("#d8cad4"));
 
             if (!spec.IsDone && !string.IsNullOrEmpty(spec.PreviewId))
             {
-                bool isFocused = (_usingGamepad || _grimoireKeyboardFocus) && actionIdx == _grimoireFocusIdx;
                 RegisterSpiderPreviewCandidate(spec.PreviewId, spec.PreviewLabel ?? spec.Title, cardR, isFocused);
             }
 
@@ -304,23 +313,28 @@ namespace CrimsonCampus
 
             GUILayout.Space(4f);
             int actionIdx = _grimoireFrameActionCursor;
+            bool isFocused = (_usingGamepad || _grimoireKeyboardFocus) && _drawerOpen && actionIdx == _grimoireFocusIdx;
             if (spec.CanBuy && _firstAffordableActionIdx < 0)
                 _firstAffordableActionIdx = actionIdx;
 
             GUIStyle btnStyle = spec.CanBuy
                 ? (spec.IsGoldStyle ? _btnGoldStyle : _btnRedStyle)
                 : _btnDarkStyle;
+            bool useBloodFx = spec.CanBuy && !spec.IsGoldStyle && !spec.DisableBloodFx;
             bool clicked = DrawGrimoireActionButton(
                 "buy_" + spec.Id,
                 "",
                 btnStyle,
                 spec.CanBuy,
+                true,
+                useBloodFx,
+                true,
                 GUILayout.Width(88f),
                 GUILayout.Height(42f));
             Rect btnR = GUILayoutUtility.GetLastRect();
 
             if (isRepaint)
-                DrawUpgradeCardPriceButtonOverlay(btnR, spec);
+                DrawUpgradeCardPriceButtonOverlay(btnR, spec, isFocused);
 
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
@@ -328,34 +342,46 @@ namespace CrimsonCampus
             Rect cardR = GUILayoutUtility.GetLastRect();
             if (isRepaint && cardR.height > 4f)
             {
-                Color prevS = GUI.color;
-                if (spec.CanBuy)
+                if (isFocused)
                 {
-                    GUI.color = new Color(spec.RoleColor.r, spec.RoleColor.g, spec.RoleColor.b, 0.96f);
-                    GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 4f, cardR.height - 6f), _whiteTex);
-                    GUI.color = prevS;
-
-                    float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 4.2f);
-                    Color glowCol = spec.IsGoldStyle ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#e11d48");
-                    DrawLandingStyleFocusGlow(cardR, glowCol, 0.85f * pulse);
-                    if (IsTutorialHighlightUpgradeCard(spec.Id, spec.CanBuy))
+                    DrawGrimoireCardFocusHighlight(cardR);
+                    DrawGrimoireFocusFrame(btnR);
+                    if (spec.CanBuy && IsTutorialHighlightUpgradeCard(spec.Id, spec.CanBuy))
                         DrawTutorialInlineHighlight(cardR, btnR);
                 }
                 else
                 {
-                    GUI.color = new Color(spec.RoleColor.r, spec.RoleColor.g, spec.RoleColor.b, 0.50f);
-                    GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
-                    GUI.color = prevS;
+                    Color prevS = GUI.color;
+                    if (spec.CanBuy)
+                    {
+                        GUI.color = new Color(spec.RoleColor.r, spec.RoleColor.g, spec.RoleColor.b, 0.96f);
+                        GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 4f, cardR.height - 6f), _whiteTex);
+                        GUI.color = prevS;
+
+                        float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 4.2f);
+                        Color glowCol = spec.IsGoldStyle ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#e11d48");
+                        DrawLandingStyleFocusGlow(cardR, glowCol, 0.55f * pulse);
+                        if (IsTutorialHighlightUpgradeCard(spec.Id, spec.CanBuy))
+                            DrawTutorialInlineHighlight(cardR, btnR);
+                    }
+                    else
+                    {
+                        GUI.color = new Color(spec.RoleColor.r, spec.RoleColor.g, spec.RoleColor.b, 0.50f);
+                        GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
+                        GUI.color = prevS;
+                    }
                 }
             }
 
-            float cardHov = TrackHudHover("card_" + spec.Id, cardR, true);
-            if (cardHov > 0.01f)
-                DrawBloodyHoverOverlay(cardR, cardHov * (spec.CanBuy ? 0.88f : 0.35f), false);
+            float cardHov = TrackHudHover("card_" + spec.Id, cardR, true, false);
+            if (!isFocused && cardHov > 0.01f)
+            {
+                Color hoverCol = spec.CanBuy ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#d8cad4");
+                DrawCleanHoverOverlay(cardR, cardHov * (spec.CanBuy ? 0.78f : 0.42f), hoverCol);
+            }
 
             if (!string.IsNullOrEmpty(spec.PreviewId))
             {
-                bool isFocused = (_usingGamepad || _grimoireKeyboardFocus) && actionIdx == _grimoireFocusIdx;
                 RegisterSpiderPreviewCandidate(spec.PreviewId, spec.PreviewLabel ?? spec.Title, cardR, isFocused);
             }
 
@@ -363,14 +389,14 @@ namespace CrimsonCampus
             return clicked;
         }
 
-        private void DrawUpgradeCardPriceButtonOverlay(Rect btnR, UpgradeCardSpec spec)
+        private void DrawUpgradeCardPriceButtonOverlay(Rect btnR, UpgradeCardSpec spec, bool isFocused = false)
         {
             Color prev = GUI.color;
 
-            if (spec.CanBuy)
+            if (spec.CanBuy && !isFocused)
             {
                 Color btnGlow = spec.IsGoldStyle ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#ff4563");
-                DrawLandingStyleFocusGlow(btnR, btnGlow, 0.9f);
+                DrawLandingStyleFocusGlow(btnR, btnGlow, 0.62f);
             }
 
             // Top row: 14x14 currency icon + shadowed bold 14px price centered

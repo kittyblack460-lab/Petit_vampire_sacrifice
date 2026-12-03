@@ -25,6 +25,21 @@ namespace CrimsonCampus
             _ctx = ctx;
         }
 
+        public void ClearWorldBoundEmitters()
+        {
+            for (int i = _fireflies.Count - 1; i >= 0; i--)
+            {
+                if (!_fireflies[i].IsAmbientWanderer)
+                {
+                    if (_fireflies[i].Sr != null)
+                        Object.Destroy(_fireflies[i].Sr.gameObject);
+                    _fireflies.RemoveAt(i);
+                }
+            }
+            _brazierPoints.Clear();
+            _cherryTreePoints.Clear();
+        }
+
         private AmbientParticle AcquireAmbientParticle()
         {
             return _ambientParticlePool.Count > 0 ? _ambientParticlePool.Pop() : new AmbientParticle();

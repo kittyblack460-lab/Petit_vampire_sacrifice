@@ -10,7 +10,7 @@ namespace CrimsonCampus
         private bool _spDash2Done;
         private bool _spInvisDone;
         private bool _spSlowDone;
-        private bool _spBloodFormDone;
+        private bool _spFreezeDone;
         private Vector2 _spDemoCenter;
 
         public void SetupSuperPowersDemo()
@@ -50,13 +50,14 @@ namespace CrimsonCampus
                 {
                     "charm_pulse", "bat_dash", "double_dash", "charm_wave_plus",
                     "hair", "eyes", "cape", "fangs",
-                    "super_invis", "super_slowmo", "super_bloodform"
+                    "super_invis", "super_slowmo", "super_freeze"
                 };
                 for (int i = 0; i < unlockIds.Length; i++)
                 {
                     if (!_state.upgrades.Contains(unlockIds[i]))
                         _state.upgrades.Add(unlockIds[i]);
                 }
+                _state.equippedSuperPowerId = "super_invis";
             }
 
             ResetSuperPowersState();
@@ -135,6 +136,8 @@ namespace CrimsonCampus
             if (!_spInvisDone && simElapsed >= 2.10f)
             {
                 _spInvisDone = true;
+                _superPowerCooldownLeft = 0f;
+                if (_state != null) _state.equippedSuperPowerId = "super_invis";
                 TriggerSuperInvisibility();
             }
 
@@ -143,6 +146,8 @@ namespace CrimsonCampus
             {
                 _spSlowDone = true;
                 _invisTimeLeft = 0f;
+                _superPowerCooldownLeft = 0f;
+                if (_state != null) _state.equippedSuperPowerId = "super_slowmo";
                 ClearEnemies();
                 SpawnEnemyAt(EnemyKind.HunterElite, _playerPos + new Vector2(-5.2f, 1.4f), 20f, true, true);
                 SpawnEnemyAt(EnemyKind.Werewolf, _playerPos + new Vector2(5.0f, -1.4f), 20f, true, true);
@@ -151,15 +156,21 @@ namespace CrimsonCampus
                 TriggerSuperSlowMo();
             }
 
-            // Phase 4 (7.0s - 10.0s): FORME SANGLANTE (monstre +20% vit. + kill instantane!)
-            if (!_spBloodFormDone && simElapsed >= 7.00f)
+            // Phase 4 (7.0s - 10.0s): GEL GLACIAL (ennemis et projectiles figes dans la glace!)
+            if (!_spFreezeDone && simElapsed >= 7.00f)
             {
-                _spBloodFormDone = true;
+                _spFreezeDone = true;
                 _slowMoTimeLeft = 0f;
+                _slowMoClockPulse = 0f;
+                _superPowerCooldownLeft = 0f;
+                if (_state != null) _state.equippedSuperPowerId = "super_freeze";
                 ClearEnemies();
                 ClearProjectiles();
-                SpawnDemoGirlCluster(_playerPos + new Vector2(2.4f, 0f));
-                TriggerSuperBloodForm();
+                SpawnEnemyAt(EnemyKind.WerewolfAlpha, _spDemoCenter + new Vector2(-2.2f, 1.4f), 25f, true, true);
+                SpawnEnemyAt(EnemyKind.HunterElite, _spDemoCenter + new Vector2(2.6f, 0.9f), 25f, true, true);
+                SpawnEnemyAt(EnemyKind.Werewolf, _spDemoCenter + new Vector2(0.4f, -1.8f), 25f, true, true);
+                SpawnSilverBolt(_spDemoCenter + new Vector2(1.8f, 0.8f), new Vector2(-1f, -0.15f), false);
+                TriggerSuperFreeze();
             }
 
             // Choreographed smooth movement targets for each phase
@@ -181,22 +192,10 @@ namespace CrimsonCampus
             }
             else
             {
-                // Charge through every girl in Blood Form!
-                GirlEntity nearest = null;
-                float bestD = float.MaxValue;
-                for (int i = 0; i < _roamingGirls.Count; i++)
-                {
-                    float d = Vector2.Distance(_playerPos, _roamingGirls[i].Pos);
-                    if (d < bestD)
-                    {
-                        bestD = d;
-                        nearest = _roamingGirls[i];
-                    }
-                }
-                if (nearest != null)
-                    _pointerTarget = nearest.Pos;
-                else
-                    _pointerTarget = _spDemoCenter + new Vector2(Mathf.Cos(simElapsed * 2.4f) * 3.2f, Mathf.Sin(simElapsed * 2.4f) * 1.9f);
+                // Glide freely right next to frozen enemies encased in ice prisons!
+                float t = (simElapsed - 7.00f) / 3.00f;
+                float ang = t * Mathf.PI * 2.0f;
+                _pointerTarget = _spDemoCenter + new Vector2(Mathf.Cos(ang) * 3.4f, Mathf.Sin(ang) * 2.1f);
             }
 
             // Step real simulation with world timescale split!

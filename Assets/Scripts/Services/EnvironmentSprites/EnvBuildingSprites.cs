@@ -36,7 +36,12 @@ namespace CrimsonCampus
                     EnvObservatoryBuilding.DrawObservatoryBuilding(tex, w, h, b);
                     break;
                 default:
-                    EnvGenericBuilding.DrawGenericGothicBuilding(tex, w, h, b);
+                    if (!EnvCloisterArt.TryDrawBuilding(id, tex, w, h, b) &&
+                        !EnvAlleysArt.TryDrawBuilding(id, tex, w, h, b) &&
+                        !EnvBallroomArt.TryDrawBuilding(id, tex, w, h, b))
+                    {
+                        EnvGenericBuilding.DrawGenericGothicBuilding(tex, w, h, b);
+                    }
                     break;
             }
 

@@ -11,6 +11,7 @@ namespace CrimsonCampus
         // Cached GUI overlay textures
         private Texture2D _edgeGlowTex;
         private Texture2D _chronoRingTex;
+        private Texture2D _frostEdgeTex;
         private Texture2D _flatWhiteTex;
 
         public AtmosphereScreenOverlay(AtmosphereContext ctx)
@@ -28,7 +29,9 @@ namespace CrimsonCampus
             bool holyWarning = false,
             bool invisActive = false,
             bool slowMoActive = false,
-            bool bloodFormActive = false)
+            bool freezeActive = false,
+            float slowMoClockPulse = 0f,
+            float victoryMoonAwakenIntensity = 0f)
         {
             EnsureOverlayTextures();
 
@@ -105,33 +108,59 @@ namespace CrimsonCampus
                 }
             }
 
-            // 2b. Active super-power screen overlays (invisible mist, chrono slow-mo ring, blood form frenzy)
+            // 2b. Active super-power screen overlays (ethereal invisibility, chrono slow-mo ring + clock pulse, glacial freeze)
             if (invisActive)
             {
                 float t = Time.unscaledTime;
-                float invisPulse = 0.5f + 0.5f * Mathf.Sin(t * 3.4f);
-                float hueWave = 0.5f + 0.5f * Mathf.Sin(t * 2.1f);
-                Color spectralSky = new Color(0.220f, 0.741f, 0.973f, 1f);  // #38bdf8
-                Color spectralCyan = new Color(0.404f, 0.910f, 0.976f, 1f); // #67e8f9
-                Color accentCol = Color.Lerp(spectralSky, spectralCyan, hueWave);
+                float invisPulse = 0.5f + 0.5f * Mathf.Sin(t * 2.2f);
+                float hueWave = 0.5f + 0.5f * Mathf.Sin(t * 1.6f);
+                Color etherLavender = new Color(0.70f, 0.64f, 0.98f, 1f);  // lavande etheree
+                Color etherPearl = new Color(0.84f, 0.94f, 1.00f, 1f);     // perle lunaire
+                Color accentCol = Color.Lerp(etherLavender, etherPearl, hueWave);
 
-                // Voile nocturne froid discret sur tout l'ecran
+                // Voile astral doux et vaporeux sur tout l'ecran
                 if (_flatWhiteTex != null)
                 {
-                    GUI.color = new Color(0.08f, 0.16f, 0.34f, 0.08f);
+                    GUI.color = new Color(0.14f, 0.13f, 0.30f, 0.07f + 0.02f * invisPulse);
                     GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
                 }
-                // Vignette de bordure bleu nuit indigo profonde
+                // Vignette brumeuse indigo-lavande douce sur le pourtour
                 if (_edgeGlowTex != null)
                 {
-                    GUI.color = new Color(0.08f, 0.16f, 0.42f, 0.36f + 0.12f * invisPulse);
+                    GUI.color = new Color(0.24f, 0.22f, 0.54f, 0.30f + 0.10f * invisPulse);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
+
+                    // Nappe nacree respirante sur les bords exterieurs
+                    float pad = Mathf.Sin(t * 1.9f) * 8f;
+                    Rect softR = new Rect(-pad, -pad, Screen.width + pad * 2f, Screen.height + pad * 2f);
+                    GUI.color = new Color(accentCol.r, accentCol.g, accentCol.b, 0.18f + 0.08f * invisPulse);
+                    GUI.DrawTexture(softR, _edgeGlowTex, ScaleMode.StretchToFill);
                 }
-                // Accent lumineux cyan spectral pulsant sur le cadre interieur
-                if (_chronoRingTex != null)
+
+                // Particules d'ether nacrees qui s'elevent doucement le long des bords (sans gener le centre)
+                if (_flatWhiteTex != null)
                 {
-                    GUI.color = new Color(accentCol.r, accentCol.g, accentCol.b, 0.24f + 0.10f * invisPulse);
-                    GUI.DrawTexture(fullScreen, _chronoRingTex, ScaleMode.StretchToFill);
+                    float marginX = Mathf.Max(22f, Screen.width * 0.11f);
+                    for (int m = 0; m < 18; m++)
+                    {
+                        float seed = m * 3.17f + 0.9f;
+                        bool leftSide = (m % 2) == 0;
+                        float lane = ((m * 0.37f) % 1f) * marginX;
+                        float driftX = Mathf.Sin(t * (1.1f + (m % 3) * 0.35f) + seed) * 14f;
+                        float mx = leftSide ? (10f + lane + driftX) : (Screen.width - 14f - lane + driftX);
+                        float rise = Mathf.Repeat(t * (0.075f + (m % 4) * 0.022f) + m * 0.19f, 1f);
+                        float my = Screen.height * (1.02f - rise * 1.06f);
+                        float fade = Mathf.Sin(rise * Mathf.PI);
+                        float twinkle = 0.55f + 0.45f * Mathf.Sin(t * 3.8f + seed * 2f);
+                        float sz = (m % 3 == 0) ? 4f : 2.5f;
+                        Color moteCol = (m % 3 == 0) ? etherPearl : etherLavender;
+
+                        // Halo vaporeux + coeur lumineux
+                        GUI.color = new Color(moteCol.r, moteCol.g, moteCol.b, 0.18f * fade * twinkle);
+                        GUI.DrawTexture(new Rect(mx - sz, my - sz, sz * 3f, sz * 3f), _flatWhiteTex);
+                        GUI.color = new Color(1f, 0.98f, 1f, 0.58f * fade * twinkle);
+                        GUI.DrawTexture(new Rect(mx, my, sz, sz), _flatWhiteTex);
+                    }
                 }
             }
 
@@ -139,10 +168,12 @@ namespace CrimsonCampus
             {
                 float t = Time.unscaledTime;
                 float slowPulse = 0.5f + 0.5f * Mathf.Sin(t * 4.8f);
+                float clockPulse = Mathf.Clamp01(slowMoClockPulse);
                 float wobbleX = Mathf.Sin(t * 14f) * 5f;
                 float wobbleY = Mathf.Cos(t * 11f) * 3f;
                 Color chronoCyan = new Color(0.220f, 0.741f, 0.973f, 1f);   // #38bdf8
                 Color chronoViolet = new Color(0.659f, 0.333f, 0.969f, 1f); // #a855f7
+                Color chronoGold = new Color(0.984f, 0.749f, 0.141f, 1f);   // #fbbf24
 
                 // Voile ardoise-indigo sombre et froid (desature sans eblouir)
                 if (_flatWhiteTex != null)
@@ -155,7 +186,7 @@ namespace CrimsonCampus
                     {
                         float by = Mathf.Repeat(b * 0.21f + t * 0.35f, 1.0f) * Screen.height;
                         float bh = 2f + (b % 2) * 2f;
-                        GUI.color = new Color(0.14f, 0.44f, 0.60f, 0.055f);
+                        GUI.color = new Color(0.14f, 0.44f, 0.60f, 0.055f + 0.025f * clockPulse);
                         GUI.DrawTexture(new Rect(0f, by, Screen.width, bh), _flatWhiteTex);
                     }
                 }
@@ -168,23 +199,53 @@ namespace CrimsonCampus
                     GUI.DrawTexture(leftShift, _chronoRingTex, ScaleMode.StretchToFill);
                     GUI.color = new Color(chronoViolet.r, chronoViolet.g, chronoViolet.b, 0.28f + 0.10f * slowPulse);
                     GUI.DrawTexture(rightShift, _chronoRingTex, ScaleMode.StretchToFill);
+
+                    // Pulsation d'anneau chrono dore/cyan synchronisee sur chaque tic-tac d'horloge
+                    if (clockPulse > 0.01f)
+                    {
+                        float expand = (1f - clockPulse) * 22f;
+                        Rect pulseRect = new Rect(-expand, -expand * 0.6f, Screen.width + expand * 2f, Screen.height + expand * 1.2f);
+                        Color beatCol = Color.Lerp(chronoCyan, chronoGold, 0.55f + 0.45f * clockPulse);
+                        GUI.color = new Color(beatCol.r, beatCol.g, beatCol.b, clockPulse * 0.36f);
+                        GUI.DrawTexture(pulseRect, _chronoRingTex, ScaleMode.StretchToFill);
+                    }
                 }
             }
 
-            if (bloodFormActive)
+            if (freezeActive)
             {
                 float t = Time.unscaledTime;
-                float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * 5.2f), 1.6f);
-                Color darkCrimson = new Color(0.54f, 0.05f, 0.10f, 1f);
-                Color arterialCrimson = new Color(0.76f, 0.08f, 0.16f, 1f);
-                Color vigCol = Color.Lerp(darkCrimson, arterialCrimson, beat);
+                float shimmer = 0.5f + 0.5f * Mathf.Sin(t * 3.8f);
+                Color glacierDeep = new Color(0.008f, 0.518f, 0.780f, 1f);  // #0284c7
+                Color glacierSky = new Color(0.220f, 0.741f, 0.973f, 1f);   // #38bdf8
+                Color frostWhite = new Color(0.878f, 0.949f, 0.996f, 1f);   // #e0f2fe
 
-                // Aucun voile plein ecran ici (DrawFollowerBloodScreenFx gere deja le voile de meute) :
-                // uniquement une bordure cramoisie sombre nette pour eviter toute surcharge rouge.
+                // Leger voile givre discret (laisse le centre parfaitement lisible)
+                if (_flatWhiteTex != null)
+                {
+                    GUI.color = new Color(0.14f, 0.48f, 0.78f, 0.065f + 0.02f * shimmer);
+                    GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
+                }
+
+                // Bordure glaciale bleu glacier
                 if (_edgeGlowTex != null)
                 {
-                    GUI.color = new Color(vigCol.r, vigCol.g, vigCol.b, 0.16f + 0.08f * beat);
+                    Color edgeCol = Color.Lerp(glacierDeep, glacierSky, 0.5f + 0.5f * shimmer);
+                    GUI.color = new Color(edgeCol.r, edgeCol.g, edgeCol.b, 0.30f + 0.09f * shimmer);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
+                }
+
+                // Couronne cristalline givree bleu-blanc sur les bords de l'ecran
+                if (_frostEdgeTex != null)
+                {
+                    GUI.color = new Color(frostWhite.r, frostWhite.g, frostWhite.b, 0.40f + 0.12f * shimmer);
+                    GUI.DrawTexture(fullScreen, _frostEdgeTex, ScaleMode.StretchToFill);
+                }
+
+                // Fins eclats & flocons de givre animes le long des bordures (en pixels natifs)
+                if (_flatWhiteTex != null)
+                {
+                    DrawFreezeEdgeFlakes(t, glacierSky, frostWhite);
                 }
             }
 
@@ -204,7 +265,88 @@ namespace CrimsonCampus
                 }
             }
 
+            // 4. Victory climax "La lune s'est revelee" crimson atmospheric blaze & pulsing scarlet vignette
+            if (victoryMoonAwakenIntensity > 0.004f)
+            {
+                float v = Mathf.Clamp01(victoryMoonAwakenIntensity);
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.6f);
+                float fastBeat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 11.4f + 0.8f);
+
+                if (_flatWhiteTex != null)
+                {
+                    GUI.color = new Color(0.76f, 0.04f, 0.14f, (0.20f + 0.09f * pulse) * v);
+                    GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
+                }
+                if (_edgeGlowTex != null)
+                {
+                    GUI.color = new Color(0.96f, 0.08f, 0.20f, Mathf.Clamp01((0.52f + 0.24f * pulse + 0.08f * fastBeat) * v));
+                    GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
+                }
+                if (_chronoRingTex != null)
+                {
+                    GUI.color = new Color(1.00f, 0.24f, 0.32f, (0.24f + 0.16f * fastBeat) * v);
+                    GUI.DrawTexture(fullScreen, _chronoRingTex, ScaleMode.StretchToFill);
+                }
+            }
+
             GUI.color = prevColor;
+        }
+
+        private void DrawFreezeEdgeFlakes(float t, Color glacierSky, Color frostWhite)
+        {
+            float sw = Screen.width;
+            float sh = Screen.height;
+            float unit = Mathf.Max(1.5f, Mathf.Round(sh / 360f));
+            const int count = 16;
+
+            for (int i = 0; i < count; i++)
+            {
+                float seed = i * 1.618034f;
+                float speed = 0.055f + (i % 4) * 0.018f;
+                float phase = Mathf.Repeat(seed * 0.37f + t * speed, 1f);
+                float twinkle = 0.45f + 0.55f * Mathf.Sin(t * (3.2f + (i % 5) * 0.7f) + seed * 4.1f);
+                float sway = Mathf.Sin(t * 2.4f + seed * 3.1f) * unit * 4f;
+
+                float px;
+                float py;
+                int side = i % 4;
+                float margin = 0.018f + (i % 3) * 0.022f;
+                if (side == 0)
+                {
+                    // Bord gauche
+                    px = sw * margin + sway;
+                    py = phase * sh;
+                }
+                else if (side == 1)
+                {
+                    // Bord droit
+                    px = sw * (1f - margin) - sway;
+                    py = phase * sh;
+                }
+                else if (side == 2)
+                {
+                    // Bord superieur
+                    px = Mathf.Repeat(seed * 0.53f + t * 0.025f, 1f) * sw;
+                    py = sh * margin + Mathf.Abs(sway) * 0.6f;
+                }
+                else
+                {
+                    // Bord inferieur
+                    px = Mathf.Repeat(seed * 0.71f - t * 0.022f, 1f) * sw;
+                    py = sh * (1f - margin) - Mathf.Abs(sway) * 0.6f;
+                }
+
+                float arm = ((i % 2) == 0 ? 3f : 2f) * unit;
+                float thick = unit;
+                float alpha = (0.35f + 0.42f * twinkle);
+
+                GUI.color = new Color(glacierSky.r, glacierSky.g, glacierSky.b, alpha * 0.85f);
+                GUI.DrawTexture(new Rect(px - arm, py - thick * 0.5f, arm * 2f, thick), _flatWhiteTex);
+                GUI.DrawTexture(new Rect(px - thick * 0.5f, py - arm, thick, arm * 2f), _flatWhiteTex);
+
+                GUI.color = new Color(frostWhite.r, frostWhite.g, frostWhite.b, alpha);
+                GUI.DrawTexture(new Rect(px - thick * 0.5f, py - thick * 0.5f, thick, thick), _flatWhiteTex);
+            }
         }
 
         private void EnsureOverlayTextures()
@@ -258,6 +400,30 @@ namespace CrimsonCampus
                 }
                 _chronoRingTex.Apply(false, false);
             }
+
+            if (_frostEdgeTex == null)
+            {
+                const int size = 128;
+                _frostEdgeTex = PixelDraw.CreateBlank(size, size, FilterMode.Bilinear);
+                for (int y = 0; y < size; y++)
+                {
+                    float ny = ((y + 0.5f) / size) * 2f - 1f;
+                    for (int x = 0; x < size; x++)
+                    {
+                        float nx = ((x + 0.5f) / size) * 2f - 1f;
+                        float edgeBox = Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny));
+                        float ang = Mathf.Atan2(ny, nx);
+                        float spikes = 0.032f * Mathf.Sin(ang * 18f) + 0.018f * Mathf.Cos(ang * 32f + 1.1f);
+                        float tEdge = Mathf.Clamp01(((edgeBox + spikes) - 0.82f) / 0.22f);
+                        float frostBand = tEdge * tEdge * (3f - 2f * tEdge);
+                        float crystalLine = Mathf.Exp(-Mathf.Pow((edgeBox + spikes - 0.90f) / 0.032f, 2f)) * 0.65f;
+                        float grit = PixelDraw.Hash01(x / 2, y / 2, 137) > 0.78f ? 0.28f * tEdge : 0f;
+                        float alpha = Mathf.Clamp01(frostBand * 0.78f + crystalLine + grit);
+                        _frostEdgeTex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                    }
+                }
+                _frostEdgeTex.Apply(false, false);
+            }
         }
 
         internal void Dispose()
@@ -271,6 +437,11 @@ namespace CrimsonCampus
             {
                 Object.Destroy(_chronoRingTex);
                 _chronoRingTex = null;
+            }
+            if (_frostEdgeTex != null)
+            {
+                Object.Destroy(_frostEdgeTex);
+                _frostEdgeTex = null;
             }
             if (_flatWhiteTex != null)
             {

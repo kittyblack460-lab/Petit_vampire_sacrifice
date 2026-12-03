@@ -14,6 +14,8 @@ namespace CrimsonCampus
         private bool _onStoryScreen;
         private bool _storyClosedThisFrame;
         private bool _storyReturnToPause;
+        private bool _storyReturnToVictoryOverlay;
+        private StoryChapterId _storyActiveChapter = StoryChapterId.Intro;
         private InkStoryCinematic _storyCinematic;
 
         private void InitStoryCinematic()
@@ -23,6 +25,8 @@ namespace CrimsonCampus
             _onStoryScreen = false;
             _storyClosedThisFrame = false;
             _storyReturnToPause = false;
+            _storyReturnToVictoryOverlay = false;
+            _storyActiveChapter = StoryChapterId.Intro;
         }
 
         private bool HasSeenIntroStory()
@@ -42,6 +46,15 @@ namespace CrimsonCampus
                 SaveGame(false);
         }
 
+        private void MarkVictoryStorySeen()
+        {
+            if (_state != null)
+            {
+                _state.victoryStorySeen = true;
+                SaveGame(false);
+            }
+        }
+
         private void OpenStoryCinematic(bool returnToPause)
         {
             if (_storyCinematic == null)
@@ -50,8 +63,27 @@ namespace CrimsonCampus
                 _storyCinematic.Initialize();
             }
 
-            _storyCinematic.Open(returnToPause);
+            _storyActiveChapter = StoryChapterId.Intro;
             _storyReturnToPause = returnToPause;
+            _storyReturnToVictoryOverlay = false;
+            _storyCinematic.Open(StoryChapterId.Intro, returnToPause, returnToPause);
+            _onStoryScreen = true;
+            _storyClosedThisFrame = false;
+        }
+
+        private void OpenVictoryStoryCinematic(bool returnToPause, bool returnToVictoryOverlay = true, bool isReplay = false)
+        {
+            if (_storyCinematic == null)
+            {
+                _storyCinematic = new InkStoryCinematic();
+                _storyCinematic.Initialize();
+            }
+
+            _storyActiveChapter = StoryChapterId.Victory;
+            _storyReturnToPause = returnToPause;
+            _storyReturnToVictoryOverlay = !returnToPause && returnToVictoryOverlay;
+            _showVictoryOverlay = false;
+            _storyCinematic.Open(StoryChapterId.Victory, returnToPause, isReplay || returnToPause);
             _onStoryScreen = true;
             _storyClosedThisFrame = false;
         }
@@ -147,6 +179,23 @@ namespace CrimsonCampus
         {
             _onStoryScreen = false;
             _storyClosedThisFrame = true;
+
+            if (_storyActiveChapter == StoryChapterId.Victory)
+            {
+                MarkVictoryStorySeen();
+                if (_storyReturnToPause)
+                {
+                    _storyReturnToPause = false;
+                }
+                else if (_storyReturnToVictoryOverlay)
+                {
+                    _storyReturnToVictoryOverlay = false;
+                    _showVictoryOverlay = true;
+                }
+                _storyActiveChapter = StoryChapterId.Intro;
+                return;
+            }
+
             MarkIntroStorySeen();
 
             if (_storyReturnToPause)

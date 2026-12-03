@@ -303,8 +303,9 @@ namespace CrimsonCampus
 
             // Mort face au Boss : sang de La Lune Eternelle 100% intact
             string bossName = _bossDef != null ? T(_bossDef.Name) : CrimsonLoc.Pick("Le Gardien du Sceau", "The Seal Guardian", "El Guardian del Sello");
+            Vector2 bossPos = _bossWorldPos;
             ClearBossEntities();
-            TriggerDeath(EnemyKind.HunterElite, "boss", bossName);
+            TriggerDeath(EnemyKind.HunterElite, "boss", bossName, bossPos);
             _deathReason = CrimsonLoc.Pick(
                 $"{bossName} vous a terrasse ! Votre sang offert a La Lune Eternelle est 100% en securite. Revenez le defier !",
                 $"{bossName} defeated you! Your blood offered to The Eternal Moon is 100% safe. Come back and challenge them!",

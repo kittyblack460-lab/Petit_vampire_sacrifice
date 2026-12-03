@@ -27,13 +27,17 @@ namespace CrimsonCampus
                 g.LockedFeedbackCooldown = 0f;
                 g.BarBgSr.enabled = false;
                 g.BarFillSr.enabled = false;
-                g.HeartIndicatorSr.enabled = true;
+                g.HeartIndicatorSr.enabled = !g.IsTeddyBearGirl;
                 if (g.Sr != null) g.Sr.color = Color.white;
                 g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, true, g.Dir, 0, g.Variant);
                 _followers.Add(g);
+                if (g.IsTeddyBearGirl)
+                    OnTeddyFollowerCollected(g);
             }
             else
             {
+                if (g.IsTeddyBearGirl)
+                    OnTeddyFollowerCollected(g);
                 Destroy(g.Go);
             }
         }
@@ -138,6 +142,8 @@ namespace CrimsonCampus
                 f.HeartIndicatorSr.sortingOrder = order + 40;
                 float heartJitterX = playerInTree ? Mathf.Sin(Time.time * 24f + f.Seed) * 0.10f : 0f;
                 f.HeartIndicatorSr.transform.localPosition = new Vector3(heartJitterX, 1.82f + Mathf.Sin(Time.time * (playerInTree ? 12f : 5f) + f.Seed) * 0.12f, 0f);
+                if (f.IsTeddyBearGirl)
+                    UpdateTeddyBearIndicatorVisual(f, order, dt);
             }
         }
 

@@ -6,6 +6,122 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
+        private Texture2D _minimapRadarMaskTex;
+        private Texture2D _minimapRadarPreviewRingTex;
+        private const float MinimapRadarMaskUvRadius = 0.44f;
+
+        private float GetMinimapRadarRadius()
+        {
+            return CrimsonBalance.CalcRadarRadius(_state);
+        }
+
+        private bool IsWithinRadarRange(Vector2 worldPos)
+        {
+            float r = GetMinimapRadarRadius();
+            if (float.IsInfinity(r)) return true;
+            return (worldPos - _playerPos).sqrMagnitude <= r * r;
+        }
+
+        private void EnsureMinimapRadarTextures()
+        {
+            if (_minimapRadarMaskTex != null && _minimapRadarPreviewRingTex != null) return;
+
+            const int sz = 128;
+            const float half = (sz - 1) * 0.5f;
+            const float rUv = MinimapRadarMaskUvRadius;
+            Color fogCol = new Color(0.03f, 0.01f, 0.06f, 0.68f);
+            Color ringCol = new Color(0.95f, 0.72f, 0.42f, 0.82f);
+            Color innerGlowCol = new Color(0.92f, 0.18f, 0.34f, 0.16f);
+
+            _minimapRadarMaskTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            _minimapRadarPreviewRingTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            Color[] maskPixels = new Color[sz * sz];
+            Color[] previewPixels = new Color[sz * sz];
+            for (int py = 0; py < sz; py++)
+            {
+                float dy = (py - half) / sz;
+                for (int px = 0; px < sz; px++)
+                {
+                    float dx = (px - half) / sz;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    int idx = py * sz + px;
+
+                    // 1. Masque brouillard + anneau cramoisi-or
+                    if (d < rUv - 0.045f)
+                    {
+                        maskPixels[idx] = new Color(0f, 0f, 0f, 0f);
+                    }
+                    else if (d < rUv - 0.012f)
+                    {
+                        float t = Mathf.InverseLerp(rUv - 0.045f, rUv - 0.012f, d);
+                        maskPixels[idx] = new Color(innerGlowCol.r, innerGlowCol.g, innerGlowCol.b, innerGlowCol.a * t);
+                    }
+                    else if (d <= rUv + 0.010f)
+                    {
+                        float distRing = Mathf.Abs(d - rUv) / 0.012f;
+                        float ringStrength = Mathf.Clamp01(1f - distRing * 0.65f);
+                        maskPixels[idx] = Color.Lerp(fogCol, ringCol, ringStrength);
+                    }
+                    else if (d <= rUv + 0.026f)
+                    {
+                        float t = Mathf.InverseLerp(rUv + 0.010f, rUv + 0.026f, d);
+                        maskPixels[idx] = Color.Lerp(new Color(ringCol.r, ringCol.g, ringCol.b, ringCol.a * 0.45f), fogCol, t);
+                    }
+                    else
+                    {
+                        maskPixels[idx] = fogCol;
+                    }
+
+                    // 2. Anneau dore d'apercu (survol de la relique Vision Nocturne)
+                    float distPrev = Mathf.Abs(d - rUv);
+                    if (distPrev < 0.020f)
+                    {
+                        float a = Mathf.Clamp01(1f - distPrev / 0.020f);
+                        previewPixels[idx] = new Color(0.98f, 0.84f, 0.42f, a * 0.85f);
+                    }
+                    else
+                    {
+                        previewPixels[idx] = new Color(0f, 0f, 0f, 0f);
+                    }
+                }
+            }
+
+            _minimapRadarMaskTex.SetPixels(maskPixels);
+            _minimapRadarMaskTex.Apply();
+            _minimapRadarPreviewRingTex.SetPixels(previewPixels);
+            _minimapRadarPreviewRingTex.Apply();
+        }
+
+        private void DrawMinimapRadarCircle(Rect innerR, float sx, float sy, float radius, Texture2D tex, Color tint)
+        {
+            if (tex == null || radius <= 0.1f || float.IsInfinity(radius)) return;
+            float rx = radius * sx;
+            float ry = radius * sy;
+            if (rx <= 0.5f || ry <= 0.5f) return;
+
+            float pxRel = _playerPos.x * sx;
+            float pyRel = _playerPos.y * sy;
+            float rUv = MinimapRadarMaskUvRadius;
+            float uvW = (innerR.width / rx) * rUv;
+            float uvH = (innerR.height / ry) * rUv;
+            float uvX = 0.5f - (pxRel / rx) * rUv;
+            float uvY = 0.5f - (pyRel / ry) * rUv;
+
+            Color prev = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTextureWithTexCoords(innerR, tex, new Rect(uvX, uvY, uvW, uvH));
+            GUI.color = prev;
+        }
+
         private void DrawMinimap(float x, float y, float w, float h, float alphaMult = 1f)
         {
             Rect mapR = new Rect(x, y, w, h);
@@ -20,12 +136,32 @@ namespace CrimsonCampus
             float sx = iw / WorldConfig.WorldW;
             float sy = ih / WorldConfig.WorldH;
 
-            GUI.color = new Color(0.19f, 0.09f, 0.20f, alphaMult);
-            foreach (BuildingData b in GameCatalog.Buildings)
+            MapVariantDefinition activeMap = GetActiveMap();
+            if (activeMap.RectObstacles != null)
             {
-                float bx = ix + b.Bounds.x * sx;
-                float by = iy + ih - (b.Bounds.yMax * sy);
-                GUI.DrawTexture(new Rect(bx, by, b.Bounds.width * sx, b.Bounds.height * sy), _whiteTex);
+                for (int i = 0; i < activeMap.RectObstacles.Length; i++)
+                {
+                    MapObstacleRect obs = activeMap.RectObstacles[i];
+                    if (obs == null || !obs.DrawOnMinimap) continue;
+                    Color oc = obs.MinimapColor;
+                    GUI.color = new Color(oc.r, oc.g, oc.b, oc.a * alphaMult);
+                    float ox = ix + obs.Bounds.x * sx;
+                    float oy = iy + ih - (obs.Bounds.yMax * sy);
+                    GUI.DrawTexture(new Rect(ox, oy, Mathf.Max(2f, obs.Bounds.width * sx), Mathf.Max(2f, obs.Bounds.height * sy)), _whiteTex);
+                }
+            }
+
+            GUI.color = new Color(0.19f, 0.09f, 0.20f, alphaMult);
+            if (activeMap.Buildings != null)
+            {
+                for (int i = 0; i < activeMap.Buildings.Length; i++)
+                {
+                    BuildingData b = activeMap.Buildings[i];
+                    if (b == null) continue;
+                    float bx = ix + b.Bounds.x * sx;
+                    float by = iy + ih - (b.Bounds.yMax * sy);
+                    GUI.DrawTexture(new Rect(bx, by, b.Bounds.width * sx, b.Bounds.height * sy), _whiteTex);
+                }
             }
 
             float altarX = ix + WorldConfig.AltarPos.x * sx;
@@ -45,6 +181,8 @@ namespace CrimsonCampus
             Color girlCol = GameCatalog.Hex("#ef1d42");
             foreach (GirlEntity g in _roamingGirls)
             {
+                if (g.IsTeddyBearGirl) continue;
+                if (!IsWithinRadarRange(g.Pos)) continue;
                 GUI.color = new Color(girlCol.r, girlCol.g, girlCol.b, alphaMult);
                 GUI.DrawTexture(new Rect(ix + g.Pos.x * sx - 1f, iy + ih - g.Pos.y * sy - 1f, 2.5f, 2.5f), _whiteTex);
             }
@@ -52,6 +190,8 @@ namespace CrimsonCampus
             float enemyWave = Mathf.Repeat(Time.unscaledTime * 2.2f, 1f);
             foreach (EnemyEntity e in _enemies)
             {
+                if (e.Kind == EnemyKind.Varehim) continue;
+                if (!IsWithinRadarRange(e.Pos)) continue;
                 Color ec = e.Kind == EnemyKind.HunterElite ? GameCatalog.Hex("#f2cc72")
                     : (e.Kind == EnemyKind.PackHound ? GameCatalog.Hex("#a3e635")
                     : (e.Kind == EnemyKind.Exorcist ? GameCatalog.Hex("#67e8f9")
@@ -71,6 +211,76 @@ namespace CrimsonCampus
 
             DrawBossMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
             DrawMerchantMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
+
+            // Brouillard de guerre + anneau de portee radar (tant que Vision Nocturne < Niv.4)
+            float radarRadius = GetMinimapRadarRadius();
+            if (!float.IsInfinity(radarRadius))
+            {
+                EnsureMinimapRadarTextures();
+                Rect innerR = new Rect(ix, iy, iw, ih);
+                DrawMinimapRadarCircle(innerR, sx, sy, radarRadius, _minimapRadarMaskTex, new Color(1f, 1f, 1f, alphaMult));
+
+                // Apercu du prochain palier si le joueur survole la relique Vision Nocturne
+                if (_drawerOpen && _spiderPreviewId == "meta_radar")
+                {
+                    int curLvl = CrimsonBalance.GetMetaLevel(_state, "meta_radar");
+                    float nextRadius = CrimsonBalance.CalcRadarRadiusForLevel(curLvl + 1);
+                    float prevPulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6f);
+                    if (float.IsInfinity(nextRadius))
+                    {
+                        GUI.color = new Color(0.98f, 0.84f, 0.42f, (0.35f + 0.45f * prevPulse) * alphaMult);
+                        GUI.DrawTexture(new Rect(ix, iy, iw, 1.5f), _whiteTex);
+                        GUI.DrawTexture(new Rect(ix, iy + ih - 1.5f, iw, 1.5f), _whiteTex);
+                        GUI.DrawTexture(new Rect(ix, iy, 1.5f, ih), _whiteTex);
+                        GUI.DrawTexture(new Rect(ix + iw - 1.5f, iy, 1.5f, ih), _whiteTex);
+                    }
+                    else
+                    {
+                        DrawMinimapRadarCircle(innerR, sx, sy, nextRadius, _minimapRadarPreviewRingTex,
+                            new Color(1f, 1f, 1f, (0.45f + 0.55f * prevPulse) * alphaMult));
+                    }
+                }
+            }
+
+            // Marqueurs Rose Scellee & Varehim toujours visibles sur toute la minimap (au-dessus du brouillard radar)
+            for (int i = 0; i < _roamingGirls.Count; i++)
+            {
+                GirlEntity g = _roamingGirls[i];
+                if (g == null || !g.IsTeddyBearGirl) continue;
+                float tx = ix + g.Pos.x * sx;
+                float ty = iy + ih - g.Pos.y * sy;
+                float prog = Mathf.Clamp01(g.CharmProgress);
+                int wiltStage = GetSealedRoseWiltStage(prog, false);
+                string roseIconKey = wiltStage >= 3 ? "sealed_rose_dark" : (wiltStage >= 1 ? "sealed_rose_wilting" : "sealed_rose");
+                float blink = 0.45f + 0.55f * Mathf.Sin(Time.unscaledTime * (wiltStage >= 3 ? 9f : 5.5f));
+                Color haloCol = wiltStage >= 3
+                    ? GameCatalog.Hex("#ef1d42")
+                    : (wiltStage >= 1 ? GameCatalog.Hex("#a855f7") : GameCatalog.Hex("#fde047"));
+                float haloS = 11f + blink * 4f;
+                GUI.color = new Color(haloCol.r, haloCol.g, haloCol.b, (0.24f + 0.30f * blink) * alphaMult);
+                GUI.DrawTexture(new Rect(tx - haloS * 0.5f, ty - haloS * 0.5f, haloS, haloS), _whiteTex);
+
+                Texture2D roseIcon = PixelSpriteFactory.GetUiIcon(roseIconKey);
+                if (roseIcon != null)
+                {
+                    GUI.color = new Color(1f, 1f, 1f, alphaMult);
+                    GUI.DrawTexture(new Rect(tx - 6f, ty - 6f, 12f, 12f), roseIcon);
+                }
+            }
+
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                EnemyEntity e = _enemies[i];
+                if (e == null || e.Kind != EnemyKind.Varehim) continue;
+                float ex = ix + e.Pos.x * sx;
+                float ey = iy + ih - e.Pos.y * sy;
+                Color vc = Color.Lerp(GameCatalog.Hex("#c026d3"), GameCatalog.Hex("#ef1d42"), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 11f));
+                float pingS = 6f + enemyWave * 11f;
+                GUI.color = new Color(vc.r, vc.g, vc.b, (1f - enemyWave) * 0.72f * alphaMult);
+                GUI.DrawTexture(new Rect(ex - pingS * 0.5f, ey - pingS * 0.5f, pingS, pingS), _whiteTex);
+                GUI.color = new Color(vc.r, vc.g, vc.b, alphaMult);
+                GUI.DrawTexture(new Rect(ex - 3.5f, ey - 3.5f, 7f, 7f), _whiteTex);
+            }
 
             float px = ix + _playerPos.x * sx;
             float py = iy + ih - _playerPos.y * sy;
@@ -121,107 +331,6 @@ namespace CrimsonCampus
                 _pointerTarget = null;
                 _modalAction?.Invoke();
             }
-        }
-
-        private void DrawDeathOverlay()
-        {
-            float e = EaseOutCubic(Mathf.Clamp01(_deathAnimT));
-            GUI.color = new Color(0.07f, 0f, 0.02f, 0.86f * e);
-            GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _whiteTex);
-            if (_bloodVignetteTex != null)
-            {
-                GUI.color = new Color(1f, 0.9f, 0.92f, 0.95f * e);
-                GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _bloodVignetteTex, ScaleMode.StretchToFill);
-            }
-            GUI.color = new Color(1f, 1f, 1f, e);
-
-            float dropY = (1f - e) * 28f;
-            float w = Mathf.Min(500f, UiW - 28f);
-            float h = Mathf.Min(452f, UiH - 24f);
-            Rect r = new Rect(UiW * 0.5f - w * 0.5f, UiH * 0.5f - h * 0.5f + dropY, w, h);
-            DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false, velvetDarkenAlpha: 0.36f);
-
-            if (_gothicCrestTex != null)
-            {
-                float crestBob = Mathf.Sin(Time.unscaledTime * 3.2f) * 2.5f;
-                GUI.DrawTexture(new Rect(r.x + r.width * 0.5f - 34f, r.y + 10f + crestBob, 68f, 68f), _gothicCrestTex);
-            }
-
-            GUIStyle deadTitle = new GUIStyle(_titleStyle) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
-            deadTitle.normal.textColor = GameCatalog.Hex("#ef1d42");
-            GUI.Label(new Rect(r.x + 16f, r.y + 80f, r.width - 32f, 34f), _deathTitle, deadTitle);
-
-            GUIStyle reasonStyle = new GUIStyle(_boldStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 13 };
-            GUI.Label(new Rect(r.x + 20f, r.y + 114f, r.width - 40f, 38f), _deathReason, reasonStyle);
-
-            // Bilan compact de run
-            Rect statsBox = new Rect(r.x + 20f, r.y + 156f, r.width - 40f, 96f);
-            GUI.Box(statsBox, GUIContent.none, _cardStyle);
-            string line0 = CrimsonLoc.Pick(
-                $"Survie : {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record : {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Survived: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Best: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Supervivencia: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}");
-            string line1 = CrimsonLoc.Pick(
-                $"Run : {GameCatalog.FormatNumber(_state.runBlood)}  |  Record : {GameCatalog.FormatNumber(_state.bestRunBlood)}",
-                $"Run: {GameCatalog.FormatNumber(_state.runBlood)}  |  Best: {GameCatalog.FormatNumber(_state.bestRunBlood)}",
-                $"Partida: {GameCatalog.FormatNumber(_state.runBlood)}  |  Record: {GameCatalog.FormatNumber(_state.bestRunBlood)}");
-            string line2 = CrimsonLoc.Pick(
-                $"Menace N.{_state.runMaxThreatTier}  |  Traque : {_state.runHuntedSacrifices}  |  Esquives : {_state.runPerfectDodges}",
-                $"Threat Lv.{_state.runMaxThreatTier}  |  Hunted: {_state.runHuntedSacrifices}  |  Dodges: {_state.runPerfectDodges}",
-                $"Amenaza Nv.{_state.runMaxThreatTier}  |  Caza: {_state.runHuntedSacrifices}  |  Esquives: {_state.runPerfectDodges}");
-            Color prevStatsCol = GUI.color;
-            GUI.color = new Color(0.95f, 0.82f, 0.48f, e);
-            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 8f, statsBox.width - 16f, 24f), line0, _centerBoldStyle);
-            GUI.color = prevStatsCol;
-            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 35f, statsBox.width - 16f, 24f), line1, _centerBoldStyle);
-            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 62f, statsBox.width - 16f, 24f), line2, _centerBoldStyle);
-
-            // Statut concis des Roses Eternelles
-            Rect roseRect = new Rect(r.x + 20f, r.y + 260f, r.width - 40f, 44f);
-            Color prev = GUI.color;
-            if (_deathSalvagedRoses > 0)
-            {
-                GUI.color = new Color(0.95f, 0.80f, 0.45f, e);
-                string txt = _deathLostRoses > 0
-                    ? CrimsonLoc.Pick($"Roses sauvees : +{_deathSalvagedRoses}  (perdues : {_deathLostRoses})", $"Saved Roses: +{_deathSalvagedRoses}  (lost: {_deathLostRoses})", $"Rosas salvadas: +{_deathSalvagedRoses}  (perdidas: {_deathLostRoses})")
-                    : CrimsonLoc.Pick($"Roses sauvees : +{_deathSalvagedRoses}", $"Saved Roses: +{_deathSalvagedRoses}", $"Rosas salvadas: +{_deathSalvagedRoses}");
-                GUI.Label(roseRect, txt, _centerBoldStyle);
-            }
-            else if (_deathLostRoses > 0)
-            {
-                GUI.color = new Color(1f, 0.45f, 0.55f, e);
-                GUI.Label(roseRect, CrimsonLoc.Pick($"Roses perdues : {_deathLostRoses}  (Ascension avant mort)", $"Lost Roses: {_deathLostRoses}  (Ascend before death)", $"Rosas perdidas: {_deathLostRoses}  (Asciende antes de morir)"), _centerBoldStyle);
-            }
-            else
-            {
-                GUI.color = new Color(0.85f, 0.78f, 0.82f, e);
-                GUI.Label(roseRect, CrimsonLoc.Pick($"Banque : {_state.roses} Roses  |  Reliques intactes", $"Bank: {_state.roses} Roses  |  Relics intact", $"Banco: {_state.roses} Rosas  |  Reliquias intactas"), _centerBoldStyle);
-            }
-            GUI.color = prev;
-
-            if (!string.IsNullOrEmpty(_telemetryLastStatusNote))
-            {
-                GUIStyle logNoteStyle = new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 10 };
-                GUI.color = new Color(0.68f, 0.62f, 0.72f, 0.85f * e);
-                GUI.Label(new Rect(r.x + 20f, r.y + 298f, r.width - 40f, 18f), _telemetryLastStatusNote, logNoteStyle);
-                GUI.color = prev;
-            }
-
-            // Selecteur compact des Pactes de Sang pour la prochaine run
-            DrawDeathPactSelector(new Rect(r.x + 20f, r.yMax - 122f, r.width - 40f, 54f));
-
-            // 2 boutons : Grimoire Eternel & Nouvelle Run
-            float btnW = (r.width - 56f) * 0.5f;
-            string eternalLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.West()}] " + T("GRIMOIRE ETERNEL") : T("GRIMOIRE ETERNEL") + " [B]";
-            string restartLbl = _usingGamepad
-                ? $"[{CrimsonGamepadLabels.Confirm()}] " + CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA")
-                : T("NOUVELLE RUN [R]");
-            if (DrawBloodyButton("death_eternal", new Rect(r.x + 20f, r.yMax - 58f, btnW, 42f), eternalLbl, _btnGoldStyle))
-                RestartAfterDeath(true);
-            if (DrawBloodyButton("death_restart", new Rect(r.x + 36f + btnW, r.yMax - 58f, btnW, 42f), restartLbl, _btnRedStyle))
-                RestartAfterDeath(false);
-
-            GUI.color = Color.white;
         }
     }
 }

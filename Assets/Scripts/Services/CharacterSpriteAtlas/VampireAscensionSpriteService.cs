@@ -807,7 +807,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static void DrawCenteredWings(Texture2D tex, int cx, int shoulderY, int lift)
+        internal static void DrawCenteredWings(Texture2D tex, int cx, int shoulderY, int lift)
         {
             Color boneDark = PixelDraw.Hex("#200516");
             Color boneMid = PixelDraw.Hex("#470d30");

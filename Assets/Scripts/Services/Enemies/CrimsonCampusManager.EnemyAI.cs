@@ -6,7 +6,7 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private void UpdateActiveEnemies(float dt, int followersCount, int threatTier)
+        private void UpdateActiveEnemies(float dt, int followersCount, int threatTier, float varehimDt = -1f)
         {
             float refPlayerSpd = CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state);
             float survivalTime = _state != null ? Mathf.Max(0f, _state.runSurvivalTimeSec) : 0f;
@@ -19,31 +19,76 @@ namespace CrimsonCampus
             bool enragedPack = CrimsonBalance.HasPact(_state, BloodPactFlags.NoShield);
 
             int activeWolfLungers = 0;
+            int activeWolvesCount = 0;
             for (int k = 0; k < _enemies.Count; k++)
             {
-                EnemyKind ek = _enemies[k].Kind;
+                EnemyEntity ekEnt = _enemies[k];
+                if (ekEnt == null || ekEnt.IsRetreating) continue;
+                EnemyKind ek = ekEnt.Kind;
                 if (ek == EnemyKind.Werewolf || ek == EnemyKind.WerewolfAlpha)
                 {
-                    if (_enemies[k].TelegraphTimer > 0f || _enemies[k].LungeActive > 0f)
+                    if (!IsEnemyTreeRetreating(ekEnt) && ekEnt.LifeLeft > 0f)
+                        activeWolvesCount++;
+                    if (ekEnt.TelegraphTimer > 0f || ekEnt.LungeActive > 0f)
                         activeWolfLungers++;
                 }
             }
-            int maxSimultaneousWolfLungers = CrimsonBalance.CalcMaxSimultaneousWolfLeaps(survivalTime);
+            int maxSimultaneousWolfLungers = CrimsonBalance.CalcMaxSimultaneousWolfLeaps(survivalTime, rank);
 
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
                 EnemyEntity e = _enemies[i];
+                if (e == null)
+                {
+                    _enemies.RemoveAt(i);
+                    continue;
+                }
+                if (e.IsVictoryFleeing)
+                {
+                    float fleeBaseSpd = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
+                    if (UpdateEnemyVictoryFlee(e, fleeBaseSpd, dt))
+                    {
+                        if (e.Go != null) Destroy(e.Go);
+                        _enemies.RemoveAt(i);
+                    }
+                    continue;
+                }
+
                 bool isHunter = e.Kind == EnemyKind.Hunter || e.Kind == EnemyKind.HunterElite;
                 bool isElite = e.Kind == EnemyKind.HunterElite;
                 bool isAlpha = e.Kind == EnemyKind.WerewolfAlpha;
                 bool isHound = e.Kind == EnemyKind.PackHound;
                 bool isExorcist = e.Kind == EnemyKind.Exorcist;
+                bool isVarehim = e.Kind == EnemyKind.Varehim;
                 bool isWolf = e.Kind == EnemyKind.Werewolf || isAlpha;
+
+                // Varehim est totalement immunise aux Super Pouvoirs (Temps Ralenti, Gel Glacial, Invisibilite)
+                float eDt = (isVarehim && varehimDt >= 0f) ? varehimDt : dt;
+
+                if (!isVarehim && IsFreezeSuperActive())
+                {
+                    e.TelegraphTimer = 0f;
+                    e.LungeActive = 0f;
+                    if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+                    e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
+                    e.Sr.color = new Color(0.64f, 0.90f, 1f, 1f);
+                    if (e.IceBlockSr != null)
+                    {
+                        if (e.IceBlockSr.sprite == null) e.IceBlockSr.sprite = GetIcePrisonSprite();
+                        e.IceBlockSr.enabled = true;
+                        e.IceBlockSr.sortingOrder = e.Sr.sortingOrder + 2;
+                        float shimmer = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7.5f + i * 1.3f);
+                        e.IceBlockSr.color = new Color(0.84f, 0.96f, 1f, shimmer);
+                    }
+                    continue;
+                }
+                if (e.IceBlockSr != null && e.IceBlockSr.enabled)
+                    e.IceBlockSr.enabled = false;
 
                 if (e.IsRetreating)
                 {
                     float retreatSpd = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
-                    if (UpdateEnemyRetreat(e, retreatSpd, dt))
+                    if (UpdateEnemyRetreat(e, retreatSpd, eDt))
                     {
                         Destroy(e.Go);
                         _enemies.RemoveAt(i);
@@ -54,27 +99,42 @@ namespace CrimsonCampus
                 float distToPlayer = Vector2.Distance(e.Pos, _playerPos);
                 bool isRanged = isElite || isExorcist;
                 float engageDist = isRanged ? 15.5f : 13.5f;
-                bool activelyChasingClose = !IsPlayerInvisible() && !IsPlayerInTree() && !IsEnemyTreeRetreating(e)
+                bool activelyChasingClose = (isVarehim || !IsPlayerInvisible()) && !IsPlayerInTree() && !IsEnemyTreeRetreating(e)
                     && (distToPlayer < engageDist || e.TelegraphTimer > 0f || e.LungeActive > 0f);
 
-                e.LifeLeft -= dt;
+                bool preserveGuaranteedWolf = isWolf && !e.IsRaidUnit && !IsEnemyTreeRetreating(e)
+                    && e.LifeLeft > 0f && activeWolvesCount <= 1;
+
+                e.LifeLeft -= eDt;
 
                 if (!e.IsRaidUnit && !permHunt && !activelyChasingClose)
                 {
                     if ((isHunter || isHound) && followersCount == 0 && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
-                    if (isWolf && threatTier <= 0 && !bloodMoonFrenzy && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
+                    if (isWolf && !preserveGuaranteedWolf && threatTier <= 0 && !bloodMoonFrenzy && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
                 }
 
+                // Toujours garder au minimum un loup-garou actif en chasse
+                if (preserveGuaranteedWolf && e.LifeLeft < 5f)
+                    e.LifeLeft = 5f;
+
                 // Un ennemi qui poursuit activement le joueur de pres ou attaque ne disparait jamais en plein milieu de la traque
-                if (activelyChasingClose && e.LifeLeft < 1.5f)
+                // (Varehim conserve sa duree stricte exacte)
+                if (!isVarehim && activelyChasingClose && e.LifeLeft < 1.5f)
                     e.LifeLeft = 1.5f;
 
                 if (e.LifeLeft <= 0f)
                 {
+                    if (isWolf && !IsEnemyTreeRetreating(e))
+                        activeWolvesCount = Math.Max(0, activeWolvesCount - 1);
+                    if (isVarehim)
+                    {
+                        OnVarehimSurvived(e);
+                        SpawnBurst(e.Pos + Vector2.up * 0.6f, 8, GameCatalog.Hex("#c026d3"));
+                    }
                     bool alreadyFaded = e.Sr != null && e.Sr.color.a <= 0.05f;
                     if (IsEnemyOffScreen(e.Pos, 1.5f) || alreadyFaded)
                     {
-                        if (!e.IsRaidUnit)
+                        if (!e.IsRaidUnit || isVarehim)
                             ShowEnemyRetreatToast(e.Kind);
                         Destroy(e.Go);
                         _enemies.RemoveAt(i);
@@ -82,7 +142,7 @@ namespace CrimsonCampus
                     else
                     {
                         // Au lieu de disparaitre d'un coup a l'ecran, l'ennemi fait demi-tour et quitte le campus
-                        StartEnemyRetreat(e, !e.IsRaidUnit);
+                        StartEnemyRetreat(e, !e.IsRaidUnit || isVarehim);
                     }
                     continue;
                 }
@@ -90,18 +150,18 @@ namespace CrimsonCampus
                 // Etourdissement (apres Esquive Parfaite)
                 if (e.StunTimer > 0f)
                 {
-                    e.StunTimer = Mathf.Max(0f, e.StunTimer - dt);
+                    e.StunTimer = Mathf.Max(0f, e.StunTimer - eDt);
                     e.TelegraphTimer = 0f;
                     e.LungeActive = 0f;
                     if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
 
                     float wobble = Mathf.Sin(Time.time * 28f) * 0.08f;
                     e.Go.transform.position = new Vector3(e.Pos.x + wobble, e.Pos.y, 0f);
-                    e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
+                    e.Sr.sortingOrder = (isVarehim && IsAnySuperPowerActive()) ? 5598 : Mathf.RoundToInt(-e.Pos.y * 100f);
                     e.Sr.color = new Color(0.76f, 0.66f, 1f, 0.92f);
                     if (e.AuraSr != null)
                     {
-                        e.AuraSr.transform.Rotate(0f, 0f, dt * 45f);
+                        e.AuraSr.transform.Rotate(0f, 0f, eDt * 45f);
                         e.AuraSr.sortingOrder = e.Sr.sortingOrder - 1;
                     }
                     continue;
@@ -111,12 +171,12 @@ namespace CrimsonCampus
                 if (IsEnemyTreeRetreating(e) || IsPlayerInTree())
                 {
                     float baseSpdForTree = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
-                    if (UpdateEnemyTreeBehavior(e, baseSpdForTree, 1f, dt))
+                    if (UpdateEnemyTreeBehavior(e, baseSpdForTree, 1f, eDt))
                         continue;
                 }
 
-                // Invisibilite : les ennemis perdent la trace du joueur et errent sans attaquer
-                if (IsPlayerInvisible())
+                // Invisibilite : les ennemis perdent la trace du joueur et errent sans attaquer (sauf Varehim, immunise)
+                if (!isVarehim && IsPlayerInvisible())
                 {
                     float baseSpdInvis = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
                     UpdateEnemyInvisibleWander(e, i, baseSpdInvis, dt);
@@ -135,7 +195,15 @@ namespace CrimsonCampus
                 bool exorcistCasting = false;
                 bool houndSprinting = false;
 
-                if (isHound)
+                if (isVarehim)
+                {
+                    // VAREHIM : predateur spectral ultra-rapide qui traque directement le joueur pendant 10s
+                    spd = Mathf.Max(GetPlayerSpeed() * 1.15f, refPlayerSpd * VarehimSpeedMultVsPlayer);
+                    Vector2 leadTarget = _playerPos + _playerVelocity * 0.25f;
+                    Vector2 toLead = leadTarget - e.Pos;
+                    moveDir = toLead.sqrMagnitude > 0.04f ? toLead.normalized : dir;
+                }
+                else if (isHound)
                 {
                     // LIMIER : rapide, contournement large vers la file de fideles et mortel au contact du joueur
                     float baseHoundSpd = CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTime);
@@ -381,6 +449,9 @@ namespace CrimsonCampus
                     {
                         if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                         spd = baseWolfSpd;
+                        // Si un loup lent se retrouve tres loin hors ecran, il rattrape dans l'ombre puis reprend sa vitesse lente a l'approche
+                        if (dist > 24f && IsEnemyOffScreen(e.Pos, 2.5f))
+                            spd = Mathf.Max(spd, refPlayerSpd * 1.05f);
 
                         // Encerclement par flanc (angle par slot, fondu vers poursuite directe sous 3.6u)
                         float flankDeg = GetFlankSlotAngleDeg(i, enragedPack);
@@ -409,7 +480,7 @@ namespace CrimsonCampus
                 }
 
                 // Repulsion legere entre ennemis (rayon 2.4u) pour eviter l'empilement et former une tenaille
-                if (!wolfLunging && !wolfRecovering && e.TelegraphTimer <= 0f)
+                if (!isVarehim && !wolfLunging && !wolfRecovering && e.TelegraphTimer <= 0f)
                 {
                     Vector2 sep = ComputeEnemySeparation(i, e.Pos);
                     if (sep.sqrMagnitude > 0.0001f)
@@ -425,8 +496,10 @@ namespace CrimsonCampus
                 float rushMult = isAltarRushing ? 1.18f : 1.0f;
                 float enemySlow = rushMult;
 
-                // Teinte visuelle de frenesie / rush sur l'Autel
-                if (isAltarRushing)
+                // Teinte visuelle de frenesie / rush sur l'Autel / Varehim
+                if (isVarehim)
+                    e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.34f, 0.56f, 1f), 0.32f + 0.30f * Mathf.Sin(Time.time * 16f));
+                else if (isAltarRushing)
                     e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.52f, 0.58f, 1f), 0.55f + 0.35f * Mathf.Sin(Time.time * 18f));
                 else if (isWolf && bloodMoonFrenzy)
                     e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.66f, 0.68f, 1f), 0.38f + 0.25f * Mathf.Sin(Time.time * 9f));
@@ -434,8 +507,8 @@ namespace CrimsonCampus
                     e.Sr.color = Color.white;
 
                 Vector2 prevEnemyPos = e.Pos;
-                float nx = e.Pos.x + moveDir.x * spd * enemySlow * dt;
-                float ny = e.Pos.y + moveDir.y * spd * enemySlow * dt;
+                float nx = e.Pos.x + moveDir.x * spd * enemySlow * eDt;
+                float ny = e.Pos.y + moveDir.y * spd * enemySlow * eDt;
                 bool movedX = false;
                 bool movedY = false;
 
@@ -446,25 +519,27 @@ namespace CrimsonCampus
                 {
                     if (!movedX && Mathf.Abs(moveDir.x) > 0.2f)
                     {
-                        float slideY = e.Pos.y + (moveDir.y >= 0 ? 1f : -1f) * spd * enemySlow * dt;
+                        float slideY = e.Pos.y + (moveDir.y >= 0 ? 1f : -1f) * spd * enemySlow * eDt;
                         if (!IsPointBlocked(e.Pos.x, slideY, 0.5f)) e.Pos.y = slideY;
                     }
                     if (!movedY && Mathf.Abs(moveDir.y) > 0.2f)
                     {
-                        float slideX = e.Pos.x + (moveDir.x >= 0 ? 1f : -1f) * spd * enemySlow * dt;
+                        float slideX = e.Pos.x + (moveDir.x >= 0 ? 1f : -1f) * spd * enemySlow * eDt;
                         if (!IsPointBlocked(slideX, e.Pos.y, 0.5f)) e.Pos.x = slideX;
                     }
                 }
 
-                EnforceAltarSanctuaryBarrier(e, moveDir, spd * enemySlow, dt, ref wolfLunging);
+                EnforceAltarSanctuaryBarrier(e, moveDir, spd * enemySlow, eDt, ref wolfLunging);
 
-                e.WalkTimer += dt * (isHound ? 15f : (isHunter || isExorcist ? 9.5f : 12f));
+                e.WalkTimer += eDt * (isVarehim ? 18f : (isHound ? 15f : (isHunter || isExorcist ? 9.5f : 12f)));
                 int frame = Mathf.FloorToInt(e.WalkTimer) % 4;
 
                 e.Go.transform.position = new Vector3(e.Pos.x, e.Pos.y, 0f);
-                e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
+                e.Sr.sortingOrder = (isVarehim && IsAnySuperPowerActive()) ? 5598 : Mathf.RoundToInt(-e.Pos.y * 100f);
 
-                if (isHound)
+                if (isVarehim)
+                    e.Sr.sprite = PixelSpriteFactory.GetVarehimSprite(frame);
+                else if (isHound)
                     e.Sr.sprite = PixelSpriteFactory.GetPackHoundSprite(frame, houndSprinting);
                 else if (isExorcist)
                 {
@@ -488,38 +563,41 @@ namespace CrimsonCampus
 
                 if (e.AuraSr != null)
                 {
-                    e.AuraSr.transform.Rotate(0f, 0f, dt * 48f);
+                    e.AuraSr.transform.Rotate(0f, 0f, eDt * 48f);
                     e.AuraSr.sortingOrder = e.Sr.sortingOrder - 1;
                     float auraPulse = 1.05f + Mathf.Sin(Time.time * 6f) * 0.12f;
                     e.AuraSr.transform.localScale = Vector3.one * auraPulse;
                 }
 
-                if (wolfLunging || houndSprinting)
+                if (isVarehim || wolfLunging || houndSprinting)
                 {
-                    e.AfterimageTimer += dt;
-                    if (e.AfterimageTimer >= (houndSprinting ? 0.09f : 0.06f))
+                    e.AfterimageTimer += eDt;
+                    float afterInterval = isVarehim ? 0.045f : (houndSprinting ? 0.09f : 0.06f);
+                    if (e.AfterimageTimer >= afterInterval)
                     {
                         e.AfterimageTimer = 0f;
-                        Color afterCol = isHound
-                            ? new Color(0.64f, 0.90f, 0.21f, 0.44f)
-                            : (isAlpha
-                                ? new Color(0.95f, 0.14f, 0.28f, 0.58f)
-                                : new Color(0.98f, 0.36f, 0.14f, 0.52f));
+                        Color afterCol = isVarehim
+                            ? new Color(0.68f, 0.10f, 0.42f, 0.56f)
+                            : (isHound
+                                ? new Color(0.64f, 0.90f, 0.21f, 0.44f)
+                                : (isAlpha
+                                    ? new Color(0.95f, 0.14f, 0.28f, 0.58f)
+                                    : new Color(0.98f, 0.36f, 0.14f, 0.52f)));
                         _fx?.SpawnAfterimage(
                             e.Sr.sprite,
                             e.Go.transform.position,
                             e.Sr.flipX,
                             afterCol,
-                            0.20f,
+                            isVarehim ? 0.24f : 0.20f,
                             e.Sr.sortingOrder - 2);
                     }
                 }
 
-                float pulse = (isAlpha || isElite ? 1.38f : 1.25f) + Mathf.Sin(Time.time * 8f) * 0.15f;
+                float pulse = (isVarehim || isAlpha || isElite ? 1.40f : 1.25f) + Mathf.Sin(Time.time * 8f) * 0.15f;
                 e.AlertRingSr.transform.localScale = Vector3.one * pulse;
 
                 float hitRadius = GetEnemyContactRadius(e.Kind, _dashInvulnTimer > 0f);
-                Vector2 playerDelta = _playerVelocity * dt;
+                Vector2 playerDelta = _playerVelocity * eDt;
                 Vector2 prevPlayerPos = playerDelta.sqrMagnitude <= 4f ? (_playerPos - playerDelta) : _playerPos;
                 float contactDistSq = DistPointToSegmentSq(Vector2.zero, prevEnemyPos - prevPlayerPos, e.Pos - _playerPos);
                 if (contactDistSq < hitRadius * hitRadius)
@@ -542,7 +620,7 @@ namespace CrimsonCampus
                     }
                     else
                     {
-                        TriggerDeath(e.Kind);
+                        TriggerDeath(e.Kind, "melee", null, e.Pos);
                         return;
                     }
                 }

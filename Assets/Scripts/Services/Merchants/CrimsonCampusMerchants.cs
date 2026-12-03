@@ -33,57 +33,12 @@ namespace CrimsonCampus
             _morganaAuraGo = null; _morganaAuraSr = null;
             _merchantAnimTimer = 0f; _merchantAnimFrame = 0;
             _morganaAwakenFlash = 0f;
-            _morganaWasAwakeVisual = IsMoonTabUnlocked();
-
-            Vector2 mPos = GetMorganaPos();
-            _morganaGo = new GameObject("CampusMerchant_Morgana");
-            _morganaGo.transform.position = new Vector3(mPos.x, mPos.y, 0f);
-            _morganaGo.transform.localScale = new Vector3(1.12f, 1.12f, 1f);
-            _morganaSr = _morganaGo.AddComponent<SpriteRenderer>();
-            _morganaSr.sprite = MorganaMageSprite.GetSprite(0);
-            _morganaSr.sortingOrder = Mathf.RoundToInt(-mPos.y * 100f);
-
-            _morganaAuraGo = new GameObject("CampusMerchantAura_Morgana");
-            _morganaAuraGo.transform.position = new Vector3(mPos.x, mPos.y + 0.25f, 0f);
-            _morganaAuraSr = _morganaAuraGo.AddComponent<SpriteRenderer>();
-            _morganaAuraSr.sprite = VfxSpriteAtlas.GetSoftGlowSprite("morgana_glow", new Color(0.75f, 0.45f, 0.98f, 0.68f), 64);
-            _morganaAuraSr.sortingOrder = -9966;
-
-            ApplyCampusMerchantVisuals(0f);
+            _morganaWasAwakeVisual = false;
         }
 
         private void UpdateCampusMerchants(float dt)
         {
-            if (_morganaGo == null) return;
-
-            _merchantAnimTimer += dt;
-            int nextFrame = Mathf.FloorToInt(_merchantAnimTimer * 2.1f) % 2;
-            if (nextFrame != _merchantAnimFrame || (_morganaSr != null && _morganaSr.sprite == null))
-            {
-                _merchantAnimFrame = nextFrame;
-                if (_morganaSr != null)
-                    _morganaSr.sprite = MorganaMageSprite.GetSprite(_merchantAnimFrame);
-            }
-
-            ApplyCampusMerchantVisuals(dt);
-
-            if (!_isDead && !_drawerOpen && !_showConfirmModal
-                && _cam != null && Input.GetMouseButtonDown(0) && !IsPointerOverUi())
-            {
-                Vector3 wp = _cam.ScreenToWorldPoint(Input.mousePosition);
-                Vector2 clickPos = new Vector2(wp.x, wp.y);
-                Vector2 mPos = GetMorganaPos();
-
-                if (Vector2.Distance(clickPos, mPos + Vector2.up * 0.65f) <= MerchantClickHitRadius
-                    && Vector2.Distance(_playerPos, mPos) <= MerchantClickRadius)
-                {
-                    _pointerTarget = null;
-                    if (IsMoonTabUnlocked())
-                        OpenMerchantPanel(3);
-                    else
-                        ShowMorganaDormantToast();
-                }
-            }
+            // Morgana et l'onglet Lune sont retires pour un gameplay epure (Boutique + Eternel + Jauge 10T)
         }
 
         private void ApplyCampusMerchantVisuals(float dt)
@@ -138,116 +93,29 @@ namespace CrimsonCampus
 
         private bool TryInteractCampusMerchant()
         {
-            if (_state == null || _isDead || _showConfirmModal)
-                return false;
-
-            float dMorgana = Vector2.Distance(_playerPos, GetMorganaPos());
-            if (dMorgana <= MerchantInteractRadius)
-            {
-                if (IsMoonTabUnlocked())
-                    OpenMerchantPanel(3);
-                else
-                    ShowMorganaDormantToast();
-                return true;
-            }
-
             return false;
-        }
-
-        private void ShowMorganaDormantToast()
-        {
-            _audio?.Play("click");
-            ShowToast(CrimsonLoc.Pick(
-                "Morgana s'eveille a 350 Sang sur la run (ou 2 missions) pour ouvrir la Lune Eternelle",
-                "Morgana awakens at 350 run Blood (or 2 missions) to open the Eternal Moon",
-                "Morgana despierta con 350 Sangre en la partida (o 2 misiones) para abrir la Luna Eterna"));
         }
 
         private void OpenMerchantPanel(int merchantId)
         {
-            if (merchantId == 3)
-                OpenGrimoireTab(GrimoireTabMoon);
-            else
-                OpenGrimoireTab(GrimoireTabShop);
+            OpenGrimoireTab(GrimoireTabShop);
             _audio?.Play("click");
         }
 
         private void CloseDrawerAndMerchant()
         {
             _drawerOpen = false;
+            ResetGrimoireHoldState();
         }
 
         private void DrawMerchantWorldLabels()
         {
-            if (_cam == null || _state == null) return;
-
-            Vector2 pos = GetMorganaPos();
-            float dist = Vector2.Distance(_playerPos, pos);
-            if (dist > MerchantLabelRange) return;
-
-            Vector3 worldPt = new Vector3(pos.x, pos.y + 2.15f, 0f);
-            Vector3 sp = _cam.WorldToScreenPoint(worldPt);
-            if (sp.z <= 0f) return;
-
-            Vector2 uiPt = WorldToUiPoint(worldPt);
-            bool awake = IsMoonTabUnlocked();
-            bool close = dist <= MerchantInteractRadius;
-            float fade = close ? 1f : Mathf.Clamp01((MerchantLabelRange - dist) / 4f) * 0.85f;
-
-            string txt;
-            Color col;
-
-            if (!awake)
-            {
-                txt = CrimsonLoc.Pick("MORGANA (350 Sang)", "MORGANA (350 Blood)", "MORGANA (350 Sangre)");
-                col = new Color(0.82f, 0.72f, 0.96f, fade * 0.82f);
-            }
-            else if (close)
-            {
-                string keyHint = GetActionHint("interact");
-                txt = IsCurrentSealReadyForBoss()
-                    ? CrimsonLoc.Pick($"[{keyHint}] LUNE - BOSS PRET !", $"[{keyHint}] MOON - BOSS READY!", $"[{keyHint}] LUNA - JEFE LISTO!")
-                    : CrimsonLoc.Pick($"[{keyHint}] LUNE & SCEAUX", $"[{keyHint}] MOON & SEALS", $"[{keyHint}] LUNA Y SELLOS");
-                col = GameCatalog.Hex("#f2cc72");
-            }
-            else
-            {
-                txt = CrimsonLoc.Pick("MORGANA - MAGE LUNAIRE", "MORGANA - LUNAR MAGE", "MORGANA - MAGA LUNAR");
-                col = new Color(0.84f, 0.64f, 1.0f, fade);
-            }
-
-            DrawShadowedWorldLabel(new Rect(uiPt.x - 130f, uiPt.y - 13f, 260f, 26f), txt, col);
+            // Morgana retiree
         }
 
         private void DrawMerchantMinimapMarkers(float ix, float iy, float ih, float sx, float sy, float alphaMult)
         {
-            if (_whiteTex == null) return;
-
-            bool morganaAwake = IsMoonTabUnlocked();
-            bool morganaBoss = morganaAwake && IsCurrentSealReadyForBoss();
-            Color baseCol = morganaBoss ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#c084fc");
-            float visibility = morganaAwake ? 0.95f : 0.40f;
-
-            Vector2 worldPos = GetMorganaPos();
-            float mx = ix + worldPos.x * sx;
-            float my = iy + ih - worldPos.y * sy;
-            Color prev = GUI.color;
-
-            if (morganaBoss)
-            {
-                float wave = Mathf.Repeat(Time.unscaledTime * 1.4f, 1f);
-                float ringS = 4.5f + wave * 6.5f;
-                GUI.color = new Color(baseCol.r, baseCol.g, baseCol.b, (1f - wave) * 0.55f * alphaMult);
-                GUI.DrawTexture(new Rect(mx - ringS * 0.5f, my - ringS * 0.5f, ringS, ringS), _whiteTex);
-            }
-
-            GUI.color = new Color(0.06f, 0.02f, 0.08f, visibility * 0.9f * alphaMult);
-            GUI.DrawTexture(new Rect(mx - 3f, my - 3f, 6f, 6f), _whiteTex);
-
-            GUI.color = new Color(baseCol.r, baseCol.g, baseCol.b, visibility * alphaMult);
-            GUI.DrawTexture(new Rect(mx - 2f, my - 2f, 4f, 4f), _whiteTex);
-
-            GUI.color = prev;
+            // Morgana retiree
         }
     }
 }

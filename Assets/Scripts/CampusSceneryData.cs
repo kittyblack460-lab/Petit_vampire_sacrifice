@@ -5,7 +5,7 @@ namespace CrimsonCampus
 {
     /// <summary>
     /// Curated, collision-verified layout of environmental props, extra scenic trees,
-    /// ground decals, perimeter pillars/gates, and per-tree botanical styles across the 99x71.5 campus.
+    /// ground decals, perimeter pillars/gates, and per-tree botanical styles across the 103.95x75.075 campus.
     /// </summary>
     public static class CampusSceneryData
     {
@@ -63,35 +63,35 @@ namespace CrimsonCampus
         /// </summary>
         public static readonly ExtraTree[] BorderTrees = new ExtraTree[]
         {
-            // Northwest grove behind & west of Bibliotheque (8.7..28.7, 53.85..64.35)
-            new ExtraTree { Pos = new Vector2(4.18f, 66.88f), Style = 2 },
-            new ExtraTree { Pos = new Vector2(4.18f, 57.20f), Style = 3 },
-            new ExtraTree { Pos = new Vector2(17.05f, 67.65f), Style = 4 },
-            new ExtraTree { Pos = new Vector2(32.78f, 67.10f), Style = 2 },
+            // Northwest grove behind & west of Bibliotheque (9.64..29.64, 56.81..67.31)
+            new ExtraTree { Pos = new Vector2(4.39f, 70.22f), Style = 2 },
+            new ExtraTree { Pos = new Vector2(4.39f, 60.06f), Style = 3 },
+            new ExtraTree { Pos = new Vector2(17.90f, 71.03f), Style = 4 },
+            new ExtraTree { Pos = new Vector2(34.42f, 70.45f), Style = 2 },
 
-            // Northeast grove behind & east of Cafe Lunaire (69.2..89.2, 53.85..64.35)
-            new ExtraTree { Pos = new Vector2(66.22f, 67.10f), Style = 2 },
-            new ExtraTree { Pos = new Vector2(81.95f, 67.65f), Style = 4 },
-            new ExtraTree { Pos = new Vector2(94.82f, 66.55f), Style = 3 },
-            new ExtraTree { Pos = new Vector2(94.82f, 56.65f), Style = 2 },
+            // Northeast grove behind & east of Cafe Lunaire (73.16..93.16, 56.81..67.31)
+            new ExtraTree { Pos = new Vector2(69.53f, 70.45f), Style = 2 },
+            new ExtraTree { Pos = new Vector2(86.05f, 71.03f), Style = 4 },
+            new ExtraTree { Pos = new Vector2(99.56f, 69.88f), Style = 3 },
+            new ExtraTree { Pos = new Vector2(99.56f, 59.48f), Style = 2 },
 
-            // Southwest grove around Sororite (8.75..29.75, 7.15..18.15)
-            new ExtraTree { Pos = new Vector2(4.18f, 15.95f), Style = 3 },
-            new ExtraTree { Pos = new Vector2(4.18f, 5.28f), Style = 5 },
-            new ExtraTree { Pos = new Vector2(33.55f, 4.62f), Style = 4 },
+            // Southwest grove around Sororite (9.71..30.71, 7.78..18.78)
+            new ExtraTree { Pos = new Vector2(4.39f, 16.75f), Style = 3 },
+            new ExtraTree { Pos = new Vector2(4.39f, 5.54f), Style = 5 },
+            new ExtraTree { Pos = new Vector2(35.23f, 4.85f), Style = 4 },
 
-            // Southeast grove around Observatoire (69.75..89.25, 7.15..18.15)
-            new ExtraTree { Pos = new Vector2(94.82f, 15.95f), Style = 3 },
-            new ExtraTree { Pos = new Vector2(94.82f, 5.28f), Style = 5 },
-            new ExtraTree { Pos = new Vector2(65.45f, 4.62f), Style = 4 },
+            // Southeast grove around Observatoire (73.73..93.23, 7.78..18.78)
+            new ExtraTree { Pos = new Vector2(99.56f, 16.75f), Style = 3 },
+            new ExtraTree { Pos = new Vector2(99.56f, 5.54f), Style = 5 },
+            new ExtraTree { Pos = new Vector2(68.72f, 4.85f), Style = 4 },
 
-            // Mid-west & mid-east perimeter lawns (outside PathH y: 33.0..38.5)
-            new ExtraTree { Pos = new Vector2(4.40f, 41.36f), Style = 5 },
-            new ExtraTree { Pos = new Vector2(94.60f, 41.36f), Style = 5 },
+            // Mid-west & mid-east perimeter lawns (outside PathH y: 34.79..40.29)
+            new ExtraTree { Pos = new Vector2(4.62f, 43.43f), Style = 5 },
+            new ExtraTree { Pos = new Vector2(99.33f, 43.43f), Style = 5 },
 
             // Grand North & South Avenue framing sakura
-            new ExtraTree { Pos = new Vector2(42.02f, 66.22f), Style = 0 },
-            new ExtraTree { Pos = new Vector2(56.98f, 66.22f), Style = 1 }
+            new ExtraTree { Pos = new Vector2(44.12f, 69.53f), Style = 0 },
+            new ExtraTree { Pos = new Vector2(59.83f, 69.53f), Style = 1 }
         };
 
         private static readonly Color BrazierGlow = new Color(1.00f, 0.36f, 0.16f, 0.52f);
@@ -138,136 +138,136 @@ namespace CrimsonCampus
         {
             // -----------------------------------------------------------------
             // 1. FOUR ANIMATED RITUAL BRAZIERS FRAMING THE CRIMSON ALTAR
-            //    Altar at (49.5, 35.75), offset (+-3.96, +-3.74)
+            //    Altar at (51.975, 37.5375), offset (+-4.16, +-3.93)
             //    Clear of plaza merchant spots at (41.9, 35.95) & (57.1, 35.95)
             // -----------------------------------------------------------------
-            MakeProp("brazier", 45.54f, 39.49f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
-            MakeProp("brazier", 53.46f, 39.49f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
-            MakeProp("brazier", 45.54f, 32.01f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
-            MakeProp("brazier", 53.46f, 32.01f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
+            MakeProp("brazier", 47.82f, 41.46f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
+            MakeProp("brazier", 56.13f, 41.46f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
+            MakeProp("brazier", 47.82f, 33.61f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
+            MakeProp("brazier", 56.13f, 33.61f, true, 0.55f, false, true, 3, true, BrazierGlow, 3.2f),
 
             // -----------------------------------------------------------------
             // 2. TWO ANIMATED COURTYARD FOUNTAINS (West & East Lawns)
             // -----------------------------------------------------------------
-            MakeProp("fountain", 29.15f, 42.35f, true, 1.15f, false, true, 3, true, FountainGlow, 3.6f),
-            MakeProp("fountain", 69.85f, 42.35f, true, 1.15f, false, true, 3, true, FountainGlow, 3.6f),
+            MakeProp("fountain", 30.61f, 44.47f, true, 1.15f, false, true, 3, true, FountainGlow, 3.6f),
+            MakeProp("fountain", 73.34f, 44.47f, true, 1.15f, false, true, 3, true, FountainGlow, 3.6f),
 
             // -----------------------------------------------------------------
             // 3. FOUR GOTHIC WINGED STATUES FRAMING THE CENTRAL PLAZA CORNERS
-            //    Cleanly offset from plaza lamps (40.15/58.85, 43.45/28.05)
+            //    Cleanly offset from plaza lamps (42.16/61.79, 45.62/29.45)
             // -----------------------------------------------------------------
-            MakeProp("statue", 37.62f, 45.32f, true, 0.65f),
-            MakeProp("statue", 61.38f, 45.32f, true, 0.65f),
-            MakeProp("statue", 37.62f, 26.18f, true, 0.65f),
-            MakeProp("statue", 61.38f, 26.18f, true, 0.65f),
+            MakeProp("statue", 39.50f, 47.59f, true, 0.65f),
+            MakeProp("statue", 64.45f, 47.59f, true, 0.65f),
+            MakeProp("statue", 39.50f, 27.49f, true, 0.65f),
+            MakeProp("statue", 64.45f, 27.49f, true, 0.65f),
 
             // -----------------------------------------------------------------
             // 4. EIGHT CAMPUS BENCHES ALONG PLAZA KERBS & MAIN AVENUE
             // -----------------------------------------------------------------
-            MakeProp("bench_h", 43.78f, 45.32f, true, 0.55f),
-            MakeProp("bench_h", 55.22f, 45.32f, true, 0.55f),
-            MakeProp("bench_h", 43.78f, 26.18f, true, 0.55f),
-            MakeProp("bench_h", 55.22f, 26.18f, true, 0.55f),
-            MakeProp("bench_v", 45.32f, 61.05f, true, 0.50f),
-            MakeProp("bench_v", 53.68f, 61.05f, true, 0.50f),
-            MakeProp("bench_v", 45.32f, 10.45f, true, 0.50f),
-            MakeProp("bench_v", 53.68f, 10.45f, true, 0.50f),
+            MakeProp("bench_h", 45.97f, 47.59f, true, 0.55f),
+            MakeProp("bench_h", 57.98f, 47.59f, true, 0.55f),
+            MakeProp("bench_h", 45.97f, 27.49f, true, 0.55f),
+            MakeProp("bench_h", 57.98f, 27.49f, true, 0.55f),
+            MakeProp("bench_v", 47.59f, 64.10f, true, 0.50f),
+            MakeProp("bench_v", 56.36f, 64.10f, true, 0.50f),
+            MakeProp("bench_v", 47.59f, 10.97f, true, 0.50f),
+            MakeProp("bench_v", 56.36f, 10.97f, true, 0.50f),
 
             // -----------------------------------------------------------------
-            // 5. FOUR CAFE LUNAIRE PATIO TABLES (South of Cafe, clear of PathTR 77.45..80.95)
+            // 5. FOUR CAFE LUNAIRE PATIO TABLES (South of Cafe, clear of PathTR 81.41..84.91)
             // -----------------------------------------------------------------
-            MakeProp("cafe_table", 71.06f, 50.82f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
-            MakeProp("cafe_table", 75.02f, 50.82f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
-            MakeProp("cafe_table", 83.38f, 50.82f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
-            MakeProp("cafe_table", 87.34f, 50.82f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
+            MakeProp("cafe_table", 74.61f, 53.36f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
+            MakeProp("cafe_table", 78.77f, 53.36f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
+            MakeProp("cafe_table", 87.55f, 53.36f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
+            MakeProp("cafe_table", 91.71f, 53.36f, true, 0.55f, false, false, 1, true, CandleGlow, 2.0f),
 
             // -----------------------------------------------------------------
             // 6. TWO CAMPUS NOTICE BOARDS (Library & Sorority Walkways)
             // -----------------------------------------------------------------
-            MakeProp("notice_board", 22.66f, 51.48f, true, 0.50f),
-            MakeProp("notice_board", 23.32f, 20.46f, true, 0.50f),
+            MakeProp("notice_board", 23.79f, 54.05f, true, 0.50f),
+            MakeProp("notice_board", 24.49f, 21.48f, true, 0.50f),
 
             // -----------------------------------------------------------------
             // 7. EIGHT ORNAMENTAL FLOWERBEDS
             // -----------------------------------------------------------------
-            MakeProp("flowerbed", 11.55f, 51.48f, true, 0.55f),
-            MakeProp("flowerbed", 26.84f, 51.48f, true, 0.55f),
-            MakeProp("flowerbed", 12.65f, 20.46f, true, 0.55f),
-            MakeProp("flowerbed", 27.28f, 20.46f, true, 0.55f),
-            MakeProp("flowerbed", 72.82f, 20.46f, true, 0.55f),
-            MakeProp("flowerbed", 86.02f, 20.46f, true, 0.55f),
-            MakeProp("flowerbed", 34.65f, 40.04f, true, 0.55f),
-            MakeProp("flowerbed", 64.35f, 40.04f, true, 0.55f),
+            MakeProp("flowerbed", 12.13f, 54.05f, true, 0.55f),
+            MakeProp("flowerbed", 28.18f, 54.05f, true, 0.55f),
+            MakeProp("flowerbed", 13.28f, 21.48f, true, 0.55f),
+            MakeProp("flowerbed", 28.64f, 21.48f, true, 0.55f),
+            MakeProp("flowerbed", 76.46f, 21.48f, true, 0.55f),
+            MakeProp("flowerbed", 90.32f, 21.48f, true, 0.55f),
+            MakeProp("flowerbed", 36.38f, 42.04f, true, 0.55f),
+            MakeProp("flowerbed", 67.57f, 42.04f, true, 0.55f),
 
             // -----------------------------------------------------------------
             // 8. FOURTEEN BUSHES & TOPIARIES (Swaying gently in the night breeze)
             // -----------------------------------------------------------------
             // 4 Trimmed boxwood topiaries flanking main north/south walkways
-            MakeProp("bush_2", 44.88f, 48.62f, true,  0.42f, false, false, 1, false, null, 0f, true),
-            MakeProp("bush_2", 54.12f, 48.62f, true,  0.42f, false, false, 1, false, null, 0f, true),
-            MakeProp("bush_2", 44.88f, 22.88f, true,  0.42f, false, false, 1, false, null, 0f, true),
-            MakeProp("bush_2", 54.12f, 22.88f, true,  0.42f, false, false, 1, false, null, 0f, true),
+            MakeProp("bush_2", 47.12f, 51.05f, true,  0.42f, false, false, 1, false, null, 0f, true),
+            MakeProp("bush_2", 56.83f, 51.05f, true,  0.42f, false, false, 1, false, null, 0f, true),
+            MakeProp("bush_2", 47.12f, 24.02f, true,  0.42f, false, false, 1, false, null, 0f, true),
+            MakeProp("bush_2", 56.83f, 24.02f, true,  0.42f, false, false, 1, false, null, 0f, true),
 
             // 6 Crimson rose bushes decorating building lawns & courtyards
-            MakeProp("bush_1", 38.28f, 54.45f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_1", 60.72f, 54.45f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_1", 15.18f, 51.48f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_1", 31.24f, 20.46f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_1", 68.20f, 20.46f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_1", 82.94f, 20.46f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_1", 40.19f, 57.17f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_1", 63.76f, 57.17f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_1", 15.94f, 54.05f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_1", 32.80f, 21.48f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_1", 71.61f, 21.48f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_1", 87.09f, 21.48f, false, 0.0f,  false, false, 1, false, null, 0f, true),
 
             // 4 Wild nocturnal bushes tucked near east/west lawn borders
-            MakeProp("bush_0", 11.22f, 40.04f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_0", 87.78f, 40.04f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_0", 11.22f, 31.24f, false, 0.0f,  false, false, 1, false, null, 0f, true),
-            MakeProp("bush_0", 87.78f, 31.24f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_0", 11.78f, 42.04f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_0", 92.17f, 42.04f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_0", 11.78f, 32.80f, false, 0.0f,  false, false, 1, false, null, 0f, true),
+            MakeProp("bush_0", 92.17f, 32.80f, false, 0.0f,  false, false, 1, false, null, 0f, true),
 
             // -----------------------------------------------------------------
             // 9. SIXTEEN NON-BLOCKING GROUND DECALS (Sakura Petals & Moonlit Puddles)
             // -----------------------------------------------------------------
             // 10 Scattered crimson sakura petal clusters
-            MakeProp("ground_petals", 36.52f, 58.08f, false, 0f, true),
-            MakeProp("ground_petals", 62.04f, 58.08f, false, 0f, true),
-            MakeProp("ground_petals", 36.08f, 13.42f, false, 0f, true),
-            MakeProp("ground_petals", 62.92f, 13.42f, false, 0f, true),
-            MakeProp("ground_petals", 13.42f, 46.86f, false, 0f, true),
-            MakeProp("ground_petals", 85.58f, 47.19f, false, 0f, true),
-            MakeProp("ground_petals", 14.08f, 25.85f, false, 0f, true),
-            MakeProp("ground_petals", 85.03f, 25.85f, false, 0f, true),
-            MakeProp("ground_petals", 47.08f, 40.70f, false, 0f, true),
-            MakeProp("ground_petals", 51.92f, 30.80f, false, 0f, true),
+            MakeProp("ground_petals", 38.35f, 60.98f, false, 0f, true),
+            MakeProp("ground_petals", 65.14f, 60.98f, false, 0f, true),
+            MakeProp("ground_petals", 37.88f, 14.09f, false, 0f, true),
+            MakeProp("ground_petals", 66.07f, 14.09f, false, 0f, true),
+            MakeProp("ground_petals", 14.09f, 49.20f, false, 0f, true),
+            MakeProp("ground_petals", 89.86f, 49.55f, false, 0f, true),
+            MakeProp("ground_petals", 14.78f, 27.14f, false, 0f, true),
+            MakeProp("ground_petals", 89.28f, 27.14f, false, 0f, true),
+            MakeProp("ground_petals", 49.43f, 42.74f, false, 0f, true),
+            MakeProp("ground_petals", 54.52f, 32.34f, false, 0f, true),
 
             // 6 Moonlit reflection puddles near fountains & cobbled paths
-            MakeProp("ground_puddle", 29.15f, 39.82f, false, 0f, true),
-            MakeProp("ground_puddle", 69.85f, 39.82f, false, 0f, true),
-            MakeProp("ground_puddle", 43.12f, 34.98f, false, 0f, true),
-            MakeProp("ground_puddle", 56.10f, 36.74f, false, 0f, true),
-            MakeProp("ground_puddle", 23.32f, 35.75f, false, 0f, true),
-            MakeProp("ground_puddle", 75.68f, 35.75f, false, 0f, true),
+            MakeProp("ground_puddle", 30.61f, 41.81f, false, 0f, true),
+            MakeProp("ground_puddle", 73.34f, 41.81f, false, 0f, true),
+            MakeProp("ground_puddle", 45.28f, 36.73f, false, 0f, true),
+            MakeProp("ground_puddle", 58.91f, 38.58f, false, 0f, true),
+            MakeProp("ground_puddle", 24.49f, 37.54f, false, 0f, true),
+            MakeProp("ground_puddle", 79.46f, 37.54f, false, 0f, true),
 
             // -----------------------------------------------------------------
             // 10. TWELVE PERIMETER FENCE PILLARS WITH GLOWING MOONSTONE ORBS
             // -----------------------------------------------------------------
-            MakeProp("fence_pillar", 13.20f, 70.30f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 30.80f, 70.30f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 68.20f, 70.30f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 85.80f, 70.30f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 13.86f, WorldConfig.WorldH - 1.20f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 32.34f, WorldConfig.WorldH - 1.20f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 71.61f, WorldConfig.WorldH - 1.20f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 90.09f, WorldConfig.WorldH - 1.20f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
 
-            MakeProp("fence_pillar", 13.20f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 30.80f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 68.20f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 85.80f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 13.86f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 32.34f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 71.61f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 90.09f, 1.20f,  false, 0f, false, false, 1, true, OrbGlow, 2.2f),
 
-            MakeProp("fence_pillar", 1.20f,  22.00f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 1.20f,  49.50f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 97.80f, 22.00f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
-            MakeProp("fence_pillar", 97.80f, 49.50f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 1.20f, 23.10f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", 1.20f, 51.98f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", WorldConfig.WorldW - 1.20f, 23.10f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
+            MakeProp("fence_pillar", WorldConfig.WorldW - 1.20f, 51.98f, false, 0f, false, false, 1, true, OrbGlow, 2.2f),
 
             // -----------------------------------------------------------------
             // 11. TWO GRAND WROUGHT-IRON CAMPUS ENTRANCE GATES (North & South)
             // -----------------------------------------------------------------
-            MakeProp("campus_gate", 49.50f, 69.90f, false, 0f, false, false, 1, true, GateGlow, 4.4f),
-            MakeProp("campus_gate", 49.50f, 1.60f,  false, 0f, false, false, 1, true, GateGlow, 4.4f)
+            MakeProp("campus_gate", WorldConfig.AltarPos.x, WorldConfig.WorldH - 1.60f, false, 0f, false, false, 1, true, GateGlow, 4.4f),
+            MakeProp("campus_gate", WorldConfig.AltarPos.x, 1.60f,  false, 0f, false, false, 1, true, GateGlow, 4.4f)
         };
     }
 }

@@ -123,10 +123,7 @@ namespace CrimsonCampus
 
         private bool IsAltarBottomPillVisible()
         {
-            if (_state == null || _state.eternalNightAchieved) return false;
-            if (!IsPlayerAtAltar() || GetTotalGirls() != 0 || !IsMoonTabUnlocked()) return false;
-            if (!_state.tutorialCompleted) return false;
-            return IsCurrentSealReadyForBoss() || _state.blood > 0.0;
+            return false;
         }
 
         private Rect GetUpgradeIncentiveRect(Rect dock)

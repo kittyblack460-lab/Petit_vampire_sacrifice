@@ -72,6 +72,7 @@ namespace CrimsonCampus
             Register("mission_complete", RetroV4SfxSynth.CreateMissionCompleteClip("mission_complete"));
             Register("moon_offer", RetroV4SfxSynth.CreateMoonOfferClip("moon_offer"));
             Register("eternal_night", RetroV4SfxSynth.CreateEternalNightClip("eternal_night"));
+            Register("victory_moon_quake", RetroV4SfxSynth.CreateVictoryMoonQuakeClip("victory_moon_quake"));
             Register("splash_bite", RetroV4SfxSynth.CreateSplashBiteClip("splash_bite"));
             Register("story_page_turn", RetroV4SfxSynth.CreateStoryPageTurnClip("story_page_turn"));
             Register("story_ink_reveal", RetroV4SfxSynth.CreateStoryInkRevealClip("story_ink_reveal"));
@@ -81,6 +82,19 @@ namespace CrimsonCampus
             Register("story_watercolor_splash",
                 RetroV4SfxSynth.CreateStoryWatercolorSplashClip("story_watercolor_splash_0", 0),
                 RetroV4SfxSynth.CreateStoryWatercolorSplashClip("story_watercolor_splash_1", 1));
+
+            // SFX super-pouvoirs (Temps Ralenti, Gel Glacial, Invisibilite)
+            Register("clock_tick", RetroSuperPowerSfxSynth.CreateClockTickClip("clock_tick"));
+            Register("clock_tock", RetroSuperPowerSfxSynth.CreateClockTockClip("clock_tock"));
+            Register("ice_freeze",
+                RetroSuperPowerSfxSynth.CreateIceFreezeClip("ice_freeze_0", 0),
+                RetroSuperPowerSfxSynth.CreateIceFreezeClip("ice_freeze_1", 1));
+            Register("ice_shatter",
+                RetroSuperPowerSfxSynth.CreateIceShatterClip("ice_shatter_0", 0),
+                RetroSuperPowerSfxSynth.CreateIceShatterClip("ice_shatter_1", 1));
+            Register("invis_enter",
+                RetroSuperPowerSfxSynth.CreateInvisEnterClip("invis_enter_0", 0),
+                RetroSuperPowerSfxSynth.CreateInvisEnterClip("invis_enter_1", 1));
 
             // Ambiance nocturne gothique procedurale (boucle 10s sans clic)
             AmbienceClip = RetroAmbienceSynth.CreateNocturnalAmbienceClip("nocturnal_ambience");

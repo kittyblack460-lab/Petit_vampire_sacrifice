@@ -5,7 +5,25 @@ namespace CrimsonCampus
 {
     internal static class CrimsonProgressionBalance
     {
-        public const double EternalMoonFinalTarget = 50000000000.0; // 50 B Sang (~3h)
+        public const double BloodGoalTarget = 10000000000000.0; // 10 T Sang (objectif final de run)
+        public const double EternalMoonFinalTarget = BloodGoalTarget;
+
+        public static float CalcBloodGoalProgress01(double runBlood)
+        {
+            if (runBlood <= 0.0 || double.IsNaN(runBlood)) return 0f;
+            if (runBlood >= BloodGoalTarget) return 1f;
+
+            // 5 segments egaux : 0 -> 1K -> 1M -> 1B -> 1T -> 10T (interpolation logarithmique lisse)
+            if (runBlood <= 1e3)
+                return Mathf.Clamp01((float)(0.20 * (Math.Log10(1.0 + runBlood) / Math.Log10(1001.0))));
+            if (runBlood <= 1e6)
+                return Mathf.Clamp01((float)(0.20 + 0.20 * ((Math.Log10(runBlood) - 3.0) / 3.0)));
+            if (runBlood <= 1e9)
+                return Mathf.Clamp01((float)(0.40 + 0.20 * ((Math.Log10(runBlood) - 6.0) / 3.0)));
+            if (runBlood <= 1e12)
+                return Mathf.Clamp01((float)(0.60 + 0.20 * ((Math.Log10(runBlood) - 9.0) / 3.0)));
+            return Mathf.Clamp01((float)(0.80 + 0.20 * (Math.Log10(runBlood) - 12.0)));
+        }
 
         public static double CalcLunarSealBloodMult(SaveState s)
         {

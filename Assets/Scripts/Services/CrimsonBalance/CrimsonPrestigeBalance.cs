@@ -6,8 +6,6 @@ namespace CrimsonCampus
 {
     internal static class CrimsonPrestigeBalance
     {
-        private static readonly double[] DeathSalvageTable = { 0.0, 0.25, 0.45, 0.65, 0.80, 0.95 };
-
         public static double CalcRiskBloodMultiplier(SaveState s, int activeHunters, int activeWolves, int threatTier)
         {
             int hunters = Math.Max(0, activeHunters);
@@ -27,12 +25,9 @@ namespace CrimsonCampus
 
         public static double CalcDeathSalvageRatio(SaveState s)
         {
-            // REGLE CRITIQUE : 0.0 strict tant que meta_testament == 0
-            int lvl = GetMetaLevel(s, "meta_testament");
-            if (lvl <= 0) return 0.0;
-            if (lvl >= DeathSalvageTable.Length)
-                return DeathSalvageTable[DeathSalvageTable.Length - 1];
-            return DeathSalvageTable[lvl];
+            // Regle stricte : mourir fait perdre toutes les ameliorations et toutes les Roses
+            // (seule une Ascension volontaire permet de conserver Reliques et Roses)
+            return 0.0;
         }
 
         private static double CalcPrestigeMultiplier(SaveState s, bool atAltar)
@@ -46,11 +41,11 @@ namespace CrimsonCampus
 
             double riskFactor = 1.0 + (threatBonus + huntedBonus + dodgeBonus) * adrenalineMult;
             double chaliceFactor = 1.0 + 0.20 * GetMetaLevel(s, "meta_chalice");
-            double sealRoseFactor = s.lunarSealsBroken >= 4 ? 1.25 : 1.0;
-            double altarFactor = atAltar ? 1.10 : 1.0;
+            double altarBonus = 0.10 + 0.15 * GetMetaLevel(s, "meta_testament");
+            double altarFactor = atAltar ? (1.0 + altarBonus) : 1.0;
             double pactFactor = CrimsonNightPactBalance.CalcBloodPactRoseMult(s);
 
-            return riskFactor * chaliceFactor * sealRoseFactor * altarFactor * pactFactor;
+            return riskFactor * chaliceFactor * altarFactor * pactFactor;
         }
 
         public static int CalcRunPrestigePoints(SaveState s, bool atAltar, bool isDeath)

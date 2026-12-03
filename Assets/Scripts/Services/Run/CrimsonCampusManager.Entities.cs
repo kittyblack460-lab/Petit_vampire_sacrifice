@@ -7,7 +7,7 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         private enum ParticleKind { Heart, BloodOrb, MiniBat, FangBite, PerfectDodgeRing, AscensionBeam }
-        private enum EnemyKind { Hunter, HunterElite, Werewolf, WerewolfAlpha, PackHound, Exorcist }
+        private enum EnemyKind { Hunter, HunterElite, Werewolf, WerewolfAlpha, PackHound, Exorcist, Varehim }
 
         private class GirlEntity
         {
@@ -15,6 +15,7 @@ namespace CrimsonCampus
             public GameObject Go;
             public SpriteRenderer Sr;
             public SpriteRenderer HeartIndicatorSr;
+            public SpriteRenderer TeddyIndicatorSr;
             public SpriteRenderer BarBgSr;
             public SpriteRenderer BarFillSr;
             public Vector2 Pos;
@@ -25,6 +26,7 @@ namespace CrimsonCampus
             public float WanderTimer;
             public bool Moving;
             public bool Following;
+            public bool IsTeddyBearGirl;
             public float CharmProgress;
             public float LockedFeedbackCooldown;
             public float Seed;
@@ -91,6 +93,7 @@ namespace CrimsonCampus
             public SpriteRenderer AlertRingSr;
             public SpriteRenderer TelegraphSr;
             public SpriteRenderer AuraSr;
+            public SpriteRenderer IceBlockSr;
             public Vector2 Pos;
             public float LifeLeft;
             public float WalkTimer;
@@ -107,6 +110,9 @@ namespace CrimsonCampus
             public bool IsRetreating;
             public Vector2 RetreatDir;
             public float RetreatTimer;
+            public bool IsVictoryFleeing;
+            public float VictoryPanicDustTimer;
+            public bool VarehimSurvivalCounted;
         }
 
         private class HolyWaterZoneEntity

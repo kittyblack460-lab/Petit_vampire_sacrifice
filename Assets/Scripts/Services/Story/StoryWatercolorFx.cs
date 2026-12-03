@@ -8,7 +8,7 @@ namespace CrimsonCampus
     /// Stage 2 choreographed watercolor splash blooms), draws dynamic live dip-pen nib & bursting
     /// watercolor splatter overlays, and renders rich kinetic living scene motion per page.
     /// </summary>
-    public sealed class StoryWatercolorFx
+    public sealed partial class StoryWatercolorFx
     {
         private const string ShaderResourcePath = "GothicArt/Story/StoryInkWatercolor";
         private static readonly Color ParchmentBase = CatalogColors.Hex("#ead9b7");
@@ -170,6 +170,10 @@ namespace CrimsonCampus
                 case StoryPageFxKind.NightMist: DrawNightMistFx(ox, oy, w, h, pageTime, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
                 case StoryPageFxKind.CampusLanterns: DrawCampusLanternsFx(ox, oy, w, h, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
                 case StoryPageFxKind.VampireGlint: DrawVampireGlintFx(ox, oy, w, h, pageTime, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
+                case StoryPageFxKind.VictoryBloodMoon: DrawVictoryBloodMoonFx(ox, oy, w, h, pageTime, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
+                case StoryPageFxKind.VictoryCastleRise: DrawVictoryCastleRiseFx(ox, oy, w, h, pageTime, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
+                case StoryPageFxKind.VictoryVampiresFree: DrawVictoryVampiresFreeFx(ox, oy, w, h, pageTime, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
+                case StoryPageFxKind.VictoryVampireKing: DrawVictoryVampireKingFx(ox, oy, w, h, pageTime, globalTime, liveAlpha, softGlowTex, whiteTex, scale); break;
             }
         }
 
@@ -517,7 +521,12 @@ namespace CrimsonCampus
             return new Vector2(Mathf.Clamp01(basePos.x + wx), Mathf.Clamp01(basePos.y + wy));
         }
 
-        private static PagePaintProfile GetPagePaintProfile(StoryPageFxKind fxKind) => Profiles[Mathf.Clamp((int)fxKind, 0, Profiles.Length - 1)];
+        private static PagePaintProfile GetPagePaintProfile(StoryPageFxKind fxKind)
+        {
+            if (TryGetVictoryPaintProfile(fxKind, out PagePaintProfile victoryProfile))
+                return victoryProfile;
+            return Profiles[Mathf.Clamp((int)fxKind, 0, Profiles.Length - 1)];
+        }
 
         private void EnsureMaterials()
         {

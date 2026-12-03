@@ -74,6 +74,7 @@ namespace CrimsonCampus
             int metaHeritage = CrimsonBalance.GetMetaLevel(s, "meta_heritage");
             int metaMagnet = CrimsonBalance.GetMetaLevel(s, "meta_magnet");
             int metaCourt = CrimsonBalance.GetMetaLevel(s, "meta_court");
+            int metaBloom = CrimsonBalance.GetMetaLevel(s, "meta_bloom");
             int metaShield = CrimsonBalance.GetMetaLevel(s, "meta_shield");
 
             SexyUpgrade previewSexy = null;
@@ -88,6 +89,7 @@ namespace CrimsonCampus
                 else if (previewUpgradeId == "meta_heritage" && metaHeritage < 5) metaHeritage++;
                 else if (previewUpgradeId == "meta_magnet" && metaMagnet < 5) metaMagnet++;
                 else if (previewUpgradeId == "meta_court" && metaCourt < 5) metaCourt++;
+                else if (previewUpgradeId == "meta_bloom" && metaBloom < 5) metaBloom++;
                 else if (previewUpgradeId == "meta_shield" && metaShield < 5) metaShield++;
                 else if (s.upgrades == null || !s.upgrades.Contains(previewUpgradeId))
                 {
@@ -166,10 +168,12 @@ namespace CrimsonCampus
             if (moonActive) bloodM *= 2.0;
             snap.BloodMult = bloodM;
 
-            // 4. Taux d'apparition des filles (cadence + capacite campus, base = 1.0)
-            float interval = Mathf.Max(0.38f, 1.15f - repParty * 0.06f);
-            float cadenceMult = 1.15f / interval;
-            float capMult = (18f + repParty * 3f + metaCourt * 3f) / 18f;
+            // 4. Taux d'apparition des filles (cadence + afflux + capacite campus, base = 1.0)
+            float baseInterval = Mathf.Max(0.38f, 1.15f - repParty * 0.06f);
+            float minInterval = metaBloom > 0 ? 0.20f : 0.38f;
+            float interval = Mathf.Max(minInterval, baseInterval / (1f + metaBloom * 0.25f));
+            float cadenceMult = (1.15f / interval) * (1f + metaBloom * 0.15f);
+            float capMult = (18f + repParty * 3f + metaCourt * 3f + metaBloom * 4f) / 18f;
             snap.SpawnRateMult = 0.5f * cadenceMult + 0.5f * capMult;
 
             // 5. Taux d'attraction globale (rep_lure 0..5 -> 0..100%, x1.30 Lune de Sang)

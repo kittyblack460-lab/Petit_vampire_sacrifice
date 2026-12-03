@@ -424,7 +424,7 @@ namespace CrimsonCampus
             if (_state.moonTimeLeft > 0f && !_state.eternalNightAchieved)
                 wolfSpd *= 1.08f;
             speedRatio = playerSpd > 0.01f ? (wolfSpd / playerSpd) : 0f;
-            maxEnemiesCap = CrimsonBalance.CalcMaxTotalEnemies(_state, raidActive);
+            maxEnemiesCap = CrimsonBalance.CalcMaxTotalEnemies(_state, raidActive, GetTotalGirls());
         }
 
         private void CaptureTimelineSample()
@@ -440,7 +440,7 @@ namespace CrimsonCampus
                 if (d <= 10f) within10++;
             }
 
-            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
+            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, GetTotalGirls());
             bool raidActive = IsInquisitionRaidActive();
             ComputeSpeedAndCapTelemetry(threatTier, raidActive,
                 out float playerSpd, out float wolfSpd, out float speedRatio, out int maxEnemiesCap);

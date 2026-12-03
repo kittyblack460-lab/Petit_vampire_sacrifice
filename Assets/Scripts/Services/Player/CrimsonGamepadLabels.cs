@@ -72,7 +72,9 @@ namespace CrimsonCampus
                 case "wink":
                     return usingGamepad ? Confirm() : CrimsonLoc.Pick("ESP", "SPC", "ESP");
                 case "sacrifice":
-                    return usingGamepad ? (ps ? West() : "X/Y") : "F";
+                    return usingGamepad ? North() : "F";
+                case "super":
+                    return usingGamepad ? West() : "X";
                 case "grimoire":
                     return usingGamepad ? SelectShort() : "B";
                 case "interact":

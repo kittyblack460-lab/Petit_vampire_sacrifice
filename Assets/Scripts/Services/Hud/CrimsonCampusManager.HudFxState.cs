@@ -50,6 +50,7 @@ namespace CrimsonCampus
         private readonly Dictionary<string, Rect> _hudHoverRects = new Dictionary<string, Rect>();
         private readonly HashSet<string> _hudHoveredNow = new HashSet<string>();
         private readonly HashSet<string> _hudHoveredPrev = new HashSet<string>();
+        private readonly HashSet<string> _hudBloodyHoverNow = new HashSet<string>();
         private readonly List<string> _hudHoverKeyBuf = new List<string>();
         private readonly List<HudBloodDrop> _hudBloodDrops = new List<HudBloodDrop>();
         private float _hoverDripAccum;

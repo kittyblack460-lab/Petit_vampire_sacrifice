@@ -18,7 +18,22 @@ namespace CrimsonCampus
 
         private void UpdateGamepadHaptics(float unscaledDt)
         {
-            if (!_hapticsEnabled || !_usingGamepad || !CrimsonGamepad.HapticsSupported)
+            if (!_hapticsEnabled || !CrimsonGamepad.HapticsSupported || (!_usingGamepad && !CrimsonGamepad.IsConnected))
+            {
+                CrimsonGamepad.SetContinuousHaptics(0f, 0.2f);
+                CrimsonGamepad.UpdateHaptics(unscaledDt);
+                return;
+            }
+
+            if (IsVictorySequenceActive())
+            {
+                float quake = GetVictoryHapticSeismicIntensity();
+                CrimsonGamepad.SetContinuousHaptics(quake * 0.85f, Mathf.Lerp(0.14f, 0.42f, quake));
+                CrimsonGamepad.UpdateHaptics(unscaledDt);
+                return;
+            }
+
+            if (!_usingGamepad)
             {
                 CrimsonGamepad.SetContinuousHaptics(0f, 0.2f);
                 CrimsonGamepad.UpdateHaptics(unscaledDt);
@@ -152,6 +167,13 @@ namespace CrimsonCampus
             if (!_hapticsEnabled || !CrimsonGamepad.HapticsSupported) return;
             if (!_usingGamepad && !CrimsonGamepad.IsConnected) return;
             CrimsonGamepad.TriggerHapticPulse(0.68f, 0.78f, 0.14f);
+        }
+
+        private void TriggerHapticVictoryQuakePulse(float intensity, float sharpness, float duration)
+        {
+            if (!_hapticsEnabled || !CrimsonGamepad.HapticsSupported) return;
+            if (!_usingGamepad && !CrimsonGamepad.IsConnected) return;
+            CrimsonGamepad.TriggerHapticPulse(Mathf.Clamp01(intensity), Mathf.Clamp01(sharpness), Mathf.Max(0.05f, duration));
         }
     }
 }

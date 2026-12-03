@@ -25,24 +25,30 @@ namespace CrimsonCampus
             _hudHoverT.Clear();
             _hudHoveredNow.Clear();
             _hudHoveredPrev.Clear();
+            _hudBloodyHoverNow.Clear();
             ResetFirstAscensionHudState();
             ResetUpgradeIncentiveState();
         }
 
         private void NotifyHudSlotTriggered(int slotIndex)
         {
+            if (slotIndex < 0 || slotIndex > 1)
+            {
+                _slotSacRecoil = 1f;
+                return;
+            }
+
             Rect dock = GetBottomDockRect();
             float slotS = 64f;
-            float gap = 12f;
-            float startX = dock.x + (dock.width - (slotS * 3f + gap * 2f)) * 0.5f;
+            float gap = 16f;
+            float startX = dock.x + (dock.width - (slotS * 2f + gap)) * 0.5f;
             float slotY = dock.y + 15f;
             Rect sr = new Rect(startX + (slotS + gap) * slotIndex, slotY, slotS, slotS);
 
             if (slotIndex == 0) _slotDashRecoil = 1f;
-            else if (slotIndex == 1) _slotPulseRecoil = 1f;
-            else _slotSacRecoil = 1f;
+            else _slotPulseRecoil = 1f;
 
-            SpawnHudBloodBurst(sr, slotIndex == 2 ? 10 : 6);
+            SpawnHudBloodBurst(sr, 6);
         }
 
         private void UpdateHudAnimations(float dt)
@@ -189,11 +195,12 @@ namespace CrimsonCampus
                     _hudHoverT[id] = next;
                 }
 
-                if (isHov && !wasHov && _hudHoverRects.TryGetValue(id, out Rect enterR))
+                bool wantsBlood = _hudBloodyHoverNow.Contains(id);
+                if (isHov && !wasHov && wantsBlood && _hudHoverRects.TryGetValue(id, out Rect enterR))
                 {
                     SpawnHudBloodBurst(enterR, 5);
                 }
-                else if (isHov && emitPeriodicDrip && next > 0.35f && _hudHoverRects.TryGetValue(id, out Rect dripR))
+                else if (isHov && wantsBlood && emitPeriodicDrip && next > 0.35f && _hudHoverRects.TryGetValue(id, out Rect dripR))
                 {
                     if (UnityEngine.Random.value < 0.72f)
                         SpawnHudBloodDrip(dripR);
@@ -203,6 +210,7 @@ namespace CrimsonCampus
             _hudHoveredPrev.Clear();
             foreach (string k in _hudHoveredNow) _hudHoveredPrev.Add(k);
             _hudHoveredNow.Clear();
+            _hudBloodyHoverNow.Clear();
 
             // Physique des gouttes de sang sur le HUD
             for (int i = _hudBloodDrops.Count - 1; i >= 0; i--)

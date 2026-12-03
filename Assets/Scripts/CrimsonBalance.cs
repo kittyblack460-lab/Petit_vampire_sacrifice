@@ -23,19 +23,29 @@ namespace CrimsonCampus
         // MOUVEMENT
         public static float CalcCharmAuraRadius(SaveState s) => CrimsonMovementBalance.CalcCharmAuraRadius(s);
         public static float CalcCharmSpeedMult(SaveState s, int followers) => CrimsonMovementBalance.CalcCharmSpeedMult(s, followers);
+        public static float CalcCharmPowerProgress01(SaveState s) => CrimsonMovementBalance.CalcCharmPowerProgress01(s);
         public static float CalcPlayerSpeedWithoutBloodMoon(SaveState s) => CrimsonMovementBalance.CalcPlayerSpeedWithoutBloodMoon(s);
         public static float CalcPlayerSpeed(SaveState s) => CrimsonMovementBalance.CalcPlayerSpeed(s);
         public static float CalcDashCooldown(SaveState s, float baseCd, float wingsCd) => CrimsonMovementBalance.CalcDashCooldown(s, baseCd, wingsCd);
         public static float CalcDashInvulnBonus(SaveState s) => CrimsonMovementBalance.CalcDashInvulnBonus(s);
+        public static float CalcSuperPowerCooldown(SaveState s) => CrimsonMovementBalance.CalcSuperPowerCooldown(s);
         public static int CalcMaxRoamingGirls(SaveState s) => CrimsonMovementBalance.CalcMaxRoamingGirls(s);
+        public static float CalcGirlSpawnInterval(SaveState s) => CrimsonMovementBalance.CalcGirlSpawnInterval(s);
+        public static float CalcGirlExtraSpawnChance(SaveState s) => CrimsonMovementBalance.CalcGirlExtraSpawnChance(s);
         public static float CalcGirlAttractionSpeed(SaveState s) => CrimsonMovementBalance.CalcGirlAttractionSpeed(s);
+        public const int RadarMaxLevel = CrimsonMovementBalance.RadarMaxLevel;
+        public static bool IsRadarFullMap(SaveState s) => CrimsonMovementBalance.IsRadarFullMap(s);
+        public static float CalcRadarRadiusForLevel(int level) => CrimsonMovementBalance.CalcRadarRadiusForLevel(level);
+        public static float CalcRadarRadius(SaveState s) => CrimsonMovementBalance.CalcRadarRadius(s);
 
-        // RANG VAMPIRE (7 AMELIORATIONS = +1 RANG)
+        // RANG VAMPIRE (7 AMELIORATIONS = +1 RANG, MAX 9)
         public const int UpgradesPerRank = CrimsonRankBalance.UpgradesPerRank;
+        public const int MaxRank = CrimsonRankBalance.MaxRank;
         public static int CalcRunUpgradesCount(SaveState s) => CrimsonRankBalance.CalcRunUpgradesCount(s);
         public static int CalcVampireRank(SaveState s) => CrimsonRankBalance.CalcVampireRank(s);
         public static int CalcRankProgressCount(SaveState s) => CrimsonRankBalance.CalcRankProgressCount(s);
         public static float CalcRankProgress01(SaveState s) => CrimsonRankBalance.CalcRankProgress01(s);
+        public static int CalcHighRankDifficultyTier(int rank) => CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
         public static float CalcRankEnemyAttackIntervalMult(int rank) => CrimsonRankBalance.CalcRankEnemyAttackIntervalMult(rank);
         public static float CalcRankSilverBoltSpeed(int rank) => CrimsonRankBalance.CalcRankSilverBoltSpeed(rank);
         public static double CalcRankBloodRiskBonus(int rank) => CrimsonRankBalance.CalcRankBloodRiskBonus(rank);
@@ -46,9 +56,12 @@ namespace CrimsonCampus
 
         // MENACES
         public static float CalcDampedPlayerRefSpeed(float nonMoonPlayerSpeed) => CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
+        public static float CalcPlayerPowerPressure(SaveState s) => CrimsonThreatBalance.CalcPlayerPowerPressure(s);
+        public static int CalcPackExtraEnemyCap(SaveState s, int followers) => CrimsonThreatBalance.CalcPackExtraEnemyCap(s, followers);
         public static float CalcTimeDifficultyCurve(float survivalTimeSec) => CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
         public static float CalcOvertimeBonus(float survivalTimeSec) => CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
-        public static int CalcMaxTotalEnemies(SaveState s, bool isRaidActive = false) => CrimsonThreatBalance.CalcMaxTotalEnemies(s, isRaidActive);
+        public static int CalcMaxTotalEnemies(SaveState s, bool isRaidActive = false, int followers = 0) => CrimsonThreatBalance.CalcMaxTotalEnemies(s, isRaidActive, followers);
+        public static int CalcSacrificeRetreatCount(int activeEnemies, int sacrificedCount, bool atAltar, bool permHunt) => CrimsonThreatBalance.CalcSacrificeRetreatCount(activeEnemies, sacrificedCount, atAltar, permHunt);
         public static int CalcUpgradeEnemyStage(SaveState s) => CrimsonThreatBalance.CalcUpgradeEnemyStage(s);
         public static int CalcHunterThreshold(SaveState s) => CrimsonThreatBalance.CalcHunterThreshold(s);
         public static float CalcHunterHeatRate(int followers, int threshold, SaveState s = null) => CrimsonThreatBalance.CalcHunterHeatRate(followers, threshold, s);
@@ -67,7 +80,7 @@ namespace CrimsonCampus
         public static float CalcWolfLeapSpeedMult(bool isAlpha, float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTimeSec);
         public static float CalcWolfLeapTelegraphSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapTelegraphSec(survivalTimeSec);
         public static float CalcWolfLeapCooldownSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapCooldownSec(survivalTimeSec);
-        public static int CalcMaxSimultaneousWolfLeaps(float survivalTimeSec) => CrimsonThreatBalance.CalcMaxSimultaneousWolfLeaps(survivalTimeSec);
+        public static int CalcMaxSimultaneousWolfLeaps(float survivalTimeSec, int rank = 1) => CrimsonThreatBalance.CalcMaxSimultaneousWolfLeaps(survivalTimeSec, rank);
 
         // PALIERS DE NUIT, BATTUES & PACTES DE SANG
         public static bool HasPact(SaveState s, BloodPactFlags flag) => CrimsonNightPactBalance.HasPact(s, flag);
@@ -87,8 +100,10 @@ namespace CrimsonCampus
         public static int CalcRunPrestigePoints(SaveState s, bool atAltar, bool isDeath) => CrimsonPrestigeBalance.CalcRunPrestigePoints(s, atAltar, isDeath);
         public static double CalcNextRoseBloodTarget(SaveState s) => CrimsonPrestigeBalance.CalcNextRoseBloodTarget(s);
 
-        // V4 : PROGRESSION 3H (SCEAUX LUNAIRES, MISSIONS, BOSS)
+        // V4 : OBJECTIF SANG 10T, MISSIONS & PROGRESSION
+        public const double BloodGoalTarget = CrimsonProgressionBalance.BloodGoalTarget;
         public const double EternalMoonFinalTarget = CrimsonProgressionBalance.EternalMoonFinalTarget;
+        public static float CalcBloodGoalProgress01(double runBlood) => CrimsonProgressionBalance.CalcBloodGoalProgress01(runBlood);
         public static double CalcLunarSealBloodMult(SaveState s) => CrimsonProgressionBalance.CalcLunarSealBloodMult(s);
         public static int CalcLunarSealAllureBonus(SaveState s) => CrimsonProgressionBalance.CalcLunarSealAllureBonus(s);
         public static double CalcMissionBloodMult(SaveState s) => CrimsonProgressionBalance.CalcMissionBloodMult(s);

@@ -60,6 +60,7 @@ namespace CrimsonCampus
             _musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMusicVolume, defaultMusicVol));
             _hapticsEnabled = PlayerPrefs.GetInt(PrefHaptics, 1) == 1;
             CrimsonGamepad.HapticsEnabled = _hapticsEnabled;
+            InitTeddyVarehimFlag();
             _language = Mathf.Clamp(PlayerPrefs.GetInt(PrefLang, 0), 0, LanguageNames.Length - 1);
             CrimsonLoc.SetLanguage(_language);
             _fullscreen = PlayerPrefs.GetInt(PrefFull, (Screen.fullScreen || CrimsonSteamDeck.IsSteamDeck) ? 1 : 0) == 1;
@@ -142,13 +143,18 @@ namespace CrimsonCampus
             if (_hapticsEnabled) TriggerHapticOptionConfirm();
         }
 
+        private bool CanReplayVictoryInPause()
+        {
+            return _state != null && _state.eternalNightAchieved;
+        }
+
         private int GetPausePageItemCount()
         {
             switch (_pausePage)
             {
-                case PausePage.Main: return 5;
-                case PausePage.Help: return 2;
-                case PausePage.Options: return _pauseOptionsTab == 0 ? 7 : 5;
+                case PausePage.Main: return 6;
+                case PausePage.Help: return (_pauseHelpTab == 1 && CanReplayVictoryInPause()) ? 3 : 2;
+                case PausePage.Options: return _pauseOptionsTab == 0 ? 8 : 5;
                 default: return 1;
             }
         }
@@ -172,7 +178,7 @@ namespace CrimsonCampus
 
         private void HandlePauseInput()
         {
-            if (_isDead || _showConfirmModal || _modalClosedThisFrame) return;
+            if (_isDead || _showConfirmModal || _modalClosedThisFrame || _showMapSelectorModal || _mapSelectorClosedThisFrame || IsVictorySequenceActive()) return;
 
             bool toggleKey = Input.GetKeyDown(KeyCode.P) || PadDown(PadButton.Start);
             bool escOrBack = Input.GetKeyDown(KeyCode.Escape) || (_paused && PadDown(PadButton.B));
@@ -329,6 +335,10 @@ namespace CrimsonCampus
                     _language = (_language + dir + LanguageNames.Length) % LanguageNames.Length;
                     CrimsonLoc.SetLanguage(_language);
                 }
+                else if (idx == 5)
+                {
+                    ToggleTeddyVarehimTestFlag();
+                }
             }
             else
             {
@@ -362,30 +372,44 @@ namespace CrimsonCampus
                 switch (_pauseFocusIdx)
                 {
                     case 0: SetPaused(false); break;
-                    case 1: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
-                    case 2: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
-                    case 3: TriggerRestartRunFromPause(); break;
-                    case 4: TriggerQuitConfirm(); break;
+                    case 1: SetPaused(false); OpenMapSelectorModal(); break;
+                    case 2: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
+                    case 3: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
+                    case 4: TriggerRestartRunFromPause(); break;
+                    case 5: TriggerQuitConfirm(); break;
                 }
             }
             else if (_pausePage == PausePage.Help)
             {
-                if (_pauseFocusIdx == 0)
+                if (_pauseHelpTab == 0)
                 {
-                    if (_pauseHelpTab == 0)
+                    if (_pauseFocusIdx == 0)
                     {
                         SetPaused(false);
                         RestartTutorial();
                     }
                     else
                     {
-                        OpenStoryCinematic(true);
+                        _pausePage = PausePage.Main;
+                        _pauseFocusIdx = 1;
                     }
                 }
                 else
                 {
-                    _pausePage = PausePage.Main;
-                    _pauseFocusIdx = 1;
+                    bool hasVictoryReplay = CanReplayVictoryInPause();
+                    if (_pauseFocusIdx == 0)
+                    {
+                        OpenStoryCinematic(true);
+                    }
+                    else if (hasVictoryReplay && _pauseFocusIdx == 1)
+                    {
+                        OpenVictoryStoryCinematic(returnToPause: true, returnToVictoryOverlay: false, isReplay: true);
+                    }
+                    else
+                    {
+                        _pausePage = PausePage.Main;
+                        _pauseFocusIdx = 1;
+                    }
                 }
             }
             else if (_pausePage == PausePage.Options)
@@ -394,9 +418,9 @@ namespace CrimsonCampus
                 {
                     if (_pauseFocusIdx == 1) SetSfxVolumeSetting(_sfxVolume > 0.001f ? 0f : 1f, true);
                     else if (_pauseFocusIdx == 2) SetMusicVolumeSetting(_musicVolume > 0.001f ? 0f : 1f);
-                    else if (_pauseFocusIdx == 3 || _pauseFocusIdx == 4) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 5) TriggerEraseConfirm();
-                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 2; }
+                    else if (_pauseFocusIdx == 3 || _pauseFocusIdx == 4 || _pauseFocusIdx == 5) AdjustOptionByStep(_pauseFocusIdx, 1);
+                    else if (_pauseFocusIdx == 6) TriggerEraseConfirm();
+                    else if (_pauseFocusIdx == 7) { _pausePage = PausePage.Main; _pauseFocusIdx = 2; }
                 }
                 else
                 {

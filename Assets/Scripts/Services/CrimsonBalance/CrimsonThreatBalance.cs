@@ -29,10 +29,50 @@ namespace CrimsonCampus
             return power;
         }
 
-        // Vitesse joueur amortie (52% au-dessus de la base 7.8 u/s) pour recompenser les bottes et eviter le pic Lune de Sang
+        // Vitesse joueur amortie (58% au-dessus de la base 7.8 u/s) pour recompenser les bottes tout en gardant une poursuite credible
         public static float CalcDampedPlayerRefSpeed(float nonMoonPlayerSpeed)
         {
-            return 7.8f + Mathf.Max(0f, nonMoonPlayerSpeed - 7.8f) * 0.52f;
+            return 7.8f + Mathf.Max(0f, nonMoonPlayerSpeed - 7.8f) * 0.58f;
+        }
+
+        // Pression liee a la puissance reelle du joueur (Rang Vampire, achats de run, reliques hors Voile, Sceaux).
+        // Amortie a 0 pendant les 45 premieres secondes pour preserver un debut de partie accessible et fun.
+        public static float CalcPlayerPowerPressure(SaveState s)
+        {
+            if (s == null || s.eternalNightAchieved) return 0f;
+            float t = Mathf.Max(0f, s.runSurvivalTimeSec);
+            float ramp = Mathf.Clamp01((t - 45f) / 60f);
+            if (ramp <= 0f) return 0f;
+
+            int rank = CrimsonRankBalance.CalcVampireRank(s);
+            int rankTier = Math.Max(0, rank - 1);
+            int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
+            int runPower = CalcRunUpgradePower(s);
+            int totalMeta = CrimsonProgressionBalance.CalcTotalMetaLevelsBought(s);
+            int veilMeta = GetMetaLevel(s, "meta_veil");
+            int offensiveMeta = Math.Max(0, totalMeta - veilMeta);
+            int seals = Math.Max(0, s.lunarSealsBroken);
+
+            float raw = rankTier * 1.15f
+                + runPower * 0.10f
+                + Math.Min(4.5f, offensiveMeta * 0.20f)
+                + seals * 0.45f;
+            float maxPressure = 10f + highRankTier * 1.5f;
+            return Mathf.Min(maxPressure, raw) * ramp;
+        }
+
+        // Bonus au plafond d'ennemis quand le joueur porte une grosse meute (incite a sacrifier a l'Autel)
+        public static int CalcPackExtraEnemyCap(SaveState s, int followers)
+        {
+            if (s != null && s.eternalNightAchieved) return 0;
+            int thresh = CalcHunterThreshold(s);
+            if (followers < thresh) return 0;
+            int excess = followers - thresh;
+            int rawBonus = 1 + excess / 3;
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 120f;
+            if (t < 45f && excess < 6)
+                return Math.Min(1, rawBonus);
+            return Math.Min(7, rawBonus);
         }
 
         // Courbe temporelle convexe sur 20 min (1200 s)
@@ -49,37 +89,41 @@ namespace CrimsonCampus
                 : 0f;
         }
 
-        // Plafond global d'ennemis actifs sur 20 min (hors raid / raid)
-        public static int CalcMaxTotalEnemies(SaveState s, bool isRaidActive = false)
+        // Plafond global d'ennemis actifs : temps + puissance du joueur + meute + 2 rangs d'escalade (Rang 5 / Rang 6+)
+        public static int CalcMaxTotalEnemies(SaveState s, bool isRaidActive = false, int followers = 0)
         {
             if (s != null && s.eternalNightAchieved) return 0;
             float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 0f;
-            int cap;
-            if (t < 40f) cap = 1;
-            else if (t < 150f) cap = 2;
-            else if (t < 300f) cap = 3;
-            else if (t < 480f) cap = isRaidActive ? 6 : 4;
-            else if (t < 720f) cap = isRaidActive ? 7 : 5;
-            else if (t < 840f) cap = isRaidActive ? 9 : 6;
-            else if (t < 960f) cap = isRaidActive ? 9 : 7;
-            else if (t < 1080f) cap = isRaidActive ? 11 : 8;
-            else if (t < 1200f) cap = isRaidActive ? 11 : 9;
-            else cap = isRaidActive ? 13 : Math.Min(12, 10 + (int)Math.Floor((t - 1200f) / 120f));
+            int baseCap;
+            if (t < 40f) baseCap = 1;
+            else if (t < 90f) baseCap = 2;
+            else if (t < 180f) baseCap = 3;
+            else if (t < 300f) baseCap = isRaidActive ? 6 : 4;
+            else if (t < 480f) baseCap = isRaidActive ? 8 : 5;
+            else if (t < 720f) baseCap = isRaidActive ? 9 : 6;
+            else if (t < 960f) baseCap = isRaidActive ? 11 : 8;
+            else if (t < 1200f) baseCap = isRaidActive ? 12 : 9;
+            else baseCap = isRaidActive ? 14 : Math.Min(13, 10 + (int)Math.Floor((t - 1200f) / 120f));
 
-            if (CrimsonNightPactBalance.HasPact(s, BloodPactFlags.NoShield))
-                cap += 1;
-            return cap;
+            int rank = s != null ? CrimsonRankBalance.CalcVampireRank(s) : 1;
+            int highRankTier = t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(rank) : 0;
+            int highRankBonus = highRankTier * 2; // +2 au Rang 5, +4 au Rang 6+
+            int powerBonus = Mathf.FloorToInt(CalcPlayerPowerPressure(s) * 0.65f);
+            int packBonus = CalcPackExtraEnemyCap(s, followers);
+            int pactBonus = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.NoShield) ? 1 : 0;
+
+            int hardCap = (isRaidActive ? 20 : 18) + highRankBonus;
+            return Math.Min(hardCap, baseCap + powerBonus + packBonus + highRankBonus + pactBonus);
         }
 
-        // Palier d'escalade combine : temps de survie + contribution Rang Vampire bornee en debut de run
+        // Palier d'escalade combine : temps de survie + puissance joueur reelle (debridee apres 45s)
         public static int CalcUpgradeEnemyStage(SaveState s)
         {
             if (s == null || s.eternalNightAchieved) return 0;
             float t = Math.Max(0f, s.runSurvivalTimeSec);
-            int timeStage = Math.Max(0, Math.Min(6, (int)Math.Floor(t / 200f)));
-            int rankTier = Math.Max(0, CrimsonRankBalance.CalcVampireRank(s) - 1);
-            int cappedRank = Math.Min(rankTier, timeStage + 1);
-            return Math.Min(8, Math.Max(timeStage, cappedRank));
+            int timeStage = Math.Max(0, Math.Min(6, (int)Math.Floor(t / 180f)));
+            int powerStage = Mathf.FloorToInt(CalcPlayerPowerPressure(s) * 0.72f);
+            return Math.Min(9, Math.Max(timeStage, powerStage));
         }
 
         public static int CalcHunterThreshold(SaveState s)
@@ -93,11 +137,12 @@ namespace CrimsonCampus
             bool permHunt = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.PermanentHunt);
             if (followers < threshold)
                 return permHunt ? 4.5f : -14f;
-            float t = s != null ? Math.Max(0f, s.runSurvivalTimeSec) : 0f;
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 0f;
             float timeCurve = CalcTimeDifficultyCurve(t);
-            int rankTier = s != null ? Math.Max(0, CrimsonRankBalance.CalcVampireRank(s) - 1) : 0;
-            float mult = (1f + timeCurve * 0.45f + rankTier * 0.08f) * (permHunt ? 1.25f : 1f);
-            return (4.8f + 2.8f * (followers - threshold)) * mult;
+            float powerPressure = CalcPlayerPowerPressure(s);
+            int highRankTier = s != null && t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(CrimsonRankBalance.CalcVampireRank(s)) : 0;
+            float mult = (1f + timeCurve * 0.45f + powerPressure * 0.08f + highRankTier * 0.16f) * (permHunt ? 1.25f : 1f);
+            return (5.8f + 3.6f * (followers - threshold)) * mult;
         }
 
         public static int CalcMaxHunters(int followers, int threshold, SaveState s = null)
@@ -106,20 +151,26 @@ namespace CrimsonCampus
             bool permHunt = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.PermanentHunt);
             if (followers < threshold && !permHunt) return 0;
 
-            float t = s != null ? Math.Max(0f, s.runSurvivalTimeSec) : 0f;
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 0f;
             int enragedBonus = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.NoShield) ? 1 : 0;
-            if (s != null && t < 150f && !permHunt) return 1;
-
             int extraFollowers = Math.Max(0, followers - threshold);
-            int baseCap = 1 + extraFollowers / 5;
-            int timeBonus = (t >= 300f ? 1 : 0) + (t >= 600f ? 1 : 0) + (t >= 960f ? 1 : 0);
-            return Math.Min(6 + enragedBonus, baseCap + timeBonus + enragedBonus);
+            if (s != null && t < 50f && !permHunt && extraFollowers < 5) return 1;
+
+            int baseCap = 1 + extraFollowers / 3;
+            int timeBonus = (t >= 240f ? 1 : 0) + (t >= 540f ? 1 : 0) + (t >= 900f ? 1 : 0);
+            int powerBonus = Mathf.FloorToInt(CalcPlayerPowerPressure(s) * 0.30f);
+            int highRankBonus = s != null && t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(CrimsonRankBalance.CalcVampireRank(s)) : 0;
+            return Math.Min(8 + highRankBonus + enragedBonus, baseCap + timeBonus + powerBonus + highRankBonus + enragedBonus);
         }
 
         public static bool ShouldSpawnEliteHunter(int followers, int threshold, SaveState s = null)
         {
-            if (s != null && s.runSurvivalTimeSec < 240f) return false;
-            if (s != null && s.runSurvivalTimeSec >= 600f)
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 240f;
+            int rank = s != null ? CrimsonRankBalance.CalcVampireRank(s) : 1;
+            int excess = Math.Max(0, followers - threshold);
+            bool unlocked = t >= 210f || (t >= 75f && (rank >= 2 || excess >= 5));
+            if (!unlocked) return false;
+            if (t >= 540f || rank >= 3)
                 return followers >= threshold + 1;
             return followers >= threshold + 2;
         }
@@ -163,79 +214,104 @@ namespace CrimsonCampus
             if (permHunt)
                 tier = Math.Max(1, tier + 1);
 
-            float t = s != null ? Math.Max(0f, s.runSurvivalTimeSec) : 0f;
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 0f;
+            if (t < 45f && !permHunt)
+                return Math.Min(1, tier);
+
             int timeCap;
-            if (t < 180f) timeCap = 1;
-            else if (t < 360f) timeCap = 2;
-            else if (t < 600f) timeCap = 3;
-            else if (t < 840f) timeCap = 4;
-            else if (t < 1080f) timeCap = 5;
+            if (t < 150f) timeCap = 1;
+            else if (t < 300f) timeCap = 2;
+            else if (t < 540f) timeCap = 3;
+            else if (t < 780f) timeCap = 4;
+            else if (t < 1020f) timeCap = 5;
             else timeCap = 10;
 
+            int powerCapBoost = Mathf.FloorToInt(CalcPlayerPowerPressure(s) * 0.55f);
+            int effectiveCap = Math.Min(10, timeCap + powerCapBoost + packBonus + (permHunt ? 1 : 0));
+
             if (permHunt)
-                return Math.Max(1, Math.Min(Math.Min(10, timeCap + 1), tier));
-            return Math.Min(timeCap, Math.Min(10, tier));
+                return Math.Max(1, Math.Min(effectiveCap, tier));
+            return Math.Min(effectiveCap, Math.Min(10, tier));
         }
 
         public static int CalcMaxWerewolves(int threatTier, SaveState s = null)
         {
             if (s != null && s.eternalNightAchieved) return 0;
             bool permHunt = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.PermanentHunt);
-            float t = s != null ? Math.Max(0f, s.runSurvivalTimeSec) : 0f;
-            if (s != null && t < 40f && !permHunt) return 0;
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 0f;
+            if (s != null && t < 45f && !permHunt) return 1;
 
             bool bloodMoonFrenzy = s != null && s.moonTimeLeft > 0f;
-            if (threatTier <= 0 && !bloodMoonFrenzy && !permHunt) return 0;
+            if (threatTier <= 0 && !bloodMoonFrenzy && !permHunt) return 1;
 
             int timeCap;
             if (s == null) timeCap = 10;
-            else if (t < 150f) timeCap = 2;
-            else if (t < 300f) timeCap = 3;
-            else if (t < 480f) timeCap = 4;
-            else if (t < 720f) timeCap = 5;
-            else if (t < 960f) timeCap = 6;
-            else if (t < 1200f) timeCap = 8;
+            else if (t < 120f) timeCap = 2;
+            else if (t < 240f) timeCap = 3;
+            else if (t < 420f) timeCap = 4;
+            else if (t < 660f) timeCap = 5;
+            else if (t < 900f) timeCap = 6;
+            else if (t < 1140f) timeCap = 8;
             else timeCap = 10;
 
+            int powerWolfCap = s != null ? Mathf.FloorToInt(CalcPlayerPowerPressure(s) * 0.50f) : 0;
             int desired = Math.Max(1, threatTier);
             if (s != null)
             {
-                if (t >= 720f) desired = Math.Max(desired, 4);
-                if (t >= 960f) desired = Math.Max(desired, 6);
-                if (t >= 1200f) desired = Math.Max(desired, 8);
+                if (t >= 660f) desired = Math.Max(desired, 4);
+                if (t >= 900f) desired = Math.Max(desired, 6);
+                if (t >= 1140f) desired = Math.Max(desired, 8);
             }
             if (bloodMoonFrenzy) desired += 1;
             int enragedBonus = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.NoShield) ? 1 : 0;
             desired += enragedBonus;
 
-            return Math.Min(timeCap + enragedBonus, desired);
+            int highRankBonus = s != null && t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(CrimsonRankBalance.CalcVampireRank(s)) : 0;
+            desired += highRankBonus;
+            int finalCap = Math.Min(11 + highRankBonus + enragedBonus, timeCap + powerWolfCap + highRankBonus + enragedBonus);
+            return Math.Min(finalCap, desired);
         }
 
         public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null)
         {
             if (s != null && s.eternalNightAchieved) return 0;
-            if (s != null && s.runSurvivalTimeSec < 480f) return 0;
+            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 960f;
+            int rank = s != null ? CrimsonRankBalance.CalcVampireRank(s) : 1;
+            int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
+            bool alphaUnlocked = t >= 420f || (t >= 105f && (rank >= 3 || threatTier >= 3));
+            if (!alphaUnlocked) return 0;
 
             int maxWolves = CalcMaxWerewolves(threatTier, s);
             if (maxWolves < 2 || threatTier < 2) return 0;
 
-            float t = s != null ? Math.Max(0f, s.runSurvivalTimeSec) : 960f;
             int target;
-            if (t < 720f) target = 1;
-            else if (t < 960f) target = threatTier >= 4 ? 2 : 1;
+            if (t < 660f && rank < 4) target = threatTier >= 5 ? 2 : 1;
+            else if (t < 900f) target = threatTier >= 4 ? 2 : 1;
             else target = threatTier >= 5 ? 3 : (threatTier >= 3 ? 2 : 1);
+
+            if (highRankTier >= 2) target = Math.Max(target + 1, 3);
+            else if (highRankTier == 1) target = Math.Max(target, 2);
 
             return Math.Min(Math.Max(0, maxWolves - 1), target);
         }
 
-        // Vitesses d'ennemis guidees par la courbe temporelle 20 min + vitesse joueur amortie (hors Lune de Sang)
+        // Vitesses d'ennemis guidees par temps + puissance joueur (amortie avant 45s) + 2 rangs d'escalade (Rang 5 / 6+)
+        private static float CalcPowerSpeedBonus(int threatTier, int rank, float survivalTimeSec)
+        {
+            float ramp = Mathf.Clamp01((survivalTimeSec - 45f) / 75f);
+            int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
+            float raw = Math.Max(0, rank - 1) * 0.032f + Math.Max(0, threatTier - 1) * 0.010f;
+            float cap = 0.15f + highRankTier * 0.035f; // 0.15 (R1-4), 0.185 (R5), 0.22 (R6+)
+            return Mathf.Min(cap, raw) * ramp;
+        }
+
         public static float CalcAdaptiveHunterSpeed(float nonMoonPlayerSpeed, bool isElite, int threatTier, int rank = 1, float survivalTimeSec = 0f)
         {
             float refSpeed = CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
             float curve = CalcTimeDifficultyCurve(survivalTimeSec);
             float overtime = CalcOvertimeBonus(survivalTimeSec);
-            float rankBonus = Mathf.Min(0.06f, Math.Max(0, rank - 1) * 0.015f);
-            float ratio = (isElite ? 0.54f : 0.58f) + 0.37f * curve + overtime + rankBonus;
+            float powerBonus = CalcPowerSpeedBonus(threatTier, rank, survivalTimeSec);
+            float ratio = (isElite ? 0.55f : 0.59f) + 0.36f * curve + overtime + powerBonus;
             return refSpeed * ratio;
         }
 
@@ -244,9 +320,46 @@ namespace CrimsonCampus
             float refSpeed = CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
             float curve = CalcTimeDifficultyCurve(survivalTimeSec);
             float overtime = CalcOvertimeBonus(survivalTimeSec);
-            float rankBonus = Mathf.Min(0.06f, Math.Max(0, rank - 1) * 0.015f);
-            float ratio = (isAlpha ? 0.66f : 0.62f) + 0.39f * curve + overtime + rankBonus;
+            float powerBonus = CalcPowerSpeedBonus(threatTier, rank, survivalTimeSec);
+            float baseRatio = isAlpha ? 0.67f : 0.63f;
+            if (!isAlpha)
+            {
+                if (threatTier <= 0)
+                {
+                    // Loup de presence minimale (debut de run / menace 0) : plus lent mais toujours en chasse
+                    float earlyRamp = Mathf.Clamp01(survivalTimeSec / 45f);
+                    baseRatio = Mathf.Lerp(0.42f, 0.54f, earlyRamp);
+                }
+                else if (survivalTimeSec < 45f)
+                {
+                    float earlyRamp = Mathf.Clamp01(survivalTimeSec / 45f);
+                    baseRatio = Mathf.Lerp(0.50f, 0.63f, earlyRamp);
+                }
+            }
+            float ratio = baseRatio + 0.38f * curve + overtime + powerBonus;
             return refSpeed * ratio;
+        }
+
+        // Nombre d'ennemis actifs qui quittent le campus apres un sacrifice (incite a sacrifier pour calmer la traque)
+        public static int CalcSacrificeRetreatCount(int activeEnemies, int sacrificedCount, bool atAltar, bool permHunt)
+        {
+            if (activeEnemies <= 0 || sacrificedCount <= 0) return 0;
+
+            float ratio;
+            int minRetreat;
+            if (sacrificedCount >= 10) { ratio = 0.75f; minRetreat = 3; }
+            else if (sacrificedCount >= 6) { ratio = 0.60f; minRetreat = 2; }
+            else if (sacrificedCount >= 3) { ratio = 0.45f; minRetreat = 1; }
+            else { ratio = 0.35f; minRetreat = atAltar ? 1 : 0; }
+
+            int count = Mathf.RoundToInt(activeEnemies * ratio);
+            if (count < minRetreat) count = minRetreat;
+            if (atAltar && activeEnemies > count) count += 1;
+
+            if (permHunt)
+                count = activeEnemies >= 2 ? Math.Max(1, Mathf.FloorToInt(count * 0.65f)) : 0;
+
+            return Math.Max(0, Math.Min(activeEnemies, count));
         }
 
         // Helpers progressifs pour les bonds de Loups-Garous
@@ -266,9 +379,13 @@ namespace CrimsonCampus
             return Mathf.Lerp(5.2f, 3.0f, CalcTimeDifficultyCurve(survivalTimeSec));
         }
 
-        public static int CalcMaxSimultaneousWolfLeaps(float survivalTimeSec)
+        public static int CalcMaxSimultaneousWolfLeaps(float survivalTimeSec, int rank = 1)
         {
-            return survivalTimeSec < 600f ? 1 : (survivalTimeSec < 1020f ? 2 : 3);
+            int byTime = survivalTimeSec < 600f ? 1 : (survivalTimeSec < 1020f ? 2 : 3);
+            int highRankTier = survivalTimeSec >= 60f ? CrimsonRankBalance.CalcHighRankDifficultyTier(rank) : 0;
+            if (highRankTier >= 2) return 3;
+            if (highRankTier == 1) return Math.Max(2, byTime);
+            return byTime;
         }
     }
 }

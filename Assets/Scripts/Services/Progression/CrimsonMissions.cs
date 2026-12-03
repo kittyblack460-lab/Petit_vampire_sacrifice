@@ -220,9 +220,9 @@ namespace CrimsonCampus
                 case MissionTargetType.BloodMoonsTriggered:
                     return _state.lifetimeBloodMoons;
                 case MissionTargetType.EternalMoonBlood:
-                    return _state.eternalMoonBlood;
+                    return _state.runBlood;
                 case MissionTargetType.SealsBroken:
-                    return _state.lunarSealsBroken;
+                    return CalcBloodGoalMilestoneIndex(_state.runBlood);
                 case MissionTargetType.MetaUpgradesBought:
                     return CrimsonBalance.CalcTotalMetaLevelsBought(_state);
                 case MissionTargetType.HuntedSacrifices:
@@ -333,7 +333,7 @@ namespace CrimsonCampus
                 float alpha = Mathf.Clamp01(_missionBannerTimer * 1.4f) * Mathf.Clamp01((3.6f - _missionBannerTimer) * 4.5f);
                 float bw = Mathf.Min(370f, UiW - 32f);
                 float bh = 46f;
-                float by = _bossActive ? 138f : 116f;
+                float by = _bossActive ? 162f : 78f;
                 Rect br = new Rect((UiW - bw) * 0.5f, by, bw, bh);
 
                 Color prev = GUI.color;

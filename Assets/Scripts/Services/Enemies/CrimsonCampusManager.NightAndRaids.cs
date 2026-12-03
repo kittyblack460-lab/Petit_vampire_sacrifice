@@ -107,8 +107,9 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Declenchement des Battues uniquement a partir de 2h00 (phase de nuit >= 1, jamais en arbre)
-            bool canTriggerRaid = !IsPlayerClimbingOrDropping() && CrimsonBalance.CalcNightPhase(_state) >= 1;
+            // Declenchement des Battues a partir de 2h00 ou si le joueur devient tres puissant (Rang 3+ apres 2m30)
+            bool powerRaidUnlocked = CrimsonBalance.CalcVampireRank(_state) >= 3 && _state.runSurvivalTimeSec >= 150f;
+            bool canTriggerRaid = !IsPlayerClimbingOrDropping() && (CrimsonBalance.CalcNightPhase(_state) >= 1 || powerRaidUnlocked);
             if (!canTriggerRaid) return;
 
             _inquisitionRaidCooldown -= dt;
@@ -123,18 +124,26 @@ namespace CrimsonCampus
             _raidEverTriggeredThisRun = true;
             _inquisitionRaidTimeLeft = CrimsonNightPactBalance.InquisitionRaidDurationSec;
             int raidPhase = Math.Max(1, CrimsonBalance.CalcNightPhase(_state));
+            int rank = CrimsonBalance.CalcVampireRank(_state);
+            int highRankTier = CrimsonBalance.CalcHighRankDifficultyTier(rank);
             bool fastDawn = CrimsonBalance.HasPact(_state, BloodPactFlags.FastDawn);
             bool permHunt = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
-            _inquisitionRaidCooldown = CrimsonBalance.CalcInquisitionRaidCooldown(raidPhase, fastDawn, permHunt);
+            float rankCdMult = highRankTier >= 2 ? 0.78f : (highRankTier == 1 ? 0.88f : 1.0f);
+            _inquisitionRaidCooldown = Mathf.Max(55f, CrimsonBalance.CalcInquisitionRaidCooldown(raidPhase, fastDawn, permHunt) * rankCdMult);
 
             // Centre d'encerclement : entre la cour centrale (Autel) et le joueur
             Vector2 center = Vector2.Lerp(WorldConfig.AltarPos, _playerPos, 0.55f);
 
             float survivalTime = Mathf.Max(0f, _state.runSurvivalTimeSec);
             EnemyKind[] squad;
-            if (raidPhase >= 3 || (raidPhase >= 2 && (survivalTime >= 720f || fastDawn)))
+            if (highRankTier >= 2)
             {
-                // Phase 2+ (12:00+ / Pre-Aube) : escouade de 3 unites
+                // Rang 6+ (Chasse Infernale) : escouade renforcee de 4 unites
+                squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound, EnemyKind.Exorcist, EnemyKind.WerewolfAlpha };
+            }
+            else if (raidPhase >= 3 || highRankTier == 1 || (raidPhase >= 2 && (survivalTime >= 720f || fastDawn)))
+            {
+                // Phase 2+ / Rang 5 : escouade de 3 unites
                 squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound, EnemyKind.Exorcist };
             }
             else if (survivalTime >= 360f)
@@ -148,12 +157,12 @@ namespace CrimsonCampus
                 squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound };
             }
 
-            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, true);
+            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, true, GetTotalGirls());
             int spawned = 0;
             float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             for (int i = 0; i < squad.Length; i++)
             {
-                if (_enemies.Count >= maxTotal) break;
+                if (CountActiveNonRetreatingEnemies() >= maxTotal) break;
                 float ang = baseAngle + (i * Mathf.PI * 2f / squad.Length);
                 Vector2 pos = FindEncirclementSpawnPos(center, ang, 14.5f);
                 SpawnEnemyAt(squad[i], pos, CrimsonNightPactBalance.InquisitionRaidDurationSec + 0.5f, true, true);
@@ -194,7 +203,7 @@ namespace CrimsonCampus
         {
             for (int i = 0; i < _enemies.Count; i++)
             {
-                if (_enemies[i].IsRaidUnit)
+                if (_enemies[i].IsRaidUnit && _enemies[i].Kind != EnemyKind.Varehim)
                     StartEnemyRetreat(_enemies[i], false);
             }
 

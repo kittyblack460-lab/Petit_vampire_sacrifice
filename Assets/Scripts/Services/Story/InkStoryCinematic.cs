@@ -24,6 +24,8 @@ namespace CrimsonCampus
 
         private readonly InkStoryAnimator _animator = new InkStoryAnimator();
 
+        private StoryChapterId _chapter = StoryChapterId.Intro;
+        private bool _isReplay;
         private int _pageIndex;
         private int _outgoingPageIndex = -1;
         private float _totalElapsed;
@@ -47,8 +49,10 @@ namespace CrimsonCampus
         private bool _sketchCuePending;
         private bool _sketchCueFiredForCurrentPage;
         private bool _splashCuePending;
-        private bool _splashCueFiredForCurrentPage;
 
+        public StoryChapterId Chapter => _chapter;
+        public int PageCount => StoryPageCatalog.GetPageCount(_chapter);
+        public bool IsReplay => _isReplay;
         public int PageIndex => _pageIndex;
         public int OutgoingPageIndex => _outgoingPageIndex;
         public float TotalElapsed => _totalElapsed;
@@ -115,7 +119,14 @@ namespace CrimsonCampus
 
         public void Open(bool returnToPause = false)
         {
-            StoryPageCatalog.PreloadAll();
+            Open(StoryChapterId.Intro, returnToPause, returnToPause);
+        }
+
+        public void Open(StoryChapterId chapter, bool returnToPause = false, bool isReplay = false)
+        {
+            _chapter = chapter;
+            _isReplay = isReplay || returnToPause;
+            StoryPageCatalog.PreloadChapter(_chapter);
             _pageIndex = 0;
             _outgoingPageIndex = -1;
             _totalElapsed = 0f;
@@ -133,13 +144,12 @@ namespace CrimsonCampus
             _fadeOutElapsed = 0f;
             _isFinished = false;
 
-            _pageTurnCuePending = true;
+            _pageTurnCuePending = false;
             _revealCuePending = false;
             _revealCueFiredForCurrentPage = false;
             _sketchCuePending = false;
             _sketchCueFiredForCurrentPage = false;
             _splashCuePending = false;
-            _splashCueFiredForCurrentPage = false;
         }
 
         public bool ConsumePageTurnCue()
@@ -204,30 +214,22 @@ namespace CrimsonCampus
             if (!_isTurning || TurnProgress >= 0.35f)
                 _paintElapsed += step;
 
-            // Audio cue: dry dip-pen nib sketching as Stage 1 begins (~0.08s after page start / turn midpoint)
-            if (!_sketchCueFiredForCurrentPage && (!_isTurning || TurnProgress >= 0.45f) && _paintElapsed >= 0.08f)
+            // Audio cues: gentle fairytale harp/music-box motif on standard pages,
+            // or fuller G-minor harp reveal on key pages — never overlapping.
+            StoryPageDef current = StoryPageCatalog.GetPage(_chapter, _pageIndex);
+            bool pageSettledForChime = !_isTurning || TurnProgress >= 0.65f;
+            if (current.TriggerRevealCue)
             {
-                _sketchCueFiredForCurrentPage = true;
-                _sketchCuePending = true;
-            }
-
-            // Audio cue: wet watercolor splash burst as Stage 2 primary splash hits (~0.76s)
-            if (!_splashCueFiredForCurrentPage && _paintElapsed >= 0.76f)
-            {
-                _splashCueFiredForCurrentPage = true;
-                _splashCuePending = true;
-            }
-
-            // Fire dramatic ink-reveal audio shimmer once page settles (Page III Morgana & Page VI Solution)
-            StoryPageDef current = StoryPageCatalog.GetPage(_pageIndex);
-            if (!_revealCueFiredForCurrentPage && current.TriggerRevealCue)
-            {
-                bool ready = !_isTurning || TurnProgress >= 0.55f;
-                if (ready && _paintElapsed >= 0.45f)
+                if (!_revealCueFiredForCurrentPage && pageSettledForChime && _paintElapsed >= 0.24f)
                 {
                     _revealCueFiredForCurrentPage = true;
                     _revealCuePending = true;
                 }
+            }
+            else if (!_sketchCueFiredForCurrentPage && pageSettledForChime && _paintElapsed >= 0.20f)
+            {
+                _sketchCueFiredForCurrentPage = true;
+                _sketchCuePending = true;
             }
 
             // Progressive ink-reveal for the caption text alongside live painting
@@ -246,7 +248,7 @@ namespace CrimsonCampus
                 float autoTarget = GetAutoTargetDuration();
                 if (_pageElapsed >= autoTarget)
                 {
-                    if (_pageIndex < StoryPageCatalog.PageCount - 1)
+                    if (_pageIndex < PageCount - 1)
                         StartPageTurn(_pageIndex + 1, 1);
                     else
                         BeginFinish();
@@ -266,12 +268,12 @@ namespace CrimsonCampus
                 _paintElapsed = PaintCompleteTime;
                 _textRevealProgress = 1f;
                 _sketchCueFiredForCurrentPage = true;
-                _splashCueFiredForCurrentPage = true;
+                _revealCueFiredForCurrentPage = true;
                 EnsureAutoGraceTime(2.6f);
                 return;
             }
 
-            if (_pageIndex < StoryPageCatalog.PageCount - 1)
+            if (_pageIndex < PageCount - 1)
                 StartPageTurn(_pageIndex + 1, 1);
             else
                 BeginFinish();
@@ -287,7 +289,7 @@ namespace CrimsonCampus
         public void JumpToPage(int targetIndex)
         {
             if (!CanAcceptInput) return;
-            int clamped = Mathf.Clamp(targetIndex, 0, StoryPageCatalog.PageCount - 1);
+            int clamped = Mathf.Clamp(targetIndex, 0, PageCount - 1);
             if (clamped == _pageIndex && !_isTurning) return;
             int dir = clamped >= _pageIndex ? 1 : -1;
             StartPageTurn(clamped, dir);
@@ -324,7 +326,7 @@ namespace CrimsonCampus
             _outgoingPageIndex = _pageIndex;
             _outgoingPageElapsed = _pageElapsed;
             _outgoingPaintElapsed = Mathf.Max(_paintElapsed, PaintCompleteTime);
-            _pageIndex = Mathf.Clamp(newIndex, 0, StoryPageCatalog.PageCount - 1);
+            _pageIndex = Mathf.Clamp(newIndex, 0, PageCount - 1);
             _pageElapsed = 0f;
             _paintElapsed = 0f;
             _textRevealProgress = 0f;
@@ -336,7 +338,6 @@ namespace CrimsonCampus
             _sketchCuePending = false;
             _sketchCueFiredForCurrentPage = false;
             _splashCuePending = false;
-            _splashCueFiredForCurrentPage = false;
         }
 
         private void BeginFinish()
@@ -348,9 +349,9 @@ namespace CrimsonCampus
 
         private float GetAutoTargetDuration()
         {
-            StoryPageDef def = StoryPageCatalog.GetPage(_pageIndex);
+            StoryPageDef def = StoryPageCatalog.GetPage(_chapter, _pageIndex);
             float baseDur = Mathf.Max(5.5f, def.AutoDurationSec);
-            return _pageIndex == StoryPageCatalog.PageCount - 1 ? baseDur + 1.0f : baseDur;
+            return _pageIndex == PageCount - 1 ? baseDur + 1.0f : baseDur;
         }
 
         private void EnsureAutoGraceTime(float minRemainingSec)

@@ -35,15 +35,33 @@ namespace CrimsonCampus
             },
             new MetaUpgradeDef
             {
+                Id = "meta_bloom", Name = "Parfum de Rose", Branch = "Servants",
+                Description = "+25% vitesse apparition | +4 Etudiantes max | Afflux / niv.",
+                BaseCost = 3, CostMult = 1.90, MaxLevel = 5, IconKey = "rose"
+            },
+            new MetaUpgradeDef
+            {
                 Id = "meta_reflex", Name = "Reflexes Nocturnes", Branch = "Survie",
                 Description = "-11% Recharge Dash (min 0.80s) | +0.04s Invuln. / niv.",
                 BaseCost = 3, CostMult = 1.95, MaxLevel = 5, IconKey = "bat"
             },
             new MetaUpgradeDef
             {
+                Id = "meta_super_cd", Name = "Sablier Ecarlate", Branch = "Survie",
+                Description = "-6s Recharge Super Pouvoir / niv. (1m30 -> 1m00)",
+                BaseCost = 3, CostMult = 1.95, MaxLevel = 5, IconKey = "super_cd"
+            },
+            new MetaUpgradeDef
+            {
                 Id = "meta_shield", Name = "Vitesse Nocturne", Branch = "Survie",
                 Description = "+8% Vitesse Vampire / niv.",
                 BaseCost = 4, CostMult = 1.95, MaxLevel = 5, IconKey = "boots"
+            },
+            new MetaUpgradeDef
+            {
+                Id = "meta_radar", Name = "Vision Nocturne", Branch = "Survie",
+                Description = "Portee radar map + (Niv.4 : toute la map)",
+                BaseCost = 2, CostMult = 1.90, MaxLevel = 4, IconKey = "eye"
             },
             new MetaUpgradeDef
             {
@@ -60,7 +78,7 @@ namespace CrimsonCampus
             new MetaUpgradeDef
             {
                 Id = "meta_testament", Name = "Testament Cramoisi", Branch = "Meta",
-                Description = "Mort sauve 25/45/65/80/95% des Roses",
+                Description = "Ascension Autel : +15% Roses bonus / niv.",
                 BaseCost = 5, CostMult = 2.10, MaxLevel = 5, IconKey = "testament"
             },
             new MetaUpgradeDef
