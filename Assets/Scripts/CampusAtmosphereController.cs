@@ -121,9 +121,22 @@ namespace CrimsonCampus
             bool eternalNight = false,
             int nightPhase = 0,
             bool solarWarning = false,
-            bool holyWarning = false)
+            bool holyWarning = false,
+            bool invisActive = false,
+            bool slowMoActive = false,
+            bool bloodFormActive = false)
         {
-            _overlay.DrawScreenOverlay(bloodMoonActive, crimsonFlashAlpha, lunarSealStage, eternalNight, nightPhase, solarWarning, holyWarning);
+            _overlay.DrawScreenOverlay(
+                bloodMoonActive,
+                crimsonFlashAlpha,
+                lunarSealStage,
+                eternalNight,
+                nightPhase,
+                solarWarning,
+                holyWarning,
+                invisActive,
+                slowMoActive,
+                bloodFormActive);
         }
 
         // =====================================================================

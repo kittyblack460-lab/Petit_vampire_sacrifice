@@ -23,10 +23,12 @@ namespace CrimsonCampus
         // MOUVEMENT
         public static float CalcCharmAuraRadius(SaveState s) => CrimsonMovementBalance.CalcCharmAuraRadius(s);
         public static float CalcCharmSpeedMult(SaveState s, int followers) => CrimsonMovementBalance.CalcCharmSpeedMult(s, followers);
+        public static float CalcPlayerSpeedWithoutBloodMoon(SaveState s) => CrimsonMovementBalance.CalcPlayerSpeedWithoutBloodMoon(s);
         public static float CalcPlayerSpeed(SaveState s) => CrimsonMovementBalance.CalcPlayerSpeed(s);
         public static float CalcDashCooldown(SaveState s, float baseCd, float wingsCd) => CrimsonMovementBalance.CalcDashCooldown(s, baseCd, wingsCd);
         public static float CalcDashInvulnBonus(SaveState s) => CrimsonMovementBalance.CalcDashInvulnBonus(s);
         public static int CalcMaxRoamingGirls(SaveState s) => CrimsonMovementBalance.CalcMaxRoamingGirls(s);
+        public static float CalcGirlAttractionSpeed(SaveState s) => CrimsonMovementBalance.CalcGirlAttractionSpeed(s);
 
         // RANG VAMPIRE (7 AMELIORATIONS = +1 RANG)
         public const int UpgradesPerRank = CrimsonRankBalance.UpgradesPerRank;
@@ -38,9 +40,15 @@ namespace CrimsonCampus
         public static float CalcRankSilverBoltSpeed(int rank) => CrimsonRankBalance.CalcRankSilverBoltSpeed(rank);
         public static double CalcRankBloodRiskBonus(int rank) => CrimsonRankBalance.CalcRankBloodRiskBonus(rank);
         public static int CalcPackThreatBonusTier(int followers, int hunterThreshold) => CrimsonRankBalance.CalcPackThreatBonusTier(followers, hunterThreshold);
+        public static bool IsRankUnlocked(SaveState s, int requiredRank) => CrimsonRankBalance.IsRankUnlocked(s, requiredRank);
+        public static string GetRankUnlockSummary(int newRank) => CrimsonRankBalance.GetRankUnlockSummary(newRank);
         public static Color GetRankAccentColor(int rank) => CrimsonRankBalance.GetRankAccentColor(rank);
 
         // MENACES
+        public static float CalcDampedPlayerRefSpeed(float nonMoonPlayerSpeed) => CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
+        public static float CalcTimeDifficultyCurve(float survivalTimeSec) => CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
+        public static float CalcOvertimeBonus(float survivalTimeSec) => CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
+        public static int CalcMaxTotalEnemies(SaveState s, bool isRaidActive = false) => CrimsonThreatBalance.CalcMaxTotalEnemies(s, isRaidActive);
         public static int CalcUpgradeEnemyStage(SaveState s) => CrimsonThreatBalance.CalcUpgradeEnemyStage(s);
         public static int CalcHunterThreshold(SaveState s) => CrimsonThreatBalance.CalcHunterThreshold(s);
         public static float CalcHunterHeatRate(int followers, int threshold, SaveState s = null) => CrimsonThreatBalance.CalcHunterHeatRate(followers, threshold, s);
@@ -52,10 +60,14 @@ namespace CrimsonCampus
         public static int CalcEffectiveThreatTier(SaveState s, int followers = 0) => CrimsonThreatBalance.CalcEffectiveThreatTier(s, followers);
         public static int CalcMaxWerewolves(int threatTier, SaveState s = null) => CrimsonThreatBalance.CalcMaxWerewolves(threatTier, s);
         public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null) => CrimsonThreatBalance.CalcTargetAlphaWolves(threatTier, s);
-        public static float CalcAdaptiveHunterSpeed(float playerSpeed, bool isElite, int threatTier, int rank = 1) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(playerSpeed, isElite, threatTier, rank);
-        public static float CalcAdaptiveWolfSpeed(float playerSpeed, bool isAlpha, int threatTier, int rank = 1) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(playerSpeed, isAlpha, threatTier, rank);
-        public static float CalcAdaptiveHoundSpeed(float playerSpeed, int threatTier, int rank = 1) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(playerSpeed, threatTier, rank);
-        public static float CalcAdaptiveExorcistSpeed(float playerSpeed, int threatTier, int rank = 1) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(playerSpeed, threatTier, rank);
+        public static float CalcAdaptiveHunterSpeed(float nonMoonPlayerSpeed, bool isElite, int threatTier, int rank = 1, float survivalTimeSec = 0f) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(nonMoonPlayerSpeed, isElite, threatTier, rank, survivalTimeSec);
+        public static float CalcAdaptiveWolfSpeed(float nonMoonPlayerSpeed, bool isAlpha, int threatTier, int rank = 1, float survivalTimeSec = 0f) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(nonMoonPlayerSpeed, isAlpha, threatTier, rank, survivalTimeSec);
+        public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec);
+        public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec);
+        public static float CalcWolfLeapSpeedMult(bool isAlpha, float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTimeSec);
+        public static float CalcWolfLeapTelegraphSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapTelegraphSec(survivalTimeSec);
+        public static float CalcWolfLeapCooldownSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapCooldownSec(survivalTimeSec);
+        public static int CalcMaxSimultaneousWolfLeaps(float survivalTimeSec) => CrimsonThreatBalance.CalcMaxSimultaneousWolfLeaps(survivalTimeSec);
 
         // PALIERS DE NUIT, BATTUES & PACTES DE SANG
         public static bool HasPact(SaveState s, BloodPactFlags flag) => CrimsonNightPactBalance.HasPact(s, flag);

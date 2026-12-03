@@ -12,6 +12,8 @@ namespace CrimsonCampus
         private string _missionBannerTitle = "";
         private string _missionBannerReward = "";
         private float _missionPollAccum;
+        private int _missionSubTab;
+        private int _missionChapter = 1;
 
         private bool _missionStylesInit;
         private GUIStyle _missionTrackerTitleStyle;
@@ -72,7 +74,7 @@ namespace CrimsonCampus
 
             if (_state == null) return;
 
-            if (_state.activeContractTarget <= 0 || _state.activeContractType < 0 || _state.activeContractType > 4)
+            if (_state.activeContractTarget <= 0 || _state.activeContractType < 0 || _state.activeContractType > 3)
                 RollNextRunContract(false);
 
             EvaluateStoryMissions(true);
@@ -103,8 +105,7 @@ namespace CrimsonCampus
                 (_state.activeContractType == 0 && ev == MissionEventType.SacrificeDone) ||
                 (_state.activeContractType == 1 && ev == MissionEventType.GirlCharmed) ||
                 (_state.activeContractType == 2 && ev == MissionEventType.PerfectDodge) ||
-                (_state.activeContractType == 3 && ev == MissionEventType.BloodMoonStarted) ||
-                (_state.activeContractType == 4 && ev == MissionEventType.MysteryInteracted);
+                (_state.activeContractType == 3 && ev == MissionEventType.BloodMoonStarted);
 
             if (contractMatches && _state.activeContractTarget > 0)
             {
@@ -158,8 +159,8 @@ namespace CrimsonCampus
         {
             if (_state == null) return;
             int prev = _state.activeContractType;
-            int next = (prev + 1 + UnityEngine.Random.Range(0, 3)) % 5;
-            if (avoidCurrent && next == prev) next = (prev + 1) % 5;
+            int next = (prev + 1 + UnityEngine.Random.Range(0, 3)) % 4;
+            if (avoidCurrent && next == prev) next = (prev + 1) % 4;
 
             // En Nuit Eternelle il n'y a plus d'ennemis : evite les contrats d'Esquive Parfaite
             if (_state.eternalNightAchieved && next == 2) next = 0;
@@ -179,11 +180,8 @@ namespace CrimsonCampus
                 case 2: // Esquives Parfaites
                     _state.activeContractTarget = 2 + Math.Min(4, tier / 3);
                     break;
-                case 3: // Lunes de Sang
+                default: // Lunes de Sang
                     _state.activeContractTarget = 1 + (tier >= 6 ? 1 : 0);
-                    break;
-                default: // Personnages Mysteres
-                    _state.activeContractTarget = 1;
                     break;
             }
         }
@@ -192,13 +190,12 @@ namespace CrimsonCampus
         {
             switch (contractType)
             {
-                case 0: return CrimsonLoc.Pick($"Sacrifier {target} fideles", $"Sacrifice {target} followers", $"Sacrificar {target} fieles");
                 case 1: return CrimsonLoc.Pick($"Charmer {target} etudiantes", $"Charm {target} students", $"Encantar {target} estudiantes");
                 case 2: return CrimsonLoc.Pick($"{target} Esquives Parfaites", $"{target} Perfect Dodges", $"{target} Esquives Perfectos");
                 case 3: return target > 1
                     ? CrimsonLoc.Pick($"{target} Lunes de Sang", $"{target} Blood Moons", $"{target} Lunas de Sangre")
                     : CrimsonLoc.Pick("1 Lune de Sang", "1 Blood Moon", "1 Luna de Sangre");
-                default: return CrimsonLoc.Pick("1 Personnage Mystere", "1 Mystery Character", "1 Personaje Misterioso");
+                default: return CrimsonLoc.Pick($"Sacrifier {target} fideles", $"Sacrifice {target} followers", $"Sacrificar {target} fieles");
             }
         }
 
@@ -218,8 +215,6 @@ namespace CrimsonCampus
                     return Math.Max(_state.lifetimePerfectDodges, _state.runPerfectDodges);
                 case MissionTargetType.Ascensions:
                     return _state.semesters;
-                case MissionTargetType.MysteryEncounters:
-                    return _state.mysteryEncounters;
                 case MissionTargetType.AltarSacrificePackSize:
                     return _state.bestAltarPackSize;
                 case MissionTargetType.BloodMoonsTriggered:
@@ -234,8 +229,6 @@ namespace CrimsonCampus
                     return Math.Max(_state.lifetimeHuntedSacrifices, _state.runHuntedSacrifices);
                 case MissionTargetType.AllureReached:
                     return GetAllure();
-                case MissionTargetType.UniqueMysteries:
-                    return _state.discoveredMysteries != null ? _state.discoveredMysteries.Count : 0;
                 case MissionTargetType.MaxThreatTierReached:
                     return Math.Max(_state.bestThreatTier, _state.runMaxThreatTier);
                 case MissionTargetType.TitheLevelReached:
@@ -363,166 +356,6 @@ namespace CrimsonCampus
                 GUI.Label(new Rect(br.x + 32f, br.y + 21f, br.width - 42f, 17f), _missionBannerReward, _missionBannerSubStyle);
                 GUI.color = prev;
             }
-        }
-
-        private static readonly string[] ChapterRomans = { "I", "II", "III", "IV", "V", "VI" };
-
-        private void DrawMissionsTab()
-        {
-            if (_state == null) return;
-            EnsureMissionStyles();
-
-            _missionSubTab = DrawSubTabBar("miss_sub", _missionSubTab, new[] { T("ACTIF"), T("JOURNAL") });
-
-            int totalMissions = GameCatalog.StoryMissions.Length;
-            int doneMissions = Math.Min(totalMissions, _state.completedStoryMissions);
-            int pctBonus = doneMissions * 3;
-
-            if (_missionSubTab == 0)
-            {
-                // 1. Resume compact
-                GUILayout.BeginVertical(_cardStyle);
-                GUILayout.BeginHorizontal();
-                Texture2D mTex = ResolveProgressionIcon("mission");
-                if (mTex != null) GUILayout.Box(mTex, GUIStyle.none, GUILayout.Width(20), GUILayout.Height(20));
-                GUILayout.Label($"{doneMissions}/{totalMissions}   (+{pctBonus}% {T("Sang")})", _boldStyle);
-                GUILayout.EndHorizontal();
-                DrawMissionTabBar(totalMissions > 0 ? (float)doneMissions / totalMissions : 1f, GameCatalog.Hex("#f2cc72"));
-                GUILayout.EndVertical();
-
-                GUILayout.Space(6);
-
-                // 2. Mission active
-                if (_state.currentStoryMissionIndex < totalMissions)
-                {
-                    MissionDef active = GameCatalog.StoryMissions[_state.currentStoryMissionIndex];
-                    double cur = Math.Min(active.TargetValue, GetMissionProgressValue(active.TargetType));
-                    float frac = active.TargetValue > 0.0 ? Mathf.Clamp01((float)(cur / active.TargetValue)) : 0f;
-
-                    GUILayout.BeginVertical(_cardBuyStyle);
-                    GUILayout.BeginHorizontal();
-                    Texture2D aIcon = ResolveProgressionIcon(active.IconKey);
-                    if (aIcon != null) GUILayout.Box(aIcon, GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
-                    GUILayout.BeginVertical();
-                    GUILayout.Label($"M{active.Index + 1}. {T(active.Title)}", _boldStyle);
-                    GUILayout.Label(T(active.Description), _smallStyle);
-                    GUILayout.EndVertical();
-                    GUILayout.EndHorizontal();
-
-                    GUILayout.Space(3);
-                    DrawMissionTabBar(frac, Color.Lerp(GameCatalog.Hex("#ef1d42"), GameCatalog.Hex("#f2cc72"), frac));
-                    GUILayout.Label($"{FormatMissionMetric(active.TargetType, cur)} / {FormatMissionMetric(active.TargetType, active.TargetValue)}   |   {FormatMissionReward(active.RewardBlood, active.RewardRoses)}", _smallStyle);
-                    GUILayout.EndVertical();
-                }
-                else
-                {
-                    GUILayout.BeginVertical(_cardBuyStyle);
-                    Color prev = GUI.color;
-                    GUI.color = GameCatalog.Hex("#86efac");
-                    GUILayout.Label(CrimsonLoc.Pick("CAMPAGNE 30/30  (+90% Sang)", "CAMPAIGN 30/30  (+90% Blood)", "CAMPANA 30/30  (+90% Sangre)"), _boldStyle);
-                    GUI.color = prev;
-                    GUILayout.EndVertical();
-                }
-
-                GUILayout.Space(6);
-
-                // 3. Contrat de run actif
-                GUILayout.BeginVertical(_cardStyle);
-                CalcRunContractRewards(out double cBlood, out int cRoses);
-                int cProg = Math.Min(_state.activeContractTarget, _state.activeContractProgress);
-                float cFrac = _state.activeContractTarget > 0 ? Mathf.Clamp01((float)cProg / _state.activeContractTarget) : 0f;
-
-                GUILayout.Label(CrimsonLoc.Pick($"CONTRAT  ({cProg}/{_state.activeContractTarget})", $"CONTRACT  ({cProg}/{_state.activeContractTarget})", $"CONTRATO  ({cProg}/{_state.activeContractTarget})"), _boldStyle);
-                GUILayout.Label(GetRunContractLabel(_state.activeContractType, _state.activeContractTarget), _smallStyle);
-                DrawMissionTabBar(cFrac, GameCatalog.Hex("#fb7185"));
-                GUILayout.Label(CrimsonLoc.Pick(
-                    $"+{GameCatalog.FormatNumber(cBlood)} Sang  +{cRoses} R   (Faits : {_state.completedRunContracts})",
-                    $"+{GameCatalog.FormatNumber(cBlood)} Blood  +{cRoses} R   (Done: {_state.completedRunContracts})",
-                    $"+{GameCatalog.FormatNumber(cBlood)} Sangre  +{cRoses} R   (Hechos: {_state.completedRunContracts})"), _smallStyle);
-                GUILayout.EndVertical();
-                return;
-            }
-
-            // Sous-onglet JOURNAL : selecteur par chapitre (5 missions par chapitre)
-            GUILayout.BeginHorizontal();
-            for (int c = 1; c <= 6; c++)
-            {
-                if (DrawGrimoireActionButton("chap_" + c, ChapterRomans[c - 1], _missionChapter == c ? _btnGoldStyle : _btnDarkStyle, true, GUILayout.Height(24)))
-                {
-                    _missionChapter = c;
-                    _shopScroll.y = 0f;
-                }
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.Space(5);
-
-            bool headerDrawn = false;
-            for (int i = 0; i < totalMissions; i++)
-            {
-                MissionDef m = GameCatalog.StoryMissions[i];
-                if (m.Chapter != _missionChapter) continue;
-
-                if (!headerDrawn)
-                {
-                    headerDrawn = true;
-                    Color prev = GUI.color;
-                    GUI.color = GameCatalog.Hex("#f2cc72");
-                    GUILayout.Label(T(m.ChapterTitle).ToUpperInvariant(), _boldStyle);
-                    GUI.color = prev;
-                    GUILayout.Space(3);
-                }
-
-                bool completed = m.Index < _state.currentStoryMissionIndex;
-                bool isActive = m.Index == _state.currentStoryMissionIndex;
-
-                GUILayout.BeginVertical(isActive ? _cardBuyStyle : _cardStyle);
-                Color prevCol = GUI.color;
-                if (completed)
-                {
-                    GUI.color = GameCatalog.Hex("#86efac");
-                    GUILayout.Label($"[OK] M{m.Index + 1}. {T(m.Title)}", _boldStyle);
-                    GUI.color = GameCatalog.Hex("#9f8e9b");
-                    GUILayout.Label($"{T(m.Description)}  ({FormatMissionReward(m.RewardBlood, m.RewardRoses)})", _smallStyle);
-                }
-                else if (isActive)
-                {
-                    double cur = Math.Min(m.TargetValue, GetMissionProgressValue(m.TargetType));
-                    GUI.color = GameCatalog.Hex("#f2cc72");
-                    GUILayout.Label($"[>] M{m.Index + 1}. {T(m.Title)}", _boldStyle);
-                    GUI.color = GameCatalog.Hex("#f5e6e8");
-                    GUILayout.Label($"{T(m.Description)}  ({FormatMissionMetric(m.TargetType, cur)}/{FormatMissionMetric(m.TargetType, m.TargetValue)})", _smallStyle);
-                    GUI.color = GameCatalog.Hex("#f2cc72");
-                    GUILayout.Label(FormatMissionReward(m.RewardBlood, m.RewardRoses), _smallStyle);
-                }
-                else
-                {
-                    GUI.color = GameCatalog.Hex("#8f7d8b");
-                    GUILayout.Label($"M{m.Index + 1}. {T(m.Title)}", _boldStyle);
-                    GUILayout.Label($"{T(m.Description)}  ({FormatMissionReward(m.RewardBlood, m.RewardRoses)})", _smallStyle);
-                }
-                GUI.color = prevCol;
-                GUILayout.EndVertical();
-
-                Rect cardR = GUILayoutUtility.GetLastRect();
-                float cardHov = TrackHudHover("mission_row_" + m.Index, cardR, true);
-                if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * (isActive ? 0.72f : 0.28f), false);
-                GUILayout.Space(3);
-            }
-        }
-
-        private void DrawMissionTabBar(float frac, Color fillColor)
-        {
-            Rect barRect = GUILayoutUtility.GetRect(10f, 7f, GUILayout.ExpandWidth(true));
-            Color prev = GUI.color;
-            GUI.color = new Color(0.08f, 0.02f, 0.09f, 0.92f);
-            GUI.DrawTexture(barRect, _whiteTex);
-            float f = Mathf.Clamp01(frac);
-            if (f > 0.002f)
-            {
-                GUI.color = fillColor;
-                GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * f, barRect.height - 2f), _whiteTex);
-            }
-            GUI.color = prev;
         }
     }
 }

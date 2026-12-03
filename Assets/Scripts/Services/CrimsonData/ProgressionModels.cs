@@ -10,7 +10,6 @@ namespace CrimsonCampus
         SexyUpgradesOwned,
         PerfectDodges,
         Ascensions,
-        MysteryEncounters,
         AltarSacrificePackSize,
         BloodMoonsTriggered,
         EternalMoonBlood,
@@ -18,7 +17,6 @@ namespace CrimsonCampus
         MetaUpgradesBought,
         HuntedSacrifices,
         AllureReached,
-        UniqueMysteries,
         MaxThreatTierReached,
         TitheLevelReached,
         WingsAndQueenOwned,
@@ -36,7 +34,6 @@ namespace CrimsonCampus
         MetaUpgradeBought,
         AscensionDone,
         BloodMoonStarted,
-        MysteryInteracted,
         EternalMoonOffered,
         BossDefeated,
         ThreatChanged
@@ -70,18 +67,6 @@ namespace CrimsonCampus
         public Color ProjectileColor;
         public string PatternHint;
         public int RewardRoses;
-    }
-
-    [Serializable]
-    public class MysteryNpcDef
-    {
-        public string Id;
-        public string Name;
-        public string Title;
-        public int MinSealsBroken;
-        public Color AuraColor;
-        public string Greeting;
-        public string LoreEntry;
     }
 
     [Serializable]

@@ -1,15 +1,11 @@
-using System.Collections.Generic;
 using UnityEngine;
 using static CrimsonCampus.CharacterSpriteCommon;
 
 namespace CrimsonCampus
 {
-    /// <summary>Procedural vampire hunter sprite.</summary>
+    /// <summary>Procedural dark-gothic vampire hunter and elite inquisitor sprites (44x54, 28 ppu).</summary>
     internal static class HunterSpriteService
     {
-        // =====================================================================
-        // 4. VAMPIRE HUNTER SPRITE (36x44, ppu=24, pivot=(0.5, 0.08))
-        // =====================================================================
         public static Sprite GetHunterSprite(int frame, bool isAiming = false)
         {
             return BuildHunterSprite(frame, isAiming, false);
@@ -26,228 +22,404 @@ namespace CrimsonCampus
             string key = isElite ? $"hunter_elite_{f}_{isAiming}" : $"hunter_{f}_{isAiming}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
 
-            Texture2D tex = PixelDraw.CreateBlank(36, 44);
+            Texture2D tex = PixelDraw.CreateBlank(44, 54);
 
-            Color leatherDark = PixelDraw.Hex("#161214");
-            Color leatherMid = PixelDraw.Hex("#2b2326");
-            Color leatherHi = PixelDraw.Hex("#473b40");
-            Color coatInner = PixelDraw.Hex("#3d3338");
-            Color crimsonDark = PixelDraw.Hex("#7f1d1d");
-            Color crimsonMid = PixelDraw.Hex("#b91c1c");
-            Color crimsonHi = PixelDraw.Hex("#ef4444");
-            Color silverDark = PixelDraw.Hex("#64748b");
-            Color silverMid = PixelDraw.Hex("#cbd5e1");
-            Color silverHi = PixelDraw.Hex("#f8fafc");
+            // Hue-shifted gothic inquisitor palette (midnight-plum shadows to warm weathered slate)
+            Color leatherVoid = PixelDraw.Hex("#120b18");
+            Color leatherDark = PixelDraw.Hex("#211626");
+            Color leatherMid = PixelDraw.Hex("#362838");
+            Color leatherHi = PixelDraw.Hex("#544257");
+            Color leatherSpec = PixelDraw.Hex("#756078");
+            Color coatInner = isElite ? PixelDraw.Hex("#3b1224") : PixelDraw.Hex("#281d2c");
+
+            Color crimsonDeep = PixelDraw.Hex("#5e0d1d");
+            Color crimsonDark = PixelDraw.Hex("#8f1428");
+            Color crimsonMid = PixelDraw.Hex("#c81e34");
+            Color crimsonHi = PixelDraw.Hex("#f43f5e");
+
+            Color silverDark = PixelDraw.Hex("#475569");
+            Color silverMid = PixelDraw.Hex("#94a3b8");
+            Color silverHi = PixelDraw.Hex("#e2e8f0");
+            Color goldDeep = PixelDraw.Hex("#713f12");
             Color goldDark = PixelDraw.Hex("#a16207");
             Color goldMid = PixelDraw.Hex("#eab308");
             Color goldHi = PixelDraw.Hex("#fef08a");
+
+            Color metalDark = isElite ? goldDark : silverDark;
+            Color metalMid = isElite ? goldMid : silverMid;
+            Color metalHi = isElite ? goldHi : silverHi;
+
+            Color cyanDeep = PixelDraw.Hex("#0284c7");
             Color cyanGlow = PixelDraw.Hex("#38bdf8");
             Color cyanBright = PixelDraw.Hex("#bae6fd");
-            Color woodDark = PixelDraw.Hex("#5c2d0c");
-            Color woodMid = PixelDraw.Hex("#92400e");
-            Color woodHi = PixelDraw.Hex("#b45309");
+
+            Color woodDeep = PixelDraw.Hex("#3b1908");
+            Color woodDark = PixelDraw.Hex("#662e11");
+            Color woodMid = PixelDraw.Hex("#9a4718");
+            Color woodHi = PixelDraw.Hex("#c26526");
             Color woodTip = PixelDraw.Hex("#fde68a");
             Color woodGlint = PixelDraw.Hex("#fefce8");
-            Color skinMid = PixelDraw.Hex("#e8bfa3");
-            Color skinShadow = PixelDraw.Hex("#5e433a");
 
-            int bob = isAiming ? -1 : ((f == 1 || f == 3) ? 1 : 0);
-            int sway = f == 1 ? 1 : (f == 3 ? -1 : 0);
+            Color skinShadow = PixelDraw.Hex("#583d46");
+            Color skinMid = PixelDraw.Hex("#d4a696");
+            Color skinHi = PixelDraw.Hex("#f0ccb9");
 
-            DrawGroundShadow(tex, 18f, 3.2f, 9.8f, 2.3f, 0.46f);
+            // 4-frame kinematics: genuine walk stride vs 4-phase aiming sequence
+            int bob;
+            int coatSway;
+            int lStride = 0;
+            int rStride = 0;
+            int lLift = 0;
+            int rLift = 0;
 
-            // 1. Heavy cuffed inquisitor boots (y >= 7)
-            int lFootY = isAiming ? 7 : (f == 1 ? 8 : 7);
-            int rFootY = isAiming ? 7 : (f == 3 ? 8 : 7);
-            int lX = isAiming ? 10 : 11;
-            int rX = isAiming ? 20 : 19;
-
-            PixelDraw.FillRect(tex, lX, lFootY, 5, 8 - (lFootY - 7), leatherMid);
-            PixelDraw.FillRect(tex, lX, lFootY, 1, 8 - (lFootY - 7), leatherDark);
-            PixelDraw.FillRect(tex, lX - 1, lFootY, 6, 2, leatherDark);
-            PixelDraw.SetPx(tex, lX + 2, lFootY + 4, isElite ? goldMid : silverMid);
-
-            PixelDraw.FillRect(tex, rX, rFootY, 5, 8 - (rFootY - 7), leatherMid);
-            PixelDraw.FillRect(tex, rX + 4, rFootY, 1, 8 - (rFootY - 7), leatherDark);
-            PixelDraw.FillRect(tex, rX, rFootY, 6, 2, leatherDark);
-            PixelDraw.SetPx(tex, rX + 2, rFootY + 4, isElite ? goldMid : silverMid);
-
-            // 2. Layered Leather Trenchcoat
-            // Lower coat tails flaring with stride
-            PixelDraw.FillRect(tex, 8 + sway, 11 + bob, 20, 6, leatherDark);
-            PixelDraw.FillRect(tex, 9 + sway, 12 + bob, 18, 5, leatherMid);
-            if (isElite)
-                PixelDraw.FillRect(tex, 9 + sway, 11 + bob, 18, 1, crimsonMid);
-            PixelDraw.FillRect(tex, 16, 11 + bob, 4, 4, leatherDark); // center split
-            // Torso coat
-            PixelDraw.FillRect(tex, 9, 16 + bob, 18, 10, leatherMid);
-            PixelDraw.FillRect(tex, 11, 16 + bob, 14, 9, coatInner);
-            PixelDraw.FillRect(tex, 9, 16 + bob, 2, 10, leatherDark);
-            PixelDraw.FillRect(tex, 25, 16 + bob, 2, 10, leatherDark);
-            // Shoulder mantle / capelet
-            PixelDraw.FillRect(tex, 7, 22 + bob, 22, 4, leatherMid);
-            PixelDraw.FillRect(tex, 8, 24 + bob, 20, 2, leatherHi);
-            PixelDraw.FillRect(tex, 7, 22 + bob, 22, 1, leatherDark);
-            if (isElite)
+            if (!isAiming)
             {
-                // Gilded inquisitor pauldrons
-                PixelDraw.FillRect(tex, 7, 23 + bob, 4, 3, goldDark);
-                PixelDraw.FillRect(tex, 8, 24 + bob, 3, 2, goldMid);
-                PixelDraw.SetPx(tex, 9, 25 + bob, goldHi);
-                PixelDraw.FillRect(tex, 25, 23 + bob, 4, 3, goldDark);
-                PixelDraw.FillRect(tex, 25, 24 + bob, 3, 2, goldMid);
-                PixelDraw.SetPx(tex, 26, 25 + bob, goldHi);
+                bob = (f == 1 || f == 3) ? 1 : 0;
+                coatSway = f == 0 ? -1 : (f == 1 ? 1 : (f == 2 ? 2 : -2));
+                lStride = f == 0 ? -1 : (f == 2 ? 1 : 0);
+                rStride = -lStride;
+                lLift = f == 3 ? 2 : 0;
+                rLift = f == 1 ? 2 : 0;
+            }
+            else
+            {
+                bob = f == 2 ? -2 : -1;
+                coatSway = f == 0 ? -2 : (f == 2 ? 0 : -1);
             }
 
-            // Diagonal wooden-stake bandolier across chest
-            PixelDraw.DrawLine(tex, 11, 24 + bob, 23, 17 + bob, woodDark, 2);
-            // 3 sharpened wooden stakes tucked in bandolier
+            // Ground shadow
+            DrawGroundShadow(tex, 22f, 3.5f, isAiming ? 12.6f : 11.4f, 2.5f, 0.46f);
+
+            // 1. Armored cuffed leather boots (opaque y >= 7)
+            int lBootX = (isAiming ? 12 : 14) + lStride;
+            int rBootX = (isAiming ? 26 : 24) + rStride;
+            DrawInquisitorBoot(tex, lBootX, 7 + lLift, true, leatherVoid, leatherDark, leatherMid, leatherHi, metalDark, metalMid, metalHi);
+            DrawInquisitorBoot(tex, rBootX, 7 + rLift, false, leatherVoid, leatherDark, leatherMid, leatherHi, metalDark, metalMid, metalHi);
+
+            // Inner trousers visible in center coat split
+            PixelDraw.FillRect(tex, 18, 12 + bob, 8, 6, leatherVoid);
+            PixelDraw.FillRect(tex, 19, 13 + bob, 6, 5, coatInner);
+
+            // 2. Sculpted flaring greatcoat tails with vertical draped folds
+            int hemY = 10 + bob;
+            int waistY = 19 + bob;
+            // Inner crimson/dark shadow under-hem peeking at the split
+            PixelArtShapes.FillTrapezoid(tex, hemY, 17f + coatSway * 0.5f, 26f + coatSway * 0.5f, waistY - 1, 19f, 24f, isElite ? crimsonDeep : leatherVoid);
+
+            // Left flaring coat tail
+            PixelArtShapes.FillShadedTrapezoid(tex, hemY, 9f + coatSway, 20f + coatSway * 0.5f, waistY, 13f, 21f, leatherDark, leatherMid, leatherHi);
+            // Right flaring coat tail
+            PixelArtShapes.FillShadedTrapezoid(tex, hemY, 23f + coatSway * 0.5f, 34f + coatSway, waistY, 22f, 30f, leatherDark, leatherMid, leatherHi);
+
+            // Draped vertical folds on coat skirts
+            PixelArtShapes.DrawDrapedFold(tex, 13 + coatSway / 2, hemY + 1, waistY - 1, leatherVoid, leatherHi);
+            PixelArtShapes.DrawDrapedFold(tex, 17 + coatSway / 3, hemY + 1, waistY - 2, leatherDark, leatherHi);
+            PixelArtShapes.DrawDrapedFold(tex, 26 + coatSway / 3, hemY + 1, waistY - 2, leatherDark, leatherHi);
+            PixelArtShapes.DrawDrapedFold(tex, 30 + coatSway / 2, hemY + 1, waistY - 1, leatherVoid, leatherHi);
+
+            // Coat hem trim (subtle weathered border for standard, crimson & gold filigree for elite)
+            int lHemX = 9 + coatSway;
+            int rHemX = 23 + coatSway / 2;
+            if (isElite)
+            {
+                PixelDraw.FillRect(tex, lHemX, hemY, 11, 2, crimsonMid);
+                PixelDraw.FillRect(tex, lHemX, hemY + 2, 11, 1, goldMid);
+                PixelDraw.FillRect(tex, rHemX, hemY, 12, 2, crimsonMid);
+                PixelDraw.FillRect(tex, rHemX, hemY + 2, 12, 1, goldMid);
+                PixelDraw.SetPx(tex, lHemX + 3, hemY + 2, goldHi);
+                PixelDraw.SetPx(tex, lHemX + 8, hemY + 2, goldHi);
+                PixelDraw.SetPx(tex, rHemX + 4, hemY + 2, goldHi);
+                PixelDraw.SetPx(tex, rHemX + 9, hemY + 2, goldHi);
+            }
+            else
+            {
+                PixelDraw.FillRect(tex, lHemX, hemY, 11, 1, leatherVoid);
+                PixelDraw.FillRect(tex, rHemX, hemY, 12, 1, leatherVoid);
+                PixelDraw.FillRect(tex, 19 + coatSway / 2, hemY + 1, 1, 7, crimsonDark);
+                PixelDraw.FillRect(tex, 23 + coatSway / 2, hemY + 1, 1, 7, crimsonDark);
+            }
+
+            // 3. Sculpted torso greatcoat & lapels
+            PixelArtShapes.FillShadedTrapezoid(tex, waistY, 13f, 30f, 31 + bob, 11f, 32f, leatherDark, leatherMid, leatherHi);
+            PixelArtShapes.FillTrapezoid(tex, waistY + 1, 16f, 27f, 30 + bob, 15f, 28f, coatInner);
+            // Notched lapels
+            PixelArtShapes.DrawTaperedLine(tex, 15f, 30f + bob, 19f, 22f + bob, 1.4f, 0.8f, leatherHi);
+            PixelArtShapes.DrawTaperedLine(tex, 28f, 30f + bob, 24f, 22f + bob, 1.4f, 0.8f, leatherDark);
+            if (isElite)
+            {
+                PixelDraw.DrawLine(tex, 15, 29 + bob, 18, 22 + bob, goldMid, 1);
+                PixelDraw.DrawLine(tex, 28, 29 + bob, 25, 22 + bob, goldDark, 1);
+            }
+
+            // 4. Bandolier with 3 angled carved wooden stakes
+            PixelArtShapes.DrawTaperedLine(tex, 13f, 30f + bob, 29f, 20f + bob, 1.5f, 1.4f, woodDeep);
+            PixelArtShapes.DrawTaperedLine(tex, 13.5f, 30.5f + bob, 29f, 20.5f + bob, 0.8f, 0.7f, woodDark);
             for (int s = 0; s < 3; s++)
             {
-                int sx = 13 + s * 3;
-                int sy = 22 - s * 2 + bob;
+                int sx = 16 + s * 4;
+                int sy = 28 - s * 2 + bob;
+                PixelDraw.SetPx(tex, sx - 1, sy + 2, woodGlint);
                 PixelDraw.SetPx(tex, sx, sy + 1, woodTip);
                 PixelDraw.SetPx(tex, sx + 1, sy, woodMid);
                 PixelDraw.SetPx(tex, sx + 2, sy - 1, woodDark);
+                PixelDraw.SetPx(tex, sx + 1, sy + 1, woodHi);
             }
 
-            // Heavy belt with gleaming cross buckle
-            PixelDraw.FillRect(tex, 9, 16 + bob, 18, 2, leatherDark);
-            Color buckleMid = isElite ? goldMid : silverMid;
-            Color buckleHi = isElite ? goldHi : silverHi;
-            Color buckleDark = isElite ? goldDark : silverDark;
-            PixelDraw.FillRect(tex, 16, 15 + bob, 4, 4, buckleMid);
-            PixelDraw.FillRect(tex, 17, 15 + bob, 2, 4, buckleHi);
-            PixelDraw.FillRect(tex, 16, 16 + bob, 4, 2, buckleHi);
-            PixelDraw.SetPx(tex, 16, 15 + bob, buckleDark);
-            PixelDraw.SetPx(tex, 19, 18 + bob, buckleDark);
+            // Heavy waist belt & gleaming gothic holy cross buckle
+            PixelDraw.FillRect(tex, 13, waistY, 18, 3, leatherVoid);
+            PixelDraw.FillRect(tex, 14, waistY + 2, 16, 1, leatherHi);
+            int bx = 20;
+            int by = waistY - 1;
+            PixelDraw.FillRect(tex, bx + 1, by, 2, 5, metalMid);
+            PixelDraw.FillRect(tex, bx, by + 2, 4, 2, metalMid);
+            PixelDraw.FillRect(tex, bx + 1, by + 1, 2, 3, metalHi);
+            PixelDraw.SetPx(tex, bx + 1, by + 2, Color.white);
+            PixelDraw.SetPx(tex, bx, by + 1, metalDark);
+            PixelDraw.SetPx(tex, bx + 3, by + 1, metalDark);
 
-            // Crimson inquisitor collar scarf
-            PixelDraw.FillRect(tex, 11, 24 + bob, 14, 3, crimsonMid);
-            PixelDraw.FillRect(tex, 12, 26 + bob, 12, 1, crimsonHi);
-            PixelDraw.FillRect(tex, 13, 24 + bob, 10, 1, crimsonDark);
+            // 5. Layered shoulder mantle / capelet & crimson scarf
+            PixelArtShapes.FillShadedTrapezoid(tex, 26 + bob, 8f, 35f, 32 + bob, 12f, 31f, leatherDark, leatherMid, leatherHi);
+            PixelDraw.FillRect(tex, 9, 26 + bob, 26, 1, leatherVoid);
+            PixelDraw.FillRect(tex, 12, 31 + bob, 19, 1, leatherSpec);
+            PixelArtShapes.DrawDrapedFold(tex, 12, 27 + bob, 30 + bob, leatherVoid, leatherHi);
+            PixelArtShapes.DrawDrapedFold(tex, 30, 27 + bob, 30 + bob, leatherVoid, leatherHi);
 
-            // Left arm & prominent sharpened wooden stake (estaca de madera)
-            int lArmY = isAiming ? (19 + bob) : (17 + bob + (f == 3 ? 1 : 0));
-            int gripX = isAiming ? 4 : 5;
-            int gripY = lArmY;
-
-            // Left sleeve from shoulder to gloved hand
-            PixelDraw.DrawLine(tex, 8, 23 + bob, gripX + 1, gripY + 1, leatherMid, 3);
-            PixelDraw.DrawLine(tex, 7, 22 + bob, gripX, gripY + 1, leatherDark, 1);
-
-            // Prominent sharpened wooden stake gripped in left hand (thrust forward when aiming)
-            int buttX = isAiming ? 7 : 8;
-            int buttY = isAiming ? (15 + bob) : (12 + bob);
-            int tipX = isAiming ? 1 : 2;
-            int tipY = isAiming ? (29 + bob) : (27 + bob);
-
-            // Thick dark wood backing + rich warm brown shaft + highlight edge
-            PixelDraw.DrawLine(tex, buttX, buttY, tipX + 1, tipY - 3, woodDark, 3);
-            PixelDraw.DrawLine(tex, buttX, buttY + 1, tipX + 1, tipY - 2, woodMid, 2);
-            PixelDraw.DrawLine(tex, buttX - 1, buttY + 1, tipX + 1, tipY - 3, woodHi, 1);
-
-            // Whittled pale wooden point tapering to a razor-sharp tip
-            PixelDraw.DrawLine(tex, tipX + 2, tipY - 4, tipX, tipY, woodTip, 2);
-            PixelDraw.SetPx(tex, tipX + 1, tipY - 2, woodGlint);
-            PixelDraw.SetPx(tex, tipX, tipY, woodGlint);
-            if (isAiming)
-            {
-                // Sharp combat glint on the thrust wooden stake tip
-                PixelDraw.SetPx(tex, tipX, tipY + 1, woodTip);
-                PixelDraw.SetPx(tex, tipX + 1, tipY, woodGlint);
-            }
-
-            // Gloved left hand wrapped firmly over the wooden stake shaft
-            PixelDraw.FillRect(tex, gripX, gripY - 1, 3, 3, leatherDark);
-            PixelDraw.SetPx(tex, gripX + 1, gripY + 1, leatherHi);
-            PixelDraw.SetPx(tex, gripX + 2, gripY, leatherMid);
-
-            // 3. Shadowed Face under brim
-            PixelDraw.FillRect(tex, 12, 27 + bob, 12, 7, skinMid);
-            // Deep hat brim shadow over upper face
-            PixelDraw.FillRect(tex, 12, 30 + bob, 12, 4, skinShadow);
-            PixelDraw.FillRect(tex, 12, 32 + bob, 12, 2, leatherDark);
-            // Piercing glowing cyan eyes
-            PixelDraw.FillRect(tex, 14, 30 + bob, 2, 2, cyanGlow);
-            PixelDraw.FillRect(tex, 20, 30 + bob, 2, 2, cyanGlow);
-            PixelDraw.SetPx(tex, 14, 31 + bob, isAiming ? Color.white : cyanBright);
-            PixelDraw.SetPx(tex, 20, 31 + bob, isAiming ? Color.white : cyanBright);
-            if (isAiming)
-            {
-                PixelDraw.BlendPx(tex, 15, 29 + bob, PixelDraw.Alpha(cyanGlow, 0.55f));
-                PixelDraw.BlendPx(tex, 21, 29 + bob, PixelDraw.Alpha(cyanGlow, 0.55f));
-            }
-            // Grim jaw shadow
-            PixelDraw.FillRect(tex, 15, 28 + bob, 6, 1, skinShadow);
-
-            // 4. Wide-brim Gothic Inquisitor Hat
-            int hatY = 33 + bob;
-            // Curved wide brim
-            PixelDraw.FillRect(tex, 5, hatY, 26, 2, leatherDark);
-            PixelDraw.FillRect(tex, 6, hatY + 1, 24, 1, leatherMid);
-            PixelDraw.SetPx(tex, 4, hatY + 1, leatherDark);
-            PixelDraw.SetPx(tex, 31, hatY + 1, leatherDark);
-            PixelDraw.SetPx(tex, 5, hatY + 2, leatherHi);
-            PixelDraw.SetPx(tex, 30, hatY + 2, leatherHi);
-            // Tall tapered crown
-            PixelDraw.FillRect(tex, 10, hatY + 2, 16, 5, leatherMid);
-            PixelDraw.FillRect(tex, 11, hatY + 7, 14, 2, leatherHi);
-            PixelDraw.FillRect(tex, 10, hatY + 2, 2, 5, leatherDark);
-            PixelDraw.FillRect(tex, 24, hatY + 2, 2, 5, leatherDark);
-            // Crimson hat ribbon & buckle
-            PixelDraw.FillRect(tex, 10, hatY + 2, 16, 2, crimsonMid);
-            PixelDraw.FillRect(tex, 11, hatY + 3, 14, 1, crimsonHi);
-            PixelDraw.FillRect(tex, 17, hatY + 2, 2, 2, isElite ? goldHi : silverHi);
             if (isElite)
             {
-                // Crimson inquisitor plume on hat
-                PixelDraw.DrawLine(tex, 24, hatY + 4, 29, hatY + 8, crimsonDark, 3);
-                PixelDraw.DrawLine(tex, 25, hatY + 5, 29, hatY + 8, crimsonHi, 1);
+                // Sculpted gilded inquisitor shoulder pauldrons with specular rim-lights
+                PixelArtShapes.FillShadedEllipse(tex, 11.5f, 30.2f + bob, 4.2f, 2.8f, goldDeep, goldMid, goldHi);
+                PixelDraw.DrawLine(tex, 8, 28 + bob, 14, 28 + bob, crimsonMid, 1);
+                PixelDraw.SetPx(tex, 10, 32 + bob, Color.white);
+                PixelDraw.SetPx(tex, 11, 32 + bob, goldHi);
+
+                PixelArtShapes.FillShadedEllipse(tex, 32.5f, 30.2f + bob, 4.2f, 2.8f, goldDeep, goldMid, goldHi);
+                PixelDraw.DrawLine(tex, 29, 28 + bob, 35, 28 + bob, crimsonMid, 1);
+                PixelDraw.SetPx(tex, 31, 32 + bob, Color.white);
+                PixelDraw.SetPx(tex, 32, 32 + bob, goldHi);
             }
 
-            // 5. Right Arm & Detailed Silver Crossbow
-            int cbY = isAiming ? (20 + bob) : (16 + bob + (f == 1 ? 1 : 0));
-            int cbX = isAiming ? 25 : 24;
+            // Beveled high collar & crimson inquisitor scarf with trailing wind-tip
+            PixelArtShapes.FillShadedTrapezoid(tex, 30 + bob, 14f, 29f, 34 + bob, 15f, 28f, crimsonDeep, crimsonMid, crimsonHi);
+            PixelDraw.FillRect(tex, 15, 30 + bob, 14, 1, crimsonDeep);
+            int scarfWave = (f == 1 || f == 2) ? -1 : 0;
+            PixelArtShapes.DrawTaperedLine(tex, 15f, 31f + bob, 10f + scarfWave, 27f + bob, 1.3f, 0.5f, crimsonMid);
+            PixelDraw.SetPx(tex, 12 + scarfWave, 29 + bob, crimsonHi);
 
-            // Right arm holding crossbow
-            PixelDraw.FillRect(tex, 26, cbY - 1, 3, 6, leatherMid);
-            PixelDraw.FillRect(tex, 26, cbY - 1, 3, 2, leatherDark); // glove
+            // 6. Left arm & prominent angled carved wooden stake
+            int stakeThrust = !isAiming
+                ? (f == 3 ? 1 : 0)
+                : (f == 0 ? 1 : (f == 2 ? 3 : 2));
+            int gripX = 8 - stakeThrust;
+            int gripY = (isAiming ? 24 : 22) + bob + (f == 2 && isAiming ? 1 : 0);
 
-            // Wooden crossbow stock
-            PixelDraw.FillRect(tex, cbX, cbY, 7, 3, woodMid);
-            PixelDraw.FillRect(tex, cbX, cbY, 7, 1, woodDark);
-            // Curved steel bow prod
-            PixelDraw.FillRect(tex, cbX + 4, cbY - 4, 2, 11, silverMid);
-            PixelDraw.FillRect(tex, cbX + 5, cbY - 3, 1, 9, silverHi);
-            PixelDraw.SetPx(tex, cbX + 3, cbY - 4, silverDark);
-            PixelDraw.SetPx(tex, cbX + 3, cbY + 6, silverDark);
-            // Bowstring
-            PixelDraw.DrawLine(tex, cbX + 1, cbY + 1, cbX + 4, cbY - 4, silverDark);
-            PixelDraw.DrawLine(tex, cbX + 1, cbY + 1, cbX + 4, cbY + 6, silverDark);
-            // Glowing silver bolt
-            int boltLen = isAiming ? 7 : 5;
-            PixelDraw.FillRect(tex, cbX + 2, cbY + 1, boltLen, 1, silverHi);
-            PixelDraw.SetPx(tex, Mathf.Min(33, cbX + 2 + boltLen), cbY + 1, cyanBright);
+            // Left armored sleeve
+            PixelArtShapes.DrawTaperedLine(tex, 11f, 29f + bob, gripX + 1.5f, gripY + 0.5f, 2.3f, 1.7f, leatherDark);
+            PixelArtShapes.DrawTaperedLine(tex, 11.5f, 29.8f + bob, gripX + 1.5f, gripY + 1.2f, 1.4f, 1.0f, leatherMid);
 
+            // Prominent carved wooden stake (kept at x >= 2 so outline stays clean)
+            int buttX = Mathf.Min(13, gripX + 4);
+            int buttY = gripY - 7;
+            int tipX = Mathf.Max(2, gripX - 3 - (isAiming && f == 2 ? 1 : 0));
+            int tipY = Mathf.Min(40, gripY + 11 + (isAiming ? 2 : 0));
+
+            PixelArtShapes.DrawTaperedLine(tex, buttX, buttY, tipX + 1.4f, tipY - 3.5f, 1.9f, 1.4f, woodDeep);
+            PixelArtShapes.DrawTaperedLine(tex, buttX - 0.3f, buttY + 0.4f, tipX + 1.2f, tipY - 3.2f, 1.2f, 0.9f, woodMid);
+            PixelDraw.DrawLine(tex, buttX - 1, buttY + 2, tipX + 1, tipY - 4, woodHi, 1);
+
+            // Tapered razor-whittled pale wood tip
+            PixelArtShapes.FillTriangle(tex, tipX + 2.4f, tipY - 4.2f, tipX + 0.1f, tipY - 2.6f, tipX, tipY + 0.4f, woodTip);
+            PixelDraw.DrawLine(tex, tipX + 1, tipY - 3, tipX, tipY, woodGlint, 1);
+            PixelDraw.SetPx(tex, tipX, tipY, Color.white);
+
+            // Gloved left hand gripping stake
+            PixelArtShapes.FillShadedEllipse(tex, gripX + 0.5f, gripY, 2.2f, 2.1f, leatherVoid, leatherDark, leatherHi);
+            PixelDraw.SetPx(tex, gripX + 1, gripY + 1, metalMid);
+
+            // 7. Shadowed chiseled face & blazing cyan eyes
+            int faceY = 33 + bob;
+            PixelArtShapes.FillShadedTrapezoid(tex, faceY, 17f, 26f, faceY + 6, 15f, 28f, skinShadow, skinMid, skinHi);
+            // Grim chiseled jawline & mouth shadow
+            PixelDraw.FillRect(tex, 19, faceY + 1, 6, 1, skinShadow);
+            PixelDraw.SetPx(tex, 21, faceY, skinShadow);
+            PixelDraw.SetPx(tex, 22, faceY, skinShadow);
+            // Deep dramatic hat-brim shadow across upper face
+            PixelDraw.FillRect(tex, 15, faceY + 3, 14, 4, skinShadow);
+            PixelDraw.FillRect(tex, 15, faceY + 5, 14, 2, leatherVoid);
+
+            // Piercing cyan eyes (intensify during aiming frames)
+            int eyeY = faceY + 4;
+            bool hotEye = isAiming && (f == 1 || f == 2);
+            PixelDraw.FillRect(tex, 17, eyeY, 3, 2, cyanDeep);
+            PixelDraw.FillRect(tex, 24, eyeY, 3, 2, cyanDeep);
+            PixelDraw.FillRect(tex, 18, eyeY, 2, 2, cyanGlow);
+            PixelDraw.FillRect(tex, 24, eyeY, 2, 2, cyanGlow);
+            PixelDraw.SetPx(tex, 18, eyeY + 1, hotEye ? Color.white : cyanBright);
+            PixelDraw.SetPx(tex, 25, eyeY + 1, hotEye ? Color.white : cyanBright);
+
+            // 8. Sculpted wide-brim gothic inquisitor hat
+            int hatY = 39 + bob;
+            // Curved wide brim with upturned tips
+            PixelArtShapes.DrawTaperedLine(tex, 6f, hatY + 2f, 22f, hatY + 0.5f, 1.1f, 1.7f, leatherVoid);
+            PixelArtShapes.DrawTaperedLine(tex, 22f, hatY + 0.5f, 37f, hatY + 2f, 1.7f, 1.1f, leatherVoid);
+            PixelArtShapes.DrawTaperedLine(tex, 7f, hatY + 2.5f, 22f, hatY + 1.3f, 0.7f, 1.1f, leatherMid);
+            PixelArtShapes.DrawTaperedLine(tex, 22f, hatY + 1.3f, 36f, hatY + 2.5f, 1.1f, 0.7f, leatherMid);
+            PixelDraw.SetPx(tex, 7, hatY + 3, leatherSpec);
+            PixelDraw.SetPx(tex, 36, hatY + 3, leatherSpec);
+
+            // Tall sculpted tapered crown (y = hatY + 2 .. hatY + 10, max y = 50)
+            PixelArtShapes.FillShadedTrapezoid(tex, hatY + 2, 13f, 30f, hatY + 9, 15f, 28f, leatherDark, leatherMid, leatherHi);
+            PixelArtShapes.FillShadedTrapezoid(tex, hatY + 9, 15f, 28f, hatY + 10, 17f, 26f, leatherMid, leatherHi, leatherSpec);
+            // Subtle crown dent highlight
+            PixelDraw.FillRect(tex, 20, hatY + 10, 4, 1, leatherMid);
+
+            // Crimson hatband ribbon & inquisitor buckle
+            PixelDraw.FillRect(tex, 13, hatY + 2, 18, 2, crimsonDark);
+            PixelDraw.FillRect(tex, 14, hatY + 3, 16, 1, crimsonHi);
+            PixelDraw.FillRect(tex, 20, hatY + 2, 4, 3, metalMid);
+            PixelDraw.SetPx(tex, 21, hatY + 3, Color.white);
+            PixelDraw.SetPx(tex, 22, hatY + 2, metalDark);
+
+            if (isElite)
+            {
+                // Sweeping crimson inquisitor hat plume waving on f = 0..3
+                float plumeLift = f == 1 ? 1.5f : (f == 2 ? 0.5f : (f == 3 ? -1f : 0f));
+                PixelArtShapes.DrawTaperedLine(tex, 28f, hatY + 4f, 37f, hatY + 8.0f + plumeLift, 2.2f, 0.7f, crimsonDeep);
+                PixelArtShapes.DrawTaperedLine(tex, 28.5f, hatY + 4.8f, 37.5f, hatY + 8.7f + plumeLift, 1.4f, 0.5f, crimsonMid);
+                PixelArtShapes.DrawTaperedLine(tex, 29.5f, hatY + 5.6f, 36.5f, hatY + 8.9f + plumeLift, 0.7f, 0.4f, crimsonHi);
+                PixelDraw.SetPx(tex, 38, Mathf.Clamp(Mathf.RoundToInt(hatY + 8.5f + plumeLift), 6, 51), crimsonHi);
+            }
+
+            // 9. Right arm & intricate gothic crossbow
+            int cbX = isAiming ? (f == 0 ? 27 : 28) : 26;
+            int cbY = isAiming
+                ? (25 + bob + (f == 2 ? 1 : 0))
+                : (21 + bob + (f == 1 ? 1 : 0));
+
+            // Right sleeve & armored gauntlet
+            PixelArtShapes.DrawTaperedLine(tex, 32f, 29f + bob, cbX + 1.5f, cbY + 0.5f, 2.3f, 1.7f, leatherDark);
+            PixelArtShapes.DrawTaperedLine(tex, 31.5f, 29.5f + bob, cbX + 1.5f, cbY + 1.2f, 1.3f, 0.9f, leatherMid);
+            PixelArtShapes.FillShadedEllipse(tex, cbX + 1.5f, cbY, 2.1f, 2.0f, leatherVoid, leatherDark, leatherHi);
+
+            // Carved crossbow stock (gold-inlaid repeater for Elite)
+            PixelDraw.FillRect(tex, cbX, cbY, 9, 3, woodMid);
+            PixelDraw.FillRect(tex, cbX, cbY, 9, 1, woodDeep);
+            PixelDraw.FillRect(tex, cbX + 1, cbY + 2, 7, 1, woodHi);
+            if (isElite)
+            {
+                // Ornate gold repeater crest & filigree inlay
+                PixelDraw.FillRect(tex, cbX + 1, cbY + 3, 5, 2, goldDark);
+                PixelDraw.FillRect(tex, cbX + 2, cbY + 3, 3, 2, goldMid);
+                PixelDraw.SetPx(tex, cbX + 3, cbY + 4, goldHi);
+                PixelDraw.SetPx(tex, cbX + 2, cbY + 1, goldHi);
+                PixelDraw.SetPx(tex, cbX + 5, cbY + 1, goldHi);
+            }
+
+            // Curved gothic steel bow prod (opaque arc)
+            int prodCx = cbX + 4;
+            int prodCy = cbY + 1;
+            PixelArtShapes.DrawArc(tex, prodCx, prodCy, 3.6f, 6.4f, -72f, 72f, silverDark, 1.3f, false);
+            PixelArtShapes.DrawArc(tex, prodCx + 0.6f, prodCy, 3.5f, 6.2f, -68f, 68f, silverMid, 0.9f, false);
+            PixelArtShapes.DrawArc(tex, prodCx + 1.0f, prodCy, 3.3f, 5.5f, -55f, 55f, silverHi, 0.55f, false);
+            if (isElite)
+            {
+                PixelDraw.SetPx(tex, prodCx + 2, prodCy - 6, goldHi);
+                PixelDraw.SetPx(tex, prodCx + 2, prodCy + 6, goldHi);
+            }
+
+            // Taut bowstring (pulled farther back when aiming)
+            int stringBackX = isAiming ? cbX : cbX + 2;
+            PixelDraw.DrawLine(tex, stringBackX, prodCy, prodCx + 2, prodCy - 6, silverDark, 1);
+            PixelDraw.DrawLine(tex, stringBackX, prodCy, prodCx + 2, prodCy + 6, silverDark, 1);
+
+            // Glowing silver-cyan bolt on rail (tip <= 39 so 4px peak sparkle stays unclipped)
+            int boltLen = isAiming ? (f == 2 ? 9 : 8) : 7;
+            int boltTipX = Mathf.Min(39, cbX + 2 + boltLen);
+            PixelDraw.FillRect(tex, cbX + 2, prodCy, boltTipX - (cbX + 2), 1, silverHi);
+            PixelDraw.SetPx(tex, cbX + 2, prodCy + 1, crimsonHi); // fletching
+            PixelDraw.SetPx(tex, cbX + 2, prodCy - 1, crimsonHi);
+            PixelDraw.SetPx(tex, boltTipX - 1, prodCy, cyanGlow);
+            PixelDraw.SetPx(tex, boltTipX, prodCy, cyanBright);
             if (isAiming)
             {
-                // Crisp cyan-white aiming glint at bolt tip!
-                int gx = Mathf.Min(33, cbX + 2 + boltLen);
-                int gy = cbY + 1;
-                PixelDraw.SetPx(tex, gx, gy, Color.white);
-                PixelDraw.SetPx(tex, gx - 1, gy, cyanBright);
-                PixelDraw.SetPx(tex, gx + 1, gy, cyanBright);
-                PixelDraw.SetPx(tex, gx, gy + 1, cyanBright);
-                PixelDraw.SetPx(tex, gx, gy - 1, cyanBright);
-                PixelDraw.SetPx(tex, gx, gy + 2, cyanGlow);
-                PixelDraw.SetPx(tex, gx, gy - 2, cyanGlow);
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy + 1, cyanGlow);
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy - 1, cyanGlow);
+                PixelDraw.SetPx(tex, boltTipX, prodCy, Color.white);
             }
 
+            // Crisp dark-gothic pixel outline
             PixelDraw.AddPixelOutline(tex, OutlineCol, 6);
-            Sprite sp = PixelDraw.ToSprite(tex, 24f, new Vector2(0.5f, 0.08f));
+
+            // 10. Post-outline luminous VFX (eye glints, 4-frame aim charge & flare, elite shimmer)
+            if (isAiming)
+            {
+                float eyeAlpha = f == 2 ? 0.65f : (f == 1 ? 0.45f : 0.30f);
+                PixelDraw.AddRadialGlow(tex, 18.5f, eyeY + 0.5f, f == 2 ? 3.4f : 2.4f, PixelDraw.Alpha(cyanGlow, eyeAlpha), 1.8f);
+                PixelDraw.AddRadialGlow(tex, 25.0f, eyeY + 0.5f, f == 2 ? 3.4f : 2.4f, PixelDraw.Alpha(cyanGlow, eyeAlpha), 1.8f);
+
+                if (f == 0)
+                {
+                    // Brace & draw: tight gathering lock-on glint
+                    PixelDraw.AddRadialGlow(tex, boltTipX, prodCy, 3.2f, PixelDraw.Alpha(cyanGlow, 0.45f), 1.8f);
+                    PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, 2, Color.white, cyanGlow);
+                }
+                else if (f == 1)
+                {
+                    // Lock-on charge glow + arcane ring + stake tip glint
+                    PixelDraw.AddRadialGlow(tex, boltTipX, prodCy, 4.5f, PixelDraw.Alpha(cyanGlow, 0.60f), 1.6f);
+                    PixelArtShapes.DrawRing(tex, boltTipX, prodCy, 2.8f, 0.9f, PixelDraw.Alpha(cyanBright, 0.65f), true);
+                    PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, 2, Color.white, cyanBright);
+                    PixelArtShapes.DrawSparkle(tex, tipX, tipY, 1, Color.white, woodTip);
+                }
+                else if (f == 2)
+                {
+                    // Peak radiant cross-sparkle at bolt tip + sharp stake glint
+                    PixelDraw.AddRadialGlow(tex, boltTipX, prodCy, 5.6f, PixelDraw.Alpha(cyanGlow, 0.78f), 1.5f);
+                    PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, 4, Color.white, cyanGlow);
+                    PixelArtShapes.DrawSparkle(tex, tipX, tipY, 2, Color.white, woodTip);
+                }
+                else
+                {
+                    // Stabilized aim shimmer
+                    PixelDraw.AddRadialGlow(tex, boltTipX, prodCy, 3.8f, PixelDraw.Alpha(cyanBright, 0.50f), 1.8f);
+                    PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, 3, Color.white, cyanGlow);
+                }
+            }
+            else if (isElite && f == 2)
+            {
+                // Subtle golden sheen on elite pauldron during stride
+                PixelArtShapes.DrawSparkle(tex, 11, 32 + bob, 1, Color.white, goldHi);
+            }
+
+            Sprite sp = PixelDraw.ToSprite(tex, 28f, new Vector2(0.5f, 0.08f));
             SpriteCache[key] = sp;
             return sp;
+        }
+
+        private static void DrawInquisitorBoot(
+            Texture2D tex,
+            int x,
+            int y,
+            bool isLeft,
+            Color voidCol,
+            Color darkCol,
+            Color midCol,
+            Color hiCol,
+            Color buckleDark,
+            Color buckleMid,
+            Color buckleHi)
+        {
+            // Sculpted leather shaft & flared knee cuff
+            PixelArtShapes.FillShadedTrapezoid(tex, y + 1, x, x + 5, y + 7, x - 0.5f, x + 5.5f, darkCol, midCol, hiCol);
+            // Heavy armored sole & toe cap
+            int toeX = isLeft ? x - 1 : x;
+            PixelDraw.FillRect(tex, toeX, y, 7, 2, voidCol);
+            PixelDraw.FillRect(tex, toeX + (isLeft ? 1 : 2), y + 1, 4, 1, darkCol);
+            // Turned-down top cuff & metallic knee buckle
+            PixelDraw.FillRect(tex, x - 1, y + 5, 7, 2, darkCol);
+            PixelDraw.FillRect(tex, x, y + 6, 5, 1, hiCol);
+            PixelDraw.FillRect(tex, x + 2, y + 5, 2, 2, buckleMid);
+            PixelDraw.SetPx(tex, x + 2, y + 6, buckleHi);
+            PixelDraw.SetPx(tex, x + 3, y + 5, buckleDark);
         }
     }
 }

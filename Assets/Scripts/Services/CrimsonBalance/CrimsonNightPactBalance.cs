@@ -8,15 +8,15 @@ namespace CrimsonCampus
     {
         None = 0,
         NoShield = 1 << 0,       // Repurposed as Enraged Pack (+25% Roses, +1 max enemy & tighter flanking); enum name kept for save compatibility
-        FastDawn = 1 << 1,       // +35% Roses : paliers de nuit acceleres (165s au lieu de 270s)
+        FastDawn = 1 << 1,       // +35% Roses : paliers de nuit acceleres (180s au lieu de 300s)
         PermanentHunt = 1 << 2   // +40% Roses : menace min N.1, jauge Chasseur >= 35%, traque constante
     }
 
     /// <summary>Equilibrage des paliers de nuit, Battues de l'Inquisition, Pactes de Sang et nouveaux ennemis.</summary>
     internal static class CrimsonNightPactBalance
     {
-        public const float NormalNightPhaseDurationSec = 270f;  // 4m30 : Minuit -> 2h (4:30) -> 4h (9:00) -> Pre-Aube (13:30)
-        public const float FastDawnPhaseDurationSec = 165f;     // 2m45 avec Pacte Aube Rapide
+        public const float NormalNightPhaseDurationSec = 300f;  // 5m00 : Minuit -> 2h (5:00) -> 4h (10:00) -> Pre-Aube (15:00)
+        public const float FastDawnPhaseDurationSec = 180f;     // 3m00 avec Pacte Aube Rapide
         public const float InquisitionRaidDurationSec = 20f;
 
         public static bool HasPact(SaveState s, BloodPactFlags flag)
@@ -87,10 +87,10 @@ namespace CrimsonCampus
         /// <summary>Intervalle entre deux Battues de l'Inquisition (secondes).</summary>
         public static float CalcInquisitionRaidCooldown(int nightPhase, bool fastDawn, bool permHunt)
         {
-            float baseCd = nightPhase >= 3 ? 72f : (nightPhase == 2 ? 88f : 105f);
+            float baseCd = nightPhase >= 3 ? 95f : (nightPhase == 2 ? 125f : 150f);
             if (fastDawn) baseCd *= 0.80f;
             if (permHunt) baseCd *= 0.85f;
-            return Mathf.Max(52f, baseCd);
+            return Mathf.Max(65f, baseCd);
         }
 
         public static string GetNightPhaseShortLabel(int phase)
@@ -115,22 +115,24 @@ namespace CrimsonCampus
             }
         }
 
-        public static float CalcAdaptiveHoundSpeed(float playerSpeed, int threatTier, int rank = 1)
+        public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f)
         {
-            int clamped = Math.Max(0, Math.Min(8, threatTier));
-            int rankTier = Math.Max(0, Math.Min(7, rank - 1));
-            float flat = 7.8f + rankTier * 0.55f + clamped * 0.16f;
-            float ratio = Mathf.Min(1.18f, 1.02f + rankTier * 0.036f + clamped * 0.012f);
-            return Mathf.Max(flat, playerSpeed * ratio);
+            float refSpeed = CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
+            float curve = CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
+            float overtime = CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
+            float rankBonus = Mathf.Min(0.06f, Math.Max(0, rank - 1) * 0.015f);
+            float ratio = 0.68f + 0.40f * curve + overtime + rankBonus;
+            return refSpeed * ratio;
         }
 
-        public static float CalcAdaptiveExorcistSpeed(float playerSpeed, int threatTier, int rank = 1)
+        public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f)
         {
-            int clamped = Math.Max(0, Math.Min(8, threatTier));
-            int rankTier = Math.Max(0, Math.Min(7, rank - 1));
-            float flat = 5.2f + rankTier * 0.36f + clamped * 0.12f;
-            float ratio = Mathf.Min(0.88f, 0.72f + rankTier * 0.032f + clamped * 0.010f);
-            return Mathf.Max(flat, playerSpeed * ratio);
+            float refSpeed = CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
+            float curve = CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
+            float overtime = CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
+            float rankBonus = Mathf.Min(0.06f, Math.Max(0, rank - 1) * 0.015f);
+            float ratio = 0.54f + 0.32f * curve + overtime + rankBonus;
+            return refSpeed * ratio;
         }
     }
 }

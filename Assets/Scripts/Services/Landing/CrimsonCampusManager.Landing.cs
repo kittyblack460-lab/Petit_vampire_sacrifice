@@ -3,32 +3,111 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Pixel-exact "Petit Vampires" landing / title screen with layered gothic pixel art,
+    /// Pixel-exact gothic landing / title screen with layered pixel art,
     /// flapping sky bats, breathing blood-dripping title crest, animated 9-character chase
-    /// passing behind the right-side coffin menu, and 4 interactive coffin buttons.
+    /// passing behind the right-side coffin menu, and interactive coffin buttons
+    /// (CONTINUE / NEW GAME / SETTINGS / QUIT when a save exists, or NEW GAME / SETTINGS / QUIT when fresh).
     /// </summary>
     public partial class CrimsonCampusManager
     {
+        private enum LandingAction
+        {
+            Continue = 0,
+            NewGame = 1,
+            Settings = 2,
+            Quit = 3
+        }
+
+        private static readonly LandingAction[] LandingActionsWithSave =
+        {
+            LandingAction.Continue,
+            LandingAction.NewGame,
+            LandingAction.Settings,
+            LandingAction.Quit
+        };
+
+        private static readonly LandingAction[] LandingActionsFresh =
+        {
+            LandingAction.NewGame,
+            LandingAction.Settings,
+            LandingAction.Quit
+        };
+
+        private const float LandingFadeInDuration = 0.40f;
+
         private bool _onLandingScreen = true;
         private bool _landingClosedThisFrame;
-        private bool _landingSoloChoiceOpen;
-        private int _landingSoloChoiceIdx;
-        private bool _landingMultiplayerOpen;
         private bool _landingSettingsOpen;
+        private bool _landingLastHadSave;
         private int _landingFocusIdx;
         private float _landingPadRepeatV;
         private float _landingTime;
+        private float _landingFadeInTimer;
+        private bool _landingMouseHoverLocked;
+        private Vector2 _landingLastHoverMousePos;
+        private GUIStyle _landingBtnLabelStyle;
 
         private LandingAmbientFx _landingAmbient;
         private LandingChaseAnimation _landingChase;
         private LandingGothicTitle _landingTitle;
 
-        private bool CanContinueSavedRun()
+        private bool HasExistingSave()
+        {
+            if (_state == null) return false;
+            if (_state.runInProgressAlive) return true;
+            if (_state.runSurvivalTimeSec >= 0.5f || _state.totalPlayTimeSec >= 1.0f) return true;
+            if (_state.runBlood > 0.0 || _state.lifetimeBlood > 0.0 || _state.eternalMoonBlood > 0.0) return true;
+            if (GetTotalGirls() > 0 || _state.lifetimeGirls > 0 || _state.lifetimeSacrificed > 0) return true;
+            if (_state.totalRuns > 0 || _state.semesters > 0 || _state.roses > 0 || _state.lifetimeRoses > 0) return true;
+            if (_state.lunarSealsBroken > 0 || _state.completedStoryMissions > 0 || _state.currentStoryMissionIndex > 0) return true;
+            if (_state.tutorialCompleted || _state.upgrades.Count > 0 || _state.metaUpgrades.Count > 0) return true;
+            if (_state.repGlamour > 0 || _state.repBoots > 0 || _state.repParty > 0 || _state.repLure > 0 ||
+                _state.repRitual > 0 || _state.repWard > 0 || _state.repTithe > 0) return true;
+            return false;
+        }
+
+        private bool CanContinueInProgressRun()
         {
             return _state != null
                 && !_isDead
                 && _state.runInProgressAlive
                 && (_state.runSurvivalTimeSec >= 0.5f || _state.runBlood > 0.0 || GetTotalGirls() > 0);
+        }
+
+        private static LandingAction[] GetLandingActions(bool hasSave)
+        {
+            return hasSave ? LandingActionsWithSave : LandingActionsFresh;
+        }
+
+        private static string GetLandingActionLabel(LandingAction action)
+        {
+            switch (action)
+            {
+                case LandingAction.Continue:
+                    return CrimsonLoc.Pick("CONTINUER", "CONTINUE", "CONTINUAR");
+                case LandingAction.NewGame:
+                    return CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA");
+                case LandingAction.Settings:
+                    return CrimsonLoc.Pick("OPTIONS", "SETTINGS", "OPCIONES");
+                case LandingAction.Quit:
+                    return CrimsonLoc.Pick("QUITTER", "QUIT", "SALIR");
+                default:
+                    return string.Empty;
+            }
+        }
+
+        private void SyncLandingSaveState(out bool hasSave, out LandingAction[] actions, out Rect[] rects)
+        {
+            hasSave = HasExistingSave();
+            if (hasSave != _landingLastHadSave)
+            {
+                _landingLastHadSave = hasSave;
+                _landingFocusIdx = 0;
+            }
+            actions = GetLandingActions(hasSave);
+            rects = LandingArtCatalog.GetButtonRects(hasSave);
+            if (_landingFocusIdx < 0 || _landingFocusIdx >= actions.Length)
+                _landingFocusIdx = 0;
         }
 
         private void InitLandingScreen()
@@ -37,11 +116,9 @@ namespace CrimsonCampus
 
             _onLandingScreen = true;
             _landingClosedThisFrame = false;
-            _landingSoloChoiceOpen = false;
-            _landingSoloChoiceIdx = 0;
-            _landingMultiplayerOpen = false;
             _landingSettingsOpen = false;
-            _landingFocusIdx = 0; // SOLO focused by default (exact reference layout)
+            _landingLastHadSave = HasExistingSave();
+            _landingFocusIdx = 0; // CONTINUE when a save exists, NEW GAME when fresh
             _landingPadRepeatV = 0f;
             _landingTime = 0f;
 
@@ -59,6 +136,8 @@ namespace CrimsonCampus
         {
             float step = Mathf.Min(0.06f, Mathf.Max(0f, udt));
             _landingTime += step;
+            if (_landingFadeInTimer > 0f)
+                _landingFadeInTimer = Mathf.Max(0f, _landingFadeInTimer - step);
 
             _landingAmbient?.Update(step);
             _landingTitle?.Update(step);
@@ -87,65 +166,24 @@ namespace CrimsonCampus
             if (_showConfirmModal || _modalClosedThisFrame)
                 return;
 
-            // Solo Continue / New Game choice modal
-            if (_landingSoloChoiceOpen)
-            {
-                UpdateLandingSoloChoiceModal(step);
-                return;
-            }
-
-            // Multiplayer coming-soon modal
-            if (_landingMultiplayerOpen)
-            {
-                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) ||
-                    Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A) || PadDown(PadButton.B))
-                {
-                    _landingMultiplayerOpen = false;
-                    _audio?.Play("buy");
-                }
-                return;
-            }
+            SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
 
             int navV = PollLandingVerticalNav(step);
             if (navV != 0)
             {
                 int prev = _landingFocusIdx;
-                _landingFocusIdx = (_landingFocusIdx + navV + LandingArtCatalog.ButtonCount) % LandingArtCatalog.ButtonCount;
+                _landingFocusIdx = (_landingFocusIdx + navV + actions.Length) % actions.Length;
+                _landingMouseHoverLocked = true;
                 if (_landingFocusIdx != prev)
                     _audio?.Play("woo");
             }
 
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) ||
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) ||
                 PadDown(PadButton.A) || PadDown(PadButton.Start))
             {
                 Rect stage = LandingArtCatalog.ComputeStageRect(UiW, UiH);
-                Rect btnRect = LandingArtCatalog.RefToGui(stage, LandingArtCatalog.ButtonRects[_landingFocusIdx]);
-                ActivateLandingButton(_landingFocusIdx, btnRect);
-            }
-        }
-
-        private void UpdateLandingSoloChoiceModal(float step)
-        {
-            if (Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.B))
-            {
-                _landingSoloChoiceOpen = false;
-                _audio?.Play("buy");
-                return;
-            }
-
-            int navV = PollLandingVerticalNav(step);
-            if (navV != 0)
-            {
-                int prev = _landingSoloChoiceIdx;
-                _landingSoloChoiceIdx = (_landingSoloChoiceIdx + navV + 3) % 3;
-                if (_landingSoloChoiceIdx != prev)
-                    _audio?.Play("woo");
-            }
-
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) ||
-                PadDown(PadButton.A) || PadDown(PadButton.Start))
-            {
-                ActivateLandingSoloChoice(_landingSoloChoiceIdx);
+                Rect btnRect = LandingArtCatalog.RefToGui(stage, rects[_landingFocusIdx]);
+                ActivateLandingAction(actions[_landingFocusIdx], btnRect);
             }
         }
 
@@ -182,70 +220,72 @@ namespace CrimsonCampus
             return 0;
         }
 
-        private void ActivateLandingButton(int index, Rect buttonRect)
+        private void ActivateLandingAction(LandingAction action, Rect buttonRect)
         {
             SpawnHudBloodBurst(buttonRect, 6);
 
-            switch (index)
+            switch (action)
             {
-                case 0: // SOLO
-                    if (CanContinueSavedRun())
-                    {
-                        _landingSoloChoiceOpen = true;
-                        _landingSoloChoiceIdx = 0;
-                        _audio?.Play("buy");
-                    }
-                    else
-                    {
-                        StartSoloFromLanding(true);
-                    }
+                case LandingAction.Continue:
+                    ContinueFromLanding();
                     break;
-                case 1: // MULTIPLAYER
-                    _landingMultiplayerOpen = true;
-                    _audio?.Play("buy");
+                case LandingAction.NewGame:
+                    TriggerNewGameFromLanding();
                     break;
-                case 2: // SETTINGS
+                case LandingAction.Settings:
                     _landingSettingsOpen = true;
                     _paused = true;
                     _pausePage = PausePage.Options;
+                    _pauseOptionsTab = 0;
                     _pauseFocusIdx = 0;
                     _audio?.Play("buy");
                     break;
-                case 3: // QUIT
+                case LandingAction.Quit:
                     _audio?.Play("buy");
                     TriggerQuitConfirm();
                     break;
             }
         }
 
-        private void ActivateLandingSoloChoice(int choiceIdx)
+        private void ContinueFromLanding()
         {
-            switch (choiceIdx)
+            if (!CanContinueInProgressRun())
             {
-                case 0: // REPRENDRE
-                    StartSoloFromLanding(false);
-                    break;
-                case 1: // NOUVELLE PARTIE
-                    StartSoloFromLanding(true);
-                    break;
-                case 2: // RETOUR
-                    _landingSoloChoiceOpen = false;
-                    _audio?.Play("buy");
-                    break;
-            }
-        }
-
-        private void StartSoloFromLanding(bool startFreshRun)
-        {
-            if (startFreshRun)
-            {
+                // Previous run ended (death or ascension): begin next run keeping permanent meta-progression
                 ResetRunKeepMeta();
                 SaveGame(false);
             }
+            CloseLandingAndEnterGame();
+        }
+
+        private void TriggerNewGameFromLanding()
+        {
+            if (!HasExistingSave())
+            {
+                StartFreshNewGameFromLanding();
+                return;
+            }
+
+            _audio?.Play("buy");
+            OpenConfirm(
+                CrimsonLoc.Pick("Nouvelle partie ?", "New game?", "Nueva partida?"),
+                CrimsonLoc.Pick(
+                    "Tout effacer (Sang, Meute, Ameliorations, Roses et Missions) pour repartir a zero ?",
+                    "Erase all saved progress (Blood, Pack, Upgrades, Roses and Missions) and start fresh?",
+                    "Borrar todo el progreso (Sangre, Manada, Mejoras, Rosas y Misiones) y empezar de cero?"),
+                StartFreshNewGameFromLanding);
+        }
+
+        private void StartFreshNewGameFromLanding()
+        {
+            ResetEverythingInternal();
+            CloseLandingAndEnterGame();
+        }
+
+        private void CloseLandingAndEnterGame()
+        {
             _onLandingScreen = false;
             _landingClosedThisFrame = true;
-            _landingSoloChoiceOpen = false;
-            _landingMultiplayerOpen = false;
             _landingSettingsOpen = false;
             _paused = false;
             _pointerTarget = null;
@@ -257,7 +297,7 @@ namespace CrimsonCampus
             Rect stage = LandingArtCatalog.ComputeStageRect(UiW, UiH);
             Color prevColor = GUI.color;
 
-            // 1. Dark #07040d letterbox fill behind stage (for non-16:9 / 16:10 / ultrawide)
+            // 1. Dark letterbox fill behind stage (for non-16:9 / 16:10 / ultrawide)
             if (_whiteTex != null)
             {
                 GUI.color = LandingArtCatalog.LetterboxColor;
@@ -275,7 +315,7 @@ namespace CrimsonCampus
             // 3. Ambient sky effects (pulsing full moon aura, stars, flapping sky bats)
             _landingAmbient?.DrawSky(stage, _whiteTex);
 
-            // 4. Exact extracted "Petit Vampires" gothic title crest + 8 animated crimson drips
+            // 4. Gothic title crest + 8 animated crimson drips
             _landingTitle?.Draw(stage, _whiteTex);
 
             // 5. Animated Vampire & 8 Charmed Students + hearts (drawn BEHIND the coffin!)
@@ -289,8 +329,8 @@ namespace CrimsonCampus
                 GUI.DrawTexture(LandingArtCatalog.RefToGui(stage, LandingArtCatalog.CoffinRect), coffinTex, ScaleMode.StretchToFill);
             }
 
-            // 7. 4 exact interactive coffin buttons (SOLO, MULTIPLAYER, SETTINGS, QUIT)
-            bool subModalOpen = _landingSoloChoiceOpen || _landingMultiplayerOpen || _landingSettingsOpen || _showConfirmModal;
+            // 7. Interactive coffin buttons (CONTINUE / NEW GAME / SETTINGS / QUIT)
+            bool subModalOpen = _landingSettingsOpen || _showConfirmModal;
             bool prevEnabled = GUI.enabled;
             if (subModalOpen) GUI.enabled = false;
 
@@ -309,15 +349,25 @@ namespace CrimsonCampus
                 GUI.DrawTexture(stage, borderTex, ScaleMode.StretchToFill);
             }
 
+            // 9b. Subtle gamepad hint on title screen (Steam Deck / controller mode)
+            if (_usingGamepad && !subModalOpen && _whiteTex != null && _keyStyle != null)
+            {
+                string okBtn = CrimsonGamepadLabels.Confirm();
+                string hint = CrimsonLoc.Pick(
+                    $"[STICK / CROIX] Naviguer    [{okBtn}] Valider",
+                    $"[STICK / D-PAD] Navigate    [{okBtn}] Confirm",
+                    $"[STICK / CRUZ] Navegar    [{okBtn}] Aceptar");
+                float hintW = Mathf.Min(360f, stage.width - 40f);
+                Rect hintBg = new Rect(stage.x + (stage.width - hintW) * 0.5f, stage.yMax - 28f, hintW, 22f);
+                GUI.color = new Color(0.05f, 0.02f, 0.07f, 0.78f);
+                GUI.DrawTexture(hintBg, _whiteTex);
+                GUI.color = GameCatalog.Hex("#f2cc72");
+                GUI.Label(hintBg, hint, _keyStyle);
+            }
+
             GUI.color = prevColor;
 
             // 10. Sub-modals & blood click particles on top
-            if (_landingSoloChoiceOpen)
-                DrawLandingSoloChoiceModal();
-
-            if (_landingMultiplayerOpen)
-                DrawLandingMultiplayerModal();
-
             if (_landingSettingsOpen)
             {
                 if (_paused && _pausePage == PausePage.Options)
@@ -335,35 +385,73 @@ namespace CrimsonCampus
                 DrawConfirmModal();
 
             DrawHudBloodParticles();
+
+            // 11. Smooth fade-in veil from #0d0305 after the splash screen finishes
+            if (_landingFadeInTimer > 0f && _whiteTex != null)
+            {
+                float t = Mathf.Clamp01(_landingFadeInTimer / LandingFadeInDuration);
+                float veilAlpha = t * t * (3f - 2f * t);
+                Color prevFadeCol = GUI.color;
+                Color bg = LandingArtCatalog.LetterboxColor;
+                GUI.color = new Color(bg.r, bg.g, bg.b, veilAlpha);
+                GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
+                GUI.color = prevFadeCol;
+            }
+        }
+
+        private void EnsureLandingButtonLabelStyle()
+        {
+            if (_landingBtnLabelStyle != null) return;
+            _landingBtnLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false,
+                clipping = TextClipping.Overflow
+            };
+            _landingBtnLabelStyle.normal.textColor = Color.white;
+            ApplyGothicFont(_landingBtnLabelStyle, _gothicDisplayFont, FontStyle.Bold);
         }
 
         private void DrawLandingCoffinButtons(Rect stage, bool subModalOpen)
         {
+            EnsureLandingButtonLabelStyle();
+            SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
+
             Color prev = GUI.color;
             float scaleY = stage.height / LandingArtCatalog.RefH;
             Event ev = Event.current;
             Vector2 mousePos = ev != null ? ev.mousePosition : new Vector2(-9999f, -9999f);
-
-            for (int i = 0; i < LandingArtCatalog.ButtonCount; i++)
+            if (!_usingGamepad && ev != null && ev.type == EventType.Repaint && (mousePos - _landingLastHoverMousePos).sqrMagnitude >= 4f)
             {
-                Rect btnRect = LandingArtCatalog.RefToGui(stage, LandingArtCatalog.ButtonRects[i]);
-                bool hovered = !subModalOpen && btnRect.Contains(mousePos);
+                _landingLastHoverMousePos = mousePos;
+                _landingMouseHoverLocked = false;
+            }
 
-                if (hovered && ev != null && ev.type == EventType.Repaint && _landingFocusIdx != i)
+            Color activeTextCol = CatalogColors.Hex("#f5dfe4");
+            Color idleTextCol = CatalogColors.Hex("#e3cdd3");
+            Color shadowCol = new Color(0.05f, 0.01f, 0.03f, 0.90f);
+
+            for (int i = 0; i < actions.Length; i++)
+            {
+                Rect btnRect = LandingArtCatalog.RefToGui(stage, rects[i]);
+                bool hovered = !subModalOpen && !_usingGamepad && btnRect.Contains(mousePos);
+
+                if (hovered && !_landingMouseHoverLocked && ev != null && ev.type == EventType.Repaint && _landingFocusIdx != i)
                 {
                     _landingFocusIdx = i;
                     _audio?.Play("woo");
                 }
 
+                bool isPrimary = (i == 0);
                 bool isActive = (_landingFocusIdx == i);
                 float liftPx = hovered ? (-1.5f * scaleY) : 0f;
                 Rect drawRect = new Rect(btnRect.x, btnRect.y + liftPx, btnRect.width, btnRect.height);
 
-                Texture2D btnTex = LandingArtCatalog.GetButtonTex(i, isActive);
-                if (btnTex != null)
+                Texture2D plateTex = LandingArtCatalog.GetButtonPlateTex(isPrimary, isActive);
+                if (plateTex != null)
                 {
                     GUI.color = Color.white;
-                    GUI.DrawTexture(drawRect, btnTex, ScaleMode.StretchToFill);
+                    GUI.DrawTexture(drawRect, plateTex, ScaleMode.StretchToFill);
                 }
 
                 // Subtle pulsing crimson inner glow on focused/hovered button
@@ -380,106 +468,32 @@ namespace CrimsonCampus
                     GUI.DrawTexture(new Rect(drawRect.xMax - pad - t, drawRect.y + pad, t, drawRect.height - pad * 2f), _whiteTex);
                 }
 
+                // Crisp gothic localized label centered inside plate
+                string label = GetLandingActionLabel(actions[i]);
+                float baseFont = label.Length >= 13
+                    ? (isPrimary ? 18.0f : 16.5f)
+                    : (isPrimary ? 22.0f : 19.5f);
+                _landingBtnLabelStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(baseFont * scaleY));
+
+                float insetX = 12f * scaleY;
+                Rect textRect = new Rect(drawRect.x + insetX, drawRect.y - 1f * scaleY, drawRect.width - insetX * 2f, drawRect.height);
+                float shX = Mathf.Max(1f, 1.3f * scaleY);
+                float shY = Mathf.Max(1f, 1.6f * scaleY);
+
+                GUI.color = shadowCol;
+                GUI.Label(new Rect(textRect.x + shX, textRect.y + shY, textRect.width, textRect.height), label, _landingBtnLabelStyle);
+                GUI.color = isActive ? activeTextCol : idleTextCol;
+                GUI.Label(textRect, label, _landingBtnLabelStyle);
+
                 // Invisible crisp hit button matching exact pixel-art rect
                 if (!subModalOpen && GUI.Button(btnRect, GUIContent.none, GUIStyle.none))
                 {
                     _landingFocusIdx = i;
-                    ActivateLandingButton(i, btnRect);
+                    ActivateLandingAction(actions[i], btnRect);
                 }
             }
 
             GUI.color = prev;
-        }
-
-        private void DrawLandingSoloChoiceModal()
-        {
-            Color prev = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.74f);
-            GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
-            GUI.color = Color.white;
-
-            float w = Mathf.Min(390f, UiW - 36f);
-            float h = 248f;
-            Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
-            DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
-
-            GUIStyle titleSt = new GUIStyle(_titleStyle) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            GUI.color = CatalogColors.Hex("#f2cc72");
-            GUI.Label(new Rect(r.x + 16f, r.y + 16f, w - 32f, 30f),
-                CrimsonLoc.Pick("PARTIE SOLO", "SOLO RUN", "PARTIDA SOLO"), titleSt);
-
-            GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.35f);
-            GUI.DrawTexture(new Rect(r.x + 28f, r.y + 50f, w - 56f, 1.5f), _whiteTex);
-            GUI.color = prev;
-
-            string[] labels =
-            {
-                CrimsonLoc.Pick("REPRENDRE", "CONTINUE", "CONTINUAR"),
-                CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "PARTIDA NUEVA"),
-                T("RETOUR")
-            };
-            GUIStyle[] styles = { _btnGoldStyle, _btnRedStyle, _btnDarkStyle };
-
-            float bw = w - 76f;
-            float bh = 40f;
-            float gap = 12f;
-            float bx = r.x + (w - bw) * 0.5f;
-            float by = r.y + 68f;
-            Event ev = Event.current;
-
-            for (int i = 0; i < 3; i++)
-            {
-                Rect br = new Rect(bx, by + i * (bh + gap), bw, bh);
-                if (ev != null && ev.type == EventType.Repaint && br.Contains(ev.mousePosition) && _landingSoloChoiceIdx != i)
-                {
-                    _landingSoloChoiceIdx = i;
-                    _audio?.Play("woo");
-                }
-                if (DrawBloodyButton("land_solo_choice_" + i, br, labels[i], styles[i]))
-                {
-                    _landingSoloChoiceIdx = i;
-                    ActivateLandingSoloChoice(i);
-                }
-                DrawPauseFocusFrame(br, _landingSoloChoiceIdx == i);
-            }
-        }
-
-        private void DrawLandingMultiplayerModal()
-        {
-            Color prev = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.72f);
-            GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
-            GUI.color = Color.white;
-
-            float w = Mathf.Min(430f, UiW - 36f);
-            float h = 210f;
-            Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
-            DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
-
-            GUIStyle titleSt = new GUIStyle(_titleStyle) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            GUI.color = CatalogColors.Hex("#f2cc72");
-            GUI.Label(new Rect(r.x + 16f, r.y + 18f, w - 32f, 30f),
-                CrimsonLoc.Pick("MULTIJOUEUR", "MULTIPLAYER", "MULTIJUGADOR"), titleSt);
-
-            GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.35f);
-            GUI.DrawTexture(new Rect(r.x + 28f, r.y + 52f, w - 56f, 1.5f), _whiteTex);
-
-            GUI.color = CatalogColors.Hex("#ede0d8");
-            GUI.Label(new Rect(r.x + 24f, r.y + 66f, w - 48f, 66f),
-                CrimsonLoc.Pick(
-                    "Le mode Multijoueur arrive bientot !\nEn attendant, lance une partie Solo pour charmer le campus.",
-                    "Multiplayer mode is coming soon!\nIn the meantime, launch a Solo run to charm the campus.",
-                    "El modo Multijugador llegara pronto!\nMientras tanto, inicia una partida Solo para encantar el campus."),
-                _centerBoldStyle);
-            GUI.color = prev;
-
-            Rect backR = new Rect(r.x + (w - 170f) * 0.5f, r.yMax - 54f, 170f, 36f);
-            if (DrawBloodyButton("land_multi_back", backR, T("RETOUR"), _btnRedStyle))
-            {
-                _landingMultiplayerOpen = false;
-                _audio?.Play("buy");
-            }
-            DrawPauseFocusFrame(backR, true);
         }
     }
 }

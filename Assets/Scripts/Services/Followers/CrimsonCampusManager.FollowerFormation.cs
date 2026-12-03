@@ -14,7 +14,6 @@ namespace CrimsonCampus
             _audio.Play("woo");
             NotifyTutorialCharmed();
             NotifyMissionEvent(MissionEventType.GirlCharmed, 1.0);
-            NotifyMysteryChallengeProgress(true, false);
             NotifyGirlCharmedForTreeWeakness(g);
 
             SpawnBurst(g.Pos + Vector2.up * 0.7f, 6, GameCatalog.Hex("#fb7185"));

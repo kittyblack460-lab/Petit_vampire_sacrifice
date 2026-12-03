@@ -22,7 +22,6 @@ namespace CrimsonCampus
             _isDead = false;
             _showVictoryOverlay = false;
             _showConfirmModal = false;
-            _mysteryModalOpen = false;
             Time.timeScale = 1f;
 
             if (_state != null)

@@ -94,7 +94,6 @@ namespace CrimsonCampus
             _state.runPerfectDodges++;
             _state.lifetimePerfectDodges++;
             NotifyMissionEvent(MissionEventType.PerfectDodge, 1.0);
-            NotifyMysteryChallengeProgress(false, true);
             if (_state.moonTimeLeft <= 0f)
             {
                 _state.moonCharge = Mathf.Min(100f, _state.moonCharge + 15f);
@@ -110,7 +109,7 @@ namespace CrimsonCampus
                 }
             }
 
-            double adrenaline = 1.0 + 0.20 * CrimsonBalance.GetMetaLevel(_state, "meta_adrenaline");
+            double adrenaline = 1.0 + 0.25 * CrimsonBalance.GetMetaLevel(_state, "meta_adrenaline");
             double bounty = Math.Round(Math.Max(18.0, 22.0 * GetBloodMultiplier()) * adrenaline);
             _state.blood += bounty;
             _state.runBlood += bounty;
@@ -121,54 +120,8 @@ namespace CrimsonCampus
             SpawnParticle(fxPos, Vector2.zero, 0.48f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.0f);
             _audio.Play("perfect_dodge");
             TriggerShake(0.14f, 0.16f);
+            TriggerHapticPerfectDodge();
             SpawnFloatLabel(_playerPos + Vector2.up * 1.55f, $"{T("ESQUIVE PARFAITE !")} +{GameCatalog.FormatNumber(bounty)}", GameCatalog.Hex("#fde047"));
-        }
-
-        private void TriggerBloodShieldBreak()
-        {
-            _state.bloodShieldsLeft = Math.Max(0, _state.bloodShieldsLeft - 1);
-            TelemetryOnShieldBroken();
-            _dashInvulnTimer = Mathf.Max(_dashInvulnTimer, 1.6f);
-            _audio.Play("shield_break");
-            TriggerShake(0.35f, 0.42f);
-            _crimsonFlashAlpha = 0.55f;
-
-            for (int i = 0; i < _enemies.Count; i++)
-            {
-                EnemyEntity other = _enemies[i];
-                Vector2 away = other.Pos - _playerPos;
-                float d = away.magnitude;
-                if (d < 8f)
-                {
-                    other.StunTimer = Mathf.Max(other.StunTimer, 2.0f);
-                    other.TelegraphTimer = 0f;
-                    other.LungeActive = 0f;
-                    if (other.TelegraphSr != null) other.TelegraphSr.enabled = false;
-
-                    Vector2 pushDir = d > 0.01f ? away / d : Vector2.right;
-                    float pushDist = Mathf.Lerp(3.8f, 1.4f, d / 8f);
-                    Vector2 cand = other.Pos + pushDir * pushDist;
-                    if (!IsPointBlocked(cand.x, other.Pos.y, 0.5f)) other.Pos.x = cand.x;
-                    if (!IsPointBlocked(other.Pos.x, cand.y, 0.5f)) other.Pos.y = cand.y;
-                }
-            }
-
-            for (int i = _projectiles.Count - 1; i >= 0; i--)
-            {
-                if (Vector2.Distance(_projectiles[i].Pos, _playerPos) < 8f)
-                {
-                    if (_projectiles[i].Go != null) Destroy(_projectiles[i].Go);
-                    _projectiles.RemoveAt(i);
-                }
-            }
-
-            SpawnParticle(_playerPos + Vector2.up * 0.45f, Vector2.zero, 0.55f, GameCatalog.Hex("#ff4563"), ParticleKind.PerfectDodgeRing, 1.35f);
-            SpawnFloatLabel(_playerPos + Vector2.up * 1.7f, T("BOUCLIER DE SANG !"), GameCatalog.Hex("#ff8095"));
-            ShowToast(CrimsonLoc.Pick(
-                $"Bouclier de Sang brise ! ({_state.bloodShieldsLeft} restant(s))",
-                $"Blood Shield shattered! ({_state.bloodShieldsLeft} left)",
-                $"Escudo de Sangre roto! ({_state.bloodShieldsLeft} restante(s))"));
-            UpdateBloodShieldVisual(0f);
         }
     }
 }

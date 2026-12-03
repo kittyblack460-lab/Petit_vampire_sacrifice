@@ -1,0 +1,130 @@
+#if UNITY_EDITOR
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    public partial class CrimsonCampusManager
+    {
+        private bool _ascDemoInit;
+        private bool _ascDemoTriggered;
+        private bool _ascDemoRestoredLook;
+
+        public void SetupAscensionDemo()
+        {
+            if (_ascDemoInit) return;
+            _ascDemoInit = true;
+            _ascDemoTriggered = false;
+            _ascDemoRestoredLook = false;
+
+            _onSplashScreen = false;
+            _onLandingScreen = false;
+            _paused = false;
+            _drawerOpen = false;
+            _isDead = false;
+            _showVictoryOverlay = false;
+            _showConfirmModal = false;
+            Time.timeScale = 1f;
+
+            _playerPos = WorldConfig.AltarPos;
+            _prevPlayerPosForVel = _playerPos;
+            _playerVelocity = Vector2.zero;
+            _facingAngle = -Mathf.PI * 0.5f;
+            _playerDir = 0;
+
+            if (_state != null)
+            {
+                _state.blood = 50000.0;
+                _state.runBlood = 50000.0;
+                _state.tutorialCompleted = true;
+                _state.tutorialStep = 6;
+                _state.eternalNightAchieved = false;
+                ApplyDemoVampireLook();
+            }
+
+            ClearList(_followers);
+            ClearList(_roamingGirls);
+            ClearEnemies();
+            ClearProjectiles();
+            ClearRitualsAndParticles();
+            CancelAscensionAnim();
+
+            if (_playerGo != null)
+            {
+                _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
+                _playerGo.transform.localScale = Vector3.one;
+            }
+            RefreshPlayerSprite();
+            UpdateAuraVisual(0f);
+
+            if (_cam != null)
+            {
+                _baseCamOrthoSize = 4.6f;
+                _cam.orthographicSize = 4.2f;
+                _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y + 0.35f, -10f);
+            }
+        }
+
+        private void ApplyDemoVampireLook()
+        {
+            if (_state == null || _state.upgrades == null) return;
+            string[] look = { "hair", "eyes", "fangs", "cape", "rose" };
+            for (int i = 0; i < look.Length; i++)
+            {
+                if (!_state.upgrades.Contains(look[i]))
+                    _state.upgrades.Add(look[i]);
+            }
+        }
+
+        public void AdvanceAscensionDemo(float dt, float simElapsed)
+        {
+            if (!_ascDemoInit) return;
+            _isDead = false;
+            _drawerOpen = false;
+            _paused = false;
+
+            // Brief standing beat at the Crimson Altar, then launch self-sacrifice -> next run resurrection
+            if (!_ascDemoTriggered && simElapsed >= 0.45f)
+            {
+                _ascDemoTriggered = true;
+                StartSelfSacrificeAscension(true, 5, false);
+            }
+
+            // Keep iconic vampire look after ResetRunKeepMeta so the blood rebirth clearly shows our vampire
+            if (!_ascDemoRestoredLook && _ascPhase == AscensionAnimPhase.NextRunBloodPool)
+            {
+                _ascDemoRestoredLook = true;
+                ApplyDemoVampireLook();
+            }
+
+            UpdateTimers(dt);
+            UpdateAscensionAnimation(dt);
+            UpdatePlayerMovement(dt);
+            UpdateRoamingGirls(dt);
+            UpdateParticlesAndLabels(dt);
+
+            if (_cam != null)
+            {
+                float targetOrtho = _ascPhase == AscensionAnimPhase.None ? 4.1f : 3.55f;
+                _cam.orthographicSize = Mathf.Lerp(_cam.orthographicSize, targetOrtho, Mathf.Min(1f, dt * 6f));
+
+                Vector3 targetPos = new Vector3(_playerPos.x, _playerPos.y + 0.40f, -10f);
+                Vector3 nextPos = Vector3.Lerp(_cam.transform.position, targetPos, Mathf.Min(1f, dt * 9f));
+                if (_shakeTimer > 0f)
+                {
+                    _shakeTimer = Mathf.Max(0f, _shakeTimer - dt);
+                    Vector2 off = UnityEngine.Random.insideUnitCircle * _shakeIntensity * (_shakeTimer / 0.35f);
+                    nextPos.x += off.x;
+                    nextPos.y += off.y;
+                }
+                _cam.transform.position = nextPos;
+                if (_ascVeilGo != null && _ascVeilSr != null && _ascVeilSr.enabled)
+                {
+                    float alpha = _ascVeilSr.color.a;
+                    UpdateAscensionVeilTransform(alpha);
+                }
+                _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), false);
+            }
+        }
+    }
+}
+#endif

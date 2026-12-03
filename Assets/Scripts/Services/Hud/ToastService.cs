@@ -68,12 +68,6 @@ namespace CrimsonCampus
                 return CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA");
             if (msg.StartsWith("Grimoire Eternel ouvert") || msg.StartsWith("Eternal Grimoire opened") || msg.StartsWith("Grimorio Eterno abierto"))
                 return CrimsonLoc.Pick("GRIMOIRE ETERNEL", "ETERNAL GRIMOIRE", "GRIMORIO ETERNO");
-            if (msg.StartsWith("Un Personnage Mystere est apparu : "))
-                return CrimsonLoc.Pick("MYSTERE : ", "MYSTERY: ", "MISTERIO: ") + msg.Substring("Un Personnage Mystere est apparu : ".Length).TrimEnd('!', ' ');
-            if (msg.StartsWith("A Mystery Character appeared: "))
-                return "MYSTERY: " + msg.Substring("A Mystery Character appeared: ".Length).TrimEnd('!', ' ');
-            if (msg.StartsWith("Un Personaje Misterioso aparecio: "))
-                return "MISTERIO: " + msg.Substring("Un Personaje Misterioso aparecio: ".Length).TrimEnd('!', ' ');
             if (msg.StartsWith("Amelioration acquise : "))
                 return msg.Substring("Amelioration acquise : ".Length);
             if (msg.StartsWith("Upgrade acquired: "))
@@ -85,10 +79,6 @@ namespace CrimsonCampus
                 int bang = msg.IndexOf('!');
                 if (bang > 0) return msg.Substring(0, bang + 1);
             }
-            if (msg.Contains("s'est evanoui dans la brume") || msg.Contains("vanished into the mist") || msg.Contains("se desvanecio en la niebla"))
-                return CrimsonLoc.Pick("MYSTERE DISPARU", "MYSTERY VANISHED", "MISTERIO DESAPARECIDO");
-            if (msg.Contains("s'incline et disparait") || msg.Contains("bows and vanishes") || msg.Contains("se inclina y desaparece"))
-                return CrimsonLoc.Pick("PACTE SCELLE", "PACT SEALED", "PACTO SELLADO");
             if (msg.Length > 44) return msg.Substring(0, 41) + "...";
 
             return msg;

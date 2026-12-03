@@ -93,6 +93,10 @@ namespace CrimsonCampus
         public bool bloodMoonActive;
         public string zone;
         public float distToAltar;
+        public float playerSpeed;
+        public float wolfSpeed;
+        public float wolfToPlayerSpeedRatio;
+        public int maxTotalEnemiesCap;
     }
 
     [Serializable]
@@ -119,7 +123,7 @@ namespace CrimsonCampus
         public int runNumberInLog;
         public int totalRunsSaveCounter;
 
-        // Core timing (target: ~900s / 15 min)
+        // Core timing (target: ~1200s / 20 min)
         public float survivalTimeSec;
         public string survivalTimeFormatted;
         public int nightPhase;
@@ -159,6 +163,10 @@ namespace CrimsonCampus
 
         // Player capabilities & survivability at end
         public float playerSpeedAtEnd;
+        public float playerSpeed;
+        public float wolfSpeed;
+        public float wolfToPlayerSpeedRatio;
+        public int maxTotalEnemiesCap;
         public bool dashUnlocked;
         public float dashCooldownLeftSec;
         public bool dashActiveAtEnd;
@@ -178,6 +186,7 @@ namespace CrimsonCampus
         public int repGlamour;
         public int repBoots;
         public int repParty;
+        public int repLure;
         public int repRitual;
         public int repWard;
         public int repTithe;

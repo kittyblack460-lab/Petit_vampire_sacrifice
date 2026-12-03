@@ -165,35 +165,38 @@ namespace CrimsonCampus
 
             // Arbres principaux (6 styles botaniques + balancement au vent + petales sakura + grimpables)
             ClearClimbableTrees();
-            for (int i = 0; i < GameCatalog.Trees.Length; i++)
+            if (WorldConfig.TreesEnabled)
             {
-                TreeData t = GameCatalog.Trees[i];
-                int style = i < CampusSceneryData.BaseTreeStyles.Length
-                    ? CampusSceneryData.BaseTreeStyles[i]
-                    : (t.IsCrimsonCherry ? 0 : 2);
-                GameObject tGo = new GameObject("Tree_" + i);
-                tGo.transform.SetParent(worldRoot.transform);
-                tGo.transform.position = new Vector3(t.Position.x, t.Position.y, 0f);
-                SpriteRenderer tsr = tGo.AddComponent<SpriteRenderer>();
-                tsr.sprite = EnvironmentSpriteAtlas.GetTreeSprite(style);
-                tsr.sortingOrder = Mathf.RoundToInt(-t.Position.y * 100f);
-                _fx.RegisterSwayObject(tGo.transform, 2.2f, 1.4f);
-                if (style == 0 || style == 1) _fx.RegisterCherryTreePoint(t.Position);
-                RegisterClimbableTree(i, t.Position, tGo.transform, tsr);
-            }
+                for (int i = 0; i < GameCatalog.Trees.Length; i++)
+                {
+                    TreeData t = GameCatalog.Trees[i];
+                    int style = i < CampusSceneryData.BaseTreeStyles.Length
+                        ? CampusSceneryData.BaseTreeStyles[i]
+                        : (t.IsCrimsonCherry ? 0 : 2);
+                    GameObject tGo = new GameObject("Tree_" + i);
+                    tGo.transform.SetParent(worldRoot.transform);
+                    tGo.transform.position = new Vector3(t.Position.x, t.Position.y, 0f);
+                    SpriteRenderer tsr = tGo.AddComponent<SpriteRenderer>();
+                    tsr.sprite = EnvironmentSpriteAtlas.GetTreeSprite(style);
+                    tsr.sortingOrder = Mathf.RoundToInt(-t.Position.y * 100f);
+                    _fx.RegisterSwayObject(tGo.transform, 2.2f, 1.4f);
+                    if (style == 0 || style == 1) _fx.RegisterCherryTreePoint(t.Position);
+                    RegisterClimbableTree(i, t.Position, tGo.transform, tsr);
+                }
 
-            // Arbres de bordure supplementaires
-            for (int i = 0; i < CampusSceneryData.BorderTrees.Length; i++)
-            {
-                CampusSceneryData.ExtraTree et = CampusSceneryData.BorderTrees[i];
-                GameObject tGo = new GameObject("BorderTree_" + i);
-                tGo.transform.SetParent(worldRoot.transform);
-                tGo.transform.position = new Vector3(et.Pos.x, et.Pos.y, 0f);
-                SpriteRenderer tsr = tGo.AddComponent<SpriteRenderer>();
-                tsr.sprite = EnvironmentSpriteAtlas.GetTreeSprite(et.Style);
-                tsr.sortingOrder = Mathf.RoundToInt(-et.Pos.y * 100f);
-                _fx.RegisterSwayObject(tGo.transform, 2.2f, 1.4f);
-                if (et.Style == 0 || et.Style == 1) _fx.RegisterCherryTreePoint(et.Pos);
+                // Arbres de bordure supplementaires
+                for (int i = 0; i < CampusSceneryData.BorderTrees.Length; i++)
+                {
+                    CampusSceneryData.ExtraTree et = CampusSceneryData.BorderTrees[i];
+                    GameObject tGo = new GameObject("BorderTree_" + i);
+                    tGo.transform.SetParent(worldRoot.transform);
+                    tGo.transform.position = new Vector3(et.Pos.x, et.Pos.y, 0f);
+                    SpriteRenderer tsr = tGo.AddComponent<SpriteRenderer>();
+                    tsr.sprite = EnvironmentSpriteAtlas.GetTreeSprite(et.Style);
+                    tsr.sortingOrder = Mathf.RoundToInt(-et.Pos.y * 100f);
+                    _fx.RegisterSwayObject(tGo.transform, 2.2f, 1.4f);
+                    if (et.Style == 0 || et.Style == 1) _fx.RegisterCherryTreePoint(et.Pos);
+                }
             }
 
             // Lampadaires victoriens + halos chaleureux + lucioles

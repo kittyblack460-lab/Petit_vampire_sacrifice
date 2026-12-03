@@ -16,8 +16,8 @@ namespace CrimsonCampus
                 Index = 0, Id = "seal_1", Name = "Sceau I : Croissant Pourpre",
                 Subtitle = "L'ombre s'etend",
                 BloodReq = 80000.0, BossIndex = 0,
-                BloodMultBonus = 1.30, StartAllureBonus = 3,
-                PerkDescription = "x1.30 Sang | +3 Charme depart",
+                BloodMultBonus = 1.50, StartAllureBonus = 3,
+                PerkDescription = "x1.50 Sang | +3 Charme",
                 AccentColor = Hex("#fb7185")
             },
             new LunarSealDef
@@ -25,8 +25,8 @@ namespace CrimsonCampus
                 Index = 1, Id = "seal_2", Name = "Sceau II : Quartier d'Argent",
                 Subtitle = "La meute s'incline",
                 BloodReq = 5000000.0, BossIndex = 1,
-                BloodMultBonus = 1.35, StartAllureBonus = 5,
-                PerkDescription = "x1.35 Sang | +5 Charme | +15% Lune",
+                BloodMultBonus = 1.65, StartAllureBonus = 5,
+                PerkDescription = "x1.65 Sang | +5 Charme | +15% Lune",
                 AccentColor = Hex("#e2e8f0")
             },
             new LunarSealDef
@@ -34,8 +34,8 @@ namespace CrimsonCampus
                 Index = 2, Id = "seal_3", Name = "Sceau III : Gibbeuse Sanglante",
                 Subtitle = "L'Inquisition tremble",
                 BloodReq = 250000000.0, BossIndex = 2,
-                BloodMultBonus = 1.40, StartAllureBonus = 7,
-                PerkDescription = "x1.40 Sang | +7 Charme | +1 Bouclier",
+                BloodMultBonus = 1.80, StartAllureBonus = 7,
+                PerkDescription = "x1.80 Sang | +7 Charme | Offrande de Sang",
                 AccentColor = Hex("#f43f5e")
             },
             new LunarSealDef
@@ -43,8 +43,8 @@ namespace CrimsonCampus
                 Index = 3, Id = "seal_4", Name = "Sceau IV : Eclipse Pourpre",
                 Subtitle = "Le soleil vacille",
                 BloodReq = 5000000000.0, BossIndex = 3,
-                BloodMultBonus = 1.45, StartAllureBonus = 9,
-                PerkDescription = "x1.45 Sang | +9 Charme | +20% Roses",
+                BloodMultBonus = 2.00, StartAllureBonus = 9,
+                PerkDescription = "x2.00 Sang | +9 Charme | +25% Roses",
                 AccentColor = Hex("#f59e0b")
             },
             new LunarSealDef
@@ -106,55 +106,6 @@ namespace CrimsonCampus
         };
 
         // =====================================================================
-        // LES 6 PERSONNAGES MYSTERES DU CAMPUS
-        // =====================================================================
-        public static readonly MysteryNpcDef[] MysteryNpcs = new MysteryNpcDef[]
-        {
-            new MysteryNpcDef
-            {
-                Id = "silas", Name = "Silas", Title = "Marchand d'Ombres",
-                MinSealsBroken = 0, AuraColor = Hex("#a855f7"),
-                Greeting = "Les ombres paient bien ceux qui savent negocier...",
-                LoreEntry = "Silas arpente la cour entre deux rondes de chasseurs, troquant des reliques interdites."
-            },
-            new MysteryNpcDef
-            {
-                Id = "nyx", Name = "Nyx", Title = "Sibylle Lunaire",
-                MinSealsBroken = 0, AuraColor = Hex("#38bdf8"),
-                Greeting = "La Lune Eternelle t'observe. Prouve ta valeur en trente secondes.",
-                LoreEntry = "Nyx lit les eclipses futures dans le reflet du bassin de l'Observatoire."
-            },
-            new MysteryNpcDef
-            {
-                Id = "vane", Name = "Dr. Vane", Title = "Alchimiste Ecarlate",
-                MinSealsBroken = 0, AuraColor = Hex("#ef4444"),
-                Greeting = "Une goutte d'elixir pour embraser la nuit, ou apaiser les loups ?",
-                LoreEntry = "Ancien professeur de chimie devenu heretique apres avoir distille la rosee lunaire."
-            },
-            new MysteryNpcDef
-            {
-                Id = "archiviste", Name = "L'Archiviste", Title = "Gardien Sans Visage",
-                MinSealsBroken = 0, AuraColor = Hex("#f2cc72"),
-                Greeting = "Chaque sceau brise reecrit l'histoire du campus. Prends ce savoir.",
-                LoreEntry = "On dit que l'Archiviste etait deja a la Bibliotheque avant la fondation de l'universite."
-            },
-            new MysteryNpcDef
-            {
-                Id = "carmilla", Name = "Carmilla", Title = "Reine Dechue",
-                MinSealsBroken = 1, AuraColor = Hex("#ec4899"),
-                Greeting = "Ta cour manque de panache. Laisse-moi sublimer ton rituel.",
-                LoreEntry = "Ancienne souveraine de la Sororite, elle soutient quiconque ose defier l'Aube."
-            },
-            new MysteryNpcDef
-            {
-                Id = "chronos", Name = "Chronos", Title = "Horloger de Minuit",
-                MinSealsBroken = 1, AuraColor = Hex("#2dd4bf"),
-                Greeting = "Le temps joue contre le soleil. Je peux plier les secondes pour toi.",
-                LoreEntry = "Ses horloges tournent a rebours depuis la nuit ou le premier sceau fut grave."
-            }
-        };
-
-        // =====================================================================
         // LES 30 MISSIONS DE CAMPAGNE (6 CHAPITRES COUVRANT 0H -> 3H)
         // =====================================================================
         public static readonly MissionDef[] StoryMissions = new MissionDef[]
@@ -167,7 +118,7 @@ namespace CrimsonCampus
             new MissionDef { Index = 4, Chapter = 1, ChapterTitle = "I. L'Eveil", Title = "Premiere Ascension", Description = "1 Ascension (Eternel)", TargetType = MissionTargetType.Ascensions, TargetValue = 1, RewardBlood = 5000, RewardRoses = 3, IconKey = "ascend" },
 
             // Chapitre 2 : Le Croissant Pourpre (0h25 - 0h50)
-            new MissionDef { Index = 5, Chapter = 2, ChapterTitle = "II. Croissant Pourpre", Title = "Rencontre Nocturne", Description = "Parle a 1 Mystere", TargetType = MissionTargetType.MysteryEncounters, TargetValue = 1, RewardBlood = 9000, RewardRoses = 2, IconKey = "mystery" },
+            new MissionDef { Index = 5, Chapter = 2, ChapterTitle = "II. Croissant Pourpre", Title = "Charme Confirme", Description = "Charme 35 etudiantes", TargetType = MissionTargetType.CharmCount, TargetValue = 35, RewardBlood = 9000, RewardRoses = 2, IconKey = "heart" },
             new MissionDef { Index = 6, Chapter = 2, ChapterTitle = "II. Croissant Pourpre", Title = "Cortege de Minuit", Description = "Sacrifie 6+ a l'Autel", TargetType = MissionTargetType.AltarSacrificePackSize, TargetValue = 6, RewardBlood = 16000, RewardRoses = 3, IconKey = "altar" },
             new MissionDef { Index = 7, Chapter = 2, ChapterTitle = "II. Croissant Pourpre", Title = "Fureur Lunaire", Description = "1 Lune de Sang (x2)", TargetType = MissionTargetType.BloodMoonsTriggered, TargetValue = 1, RewardBlood = 25000, RewardRoses = 3, IconKey = "moon" },
             new MissionDef { Index = 8, Chapter = 2, ChapterTitle = "II. Croissant Pourpre", Title = "Offrande du Croissant", Description = "Offre 80 K Sang (Lune)", TargetType = MissionTargetType.EternalMoonBlood, TargetValue = 80000, RewardBlood = 40000, RewardRoses = 4, IconKey = "eternal_moon" },
@@ -181,7 +132,7 @@ namespace CrimsonCampus
             new MissionDef { Index = 14, Chapter = 3, ChapterTitle = "III. Traque d'Argent", Title = "Crocs de Fenrir", Description = "Vaincs Fenrir (Sceau II)", TargetType = MissionTargetType.SealsBroken, TargetValue = 2, RewardBlood = 4000000, RewardRoses = 12, IconKey = "boss" },
 
             // Chapitre 4 : L'Ascension Sanglante (1h20 - 1h55)
-            new MissionDef { Index = 15, Chapter = 4, ChapterTitle = "IV. Ascension", Title = "Cercle des Inconnus", Description = "Decouvre 3 Mysteres", TargetType = MissionTargetType.UniqueMysteries, TargetValue = 3, RewardBlood = 8000000, RewardRoses = 8, IconKey = "mystery" },
+            new MissionDef { Index = 15, Chapter = 4, ChapterTitle = "IV. Ascension", Title = "Cercle de Sang", Description = "80 sacrifices a vie", TargetType = MissionTargetType.SacrificeCount, TargetValue = 80, RewardBlood = 8000000, RewardRoses = 8, IconKey = "sacrifice" },
             new MissionDef { Index = 16, Chapter = 4, ChapterTitle = "IV. Ascension", Title = "Terreur Nocturne", Description = "Menace Niv.4 (1 run)", TargetType = MissionTargetType.MaxThreatTierReached, TargetValue = 4, RewardBlood = 16000000, RewardRoses = 10, IconKey = "threat" },
             new MissionDef { Index = 17, Chapter = 4, ChapterTitle = "IV. Ascension", Title = "Flux Pourpre", Description = "Dime de Sang Niv.1+", TargetType = MissionTargetType.TitheLevelReached, TargetValue = 1, RewardBlood = 30000000, RewardRoses = 10, IconKey = "tithe" },
             new MissionDef { Index = 18, Chapter = 4, ChapterTitle = "IV. Ascension", Title = "Offrande Gibbeuse", Description = "Offre 250 M Sang (Lune)", TargetType = MissionTargetType.EternalMoonBlood, TargetValue = 250000000, RewardBlood = 60000000, RewardRoses = 14, IconKey = "eternal_moon" },
@@ -195,7 +146,7 @@ namespace CrimsonCampus
             new MissionDef { Index = 24, Chapter = 5, ChapterTitle = "V. Eclipse Pourpre", Title = "Fin de Solarius", Description = "Vaincs Solarius (Sceau IV)", TargetType = MissionTargetType.SealsBroken, TargetValue = 4, RewardBlood = 2500000000, RewardRoses = 28, IconKey = "boss" },
 
             // Chapitre 6 : Vers La Lune Eternelle (2h30 - 3h00)
-            new MissionDef { Index = 25, Chapter = 6, ChapterTitle = "VI. Lune Eternelle", Title = "Conclave Secret", Description = "Decouvre 5 Mysteres", TargetType = MissionTargetType.UniqueMysteries, TargetValue = 5, RewardBlood = 3500000000, RewardRoses = 20, IconKey = "mystery" },
+            new MissionDef { Index = 25, Chapter = 6, ChapterTitle = "VI. Lune Eternelle", Title = "Conclave Lunaire", Description = "12 Lunes de Sang (x2)", TargetType = MissionTargetType.BloodMoonsTriggered, TargetValue = 12, RewardBlood = 3500000000, RewardRoses = 20, IconKey = "moon" },
             new MissionDef { Index = 26, Chapter = 6, ChapterTitle = "VI. Lune Eternelle", Title = "Jardin d'Eternite", Description = "500 Roses a vie", TargetType = MissionTargetType.LifetimeRoses, TargetValue = 500, RewardBlood = 5500000000, RewardRoses = 25, IconKey = "prestige" },
             new MissionDef { Index = 27, Chapter = 6, ChapterTitle = "VI. Lune Eternelle", Title = "Sacrifice Legendaire", Description = "1 sacrifice de 500 M+", TargetType = MissionTargetType.BestSingleSacrifice, TargetValue = 500000000, RewardBlood = 8000000000, RewardRoses = 30, IconKey = "blood" },
             new MissionDef { Index = 28, Chapter = 6, ChapterTitle = "VI. Lune Eternelle", Title = "Sang Eternel", Description = "Offre 50 B Sang (Lune)", TargetType = MissionTargetType.EternalMoonBlood, TargetValue = 50000000000, RewardBlood = 12000000000, RewardRoses = 40, IconKey = "eternal_moon" },

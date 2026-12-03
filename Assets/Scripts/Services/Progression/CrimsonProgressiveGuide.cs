@@ -11,6 +11,7 @@ namespace CrimsonCampus
         private bool _prevMissionsUnlocked;
         private bool _prevMoonUnlocked;
         private bool _prevSeleneAwake;
+        private bool _prevFirstSelfSacrificeReady;
         private bool _progressiveUnlocksInit;
 
         private bool IsVesperaAwake()
@@ -47,7 +48,8 @@ namespace CrimsonCampus
                 || _state.runBlood >= 350.0
                 || _state.lifetimeBlood >= 450.0
                 || _state.completedStoryMissions >= 2
-                || _state.semesters > 0);
+                || _state.semesters > 0
+                || IsTutorialMorganaStepOrBeyond());
         }
 
         private bool IsSeleneAwake()
@@ -57,7 +59,8 @@ namespace CrimsonCampus
                 || _state.lifetimeRoses > 0
                 || _state.semesters > 0
                 || _state.totalRuns > 0
-                || CrimsonBalance.CalcRunPrestigePoints(_state, true, false) >= 1);
+                || CrimsonBalance.CalcRunPrestigePoints(_state, true, false) >= 1
+                || IsTutorialAscensionStepOrBeyond());
         }
 
         private void InitProgressiveUnlocks()
@@ -66,6 +69,7 @@ namespace CrimsonCampus
             _prevMissionsUnlocked = IsMissionsTabUnlocked();
             _prevMoonUnlocked = IsMoonTabUnlocked();
             _prevSeleneAwake = IsSeleneAwake();
+            _prevFirstSelfSacrificeReady = IsFirstSelfSacrificeReady();
             _progressiveUnlocksInit = true;
         }
 
@@ -78,54 +82,80 @@ namespace CrimsonCampus
                 return;
             }
 
+            bool silent = IsTutorialActive();
+
             bool vesperaAwake = IsVesperaAwake();
             if (vesperaAwake && !_prevVesperaAwake)
             {
                 _prevVesperaAwake = true;
-                _audio?.Play("woo");
-                ShowToast(CrimsonLoc.Pick(
-                    "Boutique prete ! Ouvre le Grimoire [B / SEL] pour debloquer Pouvoirs et Look avec ton Sang.",
-                    "Shop ready! Open the Grimoire [B / SEL] to unlock Powers and Looks with your Blood.",
-                    "Tienda lista! Abre el Grimorio [B / SEL] para desbloquear Poderes y Estilo con tu Sangre."));
+                if (!silent)
+                {
+                    _audio?.Play("woo");
+                    ShowToast(CrimsonLoc.Pick(
+                        "Boutique prete ! Ouvre le Grimoire [B / SEL] pour debloquer Pouvoirs et Look avec ton Sang.",
+                        "Shop ready! Open the Grimoire [B / SEL] to unlock Powers and Looks with your Blood.",
+                        "Tienda lista! Abre el Grimorio [B / SEL] para desbloquear Poderes y Estilo con tu Sangre."));
+                }
             }
 
             bool missionsUnlocked = IsMissionsTabUnlocked();
             if (missionsUnlocked && !_prevMissionsUnlocked)
             {
                 _prevMissionsUnlocked = true;
-                _audio?.Play("mission_complete");
-                ShowToast(CrimsonLoc.Pick(
-                    "Objectifs actifs ! Suis le bandeau en haut pour gagner du Sang bonus et des Roses.",
-                    "Objectives active! Follow the top tracker to earn bonus Blood and Roses.",
-                    "Objetivos activos! Sigue la barra superior para ganar Sangre extra y Rosas."));
+                if (!silent)
+                {
+                    _audio?.Play("mission_complete");
+                    ShowToast(CrimsonLoc.Pick(
+                        "Objectifs actifs ! Accomplis des defis en jouant pour gagner du Sang bonus et des Roses.",
+                        "Objectives active! Complete challenges as you play to earn bonus Blood and Roses.",
+                        "Objetivos activos! Completa desafios al jugar para ganar Sangre extra y Rosas."));
+                }
             }
 
             bool moonUnlocked = IsMoonTabUnlocked();
             if (moonUnlocked && !_prevMoonUnlocked)
             {
                 _prevMoonUnlocked = true;
-                _audio?.Play("mission_complete");
-                ShowToast(CrimsonLoc.Pick(
-                    "Morgana la Mage Lunaire s'eveille au Nord de l'Autel ! Parle-lui pour charger la Lune et defier les Boss.",
-                    "Morgana the Lunar Mage awakens North of the Altar! Talk to her to charge the Moon and challenge Bosses.",
-                    "Morgana la Maga Lunar despierta al Norte del Altar! Habla con ella para cargar la Luna y desafiar Jefes."));
+                if (!silent)
+                {
+                    _audio?.Play("mission_complete");
+                    ShowToast(CrimsonLoc.Pick(
+                        "Onglet LUNE debloque ! Parle a Morgana ou ouvre le Grimoire [B / SEL] pour charger la Lune.",
+                        "MOON tab unlocked! Talk to Morgana or open the Grimoire [B / SEL] to charge the Moon.",
+                        "Pestana LUNA desbloqueada! Habla con Morgana o abre el Grimorio [B / SEL] para cargar la Luna."));
+                }
             }
 
             bool seleneAwake = IsSeleneAwake();
-            if (seleneAwake && !_prevSeleneAwake)
+            bool firstSelfSacReady = IsFirstSelfSacrificeReady();
+            if (firstSelfSacReady && !_prevFirstSelfSacrificeReady)
+            {
+                _prevFirstSelfSacrificeReady = true;
+                _prevSeleneAwake = seleneAwake;
+                if (!silent)
+                    TriggerFirstAscensionReadyCue();
+            }
+            else if (seleneAwake && !_prevSeleneAwake)
             {
                 _prevSeleneAwake = true;
-                _audio?.Play("mission_complete");
-                ShowToast(CrimsonLoc.Pick(
-                    "Onglet debloque : ETERNEL dans le Grimoire [B / SEL] ! Convertis ton Sang en Roses Eternelles.",
-                    "Tab unlocked: ETERNAL in Grimoire [B / SEL]! Convert Blood into permanent Eternal Roses.",
-                    "Pestana desbloqueada: ETERNO en el Grimorio [B / SEL]! Convierte Sangre en Rosas Eternas."));
+                if (!silent)
+                {
+                    _audio?.Play("mission_complete");
+                    ShowToast(CrimsonLoc.Pick(
+                        "Onglet debloque : ETERNEL dans le Grimoire [B / SEL] ! Convertis ton Sang en Roses Eternelles.",
+                        "Tab unlocked: ETERNAL in Grimoire [B / SEL]! Convert Blood into permanent Eternal Roses.",
+                        "Pestana desbloqueada: ETERNO en el Grimorio [B / SEL]! Convierte Sangre en Rosas Eternas."));
+                }
+            }
+            else if (!firstSelfSacReady)
+            {
+                _prevFirstSelfSacrificeReady = false;
             }
         }
 
         private string GetLockedTabReason(int grimoireTabIndex, out float progress01)
         {
-            if (grimoireTabIndex == 1)
+            if (grimoireTabIndex == GrimoireTabEternal)
             {
                 if (IsSeleneAwake())
                 {

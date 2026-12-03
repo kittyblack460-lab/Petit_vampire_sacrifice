@@ -119,6 +119,7 @@ namespace CrimsonCampus
         private float _fadeFactor;
         private float _tension;
         private float _duck;
+        private float _musicAtten;
         private float _breathPhase;
 
         public RetroAmbiencePlayer(GameObject host, AudioClip ambienceClip)
@@ -144,15 +145,17 @@ namespace CrimsonCampus
             _duck = Mathf.Clamp01(Mathf.Max(_duck, amount));
         }
 
-        public void Tick(float dt, bool soundEnabled)
+        public void Tick(float dt, bool soundEnabled, bool musicActive = false, float sfxVolume = 1f)
         {
             if (_source == null || _source.clip == null) return;
 
-            if (!soundEnabled)
+            float clampedSfx = Mathf.Clamp01(sfxVolume);
+            if (!soundEnabled || clampedSfx <= 0.001f)
             {
                 _fadeFactor = 0f;
                 _tension = 0f;
                 _duck = 0f;
+                _musicAtten = 0f;
                 _source.volume = 0f;
                 if (_source.isPlaying)
                     _source.Pause();
@@ -170,10 +173,12 @@ namespace CrimsonCampus
             _fadeFactor = Mathf.MoveTowards(_fadeFactor, 1f, safeDt * 0.75f);
             _tension = Mathf.MoveTowards(_tension, 0f, safeDt * 0.14f);
             _duck = Mathf.MoveTowards(_duck, 0f, safeDt * 0.55f);
+            _musicAtten = Mathf.MoveTowards(_musicAtten, musicActive ? 1f : 0f, safeDt * 1.4f);
 
             float breath = 1f + 0.16f * Mathf.Sin(_breathPhase);
             float duckMult = 1f - _duck * 0.62f;
-            float targetVol = (BaseVolume * breath + _tension * MaxTensionBoost) * duckMult * _fadeFactor;
+            float musicMult = Mathf.Lerp(1f, 0.18f, _musicAtten);
+            float targetVol = (BaseVolume * breath + _tension * MaxTensionBoost) * duckMult * musicMult * clampedSfx * _fadeFactor;
 
             _source.volume = Mathf.Clamp(targetVol, 0f, 0.14f);
             _source.pitch = 1f + _tension * 0.035f + 0.008f * Mathf.Sin(_breathPhase * 0.5f);

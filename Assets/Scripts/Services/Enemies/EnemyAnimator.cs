@@ -33,11 +33,11 @@ namespace CrimsonCampus
 
         public static Sprite SelectSprite(bool isElite, bool isHunter, bool isAlpha, int frame, bool hunterAiming, bool wolfLunging)
         {
-            if (isElite) return PixelSpriteFactory.GetHunterEliteSprite(hunterAiming ? 0 : frame, hunterAiming);
+            if (isElite) return PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming);
             if (isHunter) return PixelSpriteFactory.GetHunterSprite(frame, hunterAiming);
-            if (isAlpha) return PixelSpriteFactory.GetWerewolfAlphaSprite(wolfLunging ? 0 : frame, wolfLunging);
+            if (isAlpha) return PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging);
             return wolfLunging
-                ? PixelSpriteFactory.GetWerewolfLungeSprite()
+                ? PixelSpriteFactory.GetWerewolfLungeSprite(frame)
                 : PixelSpriteFactory.GetWerewolfSprite(frame, false);
         }
 

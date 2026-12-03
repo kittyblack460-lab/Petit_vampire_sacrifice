@@ -178,6 +178,7 @@ namespace CrimsonCampus
                     TelemetryOnSacrifice(fx.SacrificedCount, fx.PendingPayout, fx.AtAltar, fx.WasHunted);
 
                     TriggerShake(0.32f, 0.38f);
+                    TriggerHapticSacrifice(fx.SacrificedCount);
                     _crimsonFlashAlpha = 0.42f;
                     _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar);
                     Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);

@@ -27,6 +27,25 @@ namespace CrimsonCampus
             return BatDashSpriteService.GetBatDashSprite(frame);
         }
 
+        public static Sprite GetBloodFormSprite(int dir, int frame, bool isIdle = false)
+        {
+            return BloodFormSpriteService.GetBloodFormSprite(dir, frame, isIdle);
+        }
+
+        public static Sprite GetVampireAscensionSprite(
+            VampireAscensionPose pose,
+            int frame,
+            bool hasHair,
+            bool hasEyes,
+            bool hasFangs,
+            bool hasCape,
+            bool hasRose,
+            bool hasWings)
+        {
+            return VampireAscensionSpriteService.GetVampireAscensionSprite(
+                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
+        }
+
         public static Sprite GetGirlSprite(GirlArchetype type, bool isFollowing, int dir, int frame, int variant = 0)
         {
             return GirlSpriteService.GetGirlSprite(type, isFollowing, dir, frame, variant);

@@ -8,6 +8,7 @@ namespace CrimsonCampus
         public string Name;
         public string Description;
         public double Cost;
+        public int RequiredRank = 1;
         public int Allure;
         public double BloodMult;
         public float AuraBonus;
@@ -26,7 +27,33 @@ namespace CrimsonCampus
         public double BaseCost;
         public double CostMult;
         public int MaxLevel;
+        public int RequiredRank = 1;
         public string IconKey;
+    }
+
+    [Serializable]
+    public class PowerEvolutionDef
+    {
+        public string Id;
+        public string Name;
+        public string RequiresUpgradeId;
+        public double Cost;
+        public int RequiredRank = 2;
+        public string IconKey;
+        public string AccentHex;
+    }
+
+    [Serializable]
+    public class SuperPowerDef
+    {
+        public string Id;
+        public string Name;
+        public double Cost;
+        public int RequiredRank = 2;
+        public float DurationSec;
+        public float CooldownSec;
+        public string IconKey;
+        public string AccentHex;
     }
 
     [Serializable]

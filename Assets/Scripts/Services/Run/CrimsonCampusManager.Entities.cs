@@ -104,6 +104,9 @@ namespace CrimsonCampus
             public float AfterimageTimer;
             public bool PerfectDodgedThisDash;
             public bool IsRaidUnit;
+            public bool IsRetreating;
+            public Vector2 RetreatDir;
+            public float RetreatTimer;
         }
 
         private class HolyWaterZoneEntity

@@ -14,10 +14,11 @@ namespace CrimsonCampus
         public static readonly GirlArchetype[] GirlTypes = GirlCatalog.GirlTypes;
         public static readonly SexyUpgrade[] SexyUpgrades = UpgradeCatalog.SexyUpgrades;
         public static readonly RepeatableUpgrade[] RepeatableUpgrades = UpgradeCatalog.RepeatableUpgrades;
+        public static readonly PowerEvolutionDef[] PowerEvolutions = UpgradeCatalog.PowerEvolutions;
+        public static readonly SuperPowerDef[] SuperPowers = UpgradeCatalog.SuperPowers;
         public static readonly MetaUpgradeDef[] MetaUpgrades = MetaUpgradeCatalog.MetaUpgrades;
         public static readonly LunarSealDef[] LunarSeals = ProgressionCatalog.LunarSeals;
         public static readonly BossDef[] Bosses = ProgressionCatalog.Bosses;
-        public static readonly MysteryNpcDef[] MysteryNpcs = ProgressionCatalog.MysteryNpcs;
         public static readonly MissionDef[] StoryMissions = ProgressionCatalog.StoryMissions;
 
         public static string FormatNumber(double n) { return NumberFormatter.FormatNumber(n); }

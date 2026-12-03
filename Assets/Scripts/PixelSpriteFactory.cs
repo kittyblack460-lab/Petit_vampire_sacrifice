@@ -58,6 +58,25 @@ namespace CrimsonCampus
             return CharacterSpriteAtlas.GetBatDashSprite(frame);
         }
 
+        public static Sprite GetBloodFormSprite(int dir, int frame, bool isIdle = false)
+        {
+            return CharacterSpriteAtlas.GetBloodFormSprite(dir, frame, isIdle);
+        }
+
+        public static Sprite GetVampireAscensionSprite(
+            VampireAscensionPose pose,
+            int frame,
+            bool hasHair,
+            bool hasEyes,
+            bool hasFangs,
+            bool hasCape,
+            bool hasRose,
+            bool hasWings)
+        {
+            return CharacterSpriteAtlas.GetVampireAscensionSprite(
+                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
+        }
+
         public static Sprite GetGirlSprite(GirlArchetype type, bool isFollowing, int dir, int frame, int variant = 0)
         {
             return CharacterSpriteAtlas.GetGirlSprite(type, isFollowing, dir, frame, variant);
@@ -81,6 +100,11 @@ namespace CrimsonCampus
         public static Sprite GetWerewolfLungeSprite()
         {
             return PixelCharacterArt.GetWerewolfLungeSprite();
+        }
+
+        public static Sprite GetWerewolfLungeSprite(int frame)
+        {
+            return PixelCharacterArt.GetWerewolfLungeSprite(frame);
         }
 
         public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false)
@@ -230,6 +254,26 @@ namespace CrimsonCampus
         public static Texture2D GetUiIcon(string iconKey)
         {
             return PixelUiIconService.GetUiIcon(iconKey);
+        }
+
+        public static Texture2D GetEternalRoseTexture(float speedFps = 5.5f, float phaseOffset = 0f)
+        {
+            return EternalRoseAnimService.GetAnimatedTexture(speedFps, phaseOffset);
+        }
+
+        public static Sprite GetEternalRoseSprite(float ppu = 52f, float speedFps = 5.5f, float phaseOffset = 0f)
+        {
+            return EternalRoseAnimService.GetAnimatedSprite(speedFps, ppu, phaseOffset);
+        }
+
+        public static Texture2D GetBloodDropTexture(float speedFps = 9.5f, float phaseOffset = 0f)
+        {
+            return BloodDropAnimService.GetAnimatedTexture(speedFps, phaseOffset);
+        }
+
+        public static Sprite GetBloodDropSprite(float ppu = 32f, float speedFps = 9.5f, float phaseOffset = 0f)
+        {
+            return BloodDropAnimService.GetAnimatedSprite(speedFps, ppu, phaseOffset);
         }
     }
 }

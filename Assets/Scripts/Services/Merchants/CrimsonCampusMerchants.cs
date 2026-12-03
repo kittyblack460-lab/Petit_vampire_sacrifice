@@ -7,9 +7,6 @@ namespace CrimsonCampus
         // =====================================================================
         // PNJ PERMANENT DU CAMPUS : MORGANA, MAGE LUNAIRE (LUNE ETERNELLE)
         // =====================================================================
-        // 0 = Grimoire [B / SEL] (Boutique & Eternel), 3 = Morgana (Lune Eternelle & Boss)
-        private int _activeMerchantPanel;
-
         private const float MerchantInteractRadius = 3.2f;
         private const float MerchantClickRadius = 4.5f;
         private const float MerchantClickHitRadius = 1.45f;
@@ -70,7 +67,7 @@ namespace CrimsonCampus
 
             ApplyCampusMerchantVisuals(dt);
 
-            if (!_isDead && !_drawerOpen && !_mysteryModalOpen && !_showConfirmModal
+            if (!_isDead && !_drawerOpen && !_showConfirmModal
                 && _cam != null && Input.GetMouseButtonDown(0) && !IsPointerOverUi())
             {
                 Vector3 wp = _cam.ScreenToWorldPoint(Input.mousePosition);
@@ -141,7 +138,7 @@ namespace CrimsonCampus
 
         private bool TryInteractCampusMerchant()
         {
-            if (_state == null || _isDead || _mysteryModalOpen || _showConfirmModal)
+            if (_state == null || _isDead || _showConfirmModal)
                 return false;
 
             float dMorgana = Vector2.Distance(_playerPos, GetMorganaPos());
@@ -168,18 +165,16 @@ namespace CrimsonCampus
 
         private void OpenMerchantPanel(int merchantId)
         {
-            _activeMerchantPanel = merchantId;
-            _drawerOpen = true;
-            _shopScroll.y = 0f;
-            _grimoireFocusIdx = 0;
-            _pointerTarget = null;
+            if (merchantId == 3)
+                OpenGrimoireTab(GrimoireTabMoon);
+            else
+                OpenGrimoireTab(GrimoireTabShop);
             _audio?.Play("click");
         }
 
         private void CloseDrawerAndMerchant()
         {
             _drawerOpen = false;
-            _activeMerchantPanel = 0;
         }
 
         private void DrawMerchantWorldLabels()
@@ -209,9 +204,10 @@ namespace CrimsonCampus
             }
             else if (close)
             {
+                string keyHint = GetActionHint("interact");
                 txt = IsCurrentSealReadyForBoss()
-                    ? CrimsonLoc.Pick("[E / A] LUNE - BOSS PRET !", "[E / A] MOON - BOSS READY!", "[E / A] LUNA - JEFE LISTO!")
-                    : CrimsonLoc.Pick("[E / A] LUNE & SCEAUX", "[E / A] MOON & SEALS", "[E / A] LUNA Y SELLOS");
+                    ? CrimsonLoc.Pick($"[{keyHint}] LUNE - BOSS PRET !", $"[{keyHint}] MOON - BOSS READY!", $"[{keyHint}] LUNA - JEFE LISTO!")
+                    : CrimsonLoc.Pick($"[{keyHint}] LUNE & SCEAUX", $"[{keyHint}] MOON & SEALS", $"[{keyHint}] LUNA Y SELLOS");
                 col = GameCatalog.Hex("#f2cc72");
             }
             else

@@ -4,7 +4,7 @@ namespace CrimsonCampus
 {
     /// <summary>
     /// Authoritative asset loader, reference metrics (1024x550), and coordinate mapping
-    /// for the pixel-exact "Petit Vampires" landing screen.
+    /// for the pixel-exact "Vampire Ascension" landing screen.
     /// </summary>
     public static class LandingArtCatalog
     {
@@ -68,34 +68,46 @@ namespace CrimsonCampus
         public const float BloodDropW = 10f;
         public const float BloodDropH = 16f;
 
-        public const int ButtonCount = 4;
+        public const int ButtonCount = 3;
         public const int GirlCount = 8;
         public const int CharFrameCount = 4;
         public const int BatFrameCount = 3;
 
         public static readonly Color LetterboxColor = CatalogColors.Hex("#0d0305");
 
-        public static readonly Rect TitleRect = new Rect(56f, 22f, 547f, 176f);
+        public static readonly Rect TitleRect = new Rect(48f, 16f, 540f, 226f);
         public static readonly Rect CoffinRect = new Rect(629f, 24f, 345f, 503f);
 
         public static readonly Rect[] ButtonRects =
         {
-            new Rect(688f, 128f, 224f, 56f), // 0: SOLO
-            new Rect(692f, 197f, 216f, 52f), // 1: MULTIPLAYER
-            new Rect(692f, 263f, 216f, 50f), // 2: SETTINGS
-            new Rect(692f, 328f, 216f, 50f)  // 3: QUIT
+            new Rect(688f, 147f, 224f, 56f), // 0: NEW GAME (3-button layout / legacy demo slot 0)
+            new Rect(692f, 231f, 216f, 50f), // 1: SETTINGS
+            new Rect(692f, 309f, 216f, 50f)  // 2: QUIT
         };
+
+        public static readonly Rect[] ButtonRects4 =
+        {
+            new Rect(688f, 128f, 224f, 56f), // 0: CONTINUE (primary)
+            new Rect(692f, 198f, 216f, 50f), // 1: NEW GAME (secondary)
+            new Rect(692f, 264f, 216f, 50f), // 2: SETTINGS (secondary)
+            new Rect(692f, 330f, 216f, 50f)  // 3: QUIT (secondary)
+        };
+
+        public static Rect[] GetButtonRects(bool hasSave)
+        {
+            return hasSave ? ButtonRects4 : ButtonRects;
+        }
 
         public static readonly DripAnchor[] DripAnchors =
         {
-            new DripAnchor("P",  105f, 148f),
-            new DripAnchor("t1", 188f, 129f),
-            new DripAnchor("t2", 236f, 129f),
-            new DripAnchor("V",  288f, 129f),
-            new DripAnchor("m",  382f, 129f),
-            new DripAnchor("p",  425f, 143f),
-            new DripAnchor("r",  481f, 129f),
-            new DripAnchor("s",  549f, 129f)
+            new DripAnchor("V", 117f, 147f),
+            new DripAnchor("m", 186f, 149f),
+            new DripAnchor("p", 216f, 163f),
+            new DripAnchor("r", 263f, 148f),
+            new DripAnchor("A", 341f, 152f),
+            new DripAnchor("c", 388f, 148f),
+            new DripAnchor("s", 431f, 148f),
+            new DripAnchor("n", 525f, 148f)
         };
 
         public static readonly CharacterSpec VampireSpec =
@@ -121,6 +133,10 @@ namespace CrimsonCampus
         private static Texture2D _heart;
         private static Texture2D _bloodDrop;
 
+        private static Texture2D _btnPrimaryActive;
+        private static Texture2D _btnPrimaryDark;
+        private static Texture2D _btnSecondaryActive;
+        private static Texture2D _btnSecondaryDark;
         private static readonly Texture2D[] _btnActive = new Texture2D[ButtonCount];
         private static readonly Texture2D[] _btnDark = new Texture2D[ButtonCount];
         private static readonly Texture2D[] _batFrames = new Texture2D[BatFrameCount];
@@ -146,7 +162,12 @@ namespace CrimsonCampus
             _heart = LoadLandingTex("landing_heart");
             _bloodDrop = LoadLandingTex("landing_blood_drop");
 
-            string[] btnKeys = { "solo", "multi", "settings", "quit" };
+            _btnPrimaryActive = LoadLandingTex("landing_btn_primary_active");
+            _btnPrimaryDark = LoadLandingTex("landing_btn_primary_dark");
+            _btnSecondaryActive = LoadLandingTex("landing_btn_secondary_active");
+            _btnSecondaryDark = LoadLandingTex("landing_btn_secondary_dark");
+
+            string[] btnKeys = { "solo", "settings", "quit" };
             for (int i = 0; i < ButtonCount; i++)
             {
                 _btnActive[i] = LoadLandingTex("landing_btn_" + btnKeys[i] + "_active");
@@ -164,6 +185,13 @@ namespace CrimsonCampus
                 for (int f = 0; f < CharFrameCount; f++)
                     _girlFrames[g, f] = LoadLandingTex("Characters/girl_" + g + "_f" + f);
             }
+        }
+
+        public static Texture2D GetButtonPlateTex(bool primary, bool active)
+        {
+            EnsureLoaded();
+            if (primary) return active ? _btnPrimaryActive : _btnPrimaryDark;
+            return active ? _btnSecondaryActive : _btnSecondaryDark;
         }
 
         public static Texture2D GetButtonTex(int index, bool active)

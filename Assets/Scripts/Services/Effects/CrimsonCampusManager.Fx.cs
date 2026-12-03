@@ -34,31 +34,31 @@ namespace CrimsonCampus
             _pulseWaveAlpha = 0.95f;
             _pulseWaveSr.enabled = true;
             _audio.Play("pulse");
+            TriggerHapticCharmPulse();
             NotifyHudSlotTriggered(1);
 
-            float pulseRange = GetCharmAuraRadius() * 1.95f;
-            int myAllure = GetAllure();
+            bool wavePlus = HasCharmWavePlus();
+            float pulseRange = GetCharmAuraRadius() * 1.95f * (wavePlus ? 1.50f : 1.0f);
+            float charmGain = 0.72f * (wavePlus ? 1.35f : 1.0f);
             _fx?.SpawnWinkWave(_playerPos, pulseRange);
+            if (wavePlus)
+            {
+                _fx?.SpawnWinkWave(_playerPos, pulseRange * 1.08f);
+                SpawnParticle(_playerPos + Vector2.up * 0.4f, Vector2.zero, 0.50f, GameCatalog.Hex("#ec4899"), ParticleKind.PerfectDodgeRing, 1.15f);
+            }
             OnBossCharmPulseTriggered(_playerPos, pulseRange);
 
             for (int i = _roamingGirls.Count - 1; i >= 0; i--)
             {
                 GirlEntity g = _roamingGirls[i];
                 if (Vector2.Distance(g.Pos, _playerPos) > pulseRange) continue;
-                if (myAllure >= g.Type.ReqAllure)
-                {
-                    g.CharmProgress += 0.72f;
-                    SpawnBurst(g.Pos + Vector2.up * 0.7f, 3, GameCatalog.Hex("#f43f5e"));
-                    _fx?.SpawnCharmSparkle(g.Pos + Vector2.up * 0.7f);
-                    if (g.CharmProgress >= 1f) CollectGirl(g, i);
-                }
-                else if (g.LockedFeedbackCooldown <= 0f)
-                {
-                    g.LockedFeedbackCooldown = 2.2f;
-                    NotifyLockedGirlAttempt(g, myAllure);
-                }
+                CalmPanickedGirl(g);
+                g.CharmProgress += charmGain;
+                SpawnBurst(g.Pos + Vector2.up * 0.7f, wavePlus ? 5 : 3, GameCatalog.Hex(wavePlus ? "#ec4899" : "#f43f5e"));
+                _fx?.SpawnCharmSparkle(g.Pos + Vector2.up * 0.7f);
+                if (g.CharmProgress >= 1f) CollectGirl(g, i);
             }
-            SpawnBurst(_playerPos + Vector2.up * 0.7f, 5, GameCatalog.Hex("#fb7185"));
+            SpawnBurst(_playerPos + Vector2.up * 0.7f, wavePlus ? 9 : 5, GameCatalog.Hex(wavePlus ? "#f472b6" : "#fb7185"));
         }
 
         private void SpawnBurst(Vector2 pos, int count, Color color)

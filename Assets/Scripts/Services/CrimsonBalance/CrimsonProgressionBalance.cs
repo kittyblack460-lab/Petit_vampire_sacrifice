@@ -22,7 +22,7 @@ namespace CrimsonCampus
         public static int CalcLunarSealAllureBonus(SaveState s)
         {
             if (s == null) return 0;
-            int bonus = Math.Max(0, Math.Min(6, s.mysteryAllureBonus));
+            int bonus = 0;
             int broken = Math.Max(0, Math.Min(GameCatalog.LunarSeals.Length, s.lunarSealsBroken));
             for (int i = 0; i < broken; i++)
                 bonus += GameCatalog.LunarSeals[i].StartAllureBonus;
@@ -40,8 +40,8 @@ namespace CrimsonCampus
         {
             if (s == null) return 1.0;
             int eff = Math.Max(0, Math.Max(s.lifetimeRoses, s.roses));
-            if (eff <= 40) return 1.0 + 0.025 * eff;
-            return 2.0 + 0.12 * Math.Sqrt(eff - 40);
+            if (eff <= 50) return 1.0 + 0.04 * eff;
+            return 3.0 + 0.22 * Math.Sqrt(eff - 50.0);
         }
 
         public static float CalcMoonChargePerSacrifice(SaveState s)

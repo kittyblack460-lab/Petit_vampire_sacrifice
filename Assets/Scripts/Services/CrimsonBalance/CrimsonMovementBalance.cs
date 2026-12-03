@@ -8,8 +8,8 @@ namespace CrimsonCampus
     {
         public static float CalcCharmAuraRadius(SaveState s)
         {
-            if (s == null) return 2.9f;
-            float r = 2.9f + GetMetaLevel(s, "meta_magnet") * 0.4f;
+            if (s == null) return 3.3f;
+            float r = 3.3f + GetMetaLevel(s, "meta_magnet") * 0.5f;
             if (s.upgrades != null)
             {
                 for (int i = 0; i < GameCatalog.SexyUpgrades.Length; i++)
@@ -27,7 +27,7 @@ namespace CrimsonCampus
         public static float CalcCharmSpeedMult(SaveState s, int followers)
         {
             if (s == null) return 1f;
-            float speed = 1f + GetMetaLevel(s, "meta_magnet") * 0.18f;
+            float speed = 1f + GetMetaLevel(s, "meta_magnet") * 0.22f;
             if (s.upgrades != null)
             {
                 for (int i = 0; i < GameCatalog.SexyUpgrades.Length; i++)
@@ -43,7 +43,7 @@ namespace CrimsonCampus
             return speed;
         }
 
-        public static float CalcPlayerSpeed(SaveState s)
+        public static float CalcPlayerSpeedWithoutBloodMoon(SaveState s)
         {
             if (s == null) return 7.8f;
             float m = 1f;
@@ -56,11 +56,17 @@ namespace CrimsonCampus
                         m += u.SpeedBonus;
                 }
             }
-            m += Math.Max(0, s.repBoots) * 0.15f;
-            m += GetMetaLevel(s, "meta_shield") * 0.06f;
-            if (s.moonTimeLeft > 0f) m *= 1.3f;
+            m += Math.Max(0, s.repBoots) * 0.10f;
+            m += GetMetaLevel(s, "meta_shield") * 0.08f;
             if (s.eternalNightAchieved) m *= 1.25f;
             return 7.8f * m;
+        }
+
+        public static float CalcPlayerSpeed(SaveState s)
+        {
+            float speed = CalcPlayerSpeedWithoutBloodMoon(s);
+            if (s != null && s.moonTimeLeft > 0f) speed *= 1.3f;
+            return speed;
         }
 
         public static float CalcDashCooldown(SaveState s, float baseCd, float wingsCd)
@@ -69,19 +75,28 @@ namespace CrimsonCampus
             float cd = hasWings ? wingsCd : baseCd;
             int reflex = GetMetaLevel(s, "meta_reflex");
             int ward = s != null ? Math.Max(0, s.repWard) : 0;
-            cd *= Mathf.Pow(0.90f, reflex) * Mathf.Pow(0.92f, ward);
-            return Mathf.Max(0.90f, cd);
+            cd *= Mathf.Pow(0.89f, reflex) * Mathf.Pow(0.91f, ward);
+            return Mathf.Max(0.80f, cd);
         }
 
         public static float CalcDashInvulnBonus(SaveState s)
         {
-            return Mathf.Min(0.15f, GetMetaLevel(s, "meta_reflex") * 0.03f);
+            return Mathf.Min(0.20f, GetMetaLevel(s, "meta_reflex") * 0.04f);
         }
 
         public static int CalcMaxRoamingGirls(SaveState s)
         {
-            if (s == null) return 16;
-            return 16 + Math.Max(0, s.repParty) * 4 + GetMetaLevel(s, "meta_court") * 3;
+            if (s == null) return 18;
+            return 18 + Math.Max(0, s.repParty) * 3 + GetMetaLevel(s, "meta_court") * 3;
+        }
+
+        public static float CalcGirlAttractionSpeed(SaveState s)
+        {
+            if (s == null || s.repLure <= 0) return 0f;
+            int lvl = Math.Min(5, s.repLure);
+            float spd = 1.35f + lvl * 0.45f;
+            if (s.moonTimeLeft > 0f) spd *= 1.30f;
+            return spd;
         }
     }
 }

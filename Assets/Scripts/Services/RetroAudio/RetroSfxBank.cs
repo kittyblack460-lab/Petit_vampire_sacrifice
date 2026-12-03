@@ -72,6 +72,15 @@ namespace CrimsonCampus
             Register("mission_complete", RetroV4SfxSynth.CreateMissionCompleteClip("mission_complete"));
             Register("moon_offer", RetroV4SfxSynth.CreateMoonOfferClip("moon_offer"));
             Register("eternal_night", RetroV4SfxSynth.CreateEternalNightClip("eternal_night"));
+            Register("splash_bite", RetroV4SfxSynth.CreateSplashBiteClip("splash_bite"));
+            Register("story_page_turn", RetroV4SfxSynth.CreateStoryPageTurnClip("story_page_turn"));
+            Register("story_ink_reveal", RetroV4SfxSynth.CreateStoryInkRevealClip("story_ink_reveal"));
+            Register("story_ink_sketch",
+                RetroV4SfxSynth.CreateStoryInkSketchClip("story_ink_sketch_0", 0),
+                RetroV4SfxSynth.CreateStoryInkSketchClip("story_ink_sketch_1", 1));
+            Register("story_watercolor_splash",
+                RetroV4SfxSynth.CreateStoryWatercolorSplashClip("story_watercolor_splash_0", 0),
+                RetroV4SfxSynth.CreateStoryWatercolorSplashClip("story_watercolor_splash_1", 1));
 
             // Ambiance nocturne gothique procedurale (boucle 10s sans clic)
             AmbienceClip = RetroAmbienceSynth.CreateNocturnalAmbienceClip("nocturnal_ambience");

@@ -9,6 +9,13 @@ namespace CrimsonCampus
         // =====================================================================
         // INTERFACE GOTHIQUE SANGLANTE MINIMALE (ZERO EMOJI)
         // =====================================================================
+        private GUIStyle _cardTitleStyle;
+        private GUIStyle _cardSubStyle;
+        private GUIStyle _priceBtnStyle;
+        private GUIStyle _currencyValStyle;
+        private GUIStyle _tabActiveStyle;
+        private GUIStyle _tabInactiveStyle;
+
         private static void ApplyGothicFont(GUIStyle st, Font font, FontStyle fallbackStyle)
         {
             if (font != null)
@@ -113,6 +120,59 @@ namespace CrimsonCampus
             _alertBannerStyle.padding = new RectOffset(8, 8, 3, 3);
             _alertBannerStyle.normal.textColor = GameCatalog.Hex("#f2cc72");
             ApplyGothicFont(_alertBannerStyle, _gothicDisplayFont, FontStyle.Bold);
+
+            _cardTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 15,
+                wordWrap = false,
+                clipping = TextClipping.Clip,
+                alignment = TextAnchor.MiddleLeft
+            };
+            _cardTitleStyle.normal.textColor = GameCatalog.Hex("#faf2f0");
+            ApplyGothicFont(_cardTitleStyle, _gothicBodyBoldFont, FontStyle.Bold);
+
+            _cardSubStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                wordWrap = true,
+                alignment = TextAnchor.UpperLeft
+            };
+            _cardSubStyle.normal.textColor = GameCatalog.Hex("#dfd2d8");
+            ApplyGothicFont(_cardSubStyle, _gothicBodyFont, FontStyle.Normal);
+
+            _priceBtnStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false
+            };
+            _priceBtnStyle.normal.textColor = GameCatalog.Hex("#fff6f2");
+            ApplyGothicFont(_priceBtnStyle, _gothicDisplayFont, FontStyle.Bold);
+
+            _currencyValStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 16,
+                alignment = TextAnchor.MiddleLeft,
+                wordWrap = false
+            };
+            _currencyValStyle.normal.textColor = GameCatalog.Hex("#fff6f2");
+            ApplyGothicFont(_currencyValStyle, _gothicDisplayFont, FontStyle.Bold);
+
+            _tabActiveStyle = MakeTexturedButtonStyle(
+                "hud_btn_blood",
+                "hud_btn_blood_hover",
+                GameCatalog.Hex("#991129"),
+                GameCatalog.Hex("#cc1838"));
+            _tabActiveStyle.fontSize = 13;
+            _tabActiveStyle.normal.textColor = GameCatalog.Hex("#f7e6ea");
+
+            _tabInactiveStyle = MakeTexturedButtonStyle(
+                "hud_btn_dark",
+                "hud_btn_dark_hover",
+                new Color(0.11f, 0.08f, 0.13f, 0.96f),
+                new Color(0.20f, 0.12f, 0.20f, 0.98f));
+            _tabInactiveStyle.fontSize = 13;
+            _tabInactiveStyle.normal.textColor = GameCatalog.Hex("#cec6cc");
         }
 
         private GUIStyle MakeTexturedButtonStyle(string normalName, string hoverName, Color fbNormal, Color fbHover)

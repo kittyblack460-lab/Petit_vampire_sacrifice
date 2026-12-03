@@ -13,6 +13,8 @@ namespace CrimsonCampus
         Charm,
         CharmSpeed,
         Pack,
+        Spawn,
+        Attract,
         Combo,
         Dash,
         Hunter,
@@ -35,13 +37,12 @@ namespace CrimsonCampus
 
     public partial class CrimsonCampusManager
     {
-        private GUIStyle _statBadgeStyle;
-        private GUIStyle _statLegendStyle;
-
         private static int _badgeCacheLang = -1;
         private static readonly Dictionary<string, UpgradeStatBadge[]> SexyBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
         private static readonly Dictionary<string, UpgradeStatBadge[]> RepBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
         private static readonly Dictionary<string, UpgradeStatBadge[]> MetaBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
+        private static readonly Dictionary<string, UpgradeStatBadge[]> PowerEvoBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
+        private static readonly Dictionary<string, UpgradeStatBadge[]> SuperPowerBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
 
         private static void EnsureBadgeCacheLanguage()
         {
@@ -51,6 +52,8 @@ namespace CrimsonCampus
             SexyBadgeCache.Clear();
             RepBadgeCache.Clear();
             MetaBadgeCache.Clear();
+            PowerEvoBadgeCache.Clear();
+            SuperPowerBadgeCache.Clear();
         }
 
         private static UpgradeStatBadge[] GetCharmPulseBadges()
@@ -82,6 +85,8 @@ namespace CrimsonCampus
                 case UpgradeStatKind.Charm: return "star";
                 case UpgradeStatKind.CharmSpeed: return "stat_charm_speed";
                 case UpgradeStatKind.Pack: return "heart";
+                case UpgradeStatKind.Spawn: return "stat_spawn";
+                case UpgradeStatKind.Attract: return "lure";
                 case UpgradeStatKind.Combo: return "stat_combo";
                 case UpgradeStatKind.Dash: return "dash";
                 case UpgradeStatKind.Hunter: return "hunter";
@@ -103,6 +108,8 @@ namespace CrimsonCampus
                 case UpgradeStatKind.Charm: return GameCatalog.Hex("#f5b8ff");
                 case UpgradeStatKind.CharmSpeed: return GameCatalog.Hex("#f472b6");
                 case UpgradeStatKind.Pack: return GameCatalog.Hex("#fb7185");
+                case UpgradeStatKind.Spawn: return GameCatalog.Hex("#fb7185");
+                case UpgradeStatKind.Attract: return GameCatalog.Hex("#f9a8d4");
                 case UpgradeStatKind.Combo: return GameCatalog.Hex("#fbbf24");
                 case UpgradeStatKind.Dash: return GameCatalog.Hex("#93c5fd");
                 case UpgradeStatKind.Hunter: return GameCatalog.Hex("#7dd3fc");
@@ -119,9 +126,15 @@ namespace CrimsonCampus
             {
                 case "charm_pulse": return GameCatalog.Hex("#f472b6");
                 case "bat_dash": return GameCatalog.Hex("#c084fc");
+                case "double_dash": return GameCatalog.Hex("#c084fc");
+                case "charm_wave_plus": return GameCatalog.Hex("#f472b6");
+                case "super_invis": return GameCatalog.Hex("#67e8f9");
+                case "super_slowmo": return GameCatalog.Hex("#a855f7");
+                case "super_bloodform": return GameCatalog.Hex("#ff2a55");
                 case "rep_glamour": return GameCatalog.Hex("#ff6b8b");
                 case "rep_boots": return GameCatalog.Hex("#5eead4");
                 case "rep_party": return GameCatalog.Hex("#fb7185");
+                case "rep_lure": return GameCatalog.Hex("#f472b6");
                 case "rep_ritual": return GameCatalog.Hex("#fbbf24");
                 case "rep_ward": return GameCatalog.Hex("#7dd3fc");
                 case "rep_tithe": return GameCatalog.Hex("#ff9a76");
@@ -137,12 +150,24 @@ namespace CrimsonCampus
                     return CrimsonLoc.Pick("Charme vite toutes les filles proches", "Instantly charm all nearby girls", "Encanta rapido a las chicas cercanas");
                 case "bat_dash":
                     return CrimsonLoc.Pick("Esquive invincible a travers le danger", "Invincible dash through enemies", "Esquive invencible entre enemigos");
+                case "double_dash":
+                    return CrimsonLoc.Pick("Enchaine 2 Bat Dash de suite", "Chain 2 Bat Dashes back-to-back", "Encadena 2 Bat Dash seguidos");
+                case "charm_wave_plus":
+                    return CrimsonLoc.Pick("Onde de charme geante & puissante", "Giant & stronger charm wave", "Onda de encanto gigante y potente");
+                case "super_invis":
+                    return CrimsonLoc.Pick("Les ennemis perdent ta trace 5.5s", "Enemies stop chasing you for 5.5s", "Los enemigos pierden tu rastro 5.5s");
+                case "super_slowmo":
+                    return CrimsonLoc.Pick("Monde 2x plus lent, pas toi !", "World 2x slower except you!", "Mundo 2x mas lento, tu no!");
+                case "super_bloodform":
+                    return CrimsonLoc.Pick("Monstre sanglant : tue autour de toi", "Blood beast: instant-kills nearby girls", "Bestia sangrienta: mata chicas cercanas");
                 case "rep_glamour":
                     return CrimsonLoc.Pick("Plus de sang et filles plus rares", "More blood & unlock rarer girls", "Mas sangre y chicas mas raras");
                 case "rep_boots":
                     return CrimsonLoc.Pick("Cours plus vite & cercle plus large", "Run faster & wider charm circle", "Corre mas rapido y circulo mayor");
                 case "rep_party":
                     return CrimsonLoc.Pick("Plus d'etudiantes sur le campus", "More students spawn on campus", "Mas estudiantes en el campus");
+                case "rep_lure":
+                    return CrimsonLoc.Pick("Les filles marchent doucement vers toi sur toute la map", "Girls across the whole map slowly walk toward you", "Las chicas de todo el mapa caminan hacia ti");
                 case "rep_ritual":
                     return CrimsonLoc.Pick("Gros bonus sang en grande meute", "Bigger blood combo for large packs", "Gran bono de sangre con gran manada");
                 case "rep_ward":
@@ -180,43 +205,51 @@ namespace CrimsonCampus
                 case "rep_glamour":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang +10%", "Blood +10%", "Sangre +10%")),
-                        new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("Charme +2", "Charm +2", "Encanto +2"))
+                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("+11% Sang", "+11% Blood", "+11% Sangre")),
+                        new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("+2 Charme", "+2 Charm", "+2 Encanto"))
                     };
                     break;
                 case "rep_boots":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Vitesse +15%", "Speed +15%", "Veloc. +15%")),
-                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Aura +0.5", "Aura +0.5", "Aura +0.5"))
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("+10% Vit.", "+10% Spd.", "+10% Vel.")),
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, "+0.5 Aura")
                     };
                     break;
                 case "rep_party":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("+4 Filles", "+4 Girls", "+4 Chicas")),
-                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("Spawn +", "Spawn +", "Spawn +"))
+                        new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("Apparition +", "Spawn Rate +", "Aparicion +")),
+                        new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("+3 Filles", "+3 Girls", "+3 Chicas"))
+                    };
+                    break;
+                case "rep_lure":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Attract, CrimsonLoc.Pick("Attire Filles", "Pulls Girls", "Atrae Chicas")),
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Toute la Map", "Whole Map", "Todo el Mapa"))
                     };
                     break;
                 case "rep_ritual":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Combo, CrimsonLoc.Pick("Combo +12%", "Combo +12%", "Combo +12%")),
-                        new UpgradeStatBadge(UpgradeStatKind.BloodPassive, CrimsonLoc.Pick("Sang/s +15%", "Blood/s +15%", "Sangre/s +15%"))
+                        new UpgradeStatBadge(UpgradeStatKind.Combo, "+10% Combo"),
+                        new UpgradeStatBadge(UpgradeStatKind.BloodPassive, CrimsonLoc.Pick("+12% Sang Passif", "+12% Passive Blood", "+12% Sangre Pasiva"))
                     };
                     break;
                 case "rep_ward":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Dash -8% CD", "Dash -8% CD", "Dash -8% CD")),
-                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Seuil +1", "Safe +1", "Umbral +1")),
-                        new UpgradeStatBadge(UpgradeStatKind.Wolf, CrimsonLoc.Pick("Loups +25%", "Wolves +25%", "Lobos +25%"))
+                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("-1 Chasseur", "-1 Hunter", "-1 Cazador")),
+                        new UpgradeStatBadge(UpgradeStatKind.Wolf, CrimsonLoc.Pick("-23% Loups", "-23% Wolves", "-23% Lobos")),
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("-9% Recharge Dash", "-9% Dash Cooldown", "-9% Recarga Dash"))
                     };
                     break;
                 case "rep_tithe":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.BloodPassive, CrimsonLoc.Pick("Sang/s +2.5%", "Blood/s +2.5%", "Sangre/s +2.5%"))
+                        new UpgradeStatBadge(UpgradeStatKind.BloodPassive, CrimsonLoc.Pick("+3.5%/s Passif", "+3.5%/s Passive", "+3.5%/s Pasiva")),
+                        new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("Par Fille", "Per Girl", "Por Chica"))
                     };
                     break;
                 default:
@@ -236,35 +269,34 @@ namespace CrimsonCampus
 
             List<UpgradeStatBadge> list = new List<UpgradeStatBadge>(5);
 
-            if (u.BloodMult > 1.001)
-            {
-                int pct = Mathf.RoundToInt((float)((u.BloodMult - 1.0) * 100.0));
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick($"Sang +{pct}%", $"Blood +{pct}%", $"Sangre +{pct}%")));
-            }
             if (u.Allure > 0)
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick($"Charme +{u.Allure}", $"Charm +{u.Allure}", $"Encanto +{u.Allure}")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto")));
             }
-            if (u.SpeedBonus > 0.001f)
+            if (u.BloodMult > 1.001)
             {
-                int pct = Mathf.RoundToInt(u.SpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick($"Vitesse +{pct}%", $"Speed +{pct}%", $"Veloc. +{pct}%")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick($"x{u.BloodMult:0.00} Sang", $"x{u.BloodMult:0.00} Blood", $"x{u.BloodMult:0.00} Sangre")));
             }
             if (u.AuraBonus > 0.001f)
             {
                 string auraStr = Math.Abs(u.AuraBonus * 10f - Mathf.Round(u.AuraBonus * 10f)) < 0.01f
                     ? $"+{u.AuraBonus:0.0}"
                     : $"+{u.AuraBonus:0.00}";
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Aura, "Aura " + auraStr));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Aura, auraStr + " Aura"));
+            }
+            if (u.SpeedBonus > 0.001f)
+            {
+                int pct = Mathf.RoundToInt(u.SpeedBonus * 100f);
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick($"+{pct}% Vit.", $"+{pct}% Spd.", $"+{pct}% Vel.")));
             }
             if (u.Id == "wings")
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Dash Rapide", "Fast Dash", "Dash Rapido")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge Dash 1.9s", "Dash Cooldown 1.9s", "Recarga Dash 1.9s")));
             }
-            if (u.CharmSpeedBonus >= 0.35f)
+            if (u.CharmSpeedBonus > 0.001f)
             {
                 int pct = Mathf.RoundToInt(u.CharmSpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick($"Charme +{pct}%", $"Charm +{pct}%", $"Enc. +{pct}%")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto")));
             }
 
             UpgradeStatBadge[] res = list.ToArray();
@@ -284,68 +316,69 @@ namespace CrimsonCampus
                 case "meta_blood":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang +22%", "Blood +22%", "Sangre +22%")),
-                        new UpgradeStatBadge(UpgradeStatKind.BloodPassive, CrimsonLoc.Pick("+Dime", "+Tithe", "+Diezmo"))
+                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("x1.25 Sang", "x1.25 Blood", "x1.25 Sangre")),
+                        new UpgradeStatBadge(UpgradeStatKind.BloodPassive, CrimsonLoc.Pick("x1.25 Passif", "x1.25 Passive", "x1.25 Pasiva"))
                     };
                     break;
                 case "meta_heritage":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang Depart", "Start Blood", "Sangre Inic.")),
-                        new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("Charme +2", "Charm +2", "Encanto +2"))
+                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang Depart x4", "Start Blood x4", "Sangre Inicial x4")),
+                        new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("+3 Charme", "+3 Charm", "+3 Encanto"))
                     };
                     break;
                 case "meta_magnet":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Aura, "Aura +0.4"),
-                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("Charme +18%", "Charm +18%", "Enc. +18%"))
+                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("+22% Vit. Charme", "+22% Charm Spd", "+22% Vel. Encanto")),
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, "+0.5 Aura")
                     };
                     break;
                 case "meta_court":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Combo, "Combo +20%"),
-                        new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("+3 Filles", "+3 Girls", "+3 Chicas"))
+                        new UpgradeStatBadge(UpgradeStatKind.Combo, "+15% Combo"),
+                        new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("+3 Filles", "+3 Girls", "+3 Chicas"))
                     };
                     break;
                 case "meta_reflex":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Dash, "Dash -10% CD"),
-                        new UpgradeStatBadge(UpgradeStatKind.Shield, CrimsonLoc.Pick("Invuln. +0.03s", "Invuln. +0.03s", "Invuln. +0.03s"))
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("-11% Recharge Dash", "-11% Dash Cooldown", "-11% Recarga Dash")),
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Invincible +0.04s", "Invincible +0.04s", "Invencible +0.04s"))
                     };
                     break;
                 case "meta_shield":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Vitesse +6%", "Speed +6%", "Veloc. +6%"))
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("+8% Vit.", "+8% Spd.", "+8% Vel."))
                     };
                     break;
                 case "meta_veil":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Seuil +1", "Safe +1", "Umbral +1")),
-                        new UpgradeStatBadge(UpgradeStatKind.Wolf, CrimsonLoc.Pick("Loups x1.35", "Wolves x1.35", "Lobos x1.35"))
+                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("-1 Chasseur", "-1 Hunter", "-1 Cazador")),
+                        new UpgradeStatBadge(UpgradeStatKind.Wolf, CrimsonLoc.Pick("-29% Loups", "-29% Wolves", "-29% Lobos"))
                     };
                     break;
                 case "meta_adrenaline":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Risque +20%", "Risk +20%", "Riesgo +20%")),
-                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("Roses +20%", "Roses +20%", "Rosas +20%"))
+                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("+25% Sang (Traque)", "+25% Blood (Hunted)", "+25% Sangre (Caza)")),
+                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("+25% Roses (Traque)", "+25% Roses (Hunted)", "+25% Rosas (Caza)"))
                     };
                     break;
                 case "meta_testament":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("Sauve Roses", "Keep Roses", "Guarda Rosas"))
+                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("Sauve 25-95% Roses", "Keep 25-95% Roses", "Salva 25-95% Rosas")),
+                        new UpgradeStatBadge(UpgradeStatKind.Shield, CrimsonLoc.Pick("A la mort", "On Death", "Al Morir"))
                     };
                     break;
                 case "meta_chalice":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("Roses +15%", "Roses +15%", "Rosas +15%"))
+                        new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("+20% Roses", "+20% Roses", "+20% Rosas"))
                     };
                     break;
                 default:
@@ -357,241 +390,79 @@ namespace CrimsonCampus
             return res;
         }
 
-        private void EnsureStatBadgeStyles()
+        private static UpgradeStatBadge[] GetPowerEvolutionBadges(PowerEvolutionDef def)
         {
-            if (_statBadgeStyle == null)
+            EnsureBadgeCacheLanguage();
+            if (def == null || string.IsNullOrEmpty(def.Id)) return Array.Empty<UpgradeStatBadge>();
+            if (PowerEvoBadgeCache.TryGetValue(def.Id, out UpgradeStatBadge[] cached)) return cached;
+
+            UpgradeStatBadge[] res;
+            switch (def.Id)
             {
-                _statBadgeStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 11,
-                    alignment = TextAnchor.MiddleLeft,
-                    wordWrap = false,
-                    clipping = TextClipping.Overflow,
-                    padding = new RectOffset(0, 0, 0, 0),
-                    margin = new RectOffset(0, 0, 0, 0)
-                };
-                ApplyGothicFont(_statBadgeStyle, _gothicBodyBoldFont, FontStyle.Bold);
+                case "double_dash":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Dash x2", "Dash x2", "Dash x2")),
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("2 Charges", "2 Charges", "2 Cargas"))
+                    };
+                    break;
+                case "charm_wave_plus":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Portee +50%", "Range +50%", "Alcance +50%")),
+                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("Charme +35%", "Charm +35%", "Encanto +35%"))
+                    };
+                    break;
+                default:
+                    res = Array.Empty<UpgradeStatBadge>();
+                    break;
             }
 
-            if (_statLegendStyle == null)
-            {
-                _statLegendStyle = new GUIStyle(_statBadgeStyle)
-                {
-                    fontSize = 10
-                };
-            }
+            PowerEvoBadgeCache[def.Id] = res;
+            return res;
         }
 
-        private void DrawUpgradeCardRoleStripe(Rect cardR, Color accent)
+        private static UpgradeStatBadge[] GetSuperPowerBadges(SuperPowerDef def)
         {
-            if (cardR.height <= 4f || Event.current == null || Event.current.type != EventType.Repaint) return;
-            Color prev = GUI.color;
-            GUI.color = new Color(accent.r, accent.g, accent.b, 0.90f);
-            GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
-            GUI.color = prev;
-        }
+            EnsureBadgeCacheLanguage();
+            if (def == null || string.IsNullOrEmpty(def.Id)) return Array.Empty<UpgradeStatBadge>();
+            if (SuperPowerBadgeCache.TryGetValue(def.Id, out UpgradeStatBadge[] cached)) return cached;
 
-        private void DrawUpgradeLevelBar(int level, int maxLevel, Color accent)
-        {
-            if (maxLevel <= 1) return;
-            Rect barR = GUILayoutUtility.GetRect(60f, 6f, GUILayout.ExpandWidth(true));
-            if (Event.current != null && Event.current.type == EventType.Repaint)
+            UpgradeStatBadge[] res;
+            switch (def.Id)
             {
-                Color prev = GUI.color;
-                GUI.color = new Color(0.08f, 0.02f, 0.10f, 0.90f);
-                GUI.DrawTexture(barR, _whiteTex);
-
-                if (maxLevel <= 12)
-                {
-                    float gap = 2f;
-                    float innerW = Mathf.Max(6f, barR.width - 2f - gap * (maxLevel - 1));
-                    float segW = innerW / maxLevel;
-                    for (int i = 0; i < maxLevel; i++)
+                case "super_invis":
+                    res = new[]
                     {
-                        Rect s = new Rect(barR.x + 1f + i * (segW + gap), barR.y + 1f, segW, barR.height - 2f);
-                        GUI.color = i < level ? accent : new Color(0.24f, 0.14f, 0.26f, 0.72f);
-                        GUI.DrawTexture(s, _whiteTex);
-                    }
-                }
-                else
-                {
-                    float frac = Mathf.Clamp01((float)level / maxLevel);
-                    if (frac > 0.002f)
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Duree 5.5s", "Dur. 5.5s", "Dur. 5.5s")),
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge 65s", "Cooldown 65s", "Recarga 65s")),
+                        new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Furtif", "Stealth", "Sigilo"))
+                    };
+                    break;
+                case "super_slowmo":
+                    res = new[]
                     {
-                        GUI.color = accent;
-                        GUI.DrawTexture(new Rect(barR.x + 1f, barR.y + 1f, (barR.width - 2f) * frac, barR.height - 2f), _whiteTex);
-                    }
-                }
-                GUI.color = prev;
-            }
-            GUILayout.Space(2);
-        }
-
-        private void DrawShopStatLegend(bool forRelics = false)
-        {
-            EnsureStatBadgeStyles();
-
-            UpgradeStatBadge[] legend = forRelics
-                ? new[]
-                {
-                    new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang", "Blood", "Sangre")),
-                    new UpgradeStatBadge(UpgradeStatKind.Aura, "Aura"),
-                    new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("Meute", "Pack", "Manada")),
-                    new UpgradeStatBadge(UpgradeStatKind.Dash, "Dash"),
-                    new UpgradeStatBadge(UpgradeStatKind.Roses, CrimsonLoc.Pick("Roses", "Roses", "Rosas"))
-                }
-                : new[]
-                {
-                    new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang", "Blood", "Sangre")),
-                    new UpgradeStatBadge(UpgradeStatKind.Aura, "Aura"),
-                    new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Vit.", "Spd.", "Vel.")),
-                    new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("Charme", "Charm", "Enc.")),
-                    new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("Meute", "Pack", "Manada")),
-                    new UpgradeStatBadge(UpgradeStatKind.Dash, "Dash")
-                };
-
-            float maxW = Mathf.Max(220f, GetDrawerWidth() - 44f);
-            float rowH = 17f;
-            float gapX = 6f;
-            float iconSize = 12f;
-
-            int rows = 1;
-            float curX = 0f;
-            for (int i = 0; i < legend.Length; i++)
-            {
-                float textW = _statLegendStyle.CalcSize(new GUIContent(legend[i].Value)).x;
-                float itemW = iconSize + 3f + textW;
-                if (curX > 0f && curX + itemW > maxW)
-                {
-                    rows++;
-                    curX = 0f;
-                }
-                curX += itemW + gapX;
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Duree 3s", "Dur. 3s", "Dur. 3s")),
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Monde x0.5", "World x0.5", "Mundo x0.5")),
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge 50s", "Cooldown 50s", "Recarga 50s"))
+                    };
+                    break;
+                case "super_bloodform":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Duree 7s", "Dur. 7s", "Dur. 7s")),
+                        new UpgradeStatBadge(UpgradeStatKind.Dash, CrimsonLoc.Pick("Recharge 70s", "Cooldown 70s", "Recarga 70s")),
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Vit. +20%", "Spd. +20%", "Vel. +20%")),
+                        new UpgradeStatBadge(UpgradeStatKind.Combo, CrimsonLoc.Pick("Kill Instant", "Instant Kill", "Muerte Inst."))
+                    };
+                    break;
+                default:
+                    res = Array.Empty<UpgradeStatBadge>();
+                    break;
             }
 
-            float totalH = rows * rowH + 6f;
-            Rect boxR = GUILayoutUtility.GetRect(maxW, totalH, GUILayout.ExpandWidth(true));
-
-            if (Event.current != null && Event.current.type == EventType.Repaint)
-            {
-                Color prev = GUI.color;
-                GUI.color = new Color(0.07f, 0.02f, 0.09f, 0.78f);
-                GUI.DrawTexture(boxR, _whiteTex);
-                GUI.color = new Color(0.45f, 0.14f, 0.28f, 0.45f);
-                GUI.DrawTexture(new Rect(boxR.x, boxR.y, boxR.width, 1f), _whiteTex);
-                GUI.DrawTexture(new Rect(boxR.x, boxR.yMax - 1f, boxR.width, 1f), _whiteTex);
-
-                float drawW = Mathf.Max(maxW, boxR.width - 10f);
-                float x = boxR.x + 6f;
-                float y = boxR.y + 3f;
-                for (int i = 0; i < legend.Length; i++)
-                {
-                    UpgradeStatBadge item = legend[i];
-                    Color col = GetStatAccentColor(item.Kind);
-                    float textW = _statLegendStyle.CalcSize(new GUIContent(item.Value)).x;
-                    float itemW = iconSize + 3f + textW;
-
-                    if (x > boxR.x + 6f && (x - boxR.x - 6f) + itemW > drawW)
-                    {
-                        x = boxR.x + 6f;
-                        y += rowH;
-                    }
-
-                    Texture2D ic = PixelSpriteFactory.GetUiIcon(GetStatIconKey(item.Kind));
-                    if (ic != null)
-                    {
-                        GUI.color = Color.white;
-                        GUI.DrawTexture(new Rect(x, y + (rowH - iconSize) * 0.5f, iconSize, iconSize), ic);
-                    }
-
-                    GUI.color = col;
-                    GUI.Label(new Rect(x + iconSize + 3f, y, textW + 2f, rowH), item.Value, _statLegendStyle);
-                    x += itemW + gapX;
-                }
-
-                GUI.color = prev;
-            }
-
-            GUILayout.Space(4);
-        }
-
-        private void DrawUpgradeStatBadges(UpgradeStatBadge[] badges, float rightBtnWidth = 78f)
-        {
-            if (badges == null || badges.Length == 0) return;
-            EnsureStatBadgeStyles();
-
-            float availW = Mathf.Max(136f, GetDrawerWidth() - 98f - rightBtnWidth);
-            const float pillH = 21f;
-            const float gapX = 4f;
-            const float gapY = 3f;
-            const float iconSize = 15f;
-            const float padL = 5f;
-            const float padR = 6f;
-            const float iconGap = 4f;
-
-            int rows = 1;
-            float curX = 0f;
-            for (int i = 0; i < badges.Length; i++)
-            {
-                float textW = _statBadgeStyle.CalcSize(new GUIContent(badges[i].Value)).x;
-                float pillW = padL + iconSize + iconGap + textW + padR;
-                if (curX > 0f && curX + pillW > availW)
-                {
-                    rows++;
-                    curX = 0f;
-                }
-                curX += pillW + gapX;
-            }
-
-            float totalH = rows * pillH + (rows - 1) * gapY + 2f;
-            Rect area = GUILayoutUtility.GetRect(availW, totalH, GUILayout.ExpandWidth(true));
-
-            if (Event.current != null && Event.current.type == EventType.Repaint)
-            {
-                Color prev = GUI.color;
-                float drawMaxW = Mathf.Max(availW, area.width);
-                float x = area.x;
-                float y = area.y + 1f;
-
-                for (int i = 0; i < badges.Length; i++)
-                {
-                    UpgradeStatBadge b = badges[i];
-                    Color accent = GetStatAccentColor(b.Kind);
-                    float textW = _statBadgeStyle.CalcSize(new GUIContent(b.Value)).x;
-                    float pillW = padL + iconSize + iconGap + textW + padR;
-
-                    if (x > area.x && (x - area.x) + pillW > drawMaxW)
-                    {
-                        x = area.x;
-                        y += pillH + gapY;
-                    }
-
-                    Rect pillR = new Rect(x, y, pillW, pillH);
-
-                    GUI.color = new Color(accent.r * 0.24f, accent.g * 0.14f, accent.b * 0.24f, 0.94f);
-                    GUI.DrawTexture(pillR, _whiteTex);
-
-                    GUI.color = new Color(accent.r, accent.g, accent.b, 0.70f);
-                    GUI.DrawTexture(new Rect(pillR.x, pillR.y, pillR.width, 1f), _whiteTex);
-                    GUI.DrawTexture(new Rect(pillR.x, pillR.yMax - 1f, pillR.width, 1f), _whiteTex);
-                    GUI.DrawTexture(new Rect(pillR.x, pillR.y, 1f, pillR.height), _whiteTex);
-                    GUI.DrawTexture(new Rect(pillR.xMax - 1f, pillR.y, 1f, pillR.height), _whiteTex);
-
-                    Texture2D ic = PixelSpriteFactory.GetUiIcon(GetStatIconKey(b.Kind));
-                    if (ic != null)
-                    {
-                        GUI.color = Color.white;
-                        GUI.DrawTexture(new Rect(pillR.x + padL, pillR.y + (pillH - iconSize) * 0.5f, iconSize, iconSize), ic);
-                    }
-
-                    GUI.color = accent;
-                    GUI.Label(new Rect(pillR.x + padL + iconSize + iconGap, pillR.y, textW + 2f, pillH), b.Value, _statBadgeStyle);
-
-                    x += pillW + gapX;
-                }
-
-                GUI.color = prev;
-            }
+            SuperPowerBadgeCache[def.Id] = res;
+            return res;
         }
     }
 }

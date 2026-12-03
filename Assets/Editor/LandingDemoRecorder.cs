@@ -186,7 +186,7 @@ public static class LandingDemoRecorder
         SeedInitialHearts(hearts, heartSp);
         var capeBats = new List<CapeBatP>(10);
 
-        // 6. Coffin panel (order 50) + 4 exact interactive buttons (order 55) + active rim glow (order 56)
+        // 6. Coffin panel (order 50) + 3 exact interactive buttons (order 55) + active rim glow (order 56)
         Texture2D coffinTex = LandingSarcophagusArt.GetSarcophagusTexture();
         if (coffinTex != null)
             MakeRefQuad("CoffinPanel", ToSprite(coffinTex), LandingArtCatalog.CoffinRect.x, LandingArtCatalog.CoffinRect.y, LandingArtCatalog.CoffinRect.width, LandingArtCatalog.CoffinRect.height, Color.white, 50);
@@ -456,7 +456,7 @@ public static class LandingDemoRecorder
             }
 
             // Button focus cycle: SOLO active at frame 0..44, cycles cleanly through buttons, returns to SOLO
-            int focusIdx = frame < 45 ? 0 : (frame < 65 ? 1 : (frame < 85 ? 2 : (frame < 105 ? 3 : 0)));
+            int focusIdx = frame < 45 ? 0 : (frame < 75 ? 1 : (frame < 105 ? 2 : 0));
             for (int i = 0; i < LandingArtCatalog.ButtonCount; i++)
             {
                 btnSrs[i].sprite = (i == focusIdx) ? btnActiveSprites[i] : btnDarkSprites[i];

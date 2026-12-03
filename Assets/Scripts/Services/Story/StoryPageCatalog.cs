@@ -1,0 +1,214 @@
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    public enum StoryPageFxKind
+    {
+        SunBeams = 0,
+        CrimsonEclipse = 1,
+        MorganaOrb = 2,
+        NightMist = 3,
+        CampusLanterns = 4,
+        VampireGlint = 5
+    }
+
+    public readonly struct StoryPageDef
+    {
+        public readonly string ResourcePath;
+        public readonly string RomanNumeral;
+        public readonly StoryPageFxKind FxKind;
+        public readonly string TitleFr;
+        public readonly string TitleEn;
+        public readonly string TitleEs;
+        public readonly string CaptionFr;
+        public readonly string CaptionEn;
+        public readonly string CaptionEs;
+        public readonly float StartZoom;
+        public readonly float EndZoom;
+        public readonly Vector2 StartPan;
+        public readonly Vector2 EndPan;
+        public readonly float AutoDurationSec;
+        public readonly bool TriggerRevealCue;
+
+        public StoryPageDef(
+            string resourcePath,
+            string romanNumeral,
+            StoryPageFxKind fxKind,
+            string titleFr,
+            string titleEn,
+            string titleEs,
+            string captionFr,
+            string captionEn,
+            string captionEs,
+            float startZoom,
+            float endZoom,
+            Vector2 startPan,
+            Vector2 endPan,
+            float autoDurationSec,
+            bool triggerRevealCue)
+        {
+            ResourcePath = resourcePath;
+            RomanNumeral = romanNumeral;
+            FxKind = fxKind;
+            TitleFr = titleFr;
+            TitleEn = titleEn;
+            TitleEs = titleEs;
+            CaptionFr = captionFr;
+            CaptionEn = captionEn;
+            CaptionEs = captionEs;
+            StartZoom = startZoom;
+            EndZoom = endZoom;
+            StartPan = startPan;
+            EndPan = endPan;
+            AutoDurationSec = autoDurationSec;
+            TriggerRevealCue = triggerRevealCue;
+        }
+
+        public string GetTitle() => CrimsonLoc.Pick(TitleFr, TitleEn, TitleEs);
+        public string GetCaption() => CrimsonLoc.Pick(CaptionFr, CaptionEn, CaptionEs);
+    }
+
+    /// <summary>
+    /// Catalog of the 6 illustrated ink-on-parchment storybook pages narrating the origin
+    /// of Vampire Ascension / Crimson Campus, with trilingual captions and Ken Burns cues.
+    /// </summary>
+    public static class StoryPageCatalog
+    {
+        public const int PageCount = 6;
+
+        private static readonly StoryPageDef[] Pages =
+        {
+            new StoryPageDef(
+                "Story/story_page_01_sun",
+                "I",
+                StoryPageFxKind.SunBeams,
+                "La Malédiction du Soleil",
+                "Curse of the Sun",
+                "La Maldición del Sol",
+                "Brûlé par l'aube impitoyable, notre vampire recule dans l'ombre glacée des pierres. Un seul désir le hante : ne plus jamais fuir la lumière du jour.",
+                "Scorched by merciless daylight, our vampire retreats into cold stone shadows. One longing consumes him: never to hide from the sun again.",
+                "Quemado por el alba implacable, nuestro vampiro retrocede hacia la fría sombra de la piedra. Un solo anhelo lo consume: no volver jamás a ocultarse del sol.",
+                1.03f,
+                1.10f,
+                new Vector2(-0.28f, -0.15f),
+                new Vector2(0.24f, 0.10f),
+                9.2f,
+                false),
+
+            new StoryPageDef(
+                "Story/story_page_02_prophecy",
+                "II",
+                StoryPageFxKind.CrimsonEclipse,
+                "La Prophétie Oubliée",
+                "The Forgotten Prophecy",
+                "La Profecía Olvidada",
+                "Un ancien grimoire astral révèle une éclipse interdite : le soleil peut être voilé à jamais dans une Nuit Éternelle... au prix d'un océan de sang.",
+                "An ancient celestial chart unveils a forbidden eclipse: the sun can be veiled forever in Eternal Night... at the price of an unimaginable sea of blood.",
+                "Un antiguo códice celestial revela un eclipse prohibido: el sol puede ocultarse para siempre en la Noche Eterna... a cambio de un mar inimaginable de sangre.",
+                1.09f,
+                1.02f,
+                new Vector2(0.18f, -0.22f),
+                new Vector2(-0.14f, 0.14f),
+                9.4f,
+                false),
+
+            new StoryPageDef(
+                "Story/story_page_03_morgana",
+                "III",
+                StoryPageFxKind.MorganaOrb,
+                "Le Décret de Morgana",
+                "Morgana's Decree",
+                "El Decreto de Morgana",
+                "Morgana, la Mage Lunaire, lève son bâton d'astre : le rituel de la Lune Éternelle exige une offrande colossale, bien au-delà de toute chasse ordinaire.",
+                "Morgana, the Lunar Mage, raises her crescent staff: the ritual of the Eternal Moon demands a colossal blood offering, far beyond any ordinary hunt.",
+                "Morgana, la Maga Lunar, alza su báculo creciente: el ritual de la Luna Eterna exige una ofrenda de sangre colosal, mucho mayor que cualquier caza común.",
+                1.02f,
+                1.10f,
+                new Vector2(-0.20f, 0.12f),
+                new Vector2(0.16f, -0.14f),
+                9.6f,
+                true),
+
+            new StoryPageDef(
+                "Story/story_page_04_wandering",
+                "IV",
+                StoryPageFxKind.NightMist,
+                "Errance dans la Brume",
+                "Wandering in Doubt",
+                "Errante en la Niebla",
+                "Seul dans les ruelles noyées de brouillard, le vampire rumine en silence. Où donc réunir autant de cœurs à charmer et autant de sang à offrir ?",
+                "Alone along misty gothic streets, the vampire broods in silence. Where on earth could one gather so many charmed hearts and so much blood?",
+                "Solo por las calles góticas envueltas en bruma, el vampiro medita en silencio. ¿Dónde diablos reunir tantos corazones seducidos y tanta sangre?",
+                1.03f,
+                1.09f,
+                new Vector2(-0.34f, 0.04f),
+                new Vector2(0.32f, -0.06f),
+                9.0f,
+                false),
+
+            new StoryPageDef(
+                "Story/story_page_05_university",
+                "V",
+                StoryPageFxKind.CampusLanterns,
+                "Rires derrière les Grilles",
+                "Laughter Beyond the Gates",
+                "Risas tras las Rejas",
+                "En longeant les grilles d'une université animée, il découvre une cour baignée de lanternes où rient et s'amusent des dizaines de jeunes étudiantes.",
+                "Passing the wrought-iron gates of a lively university campus at night, he glimpses a lantern-lit courtyard filled with young women laughing together.",
+                "Al pasar junto a las rejas de hierro de un animado campus universitario, descubre un patio iluminado por faroles donde decenas de jóvenes ríen juntas.",
+                1.09f,
+                1.02f,
+                new Vector2(0.24f, 0.14f),
+                new Vector2(-0.20f, -0.10f),
+                9.4f,
+                false),
+
+            new StoryPageDef(
+                "Story/story_page_06_solution",
+                "VI",
+                StoryPageFxKind.VampireGlint,
+                "La Solution Écarlate",
+                "The Crimson Solution",
+                "La Solución Carmesí",
+                "Un sourire entendu effleure ses lèvres, ses yeux s'embrasent de pourpre et les chauves-souris s'élancent vers la lune : la solution est juste ici.",
+                "A knowing smile curves his lips, crimson eyes gleaming as bats rise into the moonlight: the solution is right here.",
+                "Una sonrisa astuta dibuja sus labios, sus ojos brillan en carmesí y los murciélagos alzan el vuelo hacia la luna: la solución está justo aquí.",
+                1.02f,
+                1.12f,
+                new Vector2(0.0f, 0.18f),
+                new Vector2(0.0f, -0.14f),
+                9.7f,
+                true)
+        };
+
+        private static readonly Texture2D[] TextureCache = new Texture2D[PageCount];
+        private static readonly bool[] LoadAttempted = new bool[PageCount];
+
+        public static StoryPageDef GetPage(int index)
+        {
+            int clamped = Mathf.Clamp(index, 0, PageCount - 1);
+            return Pages[clamped];
+        }
+
+        public static Texture2D GetPageTexture(int index)
+        {
+            if (index < 0 || index >= PageCount) return null;
+            if (TextureCache[index] != null) return TextureCache[index];
+            if (LoadAttempted[index]) return null;
+
+            LoadAttempted[index] = true;
+            string relPath = Pages[index].ResourcePath;
+            Texture2D tex = PixelArtCache.LoadArtTex(relPath);
+            if (tex == null)
+                tex = Resources.Load<Texture2D>("GothicArt/" + relPath);
+            TextureCache[index] = tex;
+            return tex;
+        }
+
+        public static void PreloadAll()
+        {
+            for (int i = 0; i < PageCount; i++)
+                GetPageTexture(i);
+        }
+    }
+}

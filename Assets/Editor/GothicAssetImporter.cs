@@ -35,8 +35,19 @@ namespace CrimsonCampus.Editor
             imp.alphaSource = TextureImporterAlphaSource.FromInput;
             imp.mipmapEnabled = false;
             imp.npotScale = TextureImporterNPOTScale.None;
-            imp.textureCompression = TextureImporterCompression.Uncompressed;
             imp.maxTextureSize = 2048;
+
+            bool isStoryPage = assetPath.Contains("Resources/GothicArt/Story/");
+            if (isStoryPage)
+            {
+                imp.filterMode = FilterMode.Bilinear;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                imp.isReadable = false;
+                return;
+            }
+
+            imp.textureCompression = TextureImporterCompression.Uncompressed;
 
             bool isTile = assetPath.Contains("/tile_ground")
                 || assetPath.Contains("/tile_cobble")
@@ -47,7 +58,8 @@ namespace CrimsonCampus.Editor
                 || assetPath.Contains("perfect_dodge_ring")
                 || assetPath.Contains("ascension_beam")
                 || assetPath.Contains("lunge_telegraph")
-                || assetPath.Contains("threat_skull_aura");
+                || assetPath.Contains("threat_skull_aura")
+                || assetPath.Contains("Resources/GothicArt/Splash/");
             bool isVampLayer = assetPath.Contains("/Characters/vamp_");
 
             imp.wrapMode = isTile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;

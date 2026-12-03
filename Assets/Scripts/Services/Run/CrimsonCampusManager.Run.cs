@@ -8,13 +8,17 @@ namespace CrimsonCampus
     {
         private void TriggerDeath(EnemyKind killer, string deathSource = "melee", string bossName = null)
         {
+            if (IsAscensionAnimActive()) return;
             RecordRunEndTelemetry("death", killer, deathSource, bossName);
             ResetTreeClimbState();
             _isDead = true;
+            _deathInputGraceTimer = 0.40f;
+            _deathPadRepeatH = 0f;
             _pointerTarget = null;
             _dashTimer = 0f;
             _crimsonFlashAlpha = 0.7f;
             TriggerShake(0.45f, 0.55f);
+            TriggerHapticDeath();
             _audio.Play("death");
 
             _deathTitle = T("VOUS ETES MORT");
@@ -28,6 +32,11 @@ namespace CrimsonCampus
                     "Un Exorciste vous a purifie par l'eau benite. Contournez ou survolez les cercles au Bat Dash !",
                     "An Exorcist purified you with holy water. Curve around or Bat Dash over the circles!",
                     "Un Exorcista te purifico con agua bendita. Rodea o cruza los circulos con Bat Dash!");
+            else if (killer == EnemyKind.PackHound)
+                _deathReason = CrimsonLoc.Pick(
+                    "Un Limier de Meute vous a rattrape et dechiquete. Esquivez ses charges au Bat Dash !",
+                    "A Pack Hound caught up and tore you apart. Dodge its charges with Bat Dash!",
+                    "Un Sabueso de Manada te alcanzo y desgarro. Esquiva sus cargas con Bat Dash!");
             else if (killer == EnemyKind.Hunter)
                 _deathReason = CrimsonLoc.Pick(
                     "Un Chasseur de Vampire vous a rattrape. Sacrifiez votre meute avant que la notoriete n'explose !",
@@ -64,12 +73,7 @@ namespace CrimsonCampus
             SaveGame(false);
             if (openEternalGrimoire)
             {
-                _activeMerchantPanel = 0;
-                _activeTab = 1;
-                _prestigeSubTab = 1;
-                _drawerOpen = true;
-                _grimoireFocusIdx = 0;
-                _shopScroll.y = 0f;
+                OpenGrimoireTab(GrimoireTabEternal, 0);
                 ShowToast(CrimsonLoc.Pick("Grimoire Eternel ouvert. Investis tes Roses Eternelles !", "Eternal Grimoire opened. Invest your Eternal Roses!", "Grimorio Eterno abierto. Invierte tus Rosas Eternas!"));
             }
             else
@@ -94,6 +98,7 @@ namespace CrimsonCampus
             _state.repGlamour = 0;
             _state.repBoots = 0;
             _state.repParty = 0;
+            _state.repLure = 0;
             _state.repRitual = 0;
             _state.repWard = 0;
             _state.repTithe = 0;
@@ -116,8 +121,8 @@ namespace CrimsonCampus
             ClearHolyWaterZones();
             ClearProjectiles();
             ClearBossEntities();
-            ClearMysteryNpcEntities();
             ClearRitualsAndParticles();
+            CancelAscensionAnim();
             ResetTreeClimbState();
             ResetTreeReactionsState();
             ResetNightAndRaidsState();
@@ -131,6 +136,8 @@ namespace CrimsonCampus
             _dashTimer = 0f;
             _dashInvulnTimer = 0f;
             _dashCooldown = 0f;
+            _dashCharges = GetMaxDashCharges();
+            ResetSuperPowersState();
             _hunterHeat = 0f;
             _hunterCheckTimer = hunterCheckInterval;
             _werewolfCheckTimer = werewolfCheckInterval;
@@ -141,11 +148,13 @@ namespace CrimsonCampus
             _isDead = false;
             _deathSalvagedRoses = 0;
             _deathLostRoses = 0;
+            CrimsonGamepad.StopHaptics();
 
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
             ResetRankVisualState();
+            ResetSpiderChartVisualState();
 
             for (int i = 0; i < 14; i++) SpawnRoamingGirl();
             RefreshPlayerSprite();
@@ -157,17 +166,22 @@ namespace CrimsonCampus
             PlayerPrefs.DeleteKey(WorldConfig.SaveKey);
             PlayerPrefs.DeleteKey(WorldConfig.LegacySaveKeyV3);
             PlayerPrefs.DeleteKey(WorldConfig.LegacySaveKeyV2);
+            PlayerPrefs.DeleteKey(PrefIntroStorySeen);
             PlayerPrefs.Save();
+            DeleteCloudSaveFile();
 
             bool keepSound = _state != null ? _state.soundOn : true;
-            _state = new SaveState { soundOn = keepSound };
+            _state = new SaveState { soundOn = keepSound, introStorySeen = false };
             _state.EnsureValid();
+            _showVictoryOverlay = false;
+            _drawerOpen = false;
+            _drawerAnimT = 0f;
+            _toasts.Clear();
             ResetRunKeepMeta();
             InitTutorial();
             InitEternalMoon();
             InitMissions();
             InitBossSystem();
-            InitMysteryNpcs();
             InitCampusMerchants();
             InitProgressiveUnlocks();
         }
@@ -215,13 +229,34 @@ namespace CrimsonCampus
         {
             if (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
             if (!IsDashUnlocked() && _state.blood >= BatDashUnlockCost) return true;
+            foreach (PowerEvolutionDef evo in GameCatalog.PowerEvolutions)
+            {
+                if (!IsPowerEvolutionOwned(evo.Id) &&
+                    CrimsonBalance.IsRankUnlocked(_state, evo.RequiredRank) &&
+                    IsPowerEvolutionPrereqMet(evo) &&
+                    _state.blood >= evo.Cost)
+                    return true;
+            }
+            foreach (SuperPowerDef sp in GameCatalog.SuperPowers)
+            {
+                if (!IsSuperPowerOwned(sp.Id) &&
+                    CrimsonBalance.IsRankUnlocked(_state, sp.RequiredRank) &&
+                    _state.blood >= sp.Cost)
+                    return true;
+            }
             foreach (RepeatableUpgrade rep in GameCatalog.RepeatableUpgrades)
             {
-                if (GetRepLevel(rep.Id) < rep.MaxLevel && _state.blood >= GetRepCost(rep)) return true;
+                if (CrimsonBalance.IsRankUnlocked(_state, rep.RequiredRank) &&
+                    GetRepLevel(rep.Id) < rep.MaxLevel &&
+                    _state.blood >= GetRepCost(rep))
+                    return true;
             }
             foreach (SexyUpgrade u in GameCatalog.SexyUpgrades)
             {
-                if (!_state.upgrades.Contains(u.Id) && _state.blood >= u.Cost) return true;
+                if (CrimsonBalance.IsRankUnlocked(_state, u.RequiredRank) &&
+                    !_state.upgrades.Contains(u.Id) &&
+                    _state.blood >= u.Cost)
+                    return true;
             }
             if (IsCurrentSealReadyForBoss()) return true;
             if (CrimsonBalance.CalcRunPrestigePoints(_state, IsPlayerAtAltar(), false) >= 1) return true;
@@ -270,7 +305,8 @@ namespace CrimsonCampus
 
         private bool IsPointerOverUi()
         {
-            if (_onLandingScreen) return true;
+            if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal)
+                return true;
             float s = GetUiScale();
             Vector2 m = new Vector2(Input.mousePosition.x / s, (Screen.height - Input.mousePosition.y) / s);
             if (_drawerAnimT > 0.05f)
@@ -282,9 +318,15 @@ namespace CrimsonCampus
             if (GetRankMiniBarRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
             if (GetEternalMoonMiniBarRect().Contains(m)) return true;
+            Rect firstAscR = GetFirstAscensionIndicatorRect();
+            if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
             if (GetBottomDockRect().Contains(m)) return true;
-            if (!_drawerOpen && !IsPlayerClimbingOrDropping() && HasAffordableBloodUpgrade() && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
-            if (new Rect(UiW - 154f, 12f, 144f, 152f).Contains(m)) return true;
+            if (HasAnySuperPowerOwned() && GetSuperPowersDockRect().Contains(m)) return true;
+            Rect tutoRect = GetTutorialOverlayRect();
+            if (tutoRect.width > 1f && tutoRect.Contains(m)) return true;
+            if (ShouldShowUpgradeIncentive() && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
+            if (GetMinimapRect().Contains(m)) return true;
+            if (_drawerAnimT < 0.5f && new Rect(UiW - 154f, 12f, 144f, 54f).Contains(m)) return true;
             return false;
         }
     }

@@ -5,7 +5,7 @@ using static CrimsonCampus.CharacterSpriteCommon;
 namespace CrimsonCampus
 {
     /// <summary>16x16 procedural UI icons.</summary>
-    internal static class UiIconService
+    internal static partial class UiIconService
     {
         // =====================================================================
         // 6. CRISP 16x16 SHADED & OUTLINED UI ICONS (ZERO EMOJI)
@@ -17,6 +17,17 @@ namespace CrimsonCampus
 
             Texture2D tex = PixelDraw.CreateBlank(16, 16);
 
+            if (!TryDrawCoreIcon(k, tex) && !TryDrawPowerAndStatIcon(k, tex))
+                DrawDefaultGemIcon(tex);
+
+            PixelDraw.AddPixelOutline(tex, OutlineCol, 0);
+            tex.Apply(false, false);
+            IconCache[k] = tex;
+            return tex;
+        }
+
+        private static bool TryDrawCoreIcon(string k, Texture2D tex)
+        {
             switch (k)
             {
                 case "blood":
@@ -36,7 +47,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 5, 5, 2, 3, cHi);
                     PixelDraw.SetPx(tex, 5, 7, Color.white);
                     PixelDraw.SetPx(tex, 6, 6, Color.white);
-                    break;
+                    return true;
                 }
                 case "heart":
                 {
@@ -52,7 +63,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 11, 6, 2, 3, cDark);
                     PixelDraw.FillRect(tex, 4, 10, 2, 2, cHi);
                     PixelDraw.SetPx(tex, 4, 11, Color.white);
-                    break;
+                    return true;
                 }
                 case "star":
                 {
@@ -69,7 +80,7 @@ namespace CrimsonCampus
                     // Corner sparkle dots
                     PixelDraw.SetPx(tex, 3, 12, cGold);
                     PixelDraw.SetPx(tex, 12, 3, cGold);
-                    break;
+                    return true;
                 }
                 case "rose":
                 {
@@ -87,7 +98,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 6, 10, 4, 3, rHi);
                     PixelDraw.FillRect(tex, 7, 10, 2, 2, rDark);
                     PixelDraw.SetPx(tex, 7, 11, Color.white);
-                    break;
+                    return true;
                 }
                 case "eye":
                 {
@@ -104,7 +115,7 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 9, 7, irisHi);
                     PixelDraw.FillRect(tex, 7, 6, 2, 4, pupil); // vertical slit pupil
                     PixelDraw.SetPx(tex, 6, 9, Color.white);
-                    break;
+                    return true;
                 }
                 case "cape":
                 {
@@ -128,7 +139,7 @@ namespace CrimsonCampus
                     // Gold clasp
                     PixelDraw.FillRect(tex, 6, 10, 4, 2, gold);
                     PixelDraw.SetPx(tex, 7, 11, Color.white);
-                    break;
+                    return true;
                 }
                 case "wings":
                 {
@@ -150,7 +161,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 6, 6, 4, 4, bone);
                     PixelDraw.SetPx(tex, 7, 8, memHi);
                     PixelDraw.SetPx(tex, 8, 8, memHi);
-                    break;
+                    return true;
                 }
                 case "boots":
                 {
@@ -168,7 +179,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 4, 2, 9, 1, sole);
                     PixelDraw.FillRect(tex, 5, 9, 4, 1, buckle);
                     PixelDraw.SetPx(tex, 7, 10, Color.white);
-                    break;
+                    return true;
                 }
                 case "hunter":
                 {
@@ -188,7 +199,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 4, 10, 8, 4, hatMid);
                     PixelDraw.FillRect(tex, 4, 10, 8, 1, band);
                     PixelDraw.SetPx(tex, 7, 10, PixelDraw.Hex("#f8fafc"));
-                    break;
+                    return true;
                 }
                 case "wolf":
                 {
@@ -212,7 +223,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 6, 3, 4, 2, PixelDraw.Hex("#b91c1c"));
                     PixelDraw.SetPx(tex, 6, 4, Color.white);
                     PixelDraw.SetPx(tex, 9, 4, Color.white);
-                    break;
+                    return true;
                 }
                 case "dash":
                 {
@@ -233,7 +244,7 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 10, 11, batDark);
                     PixelDraw.SetPx(tex, 9, 8, Color.white);
                     PixelDraw.SetPx(tex, 11, 8, Color.white);
-                    break;
+                    return true;
                 }
                 case "altar":
                 {
@@ -254,7 +265,7 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, 6, 9, 4, 3, flameCore);
                     PixelDraw.SetPx(tex, 7, 10, Color.white);
                     PixelDraw.SetPx(tex, 8, 10, Color.white);
-                    break;
+                    return true;
                 }
                 case "moon":
                 {
@@ -271,118 +282,7 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 7, 5, mDark);
                     PixelDraw.SetPx(tex, 2, 13, PixelDraw.Hex("#fef08a"));
                     PixelDraw.SetPx(tex, 13, 3, PixelDraw.Hex("#fef08a"));
-                    break;
-                }
-                case "stat_aura":
-                {
-                    // Concentric violet-magenta aura rings with radiant core
-                    Color outer = PixelDraw.Hex("#9333ea");
-                    Color mid = PixelDraw.Hex("#d946ef");
-                    Color hi = PixelDraw.Hex("#f5d0fe");
-                    for (int y = 1; y <= 14; y++)
-                    {
-                        for (int x = 1; x <= 14; x++)
-                        {
-                            float dx = x - 7.5f;
-                            float dy = y - 7.5f;
-                            float d = Mathf.Sqrt(dx * dx + dy * dy);
-                            if (d >= 5.2f && d <= 6.3f)
-                                PixelDraw.SetPx(tex, x, y, outer);
-                            else if (d >= 3.0f && d <= 4.1f)
-                                PixelDraw.SetPx(tex, x, y, mid);
-                            else if (d <= 1.9f)
-                                PixelDraw.SetPx(tex, x, y, hi);
-                        }
-                    }
-                    PixelDraw.FillRect(tex, 7, 7, 2, 2, Color.white);
-                    // Outer cardinal pulse sparks
-                    PixelDraw.SetPx(tex, 7, 14, hi);
-                    PixelDraw.SetPx(tex, 8, 14, hi);
-                    PixelDraw.SetPx(tex, 7, 1, hi);
-                    PixelDraw.SetPx(tex, 8, 1, hi);
-                    break;
-                }
-                case "stat_speed":
-                {
-                    // Electric-cyan lightning bolt + wind speed trails
-                    Color dark = PixelDraw.Hex("#0284c7");
-                    Color mid = PixelDraw.Hex("#38bdf8");
-                    Color hi = PixelDraw.Hex("#5eead4");
-                    // Wind lines on left
-                    PixelDraw.FillRect(tex, 1, 11, 4, 1, dark);
-                    PixelDraw.FillRect(tex, 1, 8, 3, 1, mid);
-                    PixelDraw.FillRect(tex, 2, 5, 3, 1, dark);
-                    // Crisp diagonal speed bolt
-                    PixelDraw.FillRect(tex, 8, 12, 4, 2, hi);
-                    PixelDraw.FillRect(tex, 7, 10, 4, 2, mid);
-                    PixelDraw.FillRect(tex, 5, 8, 8, 2, hi);
-                    PixelDraw.FillRect(tex, 8, 6, 4, 2, mid);
-                    PixelDraw.FillRect(tex, 7, 4, 4, 2, dark);
-                    PixelDraw.FillRect(tex, 6, 2, 3, 2, hi);
-                    PixelDraw.SetPx(tex, 9, 12, Color.white);
-                    PixelDraw.SetPx(tex, 7, 9, Color.white);
-                    break;
-                }
-                case "stat_combo":
-                {
-                    // Rising amber-gold multiplier chevrons & spark burst
-                    Color dark = PixelDraw.Hex("#b45309");
-                    Color mid = PixelDraw.Hex("#f59e0b");
-                    Color hi = PixelDraw.Hex("#fde047");
-                    // Lower chevron
-                    PixelDraw.DrawLine(tex, 3, 4, 8, 8, dark);
-                    PixelDraw.DrawLine(tex, 12, 4, 8, 8, dark);
-                    PixelDraw.DrawLine(tex, 3, 5, 8, 9, mid);
-                    PixelDraw.DrawLine(tex, 12, 5, 8, 9, mid);
-                    // Upper bright chevron
-                    PixelDraw.DrawLine(tex, 3, 8, 8, 12, mid);
-                    PixelDraw.DrawLine(tex, 12, 8, 8, 12, mid);
-                    PixelDraw.DrawLine(tex, 4, 9, 8, 13, hi);
-                    PixelDraw.DrawLine(tex, 11, 9, 8, 13, hi);
-                    PixelDraw.FillRect(tex, 7, 12, 2, 2, Color.white);
-                    // Side sparks
-                    PixelDraw.SetPx(tex, 2, 12, hi);
-                    PixelDraw.SetPx(tex, 13, 12, hi);
-                    break;
-                }
-                case "stat_tithe":
-                {
-                    // Passive blood/s: ruby drop + golden pulse sparkles
-                    Color cDark = PixelDraw.Hex("#881337");
-                    Color cMid = PixelDraw.Hex("#e11d48");
-                    Color cHi = PixelDraw.Hex("#fb7185");
-                    Color gold = PixelDraw.Hex("#fbbf24");
-                    PixelDraw.FillCircle(tex, 6.5f, 5.5f, 3.8f, cMid);
-                    PixelDraw.FillRect(tex, 4, 8, 5, 2, cMid);
-                    PixelDraw.FillRect(tex, 5, 10, 3, 2, cHi);
-                    PixelDraw.FillRect(tex, 6, 12, 1, 2, cHi);
-                    PixelDraw.FillRect(tex, 4, 2, 5, 2, cDark);
-                    PixelDraw.SetPx(tex, 5, 7, Color.white);
-                    // Golden passive tick / plus on right
-                    PixelDraw.FillRect(tex, 11, 8, 4, 2, gold);
-                    PixelDraw.FillRect(tex, 12, 7, 2, 4, gold);
-                    PixelDraw.SetPx(tex, 12, 9, Color.white);
-                    PixelDraw.SetPx(tex, 12, 4, gold);
-                    break;
-                }
-                case "stat_charm_speed":
-                {
-                    // Rapid pink-magenta charm wave / sparkle heart-burst
-                    Color dark = PixelDraw.Hex("#be185d");
-                    Color mid = PixelDraw.Hex("#f472b6");
-                    Color hi = PixelDraw.Hex("#fbcfe8");
-                    // Central pulsing diamond-heart
-                    PixelDraw.FillRect(tex, 5, 5, 6, 6, mid);
-                    PixelDraw.FillRect(tex, 6, 4, 4, 8, mid);
-                    PixelDraw.FillRect(tex, 4, 6, 8, 4, dark);
-                    PixelDraw.FillRect(tex, 6, 6, 4, 4, hi);
-                    PixelDraw.FillRect(tex, 7, 7, 2, 2, Color.white);
-                    // Twin speed arcs
-                    PixelDraw.DrawLine(tex, 2, 11, 4, 13, hi);
-                    PixelDraw.DrawLine(tex, 11, 13, 13, 11, hi);
-                    PixelDraw.DrawLine(tex, 2, 4, 4, 2, mid);
-                    PixelDraw.DrawLine(tex, 11, 2, 13, 4, mid);
-                    break;
+                    return true;
                 }
                 case "pact":
                 {
@@ -404,7 +304,7 @@ namespace CrimsonCampus
                     PixelDraw.FillCircle(tex, 9f, 5.5f, 2.6f, sealMid);
                     PixelDraw.SetPx(tex, 8, 6, sealHi);
                     PixelDraw.SetPx(tex, 10, 4, sealDark);
-                    break;
+                    return true;
                 }
                 case "sun":
                 {
@@ -419,29 +319,26 @@ namespace CrimsonCampus
                     PixelDraw.FillCircle(tex, 8f, 8f, 3.6f, sunMid);
                     PixelDraw.FillCircle(tex, 8f, 8f, 2.2f, sunHi);
                     PixelDraw.FillRect(tex, 7, 7, 2, 2, Color.white);
-                    break;
+                    return true;
                 }
                 default:
-                {
-                    // Faceted crimson gothic gem
-                    Color gDark = PixelDraw.Hex("#881337");
-                    Color gMid = PixelDraw.Hex("#e11d48");
-                    Color gHi = PixelDraw.Hex("#fda4af");
-                    for (int dy = -5; dy <= 5; dy++)
-                    {
-                        int half = 5 - Mathf.Abs(dy);
-                        PixelDraw.FillRect(tex, 8 - half, 8 + dy, half * 2 + 1, 1, dy < 0 ? gDark : gMid);
-                    }
-                    PixelDraw.FillRect(tex, 6, 9, 3, 2, gHi);
-                    PixelDraw.SetPx(tex, 7, 10, Color.white);
-                    break;
-                }
+                    return false;
             }
+        }
 
-            PixelDraw.AddPixelOutline(tex, OutlineCol, 0);
-            tex.Apply(false, false);
-            IconCache[k] = tex;
-            return tex;
+        private static void DrawDefaultGemIcon(Texture2D tex)
+        {
+            // Faceted crimson gothic gem
+            Color gDark = PixelDraw.Hex("#881337");
+            Color gMid = PixelDraw.Hex("#e11d48");
+            Color gHi = PixelDraw.Hex("#fda4af");
+            for (int dy = -5; dy <= 5; dy++)
+            {
+                int half = 5 - Mathf.Abs(dy);
+                PixelDraw.FillRect(tex, 8 - half, 8 + dy, half * 2 + 1, 1, dy < 0 ? gDark : gMid);
+            }
+            PixelDraw.FillRect(tex, 6, 9, 3, 2, gHi);
+            PixelDraw.SetPx(tex, 7, 10, Color.white);
         }
     }
 }

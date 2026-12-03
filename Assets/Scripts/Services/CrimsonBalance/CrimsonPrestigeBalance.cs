@@ -6,7 +6,7 @@ namespace CrimsonCampus
 {
     internal static class CrimsonPrestigeBalance
     {
-        private static readonly double[] DeathSalvageTable = { 0.0, 0.20, 0.40, 0.60, 0.75, 0.90 };
+        private static readonly double[] DeathSalvageTable = { 0.0, 0.25, 0.45, 0.65, 0.80, 0.95 };
 
         public static double CalcRiskBloodMultiplier(SaveState s, int activeHunters, int activeWolves, int threatTier)
         {
@@ -19,8 +19,8 @@ namespace CrimsonCampus
             if (hunters == 0 && wolves == 0 && tier == 0 && rankBonus <= 0.0) return 1.0;
 
             double threatBonus = tier * 0.08;
-            double huntBonus = hunters * 0.25 + wolves * 0.12;
-            double adrenalineMult = 1.0 + 0.20 * GetMetaLevel(s, "meta_adrenaline");
+            double huntBonus = hunters * 0.18 + wolves * 0.10;
+            double adrenalineMult = 1.0 + 0.25 * GetMetaLevel(s, "meta_adrenaline");
 
             return 1.0 + (threatBonus + huntBonus + rankBonus) * adrenalineMult;
         }
@@ -39,14 +39,14 @@ namespace CrimsonCampus
         {
             if (s == null) return atAltar ? 1.10 : 1.0;
 
-            double adrenalineMult = 1.0 + 0.20 * GetMetaLevel(s, "meta_adrenaline");
+            double adrenalineMult = 1.0 + 0.25 * GetMetaLevel(s, "meta_adrenaline");
             double threatBonus = Math.Max(0, s.runMaxThreatTier) * 0.05;
             double huntedBonus = Math.Min(0.60, Math.Max(0, s.runHuntedSacrifices) * 0.04);
             double dodgeBonus = Math.Min(0.40, Math.Max(0, s.runPerfectDodges) * 0.03);
 
             double riskFactor = 1.0 + (threatBonus + huntedBonus + dodgeBonus) * adrenalineMult;
-            double chaliceFactor = 1.0 + 0.15 * GetMetaLevel(s, "meta_chalice");
-            double sealRoseFactor = s.lunarSealsBroken >= 4 ? 1.20 : 1.0;
+            double chaliceFactor = 1.0 + 0.20 * GetMetaLevel(s, "meta_chalice");
+            double sealRoseFactor = s.lunarSealsBroken >= 4 ? 1.25 : 1.0;
             double altarFactor = atAltar ? 1.10 : 1.0;
             double pactFactor = CrimsonNightPactBalance.CalcBloodPactRoseMult(s);
 
@@ -55,10 +55,10 @@ namespace CrimsonCampus
 
         public static int CalcRunPrestigePoints(SaveState s, bool atAltar, bool isDeath)
         {
-            if (s == null || s.runBlood < 350.0) return 0;
+            if (s == null || s.runBlood < 500.0) return 0;
 
             double mult = CalcPrestigeMultiplier(s, atAltar);
-            double raw = Math.Pow(s.runBlood / 350.0, 0.27) * mult;
+            double raw = Math.Pow(s.runBlood / 500.0, 0.29) * mult;
 
             if (isDeath)
             {
@@ -72,15 +72,15 @@ namespace CrimsonCampus
 
         public static double CalcNextRoseBloodTarget(SaveState s)
         {
-            if (s == null) return 350.0;
+            if (s == null) return 500.0;
             int current = CalcRunPrestigePoints(s, false, false);
             int nextRoses = current + 1;
             double mult = CalcPrestigeMultiplier(s, false);
             if (mult <= 0.0) mult = 1.0;
 
-            double target = 350.0 * Math.Pow(nextRoses / mult, 1.0 / 0.27);
+            double target = 500.0 * Math.Pow(nextRoses / mult, 1.0 / 0.29);
             if (nextRoses <= 1)
-                target = Math.Max(350.0, target);
+                target = Math.Max(500.0, target);
 
             return Math.Ceiling(target);
         }

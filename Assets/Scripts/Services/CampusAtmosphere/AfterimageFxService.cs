@@ -66,14 +66,14 @@ namespace CrimsonCampus
 
                 float t = 1f - (a.Life / a.MaxLife);
                 float inv = 1f - t;
-                float alpha = a.StartColor.a * (inv * inv * (0.45f + 0.55f * inv));
+                float alpha = a.StartColor.a * (inv * (0.55f + 0.45f * inv));
                 Color c = Color.Lerp(a.StartColor, a.MidColor, Mathf.Clamp01(t * 1.25f));
                 c.a = alpha;
                 a.Sr.color = c;
 
-                // Subtle ghostly compression & upward wisp lift
-                float sx = a.StartScale.x * Mathf.Lerp(1.03f, 0.84f, t);
-                float sy = a.StartScale.y * Mathf.Lerp(0.98f, 1.04f, t);
+                // Subtle ghostly compression keeping multi-frame silhouettes crisp
+                float sx = a.StartScale.x * Mathf.Lerp(1.00f, 0.92f, t);
+                float sy = a.StartScale.y * Mathf.Lerp(1.00f, 1.02f, t);
                 a.Sr.transform.localScale = new Vector3(sx, sy, 1f);
             }
         }

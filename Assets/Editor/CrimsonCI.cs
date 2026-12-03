@@ -40,6 +40,12 @@ public static class CrimsonCI
 
             EnsureJoystickAxis(axes, "PadMoveX", 0, false, 0.15f);
             EnsureJoystickAxis(axes, "PadMoveY", 1, true, 0.15f);
+            EnsureJoystickAxis(axes, "PadAxis2", 2, false, 0.05f);
+            EnsureJoystickAxis(axes, "PadAxis3", 3, false, 0.05f);
+            EnsureJoystickAxis(axes, "PadAxis4", 4, false, 0.05f);
+            EnsureJoystickAxis(axes, "PadAxis5", 5, false, 0.05f);
+            EnsureJoystickAxis(axes, "PadAxis6", 6, false, 0.15f);
+            EnsureJoystickAxis(axes, "PadAxis7", 7, true, 0.15f);
             EnsureJoystickAxis(axes, "PadDpadX", 4, false, 0.25f);
             EnsureJoystickAxis(axes, "PadDpadY", 5, true, 0.25f);
             EnsureJoystickAxis(axes, "PadDpadX2", 6, false, 0.25f);
@@ -87,8 +93,17 @@ public static class CrimsonCI
     static void ConfigureMacPlayerSettings()
     {
         PlayerSettings.companyName = "CrimsonCampus";
-        PlayerSettings.productName = "CrimsonCampus";
+        PlayerSettings.productName = "Vampire Ascension";
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.crimsoncampus.game");
+        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+        PlayerSettings.defaultIsNativeResolution = true;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 800;
+        PlayerSettings.resizableWindow = true;
+        PlayerSettings.runInBackground = false;
+        PlayerSettings.SplashScreen.show = false;
+        PlayerSettings.SplashScreen.showUnityLogo = false;
+        PlayerSettings.SplashScreen.backgroundColor = new Color(0.031f, 0.008f, 0.020f, 1f);
         ConfigureGamepadInputManager();
     }
 
@@ -109,6 +124,8 @@ public static class CrimsonCI
     {
         string plist = Path.Combine(appPath, "Contents", "Info.plist");
         if (!File.Exists(plist)) return;
+        RunTool("/usr/libexec/PlistBuddy", $"-c \"Delete :CFBundleDisplayName\" \"{plist}\"");
+        RunTool("/usr/libexec/PlistBuddy", $"-c \"Add :CFBundleDisplayName string Vampire Ascension\" \"{plist}\"");
         RunTool("/usr/libexec/PlistBuddy", $"-c \"Delete :GCSupportsControllerUserInteraction\" \"{plist}\"");
         RunTool("/usr/libexec/PlistBuddy", $"-c \"Add :GCSupportsControllerUserInteraction bool true\" \"{plist}\"");
         RunTool("/usr/libexec/PlistBuddy", $"-c \"Delete :GCSupportedGameControllers\" \"{plist}\"");
@@ -203,11 +220,165 @@ public static class CrimsonCI
         };
     }
 
+    // Enregistre une sequence PNG de demonstration des Super Pouvoirs & Double Dash (150 frames @ 15fps = 10s).
+    public static void RecordSuperPowersDemo()
+    {
+        ConfigureMacPlayerSettings();
+        ScenePath();
+        SessionState.SetBool("cc_sp_demo", true);
+        SessionState.SetBool("cc_sp_demo_init", false);
+        SessionState.SetInt("cc_sp_demo_frame", 0);
+        EditorApplication.isPlaying = true;
+    }
+
+    [InitializeOnLoadMethod]
+    static void HookSuperPowersDemo()
+    {
+        if (!SessionState.GetBool("cc_sp_demo", false)) return;
+        const int width = 720;
+        const int height = 450;
+        const float fps = 15f;
+        const int totalFrames = 150; // 10.0s at 15fps
+        RenderTexture rt = null;
+        Texture2D tex = null;
+
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            if (mgr == null) return;
+
+            if (!SessionState.GetBool("cc_sp_demo_init", false))
+            {
+                SessionState.SetBool("cc_sp_demo_init", true);
+                mgr.SetupSuperPowersDemo();
+            }
+
+            int frameIdx = SessionState.GetInt("cc_sp_demo_frame", 0);
+            if (frameIdx >= totalFrames)
+            {
+                SessionState.SetBool("cc_sp_demo", false);
+                if (rt != null) rt.Release();
+                EditorApplication.Exit(0);
+                return;
+            }
+
+            float subDt = 1f / (fps * 2f);
+            float baseElapsed = frameIdx / fps;
+            mgr.AdvanceSuperPowersDemo(subDt, baseElapsed);
+            mgr.AdvanceSuperPowersDemo(subDt, baseElapsed + subDt);
+
+            Camera cam = mgr.GetDemoCamera();
+            if (cam != null)
+            {
+                if (rt == null) rt = new RenderTexture(width, height, 24);
+                if (tex == null) tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+
+                string framesDir = Path.Combine(Arg("-buildOutput", "."), "frames");
+                Directory.CreateDirectory(framesDir);
+                File.WriteAllBytes(Path.Combine(framesDir, $"frame_{frameIdx:D3}.png"), tex.EncodeToPNG());
+            }
+
+            SessionState.SetInt("cc_sp_demo_frame", frameIdx + 1);
+        };
+    }
+
+    // Enregistre une sequence PNG de demonstration de l'auto-sacrifice (Ascension) et renaissance de sang.
+    public static void RecordAscensionDemo()
+    {
+        ConfigureMacPlayerSettings();
+        ScenePath();
+        SessionState.SetBool("cc_asc_demo", true);
+        SessionState.SetBool("cc_asc_demo_init", false);
+        SessionState.SetInt("cc_asc_demo_frame", 0);
+        EditorApplication.isPlaying = true;
+    }
+
+    [InitializeOnLoadMethod]
+    static void HookAscensionDemo()
+    {
+        if (!SessionState.GetBool("cc_asc_demo", false)) return;
+        const int width = 640;
+        const int height = 400;
+        const float fps = 18f;
+        const int totalFrames = 104; // 5.78s at 18fps
+        RenderTexture rt = null;
+        Texture2D tex = null;
+
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            if (mgr == null) return;
+
+            if (!SessionState.GetBool("cc_asc_demo_init", false))
+            {
+                SessionState.SetBool("cc_asc_demo_init", true);
+                mgr.SetupAscensionDemo();
+            }
+
+            int frameIdx = SessionState.GetInt("cc_asc_demo_frame", 0);
+            if (frameIdx >= totalFrames)
+            {
+                SessionState.SetBool("cc_asc_demo", false);
+                if (rt != null) rt.Release();
+                EditorApplication.Exit(0);
+                return;
+            }
+
+            float subDt = 1f / (fps * 2f);
+            float baseElapsed = frameIdx / fps;
+            mgr.AdvanceAscensionDemo(subDt, baseElapsed);
+            mgr.AdvanceAscensionDemo(subDt, baseElapsed + subDt);
+
+            Camera cam = mgr.GetDemoCamera();
+            if (cam != null)
+            {
+                if (rt == null) rt = new RenderTexture(width, height, 24);
+                if (tex == null) tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+
+                string framesDir = Path.Combine(Arg("-buildOutput", "."), "frames");
+                Directory.CreateDirectory(framesDir);
+                File.WriteAllBytes(Path.Combine(framesDir, $"frame_{frameIdx:D3}.png"), tex.EncodeToPNG());
+            }
+
+            SessionState.SetInt("cc_asc_demo_frame", frameIdx + 1);
+        };
+    }
+
     // Enregistre une sequence PNG de l'ecran d'accueil Petit Vampires (180 frames @ 15fps = 12s).
     public static void RecordLandingDemo()
     {
         ConfigureMacPlayerSettings();
         LandingDemoRecorder.Record(Arg("-buildOutput", "."));
+        EditorApplication.Exit(0);
+    }
+
+    // Enregistre une sequence PNG du graphe araignee 8-bit des ameliorations (120 frames @ 15fps = 8s).
+    public static void RecordSpiderDemo()
+    {
+        ConfigureMacPlayerSettings();
+        SpiderChartDemoRecorder.Record(Arg("-buildOutput", "."));
         EditorApplication.Exit(0);
     }
 
@@ -239,7 +410,7 @@ public static class CrimsonCI
     {
         ConfigureMacPlayerSettings();
         string outDir = Arg("-buildOutput", "Builds");
-        string app = Path.Combine(outDir, "CrimsonCampus.app");
+        string app = Path.Combine(outDir, "Vampire Ascension.app");
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = new[] { ScenePath() },
@@ -250,9 +421,95 @@ public static class CrimsonCI
         if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         PatchMacGamepadPlistAndResign(app);
         var p = System.Diagnostics.Process.Start("hdiutil",
-            $"create -volname CrimsonCampus -srcfolder \"{app}\" -ov -format UDZO \"{Path.Combine(outDir, "CrimsonCampus.dmg")}\"");
+            $"create -volname \"Vampire Ascension\" -srcfolder \"{app}\" -ov -format UDZO \"{Path.Combine(outDir, "VampireAscension.dmg")}\"");
         p.WaitForExit();
         EditorApplication.Exit(p.ExitCode);
+    }
+
+    // Build Linux x86_64 natif SteamOS / Steam Deck (.tar.gz) dans -buildOutput.
+    public static void BuildLinux()
+    {
+        ConfigureMacPlayerSettings();
+        if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64))
+        {
+            Debug.LogError("CrimsonCI: Module 'Linux Build Support (Mono)' manquant dans Unity Hub sur le Mac mini.");
+            EditorApplication.Exit(2);
+            return;
+        }
+
+        string outDir = Arg("-buildOutput", "Builds");
+        string stageDir = Path.Combine(outDir, "VampireAscension_SteamDeck");
+        Directory.CreateDirectory(stageDir);
+        string binPath = Path.Combine(stageDir, "VampireAscension.x86_64");
+
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath() },
+            locationPathName = binPath,
+            target = BuildTarget.StandaloneLinux64,
+            options = BuildOptions.None
+        });
+        if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        {
+            EditorApplication.Exit(1);
+            return;
+        }
+
+        string launcherSrc = Path.Combine("tools", "steamdeck", "launch_steamdeck.sh");
+        string launcherDst = Path.Combine(stageDir, "launch_steamdeck.sh");
+        if (File.Exists(launcherSrc))
+        {
+            File.Copy(launcherSrc, launcherDst, true);
+            RunTool("chmod", $"+x \"{launcherDst}\"");
+        }
+        RunTool("chmod", $"+x \"{binPath}\"");
+
+        string archive = Path.Combine(outDir, "VampireAscension_SteamDeck_Linux.tar.gz");
+        int rc = RunTool("tar", $"-czf \"{archive}\" -C \"{outDir}\" \"VampireAscension_SteamDeck\"");
+        EditorApplication.Exit(rc);
+    }
+
+    // Build Windows x86_64 (compatible Steam Deck via Proton) (.zip) dans -buildOutput.
+    public static void BuildWindows()
+    {
+        ConfigureMacPlayerSettings();
+        if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
+        {
+            Debug.LogError("CrimsonCI: Module 'Windows Build Support (Mono)' manquant dans Unity Hub sur le Mac mini.");
+            EditorApplication.Exit(2);
+            return;
+        }
+
+        string outDir = Arg("-buildOutput", "Builds");
+        string stageDir = Path.Combine(outDir, "VampireAscension_Windows");
+        Directory.CreateDirectory(stageDir);
+        string exePath = Path.Combine(stageDir, "VampireAscension.exe");
+
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath() },
+            locationPathName = exePath,
+            target = BuildTarget.StandaloneWindows64,
+            options = BuildOptions.None
+        });
+        if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        {
+            EditorApplication.Exit(1);
+            return;
+        }
+
+        string archive = Path.Combine(outDir, "VampireAscension_Windows_Proton.zip");
+        int rc = RunTool("ditto", $"-c -k --sequesterRsrc --keepParent \"{stageDir}\" \"{archive}\"");
+        EditorApplication.Exit(rc);
+    }
+
+    // Exporte les frames PNG pixel-perfect de tous les monstres (ennemis + boss) dans -buildOutput.
+    public static void ExportMonsterSprites()
+    {
+        string outDir = Arg("-buildOutput", "Builds/MonsterShowcase");
+        Directory.CreateDirectory(outDir);
+        MonsterShowcaseRecorder.Export(outDir);
+        EditorApplication.Exit(0);
     }
 }
 #endif

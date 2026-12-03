@@ -414,8 +414,8 @@ namespace CrimsonCampus
                     sp.BeamSr.color = new Color(1f, 0.96f, 0.78f, flicker);
                 }
 
-                // Test geometrique exact du cone sur le joueur (Bat Dash permet de traverser sans penalite)
-                if (_dashInvulnTimer <= 0f)
+                // Test geometrique exact du cone sur le joueur (Bat Dash & Invisibilite permettent de traverser sans penalite)
+                if (_dashInvulnTimer <= 0f && !IsPlayerInvisible())
                 {
                     Vector2 toPlayer = _playerPos - sp.Pivot;
                     float dist = toPlayer.magnitude;

@@ -21,6 +21,7 @@ namespace CrimsonCampus
             public int Priority;
             public float StartTime;
             public float EndTime;
+            public float BaseVolume;
         }
 
         private readonly struct SfxProfile
@@ -79,7 +80,9 @@ namespace CrimsonCampus
         private readonly Dictionary<string, KeyPlayState> _states;
         private ProceduralDsp.DeterministicRng _rng;
         private RetroAmbiencePlayer _ambience;
+        private RetroMusicPlayer _music;
         private bool _wasSoundEnabled = true;
+        private float _sfxVolume = 1f;
 
         public RetroSfxPlayer(GameObject host, RetroSfxBank bank)
         {
@@ -112,6 +115,24 @@ namespace CrimsonCampus
         public void SetAmbience(RetroAmbiencePlayer ambience)
         {
             _ambience = ambience;
+        }
+
+        public void SetMusic(RetroMusicPlayer music)
+        {
+            _music = music;
+        }
+
+        public void SetVolume(float volume)
+        {
+            float clamped = Mathf.Clamp01(volume);
+            if (Mathf.Approximately(clamped, _sfxVolume)) return;
+            _sfxVolume = clamped;
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                AudioSource src = _voices[i].Source;
+                if (src != null && src.isPlaying)
+                    src.volume = Mathf.Clamp(_voices[i].BaseVolume * _sfxVolume, 0f, 0.92f);
+            }
         }
 
         public void SyncSoundEnabled(bool soundEnabled)
@@ -205,7 +226,8 @@ namespace CrimsonCampus
             float volJitter = 1f + _rng.NextSigned() * profile.VolJitter;
 
             float finalPitch = Mathf.Clamp(comboPitchMult * (1f + pitchJitter), 0.72f, 2.15f);
-            float finalVolume = Mathf.Clamp(MasterVolume * profile.Gain * volJitter, 0.02f, 0.92f);
+            float baseVolume = Mathf.Clamp(MasterVolume * profile.Gain * volJitter, 0.02f, 0.92f);
+            float finalVolume = Mathf.Clamp(baseVolume * _sfxVolume, 0f, 0.92f);
 
             AudioSource src = _voices[voiceIndex].Source;
             if (src == null) return;
@@ -221,6 +243,7 @@ namespace CrimsonCampus
             _voices[voiceIndex].Priority = profile.Priority;
             _voices[voiceIndex].StartTime = now;
             _voices[voiceIndex].EndTime = now + duration;
+            _voices[voiceIndex].BaseVolume = baseVolume;
 
             state.LastPlayTime = now;
             state.LastVariant = chosenVariant;
@@ -231,6 +254,10 @@ namespace CrimsonCampus
                     _ambience.PulseTension(profile.TensionPulse);
                 if (profile.DuckAmount > 0f)
                     _ambience.Duck(profile.DuckAmount);
+            }
+            if (_music != null && profile.DuckAmount > 0f)
+            {
+                _music.Duck(profile.DuckAmount);
             }
         }
 
@@ -308,7 +335,8 @@ namespace CrimsonCampus
                 { "mission_complete",new SfxProfile(0.94f, PrioHigh,     0.120f, 0.008f, 0.04f, 0f, null, 0f, 0.30f) },
                 { "prestige_ascend", new SfxProfile(1.08f, PrioCritical, 0.000f, 0.005f, 0.02f, 0f, null, 0.50f, 0.75f) },
                 { "eternal_night",   new SfxProfile(1.12f, PrioCritical, 0.000f, 0.004f, 0.02f, 0f, null, 1.00f, 0.80f) },
-                { "death",           new SfxProfile(1.08f, PrioCritical, 0.000f, 0.008f, 0.02f, 0f, null, 0f, 0.90f) }
+                { "death",           new SfxProfile(1.08f, PrioCritical, 0.000f, 0.008f, 0.02f, 0f, null, 0f, 0.90f) },
+                { "splash_bite",     new SfxProfile(1.10f, PrioCritical, 0.000f, 0.005f, 0.02f, 0f, null, 0.55f, 0.50f) }
             };
         }
     }

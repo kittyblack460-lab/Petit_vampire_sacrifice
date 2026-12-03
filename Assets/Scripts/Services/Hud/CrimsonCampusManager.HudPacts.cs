@@ -43,9 +43,9 @@ namespace CrimsonCampus
                 NameFr = "Aube Rapide",
                 NameEn = "Fast Dawn",
                 NameEs = "Alba Rapida",
-                DescFr = "Paliers de nuit acceleres (2m45), Battues et projecteurs plus tot.",
-                DescEn = "Night phases advance faster (2m45), earlier Raids and spotlights.",
-                DescEs = "Fases nocturnas mas rapidas (2m45), Batidas y focos antes."
+                DescFr = "Paliers de nuit acceleres (3m00), Battues et projecteurs plus tot.",
+                DescEn = "Night phases advance faster (3m00), earlier Raids and spotlights.",
+                DescEs = "Fases nocturnas mas rapidas (3m00), Batidas y focos antes."
             },
             new BloodPactDef
             {
@@ -174,6 +174,68 @@ namespace CrimsonCampus
             }
         }
 
+        private int _deathPactFocusIdx;
+        private float _deathPadRepeatH;
+        private float _deathInputGraceTimer;
+
+        private void HandleDeathScreenGamepadInput()
+        {
+            float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
+            if (_deathInputGraceTimer > 0f)
+            {
+                _deathInputGraceTimer = Mathf.Max(0f, _deathInputGraceTimer - udt);
+                return;
+            }
+            if (_deathPadRepeatH > 0f)
+                _deathPadRepeatH = Mathf.Max(0f, _deathPadRepeatH - udt);
+
+            int navH = 0;
+            if (PadDown(PadButton.LB) || PadDown(PadButton.DpadLeft) || Input.GetKeyDown(KeyCode.LeftArrow))
+            {
+                navH = -1;
+                _deathPadRepeatH = 0.22f;
+            }
+            else if (PadDown(PadButton.RB) || PadDown(PadButton.DpadRight) || Input.GetKeyDown(KeyCode.RightArrow))
+            {
+                navH = 1;
+                _deathPadRepeatH = 0.22f;
+            }
+            else
+            {
+                float ax = CrimsonGamepad.MoveVector.x;
+                if (Mathf.Abs(ax) > 0.55f)
+                {
+                    if (_deathPadRepeatH <= 0f)
+                    {
+                        navH = ax > 0f ? 1 : -1;
+                        _deathPadRepeatH = 0.20f;
+                    }
+                }
+                else _deathPadRepeatH = 0f;
+            }
+
+            if (navH != 0)
+            {
+                _deathPactFocusIdx = (_deathPactFocusIdx + navH + BloodPactCatalog.Length) % BloodPactCatalog.Length;
+                _audio?.Play("woo");
+                return;
+            }
+            if ((PadDown(PadButton.Y) || Input.GetKeyDown(KeyCode.E)) && _state != null)
+            {
+                int idx = Mathf.Clamp(_deathPactFocusIdx, 0, BloodPactCatalog.Length - 1);
+                int bit = (int)BloodPactCatalog[idx].Flag;
+                _state.pendingBloodPacts ^= bit;
+                _audio?.Play((_state.pendingBloodPacts & bit) != 0 ? "meta_buy" : "buy");
+                SaveGame(false);
+                return;
+            }
+
+            if (PadDown(PadButton.X) || PadDown(PadButton.Select) || Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Tab))
+                RestartAfterDeath(true);
+            else if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A) || PadDown(PadButton.Start))
+                RestartAfterDeath(false);
+        }
+
         // Ligne compacte de selection des Pactes de Sang dans l'ecran de Mort (avant Nouvelle Run)
         private void DrawDeathPactSelector(Rect r)
         {
@@ -182,10 +244,17 @@ namespace CrimsonCampus
             GUI.Box(r, GUIContent.none, _cardStyle);
 
             GUI.color = GameCatalog.Hex("#f2cc72");
-            string hdr = CrimsonLoc.Pick(
-                $"Pactes de Sang (prochaine run) : +{pendingPct}% Roses",
-                $"Blood Pacts (next run): +{pendingPct}% Roses",
-                $"Pactos de Sangre (proxima): +{pendingPct}% Rosas");
+            string lbRb = $"{CrimsonGamepadLabels.LeftBumper()}/{CrimsonGamepadLabels.RightBumper()}";
+            string toggleBtn = CrimsonGamepadLabels.North();
+            string hdr = _usingGamepad
+                ? CrimsonLoc.Pick(
+                    $"Pactes (+{pendingPct}% Roses)  |  [{lbRb}] Choisir  [{toggleBtn}] Activer",
+                    $"Pacts (+{pendingPct}% Roses)  |  [{lbRb}] Select  [{toggleBtn}] Toggle",
+                    $"Pactos (+{pendingPct}% Rosas)  |  [{lbRb}] Elegir  [{toggleBtn}] Activar")
+                : CrimsonLoc.Pick(
+                    $"Pactes de Sang (prochaine run) : +{pendingPct}% Roses",
+                    $"Blood Pacts (next run): +{pendingPct}% Roses",
+                    $"Pactos de Sangre (proxima): +{pendingPct}% Rosas");
             GUI.Label(new Rect(r.x + 8f, r.y + 3f, r.width - 16f, 18f), hdr, _centerBoldStyle);
             GUI.color = Color.white;
 
@@ -200,10 +269,15 @@ namespace CrimsonCampus
                 Rect br = new Rect(r.x + 8f + i * (btnW + gap), btnY, btnW, 24f);
                 if (DrawBloodyButton("death_pact_" + i, br, shortLbl, on ? _btnRedStyle : _btnDarkStyle))
                 {
+                    _deathPactFocusIdx = i;
                     int bit = (int)p.Flag;
                     _state.pendingBloodPacts ^= bit;
                     _audio?.Play((_state.pendingBloodPacts & bit) != 0 ? "meta_buy" : "buy");
                     SaveGame(false);
+                }
+                if (_usingGamepad && _deathPactFocusIdx == i)
+                {
+                    DrawPauseFocusFrame(br, true);
                 }
             }
 

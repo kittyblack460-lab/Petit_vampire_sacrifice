@@ -16,68 +16,62 @@ namespace CrimsonCampus
             _spawnTimer -= dt;
             if (_spawnTimer <= 0f)
             {
-                _spawnTimer = Mathf.Max(0.35f, 1.25f - _state.repParty * 0.07f);
+                _spawnTimer = Mathf.Max(0.38f, 1.15f - _state.repParty * 0.06f);
                 if (_roamingGirls.Count < GetMaxRoamingGirls())
                     SpawnRoamingGirl();
             }
         }
 
-        private void SpawnRoamingGirl()
+        private void SpawnRoamingGirl(GirlArchetype forcedType = null)
         {
-            int myAllure = GetAllure();
-            List<GirlArchetype> unlocked = new List<GirlArchetype>();
-            GirlArchetype lockedNext = null;
+            GirlArchetype chosen = forcedType;
+            if (chosen == null)
+            {
+                int myAllure = GetAllure();
+                List<GirlArchetype> unlocked = new List<GirlArchetype>();
 
-            foreach (GirlArchetype g in GameCatalog.GirlTypes)
-            {
-                if (myAllure >= g.ReqAllure) unlocked.Add(g);
-                else if (lockedNext == null || g.ReqAllure < lockedNext.ReqAllure) lockedNext = g;
-            }
-            unlocked.Sort((a, b) => a.ReqAllure != b.ReqAllure ? a.ReqAllure.CompareTo(b.ReqAllure) : a.Index.CompareTo(b.Index));
-
-            GirlArchetype chosen;
-            int lockedRoamingCount = 0;
-            for (int i = 0; i < _roamingGirls.Count; i++)
-            {
-                if (_roamingGirls[i].Type != null && myAllure < _roamingGirls[i].Type.ReqAllure)
-                    lockedRoamingCount++;
-            }
-
-            if (_girlSpawnSeq < 15 && unlocked.Count > 1)
-            {
-                // Ensure the opening campus crowd showcases every unlocked starter archetype (Etudiante, Pom-Pom, Geek, Gothique, Hipster)
-                chosen = unlocked[_girlSpawnSeq % unlocked.Count];
-            }
-            else if (lockedNext != null && !IsTutorialSafePhase() && lockedRoamingCount < 2 && UnityEngine.Random.value < 0.12f)
-            {
-                chosen = lockedNext;
-            }
-            else
-            {
-                // Weight by ReqAllure tier so equal-tier starters (Etudiante & Pom-Pom Girl) spawn evenly
-                float totalW = 0f;
-                int tier = 0;
-                int prevAllure = unlocked[0].ReqAllure;
-                float[] weights = new float[unlocked.Count];
-                for (int i = 0; i < unlocked.Count; i++)
+                foreach (GirlArchetype g in GameCatalog.GirlTypes)
                 {
-                    if (unlocked[i].ReqAllure > prevAllure)
+                    if (myAllure >= g.ReqAllure) unlocked.Add(g);
+                }
+                if (unlocked.Count == 0 && GameCatalog.GirlTypes.Length > 0)
+                    unlocked.Add(GameCatalog.GirlTypes[0]);
+                unlocked.Sort((a, b) => a.ReqAllure != b.ReqAllure ? a.ReqAllure.CompareTo(b.ReqAllure) : a.Index.CompareTo(b.Index));
+
+                if (_girlSpawnSeq < 15 && unlocked.Count > 1)
+                {
+                    // Ensure the opening campus crowd showcases every unlocked starter archetype (Etudiante, Pom-Pom, Geek, Gothique, Hipster)
+                    chosen = unlocked[_girlSpawnSeq % unlocked.Count];
+                }
+                else
+                {
+                    // Weight by ReqAllure tier so equal-tier starters (Etudiante & Pom-Pom Girl) spawn evenly
+                    float totalW = 0f;
+                    int tier = 0;
+                    int prevAllure = unlocked[0].ReqAllure;
+                    float[] weights = new float[unlocked.Count];
+                    for (int i = 0; i < unlocked.Count; i++)
                     {
-                        tier++;
-                        prevAllure = unlocked[i].ReqAllure;
+                        if (unlocked[i].ReqAllure > prevAllure)
+                        {
+                            tier++;
+                            prevAllure = unlocked[i].ReqAllure;
+                        }
+                        weights[i] = Mathf.Pow(1.35f, tier);
+                        totalW += weights[i];
                     }
-                    weights[i] = Mathf.Pow(1.45f, tier);
-                    totalW += weights[i];
-                }
 
-                float r = UnityEngine.Random.Range(0f, totalW);
-                chosen = unlocked[0];
-                for (int i = 0; i < unlocked.Count; i++)
-                {
-                    r -= weights[i];
-                    if (r <= 0f) { chosen = unlocked[i]; break; }
+                    float r = UnityEngine.Random.Range(0f, totalW);
+                    chosen = unlocked[0];
+                    for (int i = 0; i < unlocked.Count; i++)
+                    {
+                        r -= weights[i];
+                        if (r <= 0f) { chosen = unlocked[i]; break; }
+                    }
                 }
             }
+
+            if (chosen == null) return;
 
             for (int tries = 0; tries < 25; tries++)
             {
@@ -88,6 +82,26 @@ namespace CrimsonCampus
                 {
                     _roamingGirls.Add(CreateGirlEntity(chosen, p, false));
                     return;
+                }
+            }
+        }
+
+        private void NotifyNewGirlArchetypesUnlocked(int prevAllure)
+        {
+            int newAllure = GetAllure();
+            if (newAllure <= prevAllure) return;
+
+            for (int i = 0; i < GameCatalog.GirlTypes.Length; i++)
+            {
+                GirlArchetype g = GameCatalog.GirlTypes[i];
+                if (g.ReqAllure > prevAllure && g.ReqAllure <= newAllure)
+                {
+                    if (_roamingGirls.Count < GetMaxRoamingGirls() + 2)
+                        SpawnRoamingGirl(g);
+                    ShowToast(CrimsonLoc.Pick(
+                        $"Nouvelles etudiantes sur le campus : {g.Name} !",
+                        $"New students on campus: {T(g.Name)}!",
+                        $"Nuevas estudiantes en el campus: {T(g.Name)}!"));
                 }
             }
         }
@@ -144,8 +158,9 @@ namespace CrimsonCampus
         private void UpdateRoamingGirls(float dt)
         {
             float auraR = GetCharmAuraRadius();
-            int myAllure = GetAllure();
             float charmSpeed = GetCharmSpeedMult();
+            float attractSpeed = CrimsonBalance.CalcGirlAttractionSpeed(_state);
+            bool attractActive = attractSpeed > 0.01f && !IsPlayerInTree() && !_isDead;
 
             for (int i = _roamingGirls.Count - 1; i >= 0; i--)
             {
@@ -153,17 +168,7 @@ namespace CrimsonCampus
                 if (UpdatePanickedRoamingGirl(g, dt))
                     continue;
                 float dist = Vector2.Distance(g.Pos, _playerPos);
-                bool lockedByAllure = g.Type != null && myAllure < g.Type.ReqAllure;
-                bool canWoo = !lockedByAllure && !IsPlayerInTree();
-
-                if (g.LockedFeedbackCooldown > 0f)
-                    g.LockedFeedbackCooldown = Mathf.Max(0f, g.LockedFeedbackCooldown - dt);
-
-                if (lockedByAllure && !IsPlayerInTree() && dist <= auraR && g.LockedFeedbackCooldown <= 0f)
-                {
-                    g.LockedFeedbackCooldown = 2.6f;
-                    NotifyLockedGirlAttempt(g, myAllure);
-                }
+                bool canWoo = !IsPlayerInTree();
 
                 if (canWoo && dist <= auraR)
                 {
@@ -183,35 +188,48 @@ namespace CrimsonCampus
                 else
                 {
                     if (g.CharmProgress > 0f)
-                        g.CharmProgress = Mathf.Max(0f, g.CharmProgress - dt * 0.35f);
+                        g.CharmProgress = Mathf.Max(0f, g.CharmProgress - dt * 0.20f);
 
-                    g.WanderTimer -= dt;
-                    if (g.WanderTimer <= 0f)
+                    if (attractActive)
                     {
-                        g.WanderTimer = UnityEngine.Random.Range(1.2f, 3.4f);
-                        if (UnityEngine.Random.value < 0.35f) g.Vel = Vector2.zero;
-                        else
-                        {
-                            float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                            g.Vel = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 1.7f;
-                        }
-                    }
-
-                    Vector2 next = g.Pos + g.Vel * dt;
-                    if (!IsPointBlocked(next.x, next.y, 0.8f))
-                    {
-                        g.Pos = next;
-                        g.Moving = g.Vel.magnitude > 0.1f;
-                        if (g.Moving)
-                        {
-                            g.WalkTimer += dt * 7f;
-                            g.Frame = Mathf.FloorToInt(g.WalkTimer) % 4;
-                            g.Dir = Mathf.Abs(g.Vel.x) > Mathf.Abs(g.Vel.y) ? (g.Vel.x > 0 ? 3 : 2) : (g.Vel.y > 0 ? 1 : 0);
-                        }
+                        MoveAttractedRoamingGirl(g, i, dist, auraR, attractSpeed, dt);
                     }
                     else
                     {
-                        g.Vel = -g.Vel;
+                        g.WanderTimer -= dt;
+                        if (g.WanderTimer <= 0f)
+                        {
+                            g.WanderTimer = UnityEngine.Random.Range(1.2f, 3.4f);
+                            if (UnityEngine.Random.value < 0.35f) g.Vel = Vector2.zero;
+                            else
+                            {
+                                float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                                g.Vel = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 1.7f;
+                            }
+                        }
+
+                        float spd = g.Vel.magnitude;
+                        if (spd > 0.1f)
+                        {
+                            Vector2 moveDir = g.Vel / spd;
+                            MoveEntityWithSlide(ref g.Pos, moveDir, spd, dt, 0.6f, out bool movedAny);
+                            if (movedAny)
+                            {
+                                g.Moving = true;
+                                g.WalkTimer += dt * 7f;
+                                g.Frame = Mathf.FloorToInt(g.WalkTimer) % 4;
+                                g.Dir = Mathf.Abs(g.Vel.x) > Mathf.Abs(g.Vel.y) ? (g.Vel.x > 0 ? 3 : 2) : (g.Vel.y > 0 ? 1 : 0);
+                            }
+                            else
+                            {
+                                g.Moving = false;
+                                g.Vel = RotateVec2(-moveDir, UnityEngine.Random.Range(-45f, 45f)).normalized * spd;
+                            }
+                        }
+                        else
+                        {
+                            g.Moving = false;
+                        }
                     }
                 }
 
@@ -228,7 +246,7 @@ namespace CrimsonCampus
                 int order = Mathf.RoundToInt(-g.Pos.y * 100f);
                 g.Sr.sortingOrder = order;
                 g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, false, g.Dir, g.Moving ? g.Frame : 0, g.Variant);
-                g.Sr.color = lockedByAllure ? new Color(0.76f, 0.70f, 0.86f, 0.94f) : Color.white;
+                g.Sr.color = Color.white;
 
                 bool showBar = g.CharmProgress > 0.01f;
                 g.BarBgSr.enabled = showBar;
@@ -242,16 +260,107 @@ namespace CrimsonCampus
             }
         }
 
-        private void NotifyLockedGirlAttempt(GirlEntity g, int myAllure)
+        private void MoveAttractedRoamingGirl(GirlEntity g, int selfIndex, float dist, float auraR, float attractSpeed, float dt)
         {
-            if (g == null || g.Type == null) return;
-            int req = g.Type.ReqAllure;
-            string label = CrimsonLoc.Pick(
-                $"CHARME {req} REQUIS ({myAllure}/{req})",
-                $"CHARM {req} REQ. ({myAllure}/{req})",
-                $"ENCANTO {req} REQ. ({myAllure}/{req})");
-            SpawnFloatLabel(g.Pos + Vector2.up * 1.55f, label, GameCatalog.Hex("#f2cc72"));
-            _audio?.Play("click");
+            Vector2 toPlayer = _playerPos - g.Pos;
+            if (toPlayer.sqrMagnitude < 0.0001f)
+            {
+                g.Moving = false;
+                g.Vel = Vector2.zero;
+                return;
+            }
+
+            Vector2 dirToPlayer = toPlayer / Mathf.Max(0.0001f, dist);
+
+            // Legere ondulation naturelle de loin pour un deplacement fluide vers le vampire
+            Vector2 moveDir = dirToPlayer;
+            if (dist > auraR + 1.8f)
+            {
+                float swayDeg = Mathf.Sin(Time.time * 1.15f + g.Seed) * 14f;
+                moveDir = RotateVec2(dirToPlayer, swayDeg);
+            }
+
+            // Douce separation entre etudiantes attirees pour eviter qu'elles ne s'empilent
+            Vector2 sep = Vector2.zero;
+            for (int j = 0; j < _roamingGirls.Count; j++)
+            {
+                if (j == selfIndex) continue;
+                Vector2 diff = g.Pos - _roamingGirls[j].Pos;
+                float sqr = diff.sqrMagnitude;
+                if (sqr > 0.0004f && sqr < 0.64f)
+                {
+                    float d = Mathf.Sqrt(sqr);
+                    sep += (diff / d) * ((0.80f - d) * 0.55f);
+                }
+            }
+
+            Vector2 desired = moveDir + sep;
+            if (desired.sqrMagnitude > 0.001f)
+                moveDir = desired.normalized;
+
+            Vector2 prevPos = g.Pos;
+            float step = attractSpeed * dt;
+            float nx = g.Pos.x + moveDir.x * step;
+            float ny = g.Pos.y + moveDir.y * step;
+            bool movedX = false;
+            bool movedY = false;
+
+            if (!IsPointBlocked(nx, g.Pos.y, 0.6f)) { g.Pos.x = nx; movedX = true; }
+            if (!IsPointBlocked(g.Pos.x, ny, 0.6f)) { g.Pos.y = ny; movedY = true; }
+
+            // Contournement doux si un batiment ou un arbre bloque le chemin direct
+            if (!movedX || !movedY)
+            {
+                float side = ((int)g.Seed % 2 == 0) ? 1f : -1f;
+                Vector2 tangent = new Vector2(-dirToPlayer.y * side, dirToPlayer.x * side);
+                if (!movedX && !movedY)
+                {
+                    float tx = g.Pos.x + tangent.x * step;
+                    float ty = g.Pos.y + tangent.y * step;
+                    if (!IsPointBlocked(tx, g.Pos.y, 0.6f)) { g.Pos.x = tx; movedX = true; }
+                    if (!IsPointBlocked(g.Pos.x, ty, 0.6f)) { g.Pos.y = ty; movedY = true; }
+                    if (!movedX && !movedY)
+                    {
+                        tangent = -tangent;
+                        tx = g.Pos.x + tangent.x * step;
+                        ty = g.Pos.y + tangent.y * step;
+                        if (!IsPointBlocked(tx, g.Pos.y, 0.6f)) { g.Pos.x = tx; movedX = true; }
+                        if (!IsPointBlocked(g.Pos.x, ty, 0.6f)) { g.Pos.y = ty; movedY = true; }
+                    }
+                }
+                else if (!movedX && Mathf.Abs(dirToPlayer.x) > 0.15f)
+                {
+                    float sy = g.Pos.y + (Mathf.Abs(dirToPlayer.y) > 0.1f ? Mathf.Sign(dirToPlayer.y) : side) * step * 0.7f;
+                    if (!IsPointBlocked(g.Pos.x, sy, 0.6f)) { g.Pos.y = sy; movedY = true; }
+                }
+                else if (!movedY && Mathf.Abs(dirToPlayer.y) > 0.15f)
+                {
+                    float sx = g.Pos.x + (Mathf.Abs(dirToPlayer.x) > 0.1f ? Mathf.Sign(dirToPlayer.x) : side) * step * 0.7f;
+                    if (!IsPointBlocked(sx, g.Pos.y, 0.6f)) { g.Pos.x = sx; movedX = true; }
+                }
+            }
+
+            Vector2 actualDelta = g.Pos - prevPos;
+            bool moved = actualDelta.sqrMagnitude > 0.000001f;
+            g.Vel = moved && dt > 0.0001f ? (actualDelta / dt) : Vector2.zero;
+            g.Moving = moved;
+            if (moved)
+            {
+                g.WalkTimer += dt * (4.2f + attractSpeed * 1.5f);
+                g.Frame = Mathf.FloorToInt(g.WalkTimer) % 4;
+                g.Dir = Mathf.Abs(actualDelta.x) > Mathf.Abs(actualDelta.y)
+                    ? (actualDelta.x > 0f ? 3 : 2)
+                    : (actualDelta.y > 0f ? 1 : 0);
+
+                if (dist < 18f && UnityEngine.Random.value < dt * 0.35f)
+                    _fx?.SpawnCharmSparkle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), UnityEngine.Random.Range(0.75f, 1.35f)));
+            }
+            else
+            {
+                g.Dir = Mathf.Abs(dirToPlayer.x) > Mathf.Abs(dirToPlayer.y)
+                    ? (dirToPlayer.x > 0f ? 3 : 2)
+                    : (dirToPlayer.y > 0f ? 1 : 0);
+            }
         }
 
     }

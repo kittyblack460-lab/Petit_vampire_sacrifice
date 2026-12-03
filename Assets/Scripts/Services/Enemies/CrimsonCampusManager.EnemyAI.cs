@@ -6,180 +6,29 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private const float AltarEnemyBarrierRadius = WorldConfig.AltarSanctuaryRadius + 0.55f;
-
-        private void TriggerAltarSanctuaryRepelFx(Vector2 impactPos, bool strong)
-        {
-            _altarSanctuaryPulse = Mathf.Max(_altarSanctuaryPulse, strong ? 1.0f : 0.45f);
-            if (!strong && _altarRepelFxCooldown > 0f) return;
-
-            _altarRepelFxCooldown = strong ? 0.22f : 0.48f;
-            SpawnBurst(impactPos, strong ? 6 : 3, GameCatalog.Hex("#f2cc72"));
-            if (strong)
-            {
-                SpawnParticle(impactPos, Vector2.zero, 0.36f, GameCatalog.Hex("#f2cc72"), ParticleKind.PerfectDodgeRing, 0.65f);
-                _audio?.Play("pulse");
-            }
-        }
-
-        private void EnforceAltarSanctuaryBarrier(EnemyEntity e, Vector2 moveDir, float moveSpeed, float dt, ref bool wolfLunging)
-        {
-            if (!IsAltarSanctuaryActive()) return;
-
-            Vector2 fromAltar = e.Pos - WorldConfig.AltarPos;
-            float dist = fromAltar.magnitude;
-            if (dist >= AltarEnemyBarrierRadius) return;
-
-            Vector2 outDir = dist > 0.001f ? fromAltar / dist : Vector2.up;
-            Vector2 rimPos = WorldConfig.AltarPos + outDir * WorldConfig.AltarSanctuaryRadius;
-
-            if (wolfLunging || e.LungeActive > 0f)
-            {
-                wolfLunging = false;
-                e.LungeActive = 0f;
-                e.TelegraphTimer = 0f;
-                if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
-                e.StunTimer = Mathf.Max(e.StunTimer, 0.55f);
-
-                Vector2 bouncePos = WorldConfig.AltarPos + outDir * (AltarEnemyBarrierRadius + 0.45f);
-                e.Pos = !IsPointBlocked(bouncePos.x, bouncePos.y, 0.5f)
-                    ? bouncePos
-                    : WorldConfig.AltarPos + outDir * AltarEnemyBarrierRadius;
-
-                TriggerAltarSanctuaryRepelFx(rimPos, true);
-                return;
-            }
-
-            Vector2 perimeterPos = WorldConfig.AltarPos + outDir * AltarEnemyBarrierRadius;
-            Vector2 tangent = new Vector2(-outDir.y, outDir.x);
-            float tangSign = Vector2.Dot(moveDir, tangent);
-            if (Mathf.Abs(tangSign) < 0.08f) tangSign = 1f;
-            Vector2 slidePos = perimeterPos + tangent * (Mathf.Sign(tangSign) * moveSpeed * 0.45f * dt);
-            Vector2 slideFromAltar = slidePos - WorldConfig.AltarPos;
-            if (slideFromAltar.sqrMagnitude > 0.001f)
-                slidePos = WorldConfig.AltarPos + slideFromAltar.normalized * AltarEnemyBarrierRadius;
-
-            e.Pos = !IsPointBlocked(slidePos.x, slidePos.y, 0.5f) ? slidePos : perimeterPos;
-            TriggerAltarSanctuaryRepelFx(rimPos, false);
-        }
-
-        private void FireInquisitorVolley(Vector2 origin, Vector2 aimDir, int threatTier)
-        {
-            Vector2 baseDir = aimDir.sqrMagnitude > 0.001f ? aimDir.normalized : Vector2.right;
-            if (threatTier >= 5)
-            {
-                // N.5+ : salve de 3 carreaux en eventail (-16, 0, +16 deg)
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -16f));
-                SpawnSilverBolt(origin, baseDir, false);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 16f), false);
-            }
-            else if (threatTier == 4)
-            {
-                // N.4 : salve double (-7, +7 deg)
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -7.5f));
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 7.5f), false);
-            }
-            else
-            {
-                // N.1-3 : tir simple
-                SpawnSilverBolt(origin, baseDir);
-            }
-        }
-
-        private static Vector2 RotateVec2(Vector2 v, float deg)
-        {
-            float rad = deg * Mathf.Deg2Rad;
-            float c = Mathf.Cos(rad);
-            float s = Mathf.Sin(rad);
-            return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
-        }
-
-        private static float GetBaseEnemySpeed(EnemyKind kind, float playerSpd, int threatTier, int rank, bool bloodMoonFrenzy)
-        {
-            switch (kind)
-            {
-                case EnemyKind.PackHound:
-                    return CrimsonBalance.CalcAdaptiveHoundSpeed(playerSpd, threatTier, rank);
-                case EnemyKind.Exorcist:
-                    return CrimsonBalance.CalcAdaptiveExorcistSpeed(playerSpd, threatTier, rank);
-                case EnemyKind.Hunter:
-                    return CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, false, threatTier, rank);
-                case EnemyKind.HunterElite:
-                    return CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, true, threatTier, rank);
-                case EnemyKind.WerewolfAlpha:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, true, threatTier, rank) * (bloodMoonFrenzy ? 1.07f : 1f);
-                default:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, false, threatTier, rank) * (bloodMoonFrenzy ? 1.07f : 1f);
-            }
-        }
-
-        private static float GetFlankSlotAngleDeg(int index, bool enragedPack)
-        {
-            int slot = Mathf.Abs(index) % 7;
-            float deg;
-            switch (slot)
-            {
-                case 0: deg = 0f; break;
-                case 1: deg = 50f; break;
-                case 2: deg = -50f; break;
-                case 3: deg = 85f; break;
-                case 4: deg = -85f; break;
-                case 5: deg = 120f; break;
-                default: deg = -120f; break;
-            }
-            return enragedPack ? deg * 0.82f : deg;
-        }
-
-        private Vector2 ComputeEnemySeparation(int selfIndex, Vector2 selfPos)
-        {
-            Vector2 sep = Vector2.zero;
-            const float sepRadius = 2.4f;
-            const float sepRadiusSq = sepRadius * sepRadius;
-            for (int j = 0; j < _enemies.Count; j++)
-            {
-                if (j == selfIndex) continue;
-                Vector2 diff = selfPos - _enemies[j].Pos;
-                float sq = diff.sqrMagnitude;
-                if (sq > 0.0001f && sq < sepRadiusSq)
-                {
-                    float d = Mathf.Sqrt(sq);
-                    float weight = (sepRadius - d) / sepRadius;
-                    sep += (diff / d) * weight;
-                }
-                else if (sq <= 0.0001f)
-                {
-                    float a = (selfIndex * 1.618f) * Mathf.PI * 2f;
-                    sep += new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 0.5f;
-                }
-            }
-            if (sep.sqrMagnitude > 1f) sep.Normalize();
-            return sep;
-        }
-
         private void UpdateActiveEnemies(float dt, int followersCount, int threatTier)
         {
-            float playerSpd = GetPlayerSpeed();
+            float refPlayerSpd = CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state);
+            float survivalTime = _state != null ? Mathf.Max(0f, _state.runSurvivalTimeSec) : 0f;
             int rank = CrimsonBalance.CalcVampireRank(_state);
             float nightIntervalMult = GetNightAttackIntervalMult() * CrimsonBalance.CalcRankEnemyAttackIntervalMult(rank);
             int volleyTier = Math.Max(threatTier, rank + 1);
             bool altarRush = IsChannelingAltarSacrifice();
-            bool bloodMoonFrenzy = _state != null && _state.moonTimeLeft > 0f;
+            bool bloodMoonFrenzy = _state != null && _state.moonTimeLeft > 0f && !_state.eternalNightAchieved;
             bool permHunt = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
             bool enragedPack = CrimsonBalance.HasPact(_state, BloodPactFlags.NoShield);
 
-            int activeWolfCount = 0;
             int activeWolfLungers = 0;
             for (int k = 0; k < _enemies.Count; k++)
             {
                 EnemyKind ek = _enemies[k].Kind;
                 if (ek == EnemyKind.Werewolf || ek == EnemyKind.WerewolfAlpha)
                 {
-                    activeWolfCount++;
                     if (_enemies[k].TelegraphTimer > 0f || _enemies[k].LungeActive > 0f)
                         activeWolfLungers++;
                 }
             }
-            int maxSimultaneousWolfLungers = rank >= 3 ? 3 : ((rank >= 2 || activeWolfCount > 3) ? 2 : 1);
+            int maxSimultaneousWolfLungers = CrimsonBalance.CalcMaxSimultaneousWolfLeaps(survivalTime);
 
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
@@ -191,20 +40,50 @@ namespace CrimsonCampus
                 bool isExorcist = e.Kind == EnemyKind.Exorcist;
                 bool isWolf = e.Kind == EnemyKind.Werewolf || isAlpha;
 
+                if (e.IsRetreating)
+                {
+                    float retreatSpd = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
+                    if (UpdateEnemyRetreat(e, retreatSpd, dt))
+                    {
+                        Destroy(e.Go);
+                        _enemies.RemoveAt(i);
+                    }
+                    continue;
+                }
+
+                float distToPlayer = Vector2.Distance(e.Pos, _playerPos);
+                bool isRanged = isElite || isExorcist;
+                float engageDist = isRanged ? 15.5f : 13.5f;
+                bool activelyChasingClose = !IsPlayerInvisible() && !IsPlayerInTree() && !IsEnemyTreeRetreating(e)
+                    && (distToPlayer < engageDist || e.TelegraphTimer > 0f || e.LungeActive > 0f);
+
                 e.LifeLeft -= dt;
 
-                if (!e.IsRaidUnit && !permHunt)
+                if (!e.IsRaidUnit && !permHunt && !activelyChasingClose)
                 {
-                    if ((isHunter || isHound) && followersCount == 0 && e.LifeLeft > 4f) e.LifeLeft = 4f;
-                    if (isWolf && threatTier <= 0 && !bloodMoonFrenzy && e.LifeLeft > 4f) e.LifeLeft = 4f;
+                    if ((isHunter || isHound) && followersCount == 0 && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
+                    if (isWolf && threatTier <= 0 && !bloodMoonFrenzy && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
                 }
+
+                // Un ennemi qui poursuit activement le joueur de pres ou attaque ne disparait jamais en plein milieu de la traque
+                if (activelyChasingClose && e.LifeLeft < 1.5f)
+                    e.LifeLeft = 1.5f;
 
                 if (e.LifeLeft <= 0f)
                 {
-                    if (!e.IsRaidUnit)
-                        ShowEnemyRetreatToast(e.Kind);
-                    Destroy(e.Go);
-                    _enemies.RemoveAt(i);
+                    bool alreadyFaded = e.Sr != null && e.Sr.color.a <= 0.05f;
+                    if (IsEnemyOffScreen(e.Pos, 1.5f) || alreadyFaded)
+                    {
+                        if (!e.IsRaidUnit)
+                            ShowEnemyRetreatToast(e.Kind);
+                        Destroy(e.Go);
+                        _enemies.RemoveAt(i);
+                    }
+                    else
+                    {
+                        // Au lieu de disparaitre d'un coup a l'ecran, l'ennemi fait demi-tour et quitte le campus
+                        StartEnemyRetreat(e, !e.IsRaidUnit);
+                    }
                     continue;
                 }
 
@@ -231,9 +110,17 @@ namespace CrimsonCampus
                 // Reaction universelle de tous les ennemis quand le joueur grimpe a un arbre ou qu'ils abandonnent
                 if (IsEnemyTreeRetreating(e) || IsPlayerInTree())
                 {
-                    float baseSpdForTree = GetBaseEnemySpeed(e.Kind, playerSpd, threatTier, rank, bloodMoonFrenzy);
-                    if (UpdateEnemyTreeBehavior(e, baseSpdForTree, GetMysteryEnemySpeedMult(), dt))
+                    float baseSpdForTree = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
+                    if (UpdateEnemyTreeBehavior(e, baseSpdForTree, 1f, dt))
                         continue;
+                }
+
+                // Invisibilite : les ennemis perdent la trace du joueur et errent sans attaquer
+                if (IsPlayerInvisible())
+                {
+                    float baseSpdInvis = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
+                    UpdateEnemyInvisibleWander(e, i, baseSpdInvis, dt);
+                    continue;
                 }
 
                 Vector2 toPlayer = _playerPos - e.Pos;
@@ -250,8 +137,8 @@ namespace CrimsonCampus
 
                 if (isHound)
                 {
-                    // LIMIER : rapide, contournement large vers la file de fideles, ne tue jamais en 1 coup
-                    float baseHoundSpd = CrimsonBalance.CalcAdaptiveHoundSpeed(playerSpd, threatTier, rank);
+                    // LIMIER : rapide, contournement large vers la file de fideles et mortel au contact du joueur
+                    float baseHoundSpd = CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTime);
                     if (e.AttackTimer > 0f)
                     {
                         // Phase de repli circulaire apres avoir disperse des fideles
@@ -305,7 +192,7 @@ namespace CrimsonCampus
                 else if (isExorcist)
                 {
                     // EXORCISTE DE ZONE : maintient mi-distance et jette de l'eau benite vers le joueur
-                    float baseExoSpd = CrimsonBalance.CalcAdaptiveExorcistSpeed(playerSpd, threatTier, rank);
+                    float baseExoSpd = CrimsonBalance.CalcAdaptiveExorcistSpeed(refPlayerSpd, threatTier, rank, survivalTime);
                     if (e.TelegraphTimer > 0f)
                     {
                         e.TelegraphTimer -= dt;
@@ -353,7 +240,7 @@ namespace CrimsonCampus
                 }
                 else if (isHunter)
                 {
-                    float baseHunterSpd = CrimsonBalance.CalcAdaptiveHunterSpeed(playerSpd, isElite, threatTier, rank);
+                    float baseHunterSpd = CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, isElite, threatTier, rank, survivalTime);
                     spd = baseHunterSpd;
 
                     if (isElite)
@@ -442,15 +329,15 @@ namespace CrimsonCampus
                 }
                 else
                 {
-                    // LOUP-GAROU & ALPHA (+7% vitesse sous Lune de Sang "Frenesie")
-                    float baseWolfSpd = CrimsonBalance.CalcAdaptiveWolfSpeed(playerSpd, isAlpha, threatTier, rank);
-                    if (bloodMoonFrenzy) baseWolfSpd *= 1.07f;
+                    // LOUP-GAROU & ALPHA (+8% vitesse sous Lune de Sang "Frenesie", sur vitesse joueur hors Lune)
+                    float baseWolfSpd = CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, isAlpha, threatTier, rank, survivalTime);
+                    if (bloodMoonFrenzy) baseWolfSpd *= 1.08f;
 
                     if (e.LungeActive > 0f)
                     {
                         e.LungeActive -= dt;
                         wolfLunging = true;
-                        spd = baseWolfSpd * (isAlpha ? 1.45f : 1.38f);
+                        spd = baseWolfSpd * CrimsonBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTime);
                         moveDir = e.LungeDir;
                         if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                         if (e.LungeActive <= 0f)
@@ -510,9 +397,9 @@ namespace CrimsonCampus
                         e.LungeTimer -= dt;
                         if (e.LungeTimer <= 0f && dist < 11.5f && activeWolfLungers < maxSimultaneousWolfLungers)
                         {
-                            float baseLungeCd = isAlpha ? 3.3f : 4.0f;
-                            e.LungeTimer = Mathf.Max(2.0f, baseLungeCd * nightIntervalMult);
-                            e.TelegraphTimer = 0.42f;
+                            float leapCd = CrimsonBalance.CalcWolfLeapCooldownSec(survivalTime);
+                            e.LungeTimer = isAlpha ? Mathf.Max(2.6f, leapCd * 0.90f) : leapCd;
+                            e.TelegraphTimer = CrimsonBalance.CalcWolfLeapTelegraphSec(survivalTime);
                             e.LungeDir = dir;
                             activeWolfLungers++;
                             if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
@@ -536,7 +423,7 @@ namespace CrimsonCampus
                 // Rush sur l'Autel : pendant les 0.65s de canalisation, les ennemis proches accelerent (+18%)
                 bool isAltarRushing = altarRush && dist < 20f;
                 float rushMult = isAltarRushing ? 1.18f : 1.0f;
-                float enemySlow = GetMysteryEnemySpeedMult() * rushMult;
+                float enemySlow = rushMult;
 
                 // Teinte visuelle de frenesie / rush sur l'Autel
                 if (isAltarRushing)
@@ -546,6 +433,7 @@ namespace CrimsonCampus
                 else
                     e.Sr.color = Color.white;
 
+                Vector2 prevEnemyPos = e.Pos;
                 float nx = e.Pos.x + moveDir.x * spd * enemySlow * dt;
                 float ny = e.Pos.y + moveDir.y * spd * enemySlow * dt;
                 bool movedX = false;
@@ -586,14 +474,14 @@ namespace CrimsonCampus
                     e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(exoFrame, exorcistCasting);
                 }
                 else if (isElite)
-                    e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(hunterAiming ? 0 : frame, hunterAiming);
+                    e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming);
                 else if (isHunter)
                     e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, hunterAiming);
                 else if (isAlpha)
-                    e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(wolfLunging ? 0 : frame, wolfLunging);
+                    e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging);
                 else
                     e.Sr.sprite = wolfLunging
-                        ? PixelSpriteFactory.GetWerewolfLungeSprite()
+                        ? PixelSpriteFactory.GetWerewolfLungeSprite(frame)
                         : PixelSpriteFactory.GetWerewolfSprite(frame, false);
 
                 e.Sr.flipX = moveDir.x < -0.1f;
@@ -630,8 +518,11 @@ namespace CrimsonCampus
                 float pulse = (isAlpha || isElite ? 1.38f : 1.25f) + Mathf.Sin(Time.time * 8f) * 0.15f;
                 e.AlertRingSr.transform.localScale = Vector3.one * pulse;
 
-                float hitRadius = _dashInvulnTimer > 0f ? 1.18f : 0.74f;
-                if (Vector2.Distance(e.Pos, _playerPos) < hitRadius)
+                float hitRadius = GetEnemyContactRadius(e.Kind, _dashInvulnTimer > 0f);
+                Vector2 playerDelta = _playerVelocity * dt;
+                Vector2 prevPlayerPos = playerDelta.sqrMagnitude <= 4f ? (_playerPos - playerDelta) : _playerPos;
+                float contactDistSq = DistPointToSegmentSq(Vector2.zero, prevEnemyPos - prevPlayerPos, e.Pos - _playerPos);
+                if (contactDistSq < hitRadius * hitRadius)
                 {
                     if (HasPostTreeDropInvuln())
                     {
@@ -649,21 +540,6 @@ namespace CrimsonCampus
                     {
                         TriggerPerfectDodge(e.Pos + Vector2.up * 0.5f, e);
                     }
-                    else if (isHound)
-                    {
-                        // Le Limier ne tue pas en un coup : il disperse 1-2 fideles et repousse legerement
-                        if (e.AttackTimer <= 0f)
-                        {
-                            int dispersed = DisperseFollowersFromPack(Mathf.Min(2, Mathf.Max(1, _followers.Count)), _playerPos);
-                            if (dispersed == 0)
-                            {
-                                _hunterHeat = Mathf.Clamp(_hunterHeat + 14f, 0f, 100f);
-                                TriggerShake(0.12f, 0.14f);
-                                SpawnFloatLabel(_playerPos + Vector2.up * 1.5f, CrimsonLoc.Pick("MORSURE DE LIMIER !", "HOUND SNAP!", "MORDIDA DE SABUESO!"), GameCatalog.Hex("#a3e635"));
-                            }
-                            e.AttackTimer = 2.6f * nightIntervalMult;
-                        }
-                    }
                     else
                     {
                         TriggerDeath(e.Kind);
@@ -673,229 +549,6 @@ namespace CrimsonCampus
             }
 
             UpdateProjectiles(dt);
-        }
-
-        private Vector2 ChooseExorcistZoneTarget()
-        {
-            // Si le joueur porte une meute, coupe la ligne droite entre le joueur et l'Autel
-            Vector2 toAltar = WorldConfig.AltarPos - _playerPos;
-            float distAltar = toAltar.magnitude;
-            if (GetTotalGirls() > 0 && distAltar > 4.5f && distAltar < 24f)
-            {
-                return _playerPos + toAltar.normalized * Mathf.Min(5.0f, distAltar * 0.45f);
-            }
-            // Sinon, anticipe legerement devant le deplacement du joueur
-            Vector2 ahead = new Vector2(Mathf.Cos(_facingAngle), Mathf.Sin(_facingAngle));
-            return _playerPos + ahead * 2.4f;
-        }
-
-        private void ShowEnemyRetreatToast(EnemyKind kind)
-        {
-            if (kind == EnemyKind.HunterElite)
-                ShowToast(CrimsonLoc.Pick("L'Inquisiteur d'Argent a perdu ta trace.", "The Silver Inquisitor lost your trail.", "El Inquisidor de Plata perdio tu rastro."));
-            else if (kind == EnemyKind.Hunter)
-                ShowToast(CrimsonLoc.Pick("Le Chasseur de Vampire a perdu ta trace.", "The Vampire Hunter lost your trail.", "El Cazador de Vampiros perdio tu rastro."));
-            else if (kind == EnemyKind.PackHound)
-                ShowToast(CrimsonLoc.Pick("Le Limier de Meute a abandonne la poursuite.", "The Pack Hound broke off the chase.", "El Sabueso de Manada abandono la persecucion."));
-            else if (kind == EnemyKind.Exorcist)
-                ShowToast(CrimsonLoc.Pick("L'Exorciste s'est retire du campus.", "The Exorcist withdrew from campus.", "El Exorcista se retiro del campus."));
-            else if (kind == EnemyKind.WerewolfAlpha)
-                ShowToast(CrimsonLoc.Pick("Un Loup-Garou Alpha s'est retire dans la nuit.", "An Alpha Werewolf retreated into the night.", "Un Hombre Lobo Alfa se retiro en la noche."));
-            else
-                ShowToast(CrimsonLoc.Pick("Un Loup-Garou s'est retire dans la nuit.", "A Werewolf retreated into the night.", "Un Hombre Lobo se retiro en la noche."));
-        }
-
-        private static readonly float[] MultiDirSectorOffsetsDeg =
-        {
-            45f, -45f, 90f, -90f, 135f, -135f, 0f, 180f
-        };
-
-        private int PickBalancedSpawnSector(float baseAngleRad)
-        {
-            int bestSector = 0;
-            float bestScore = float.MaxValue;
-            for (int s = 0; s < MultiDirSectorOffsetsDeg.Length; s++)
-            {
-                float sectorAng = baseAngleRad + MultiDirSectorOffsetsDeg[s] * Mathf.Deg2Rad;
-                Vector2 sectorDir = new Vector2(Mathf.Cos(sectorAng), Mathf.Sin(sectorAng));
-                int occupants = 0;
-                for (int i = 0; i < _enemies.Count; i++)
-                {
-                    Vector2 toEnemy = _enemies[i].Pos - _playerPos;
-                    if (toEnemy.sqrMagnitude > 0.01f && Vector2.Dot(toEnemy.normalized, sectorDir) > 0.72f)
-                        occupants++;
-                }
-
-                // Favorise les flancs et les cotes vides, evite de repeter le meme secteur ou d'empiler derriere
-                float score = occupants * 3.0f
-                    + (s == _lastSpawnSector ? 2.6f : 0f)
-                    + (s == 7 ? 0.65f : 0f)
-                    + UnityEngine.Random.Range(0f, 1.35f);
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    bestSector = s;
-                }
-            }
-            _lastSpawnSector = bestSector;
-            return bestSector;
-        }
-
-        private void SpawnEnemy(EnemyKind kind)
-        {
-            bool sanctuaryActive = IsAltarSanctuaryActive();
-            float baseAngle = _playerVelocity.sqrMagnitude > 0.25f
-                ? Mathf.Atan2(_playerVelocity.y, _playerVelocity.x)
-                : _facingAngle;
-
-            int preferredSector = PickBalancedSpawnSector(baseAngle);
-            float preferredRad = baseAngle + MultiDirSectorOffsetsDeg[preferredSector] * Mathf.Deg2Rad;
-            Vector2 spawnPos = _playerPos + new Vector2(Mathf.Cos(preferredRad) * 16.5f, Mathf.Sin(preferredRad) * 16.5f);
-            bool found = false;
-
-            for (int tries = 0; tries < 28; tries++)
-            {
-                int sectorIdx = (preferredSector + (tries / 3)) % MultiDirSectorOffsetsDeg.Length;
-                float relDeg = MultiDirSectorOffsetsDeg[sectorIdx] + UnityEngine.Random.Range(-18f, 18f);
-                float ang = baseAngle + relDeg * Mathf.Deg2Rad;
-                // Distance de reaction plus genereuse devant le joueur pour rester equitable
-                bool isAhead = Mathf.Abs(Mathf.DeltaAngle(0f, relDeg)) < 55f;
-                float dist = isAhead ? UnityEngine.Random.Range(17.5f, 21.5f) : UnityEngine.Random.Range(15.0f, 19.5f);
-                Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
-                cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
-                cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-                if (Vector2.Distance(cand, _playerPos) >= 12.5f &&
-                    !IsPointBlocked(cand.x, cand.y, 0.9f) &&
-                    (!sanctuaryActive || Vector2.Distance(cand, WorldConfig.AltarPos) > AltarEnemyBarrierRadius + 1.8f))
-                {
-                    spawnPos = cand;
-                    found = true;
-                    break;
-                }
-            }
-
-            if (!found)
-            {
-                spawnPos.x = Mathf.Clamp(spawnPos.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
-                spawnPos.y = Mathf.Clamp(spawnPos.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-            }
-            if (sanctuaryActive && Vector2.Distance(spawnPos, WorldConfig.AltarPos) < AltarEnemyBarrierRadius + 1.2f)
-            {
-                Vector2 outDir = (spawnPos - WorldConfig.AltarPos).sqrMagnitude > 0.001f
-                    ? (spawnPos - WorldConfig.AltarPos).normalized
-                    : Vector2.right;
-                spawnPos = WorldConfig.AltarPos + outDir * (AltarEnemyBarrierRadius + 2.5f);
-            }
-
-            SpawnEnemyAt(kind, spawnPos, -1f, false, false);
-        }
-
-        private void SpawnEnemyAt(EnemyKind kind, Vector2 spawnPos, float lifeOverride, bool isRaidUnit, bool silentToast)
-        {
-            bool isHunter = kind == EnemyKind.Hunter || kind == EnemyKind.HunterElite;
-            bool isElite = kind == EnemyKind.HunterElite;
-            bool isAlpha = kind == EnemyKind.WerewolfAlpha;
-            bool isHound = kind == EnemyKind.PackHound;
-            bool isExorcist = kind == EnemyKind.Exorcist;
-
-            string goName = isElite ? "HunterElite"
-                : (isHound ? "PackHound"
-                : (isExorcist ? "Exorcist"
-                : (isHunter ? "VampireHunter"
-                : (isAlpha ? "WerewolfAlpha" : "Werewolf"))));
-
-            GameObject go = new GameObject(goName);
-            go.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
-            if (isAlpha) go.transform.localScale = Vector3.one * 1.10f;
-
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            if (isHound) sr.sprite = PixelSpriteFactory.GetPackHoundSprite(0, false);
-            else if (isExorcist) sr.sprite = PixelSpriteFactory.GetExorcistSprite(0, false);
-            else if (isElite) sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(0, false);
-            else if (isHunter) sr.sprite = PixelSpriteFactory.GetHunterSprite(0, false);
-            else if (isAlpha) sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(0, false);
-            else sr.sprite = PixelSpriteFactory.GetWerewolfSprite(0, false);
-
-            GameObject ringGo = new GameObject("ThreatRing");
-            ringGo.transform.SetParent(go.transform);
-            ringGo.transform.localPosition = Vector3.zero;
-            SpriteRenderer ringSr = ringGo.AddComponent<SpriteRenderer>();
-            Color ringCol = GameCatalog.Hex("#f97316");
-            const string ringKey = "ring_enemy_orange";
-            ringSr.sprite = PixelSpriteFactory.GetRingSprite(ringKey, 48, new Color(ringCol.r, ringCol.g, ringCol.b, 0.14f), ringCol, 2.5f);
-            ringSr.sortingOrder = -9960;
-
-            GameObject teleGo = new GameObject("Telegraph");
-            teleGo.transform.SetParent(go.transform);
-            teleGo.transform.localPosition = Vector3.zero;
-            SpriteRenderer teleSr = teleGo.AddComponent<SpriteRenderer>();
-            teleSr.sprite = PixelSpriteFactory.GetLungeTelegraphSprite();
-            teleSr.sortingOrder = 5200;
-            teleSr.enabled = false;
-
-            SpriteRenderer auraSr = null;
-            if (isElite || isAlpha || isExorcist)
-            {
-                GameObject auraGo = new GameObject("ThreatAura");
-                auraGo.transform.SetParent(go.transform);
-                auraGo.transform.localPosition = new Vector3(0f, 0.55f, 0f);
-                auraSr = auraGo.AddComponent<SpriteRenderer>();
-                auraSr.sprite = PixelSpriteFactory.GetThreatSkullAuraSprite();
-                auraSr.sortingOrder = -9958;
-            }
-
-            float defaultLife = isHound ? 21f
-                : (isExorcist ? 24f
-                : (isHunter ? (isElite ? hunterHuntDuration + 5f : hunterHuntDuration)
-                : (isAlpha ? werewolfHuntDuration + 6f : werewolfHuntDuration)));
-
-            _enemies.Add(new EnemyEntity
-            {
-                Kind = kind,
-                Go = go,
-                Sr = sr,
-                AlertRingSr = ringSr,
-                TelegraphSr = teleSr,
-                AuraSr = auraSr,
-                Pos = spawnPos,
-                LifeLeft = lifeOverride > 0f ? lifeOverride : defaultLife,
-                LungeTimer = isAlpha ? 2.1f : 2.6f,
-                AttackTimer = isHound ? 0f : (isExorcist ? 2.1f : 2.4f),
-                IsRaidUnit = isRaidUnit
-            });
-
-            if (silentToast) return;
-
-            if (isElite)
-            {
-                _audio.Play("hunter_alert");
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Inquisiteur d'Argent traque ta meute !", "DANGER: A Silver Inquisitor is hunting your pack!", "PELIGRO: Un Inquisidor de Plata caza tu manada!"));
-            }
-            else if (isHound)
-            {
-                _audio.Play("wolf_howl");
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Limier de Meute fonce sur tes fideles !", "DANGER: A Pack Hound is charging your followers!", "PELIGRO: Un Sabueso de Manada carga contra tus fieles!"));
-            }
-            else if (isExorcist)
-            {
-                _audio.Play("hunter_alert");
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Exorciste benit le sol autour de l'Autel !", "DANGER: An Exorcist is consecrating the ground!", "PELIGRO: Un Exorcista consagra el suelo alrededor del Altar!"));
-            }
-            else if (isHunter)
-            {
-                _audio.Play("hunter_alert");
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Chasseur de Vampire a repere ta meute !", "DANGER: A Vampire Hunter spotted your pack!", "PELIGRO: Un Cazador de Vampiros avisto tu manada!"));
-            }
-            else if (isAlpha)
-            {
-                _audio.Play("alpha_howl");
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Loup-Garou ALPHA entre en chasse !", "DANGER: An ALPHA Werewolf joins the hunt!", "PELIGRO: Un Hombre Lobo ALFA entra en caza!"));
-            }
-            else
-            {
-                _audio.Play("wolf_howl");
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Loup-Garou est attire par ton sang !", "DANGER: A Werewolf is drawn to your blood!", "PELIGRO: Un Hombre Lobo es atraido por tu sangre!"));
-            }
         }
     }
 }

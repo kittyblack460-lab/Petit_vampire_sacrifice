@@ -25,19 +25,22 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _whiteTex);
             }
 
-            // Vignette de sang veineux qui avance depuis les bords en pulsant
+            // Vignette de sang veineux tres ouverte sur le centre pour garder les ennemis pleinement visibles
             float vigAlpha = Mathf.Clamp01(_followerRedIntensity * followerRedVignetteMaxAlpha * (0.78f + 0.28f * beat));
             if (_bloodVignetteTex != null)
             {
-                float creep = Mathf.Lerp(32f, -18f, _followerRedIntensity) - beat * 10f * _followerRedIntensity;
-                Rect vr = new Rect(-creep, -creep, Screen.width + creep * 2f, Screen.height + creep * 2f);
+                // Expansion positive vers l'exterieur (en % de l'ecran) : agrandit encore le rayon clair
+                float expandFrac = Mathf.Lerp(0.18f, 0.08f, _followerRedIntensity) - beat * 0.012f * _followerRedIntensity;
+                float padX = Screen.width * expandFrac;
+                float padY = Screen.height * expandFrac;
+                Rect vr = new Rect(-padX, -padY, Screen.width + padX * 2f, Screen.height + padY * 2f);
                 GUI.color = new Color(1f, 0.92f, 0.94f, vigAlpha);
                 GUI.DrawTexture(vr, _bloodVignetteTex, ScaleMode.StretchToFill);
             }
             else
             {
                 // Fallback bords rouges si texture absente
-                float border = Mathf.Lerp(18f, 90f, _followerRedIntensity);
+                float border = Mathf.Lerp(6f, 22f, _followerRedIntensity);
                 GUI.color = new Color(0.75f, 0.03f, 0.10f, vigAlpha * 0.65f);
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, border), _whiteTex);
                 GUI.DrawTexture(new Rect(0, Screen.height - border, Screen.width, border), _whiteTex);
@@ -45,13 +48,13 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(Screen.width - border, 0, border, Screen.height), _whiteTex);
             }
 
-            // Liseret sanglant intense quand le seuil du Chasseur est atteint
-            if (GetTotalGirls() >= CrimsonBalance.CalcHunterThreshold(_state))
+            // Liseret sanglant tres discret quand le seuil du Chasseur est atteint ou en Forme Sanglante
+            if (GetTotalGirls() >= CrimsonBalance.CalcHunterThreshold(_state) || IsBloodFormActive())
             {
-                float rimA = (0.14f + 0.16f * beat) * _followerRedIntensity;
+                float rimA = (0.035f + 0.04f * beat) * _followerRedIntensity;
                 GUI.color = new Color(0.95f, 0.05f, 0.15f, rimA);
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, 4f), _whiteTex);
-                GUI.DrawTexture(new Rect(0, Screen.height - 4f, Screen.width, 4f), _whiteTex);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, 3f), _whiteTex);
+                GUI.DrawTexture(new Rect(0, Screen.height - 3f, Screen.width, 3f), _whiteTex);
             }
 
             GUI.color = Color.white;
@@ -73,29 +76,69 @@ namespace CrimsonCampus
             float distAltar = Vector2.Distance(_playerPos, WorldConfig.AltarPos);
             bool atAltar = IsPlayerAtAltar();
             bool bossReady = IsCurrentSealReadyForBoss();
+            bool firstSelfSacReady = IsFirstSelfSacrificeReady();
 
-            if (girls > 0 || atAltar || bossReady || distAltar < 10f)
+            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || distAltar < 10f)
             {
                 Vector3 altarScreen = _cam.WorldToScreenPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                 if (altarScreen.z > 0)
                 {
                     Vector2 uiPt = WorldToUiPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                     string txt;
+                    bool highlightGold = false;
                     if (atAltar && girls > 0)
+                    {
                         txt = $"[{GetActionHint("sacrifice")}] +50%";
+                        highlightGold = true;
+                    }
                     else if (atAltar && bossReady)
+                    {
                         txt = $"[{GetActionHint("sacrifice")}] BOSS";
+                        highlightGold = true;
+                    }
+                    else if (firstSelfSacReady && girls == 0 && !(atAltar && IsAltarSanctuaryActive() && _enemies.Count > 0))
+                    {
+                        int gainAltar = Math.Max(1, CrimsonBalance.CalcRunPrestigePoints(_state, true, false));
+                        string roseWord = FormatRoseWord(gainAltar).ToUpperInvariant();
+                        string grimKey = GetActionHint("grimoire");
+                        txt = atAltar
+                            ? CrimsonLoc.Pick(
+                                $"SACRIFIE-TOI (+{gainAltar} {roseWord}) [{grimKey}]",
+                                $"SACRIFICE YOURSELF (+{gainAltar} {roseWord}) [{grimKey}]",
+                                $"SACRIFICATE (+{gainAltar} {roseWord}) [{grimKey}]")
+                            : CrimsonLoc.Pick(
+                                $"AUTEL : SACRIFIE-TOI (+{gainAltar} {roseWord})",
+                                $"ALTAR: SACRIFICE YOURSELF (+{gainAltar} {roseWord})",
+                                $"ALTAR: SACRIFICATE (+{gainAltar} {roseWord})");
+                        highlightGold = true;
+                    }
                     else if (atAltar && IsAltarSanctuaryActive() && _enemies.Count > 0)
+                    {
                         txt = CrimsonLoc.Pick("SANCTUAIRE (PROTEGE)", "SANCTUARY (SAFE)", "SANTUARIO (SEGURO)");
+                        highlightGold = true;
+                    }
                     else if (atAltar && IsAltarSanctuaryActive())
+                    {
                         txt = CrimsonLoc.Pick("SANCTUAIRE  |  AUTEL +50%", "SANCTUARY  |  ALTAR +50%", "SANTUARIO  |  ALTAR +50%");
+                    }
                     else
+                    {
                         txt = T("AUTEL") + " +50%";
+                    }
 
-                    Color col = (atAltar && (girls > 0 || bossReady || (IsAltarSanctuaryActive() && _enemies.Count > 0)))
-                        ? GameCatalog.Hex("#f2cc72")
-                        : GameCatalog.Hex("#ff8095");
-                    DrawShadowedWorldLabel(new Rect(uiPt.x - 115f, uiPt.y - 13f, 230f, 26f), txt, col);
+                    Color col;
+                    if (firstSelfSacReady && girls == 0 && highlightGold)
+                    {
+                        float p = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
+                        col = Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.30f * p);
+                    }
+                    else
+                    {
+                        col = highlightGold
+                            ? GameCatalog.Hex("#f2cc72")
+                            : GameCatalog.Hex("#ff8095");
+                    }
+                    DrawShadowedWorldLabel(new Rect(uiPt.x - 165f, uiPt.y - 13f, 330f, 26f), txt, col);
                 }
             }
 
@@ -114,7 +157,6 @@ namespace CrimsonCampus
             }
 
             DrawMerchantWorldLabels();
-            DrawLockedGirlWorldLabels();
 
             foreach (FloatingLabel fl in _floatLabels)
             {
@@ -126,40 +168,5 @@ namespace CrimsonCampus
                 DrawShadowedWorldLabel(new Rect(uiPt.x - 130f, uiPt.y - 14f, 260f, 28f), fl.Text, col);
             }
         }
-
-        private void DrawLockedGirlWorldLabels()
-        {
-            if (_cam == null || _state == null || _roamingGirls.Count == 0) return;
-
-            int myAllure = GetAllure();
-            float auraR = GetCharmAuraRadius();
-            const float labelRange = 9.5f;
-
-            for (int i = 0; i < _roamingGirls.Count; i++)
-            {
-                GirlEntity g = _roamingGirls[i];
-                if (g == null || g.Type == null || myAllure >= g.Type.ReqAllure) continue;
-
-                float dist = Vector2.Distance(_playerPos, g.Pos);
-                if (dist > labelRange) continue;
-
-                Vector3 worldAnchor = new Vector3(g.Pos.x, g.Pos.y + 1.95f, 0f);
-                Vector3 sp = _cam.WorldToScreenPoint(worldAnchor);
-                if (sp.z <= 0f) continue;
-
-                Vector2 uiPt = WorldToUiPoint(worldAnchor);
-                bool close = dist <= auraR + 1.25f;
-                float fade = close ? 1f : Mathf.Clamp01((labelRange - dist) / 3.5f) * 0.85f;
-                int req = g.Type.ReqAllure;
-                string txt = close
-                    ? CrimsonLoc.Pick($"CHARME {req} ({myAllure}/{req})", $"CHARM {req} ({myAllure}/{req})", $"ENCANTO {req} ({myAllure}/{req})")
-                    : CrimsonLoc.Pick($"CHARME {req}", $"CHARM {req}", $"ENCANTO {req}");
-
-                Color baseCol = close ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#d8b4fe");
-                Color col = new Color(baseCol.r, baseCol.g, baseCol.b, fade);
-                DrawShadowedWorldLabel(new Rect(uiPt.x - 110f, uiPt.y - 13f, 220f, 26f), txt, col);
-            }
-        }
-
     }
 }

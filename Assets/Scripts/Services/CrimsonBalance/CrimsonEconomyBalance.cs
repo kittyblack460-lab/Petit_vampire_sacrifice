@@ -9,12 +9,12 @@ namespace CrimsonCampus
         public static double CalcStartBlood(SaveState s)
         {
             int lvl = GetMetaLevel(s, "meta_heritage");
-            return lvl <= 0 ? 0.0 : 50.0 * Math.Pow(4.0, lvl - 1);
+            return lvl <= 0 ? 0.0 : 100.0 * Math.Pow(4.0, lvl - 1);
         }
 
         public static int CalcStartAllureBonus(SaveState s)
         {
-            return GetMetaLevel(s, "meta_heritage") * 2;
+            return GetMetaLevel(s, "meta_heritage") * 3;
         }
 
         public static int CalcStartShields(SaveState s)
@@ -23,7 +23,7 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // ECONOMIE & CHARME (CALIBRE 3H POUR LA LUNE ETERNELLE)
+        // ECONOMIE & CHARME (CALIBRE 20 MIN VERS L'ASCENSION FINALE)
         // =====================================================================
         public static int CalcAllure(SaveState s)
         {
@@ -48,8 +48,8 @@ namespace CrimsonCampus
                 for (int i = 0; i < s.sacrificedCounts.Length; i++)
                     runSacrificed += Math.Max(0, s.sacrificedCounts[i]);
             }
-            a += runSacrificed / 20;
-            a += Math.Min(8, Math.Max(0, s.lifetimeSacrificed) / 60);
+            a += runSacrificed / 22;
+            a += Math.Min(10, Math.Max(0, s.lifetimeSacrificed) / 50);
 
             return a;
         }
@@ -59,7 +59,7 @@ namespace CrimsonCampus
             if (s == null) return 1.0;
 
             int allure = CalcAllure(s);
-            double m = 1.0 + allure * 0.02;
+            double m = 1.0 + allure * 0.020;
 
             if (s.upgrades != null)
             {
@@ -71,8 +71,8 @@ namespace CrimsonCampus
                 }
             }
 
-            m *= Math.Pow(1.10, Math.Max(0, Math.Min(25, s.repGlamour)));
-            m *= 1.0 + 0.22 * GetMetaLevel(s, "meta_blood");
+            m *= Math.Pow(1.11, Math.Max(0, Math.Min(20, s.repGlamour)));
+            m *= Math.Pow(1.25, GetMetaLevel(s, "meta_blood"));
             m *= CrimsonProgressionBalance.CalcRoseBloodMult(s);
             m *= CrimsonProgressionBalance.CalcLunarSealBloodMult(s);
             m *= CrimsonProgressionBalance.CalcMissionBloodMult(s);
@@ -85,10 +85,14 @@ namespace CrimsonCampus
         public static double CalcCrowdComboMult(SaveState s, int followers)
         {
             if (followers <= 1) return 1.0;
+            double f = followers - 1;
+            double capped = Math.Min(f, 25.0);
+            double extra = 0.16 * capped + 0.015 * Math.Pow(capped, 1.35);
+            if (f > 25.0)
+                extra += 0.08 * (f - 25.0);
             int metaCourt = GetMetaLevel(s, "meta_court");
             int repRitual = s != null ? Math.Max(0, s.repRitual) : 0;
-            double extra = 0.18 * (followers - 1) + 0.032 * Math.Pow(followers - 1, 1.52);
-            double amp = 1.0 + 0.20 * metaCourt + 0.12 * repRitual;
+            double amp = 1.0 + 0.15 * metaCourt + 0.10 * repRitual;
             return 1.0 + extra * amp;
         }
 
@@ -97,7 +101,7 @@ namespace CrimsonCampus
             if (s == null || s.girlCounts == null) return 0.0;
 
             // REGLE CRITIQUE : 0.0 strict tant que l'amelioration temporaire rep_tithe n'est pas achetee dans la run
-            int lvlTithe = Math.Max(0, s.repTithe);
+            int lvlTithe = Math.Max(0, Math.Min(6, s.repTithe));
             if (lvlTithe <= 0) return 0.0;
 
             double baseVal = 0.0;
@@ -111,7 +115,8 @@ namespace CrimsonCampus
             if (baseVal <= 0.0) return 0.0;
 
             int repRitual = Math.Max(0, s.repRitual);
-            return baseVal * (0.025 * lvlTithe) * Math.Max(0.0, bloodMult) * (1.0 + 0.15 * repRitual);
+            // Note : bloodMult provient de CalcBloodMultiplier(s), qui inclut deja meta_blood (1.25^lvl)
+            return baseVal * (0.035 * lvlTithe) * Math.Max(0.0, bloodMult) * (1.0 + 0.12 * repRitual);
         }
     }
 }

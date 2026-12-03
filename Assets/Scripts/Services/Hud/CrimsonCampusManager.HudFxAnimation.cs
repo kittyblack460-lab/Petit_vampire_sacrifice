@@ -25,6 +25,8 @@ namespace CrimsonCampus
             _hudHoverT.Clear();
             _hudHoveredNow.Clear();
             _hudHoveredPrev.Clear();
+            ResetFirstAscensionHudState();
+            ResetUpgradeIncentiveState();
         }
 
         private void NotifyHudSlotTriggered(int slotIndex)
@@ -48,8 +50,11 @@ namespace CrimsonCampus
             float udt = Mathf.Min(0.06f, dt);
 
             // Clarte des notifications : 1 toast max, texte compact, masque pendant les bannieres majeures
-            ToastService.EnforceClarity(_toasts, _missionBannerTimer > 0f || _sealBreakBannerTimer > 0f || _rankUpBannerTimer > 0f);
+            ToastService.EnforceClarity(_toasts, _missionBannerTimer > 0f || _sealBreakBannerTimer > 0f || _rankUpBannerTimer > 0f || _firstAscensionBannerTimer > 0f);
             UpdateRankHudAnimations(udt);
+            UpdateFirstAscensionHudAnimations(udt);
+            UpdateUpgradeIncentiveAnimation(udt);
+            UpdateSpiderChartAnimation(udt);
 
             // Navigation clavier / manette dans la fenetre de confirmation
             _modalClosedThisFrame = false;
@@ -60,7 +65,7 @@ namespace CrimsonCampus
                     _showConfirmModal = false;
                     _modalClosedThisFrame = true;
                 }
-                else if (Input.GetKeyDown(KeyCode.Return) || PadDown(PadButton.A))
+                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || PadDown(PadButton.A))
                 {
                     _showConfirmModal = false;
                     _modalClosedThisFrame = true;

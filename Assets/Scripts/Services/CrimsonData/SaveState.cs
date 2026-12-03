@@ -16,6 +16,7 @@ namespace CrimsonCampus
         public int repGlamour;
         public int repBoots;
         public int repParty;
+        public int repLure;
         public int repRitual;
         public int repWard;
         public int repTithe;
@@ -51,6 +52,7 @@ namespace CrimsonCampus
         // --- V4 : Tutoriel Manette & Temps de Jeu ---
         public bool tutorialCompleted;
         public int tutorialStep;
+        public bool tutorialStarterGiftsGranted;
         public float totalPlayTimeSec;
 
         // --- V4 : La Lune Eternelle (objectif incremental 3h -> Nuit Eternelle) ---
@@ -63,7 +65,7 @@ namespace CrimsonCampus
         public int currentStoryMissionIndex; // 0..30
         public int completedStoryMissions;
         public int completedRunContracts;
-        public int activeContractType; // 0=Sacrifice, 1=Charm, 2=PerfectDodge, 3=BloodMoon, 4=Mystery
+        public int activeContractType; // 0=Sacrifice, 1=Charm, 2=PerfectDodge, 3=BloodMoon
         public int activeContractProgress;
         public int activeContractTarget;
         public int lifetimePerfectDodges;
@@ -79,6 +81,9 @@ namespace CrimsonCampus
         public int mysteryAllureBonus; // jusqu'a +6 via l'Archiviste
         public List<string> discoveredMysteries = new List<string>();
 
+        // --- V4 : Cinematique d'Histoire (parchemin a l'encre) ---
+        public bool introStorySeen;
+
         public void EnsureValid()
         {
             int girlTypeCount = GameCatalog.GirlTypes != null ? GameCatalog.GirlTypes.Length : 10;
@@ -87,6 +92,7 @@ namespace CrimsonCampus
             if (sacrificedCounts == null) sacrificedCounts = new int[girlTypeCount];
             else if (sacrificedCounts.Length != girlTypeCount) Array.Resize(ref sacrificedCounts, girlTypeCount);
             if (upgrades == null) upgrades = new List<string>();
+            if (repLure < 0) repLure = 0;
             if (metaUpgrades == null) metaUpgrades = new List<MetaUpgradeLevel>();
             if (discoveredMysteries == null) discoveredMysteries = new List<string>();
             if (roses < 0) roses = 0;
@@ -105,13 +111,15 @@ namespace CrimsonCampus
             if (completedStoryMissions > 30) completedStoryMissions = 30;
             if (mysteryAllureBonus < 0) mysteryAllureBonus = 0;
             if (mysteryAllureBonus > 6) mysteryAllureBonus = 6;
-            if (activeContractTarget <= 0)
+            if (activeContractTarget <= 0 || activeContractType < 0 || activeContractType > 3)
             {
                 activeContractType = 0;
                 activeContractProgress = 0;
                 activeContractTarget = 8;
             }
             if (tutorialStep < 0) tutorialStep = 0;
+            if (tutorialCompleted || (semesters > 0 && tutorialStep < 8))
+                tutorialStarterGiftsGranted = true;
             if (totalPlayTimeSec < 0f || float.IsNaN(totalPlayTimeSec) || float.IsInfinity(totalPlayTimeSec)) totalPlayTimeSec = 0f;
             if (runSurvivalTimeSec < 0f || float.IsNaN(runSurvivalTimeSec) || float.IsInfinity(runSurvivalTimeSec)) runSurvivalTimeSec = 0f;
             if (bestSurvivalTimeSec < 0f || float.IsNaN(bestSurvivalTimeSec) || float.IsInfinity(bestSurvivalTimeSec)) bestSurvivalTimeSec = 0f;

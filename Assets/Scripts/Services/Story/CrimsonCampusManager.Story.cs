@@ -1,0 +1,162 @@
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>
+    /// Integrates the animated 6-page ink-on-parchment story cinematic into CrimsonCampusManager:
+    /// plays once automatically after the splash screen on first launch, persists viewing state,
+    /// and supports on-demand replay from the Pause Menu and Codex.
+    /// </summary>
+    public partial class CrimsonCampusManager
+    {
+        private const string PrefIntroStorySeen = "cc_intro_story_seen";
+
+        private bool _onStoryScreen;
+        private bool _storyClosedThisFrame;
+        private bool _storyReturnToPause;
+        private InkStoryCinematic _storyCinematic;
+
+        private void InitStoryCinematic()
+        {
+            _storyCinematic = new InkStoryCinematic();
+            _storyCinematic.Initialize();
+            _onStoryScreen = false;
+            _storyClosedThisFrame = false;
+            _storyReturnToPause = false;
+        }
+
+        private bool HasSeenIntroStory()
+        {
+            return (_state != null && _state.introStorySeen) || PlayerPrefs.GetInt(PrefIntroStorySeen, 0) == 1;
+        }
+
+        private void MarkIntroStorySeen()
+        {
+            if (_state != null)
+                _state.introStorySeen = true;
+
+            PlayerPrefs.SetInt(PrefIntroStorySeen, 1);
+            PlayerPrefs.Save();
+
+            if (_state != null)
+                SaveGame(false);
+        }
+
+        private void OpenStoryCinematic(bool returnToPause)
+        {
+            if (_storyCinematic == null)
+            {
+                _storyCinematic = new InkStoryCinematic();
+                _storyCinematic.Initialize();
+            }
+
+            _storyCinematic.Open(returnToPause);
+            _storyReturnToPause = returnToPause;
+            _onStoryScreen = true;
+            _storyClosedThisFrame = false;
+        }
+
+        private void UpdateStoryCinematic(float udt)
+        {
+            if (_storyCinematic == null)
+            {
+                FinishStoryCinematic();
+                return;
+            }
+
+            float targetScale = _storyReturnToPause ? MenuSlowMotionScale : 1f;
+            if (!Mathf.Approximately(Time.timeScale, targetScale))
+                Time.timeScale = targetScale;
+
+            _storyCinematic.Update(udt);
+
+            if (_storyCinematic.ConsumePageTurnCue())
+                _audio?.Play("story_page_turn");
+
+            if (_storyCinematic.ConsumeSketchCue())
+                _audio?.Play("story_ink_sketch");
+
+            if (_storyCinematic.ConsumeSplashCue())
+                _audio?.Play("story_watercolor_splash");
+
+            if (_storyCinematic.ConsumeRevealCue())
+                _audio?.Play("story_ink_reveal");
+
+            bool skipKey = Input.GetKeyDown(KeyCode.Escape);
+            bool skipPad = PadDown(PadButton.B) || PadDown(PadButton.Start);
+            if (skipKey || skipPad)
+            {
+                if (skipPad) _usingGamepad = true;
+                else _usingGamepad = false;
+                _storyCinematic.Skip();
+            }
+            else
+            {
+                bool toggleAutoKey = Input.GetKeyDown(KeyCode.Tab);
+                if (toggleAutoKey)
+                {
+                    _usingGamepad = false;
+                    _storyCinematic.ToggleAuto();
+                }
+
+                bool prevKey = Input.GetKeyDown(KeyCode.LeftArrow)
+                    || Input.GetKeyDown(KeyCode.A)
+                    || Input.GetKeyDown(KeyCode.Q);
+                bool prevPad = PadDown(PadButton.DpadLeft) || PadDown(PadButton.LB);
+
+                bool nextKey = Input.GetKeyDown(KeyCode.Space)
+                    || Input.GetKeyDown(KeyCode.Return)
+                    || Input.GetKeyDown(KeyCode.KeypadEnter)
+                    || Input.GetKeyDown(KeyCode.RightArrow)
+                    || Input.GetKeyDown(KeyCode.D);
+                bool nextPad = PadDown(PadButton.A)
+                    || PadDown(PadButton.DpadRight)
+                    || PadDown(PadButton.RB);
+
+                if (prevKey || prevPad)
+                {
+                    if (prevPad) _usingGamepad = true;
+                    else _usingGamepad = false;
+                    _storyCinematic.PrevPage();
+                }
+                else if (nextKey || nextPad)
+                {
+                    if (nextPad) _usingGamepad = true;
+                    else _usingGamepad = false;
+                    _storyCinematic.NextOrReveal();
+                }
+            }
+
+            if (_storyCinematic.IsFinished)
+                FinishStoryCinematic();
+        }
+
+        private void DrawStoryCinematic()
+        {
+            _storyCinematic?.Draw(
+                UiW,
+                UiH,
+                _whiteTex,
+                _gothicDisplayFont,
+                _gothicBodyBoldFont,
+                _gothicBodyFont,
+                _usingGamepad);
+        }
+
+        private void FinishStoryCinematic()
+        {
+            _onStoryScreen = false;
+            _storyClosedThisFrame = true;
+            MarkIntroStorySeen();
+
+            if (_storyReturnToPause)
+            {
+                _storyReturnToPause = false;
+            }
+            else
+            {
+                _landingTitle?.Reset();
+            }
+        }
+    }
+}

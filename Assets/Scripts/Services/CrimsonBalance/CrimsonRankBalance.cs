@@ -19,6 +19,7 @@ namespace CrimsonCampus
             count += Math.Max(0, s.repGlamour);
             count += Math.Max(0, s.repBoots);
             count += Math.Max(0, s.repParty);
+            count += Math.Max(0, s.repLure);
             count += Math.Max(0, s.repRitual);
             count += Math.Max(0, s.repWard);
             count += Math.Max(0, s.repTithe);
@@ -47,20 +48,20 @@ namespace CrimsonCampus
         public static float CalcRankEnemyAttackIntervalMult(int rank)
         {
             int tier = Math.Max(0, rank - 1);
-            return Mathf.Max(0.58f, Mathf.Pow(0.90f, tier));
+            return Mathf.Max(0.72f, Mathf.Pow(0.95f, tier));
         }
 
         /// <summary>Silver bolt projectile velocity scaled by Vampire Rank.</summary>
         public static float CalcRankSilverBoltSpeed(int rank)
         {
-            int tier = Math.Max(0, Math.Min(7, rank - 1));
-            return 13.8f + tier * 1.05f;
+            int tier = Math.Max(0, rank - 1);
+            return Mathf.Min(16.5f, 11.5f + tier * 0.85f);
         }
 
-        /// <summary>Extra Blood risk bonus granted by surviving higher Ranks (+15% per Rank above 1).</summary>
+        /// <summary>Extra Blood risk bonus granted by surviving higher Ranks (+8% per Rank above 1).</summary>
         public static double CalcRankBloodRiskBonus(int rank)
         {
-            return Math.Max(0, rank - 1) * 0.15;
+            return Math.Max(0, rank - 1) * 0.08;
         }
 
         /// <summary>Bonus threat tier triggered when carrying a huge follower pack.</summary>
@@ -70,6 +71,34 @@ namespace CrimsonCampus
             if (followers < hunterThreshold + 9) return 1;
             if (followers < hunterThreshold + 15) return 2;
             return 3;
+        }
+
+        /// <summary>Checks whether the current run meets the required Rank threshold.</summary>
+        public static bool IsRankUnlocked(SaveState s, int requiredRank)
+        {
+            if (requiredRank <= 1) return true;
+            return CalcVampireRank(s) >= requiredRank;
+        }
+
+        /// <summary>Short localized summary of newly unlocked shop items for a given Rank.</summary>
+        public static string GetRankUnlockSummary(int newRank)
+        {
+            if (newRank == 2)
+                return CrimsonLoc.Pick(
+                    "DEBLOQUE : Double Dash, Onde+, Invisibilite & Voile !",
+                    "UNLOCKED: Double Dash, Wave+, Invisibility & Veil!",
+                    "DESBLOQUEADO: Doble Dash, Onda+, Invisibilidad y Velo!");
+            if (newRank == 3)
+                return CrimsonLoc.Pick(
+                    "DEBLOQUE : Super Temps Ralenti & Dime de Sang !",
+                    "UNLOCKED: Super Slow Time & Blood Tithe!",
+                    "DESBLOQUEADO: Super Tiempo Lento y Diezmo!");
+            if (newRank == 4)
+                return CrimsonLoc.Pick(
+                    "DEBLOQUE : Super Forme Sanglante & Ailes Nocturnes !",
+                    "UNLOCKED: Super Blood Form & Nocturnal Wings!",
+                    "DESBLOQUEADO: Super Forma Sangrienta y Alas!");
+            return "";
         }
 
         /// <summary>Distinct gothic accent color for the current Rank.</summary>

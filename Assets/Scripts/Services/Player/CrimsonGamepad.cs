@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace CrimsonCampus
@@ -23,21 +22,34 @@ namespace CrimsonCampus
         Count = 14
     }
 
+    public enum GamepadFamily
+    {
+        Generic = 0,
+        Xbox = 1,
+        PlayStation = 2,
+        Nintendo = 3,
+        SteamDeck = 4
+    }
+
     /// <summary>
     /// Couche manette unifiee :
     /// 1) Sur macOS : interroge nativement Apple GameController.framework (GCController)
     ///    pour Xbox (USB/BT), DualSense, DualShock 4, Switch Pro, 8BitDo, MFi.
-    /// 2) Repli automatique sur l'Input Manager Unity avec profils macOS/Windows (Xbox, PS, Switch, generique)
+    /// 2) Repli automatique sur l'Input Manager Unity avec profils macOS/Windows/Linux (Xbox, PS/DualSense, Switch, generique)
     ///    et axes dedies manette + D-pad.
     /// </summary>
-    public static class CrimsonGamepad
+    public static partial class CrimsonGamepad
     {
         private enum LegacyProfile
         {
             Standard = 0,
             XboxMac = 1,
             PlayStationMac = 2,
-            NintendoMac = 3
+            NintendoMac = 3,
+            XboxLinux = 4,
+            PlayStationLinux = 5,
+            XboxWindows = 6,
+            PlayStationWindows = 7
         }
 
         private static readonly bool[] CurButtons = new bool[(int)PadButton.Count];
@@ -47,8 +59,47 @@ namespace CrimsonCampus
         public static bool IsConnected { get; private set; }
         public static bool UsingNativeMacGC { get; private set; }
         public static string ConnectedName { get; private set; } = "";
+        public static GamepadFamily Family { get; private set; } = GamepadFamily.Generic;
+        public static bool IsPlayStation => Family == GamepadFamily.PlayStation;
         public static bool AnyButtonDownThisFrame { get; private set; }
         public static bool AnyInputThisFrame { get; private set; }
+        public static bool HapticsSupported => CrimsonGamepadHaptics.IsSupported;
+        public static float CurrentHapticIntensity => CrimsonGamepadHaptics.CurrentOutputIntensity;
+
+        public static bool HapticsEnabled
+        {
+            get => CrimsonGamepadHaptics.Enabled;
+            set
+            {
+                CrimsonGamepadHaptics.Enabled = value;
+                if (!value) CrimsonGamepadHaptics.StopAll();
+            }
+        }
+
+        public static void SetContinuousHaptics(float intensity, float sharpness)
+        {
+            CrimsonGamepadHaptics.SetContinuous(intensity, sharpness);
+        }
+
+        public static void TriggerHapticPulse(float intensity, float sharpness, float duration)
+        {
+            CrimsonGamepadHaptics.TriggerPulse(intensity, sharpness, duration);
+        }
+
+        public static void StopHaptics()
+        {
+            CrimsonGamepadHaptics.StopAll();
+        }
+
+        public static void UpdateHaptics(float unscaledDt)
+        {
+            CrimsonGamepadHaptics.Tick(unscaledDt);
+        }
+
+        public static void ShutdownHaptics()
+        {
+            CrimsonGamepadHaptics.Shutdown();
+        }
 
         private static int _lastPolledFrame = -1;
         private static LegacyProfile _legacyProfile = LegacyProfile.Standard;
@@ -60,6 +111,12 @@ namespace CrimsonCampus
         private static bool _axesChecked;
         private static bool _hasPadMoveX;
         private static bool _hasPadMoveY;
+        private static bool _hasPadAxis2;
+        private static bool _hasPadAxis3;
+        private static bool _hasPadAxis4;
+        private static bool _hasPadAxis5;
+        private static bool _hasPadAxis6;
+        private static bool _hasPadAxis7;
         private static bool _hasPadDpadX;
         private static bool _hasPadDpadY;
         private static bool _hasPadDpadX2;
@@ -93,20 +150,24 @@ namespace CrimsonCampus
             UsingNativeMacGC = false;
             IsConnected = false;
             ConnectedName = "";
+            Family = GamepadFamily.Generic;
 
             EnsureOptionalAxesChecked();
 
             bool polledNative = false;
+            IntPtr activeMacController = IntPtr.Zero;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-            if (MacGameControllerBridge.TryPoll(CurButtons, out Vector2 gcMove, out string gcName))
+            if (MacGameControllerBridge.TryPoll(CurButtons, out Vector2 gcMove, out string gcName, out bool gcIsPlayStation, out activeMacController))
             {
                 polledNative = true;
                 UsingNativeMacGC = true;
                 IsConnected = true;
                 ConnectedName = string.IsNullOrEmpty(gcName) ? "Manette macOS" : gcName;
+                Family = gcIsPlayStation ? GamepadFamily.PlayStation : DetectFamily(ConnectedName);
                 MoveVector = gcMove;
             }
 #endif
+            CrimsonGamepadHaptics.BindMacController(polledNative ? activeMacController : IntPtr.Zero);
 
             if (!polledNative)
             {
@@ -165,6 +226,12 @@ namespace CrimsonCampus
             _axesChecked = true;
             _hasPadMoveX = AxisExists("PadMoveX");
             _hasPadMoveY = AxisExists("PadMoveY");
+            _hasPadAxis2 = AxisExists("PadAxis2");
+            _hasPadAxis3 = AxisExists("PadAxis3");
+            _hasPadAxis4 = AxisExists("PadAxis4");
+            _hasPadAxis5 = AxisExists("PadAxis5");
+            _hasPadAxis6 = AxisExists("PadAxis6");
+            _hasPadAxis7 = AxisExists("PadAxis7");
             _hasPadDpadX = AxisExists("PadDpadX");
             _hasPadDpadY = AxisExists("PadDpadY");
             _hasPadDpadX2 = AxisExists("PadDpadX2");
@@ -186,6 +253,34 @@ namespace CrimsonCampus
             }
         }
 
+        private static bool IsPlayStationName(string lower)
+        {
+            return lower.Contains("dualshock") || lower.Contains("dualsense") || lower.Contains("sony") ||
+                   lower.Contains("playstation") || lower.Contains("wireless controller") || lower.Contains("ps4") || lower.Contains("ps5");
+        }
+
+        private static GamepadFamily DetectFamily(string name)
+        {
+            if (CrimsonSteamDeck.IsSteamDeck && (string.IsNullOrWhiteSpace(name) ||
+                name.IndexOf("steam", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("valve", StringComparison.OrdinalIgnoreCase) >= 0))
+                return GamepadFamily.SteamDeck;
+
+            if (string.IsNullOrWhiteSpace(name))
+                return GamepadFamily.Generic;
+
+            string lower = name.ToLowerInvariant();
+            if (IsPlayStationName(lower))
+                return GamepadFamily.PlayStation;
+            if (lower.Contains("xbox") || lower.Contains("x-box") || lower.Contains("xinput") || lower.Contains("microsoft"))
+                return GamepadFamily.Xbox;
+            if (lower.Contains("nintendo") || lower.Contains("switch") || lower.Contains("pro controller") || lower.Contains("joy-con"))
+                return GamepadFamily.Nintendo;
+            if (lower.Contains("steam") || lower.Contains("valve"))
+                return GamepadFamily.SteamDeck;
+            return GamepadFamily.Generic;
+        }
+
         private static void RefreshLegacyProfile(bool force)
         {
             if (!force && Time.unscaledTime < _nextJoystickScanTime) return;
@@ -193,7 +288,10 @@ namespace CrimsonCampus
 
             _legacyJoyConnected = false;
             _legacyJoyName = "";
-            _legacyProfile = IsMacPlatform() ? LegacyProfile.XboxMac : LegacyProfile.Standard;
+            if (IsMacPlatform()) _legacyProfile = LegacyProfile.XboxMac;
+            else if (IsLinuxPlatform()) _legacyProfile = LegacyProfile.XboxLinux;
+            else if (IsWindowsPlatform()) _legacyProfile = LegacyProfile.XboxWindows;
+            else _legacyProfile = LegacyProfile.Standard;
 
             string[] names = Input.GetJoystickNames();
             if (names == null) return;
@@ -211,19 +309,28 @@ namespace CrimsonCampus
             string lower = _legacyJoyName.ToLowerInvariant();
             if (IsMacPlatform())
             {
-                if (lower.Contains("dualshock") || lower.Contains("dualsense") || lower.Contains("sony") ||
-                    lower.Contains("playstation") || lower.Contains("wireless controller") || lower.Contains("ps4") || lower.Contains("ps5"))
-                {
+                if (IsPlayStationName(lower))
                     _legacyProfile = LegacyProfile.PlayStationMac;
-                }
                 else if (lower.Contains("pro controller") || lower.Contains("nintendo") || lower.Contains("joy-con") || lower.Contains("switch"))
-                {
                     _legacyProfile = LegacyProfile.NintendoMac;
-                }
                 else
-                {
                     _legacyProfile = LegacyProfile.XboxMac;
-                }
+            }
+            else if (IsLinuxPlatform())
+            {
+                // Steam Deck (SteamOS) expose un pad virtuel Xbox 360 / Steam Input
+                if (IsPlayStationName(lower) && !lower.Contains("steam") && !lower.Contains("xbox") && !lower.Contains("x-box"))
+                    _legacyProfile = LegacyProfile.PlayStationLinux;
+                else
+                    _legacyProfile = LegacyProfile.XboxLinux;
+            }
+            else if (IsWindowsPlatform())
+            {
+                // Proton sur Steam Deck expose XInput (Xbox 360 Controller)
+                if (IsPlayStationName(lower) && !lower.Contains("steam") && !lower.Contains("xbox") && !lower.Contains("xinput"))
+                    _legacyProfile = LegacyProfile.PlayStationWindows;
+                else
+                    _legacyProfile = LegacyProfile.XboxWindows;
             }
             else
             {
@@ -236,22 +343,46 @@ namespace CrimsonCampus
             return Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor;
         }
 
+        private static bool IsLinuxPlatform()
+        {
+            return Application.platform == RuntimePlatform.LinuxPlayer || Application.platform == RuntimePlatform.LinuxEditor;
+        }
+
+        private static bool IsWindowsPlatform()
+        {
+            return Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor;
+        }
+
         private static bool JoyBtn(int index)
         {
             if (index < 0 || index >= 20) return false;
             return Input.GetKey((KeyCode)((int)KeyCode.JoystickButton0 + index));
         }
 
+        private static string FormatConnectedName(string rawName)
+        {
+            if (CrimsonSteamDeck.IsSteamDeck)
+            {
+                if (string.IsNullOrWhiteSpace(rawName)) return "Steam Deck";
+                string lower = rawName.ToLowerInvariant();
+                if (lower.Contains("steam") || lower.Contains("valve") || lower.Contains("x-box") || lower.Contains("xbox"))
+                    return "Steam Deck";
+            }
+            return rawName ?? "";
+        }
+
         private static void PollLegacyInput()
         {
             RefreshLegacyProfile(false);
             IsConnected = _legacyJoyConnected;
-            ConnectedName = _legacyJoyName;
+            ConnectedName = FormatConnectedName(_legacyJoyName);
+            Family = DetectFamily(ConnectedName);
 
             // 1. Boutons selon le profil detecte
             switch (_legacyProfile)
             {
                 case LegacyProfile.PlayStationMac:
+                case LegacyProfile.PlayStationWindows:
                     CurButtons[(int)PadButton.A] = JoyBtn(1);
                     CurButtons[(int)PadButton.B] = JoyBtn(2);
                     CurButtons[(int)PadButton.X] = JoyBtn(0);
@@ -261,6 +392,19 @@ namespace CrimsonCampus
                     CurButtons[(int)PadButton.LT] = JoyBtn(6);
                     CurButtons[(int)PadButton.RT] = JoyBtn(7);
                     CurButtons[(int)PadButton.Select] = JoyBtn(8) || JoyBtn(13);
+                    CurButtons[(int)PadButton.Start] = JoyBtn(9);
+                    break;
+
+                case LegacyProfile.PlayStationLinux:
+                    CurButtons[(int)PadButton.A] = JoyBtn(0);
+                    CurButtons[(int)PadButton.B] = JoyBtn(1);
+                    CurButtons[(int)PadButton.X] = JoyBtn(3);
+                    CurButtons[(int)PadButton.Y] = JoyBtn(2);
+                    CurButtons[(int)PadButton.LB] = JoyBtn(4);
+                    CurButtons[(int)PadButton.RB] = JoyBtn(5);
+                    CurButtons[(int)PadButton.LT] = JoyBtn(6);
+                    CurButtons[(int)PadButton.RT] = JoyBtn(7);
+                    CurButtons[(int)PadButton.Select] = JoyBtn(8);
                     CurButtons[(int)PadButton.Start] = JoyBtn(9);
                     break;
 
@@ -290,6 +434,19 @@ namespace CrimsonCampus
                     CurButtons[(int)PadButton.Start] = JoyBtn(9) || JoyBtn(7) || JoyBtn(11);
                     break;
 
+                case LegacyProfile.XboxLinux:
+                case LegacyProfile.XboxWindows:
+                    // Mapping strict XInput / Steam Deck (6=View/Back, 7=Menu/Start ; ne jamais mapper 8/9 qui sont Guide/L3/R3)
+                    CurButtons[(int)PadButton.A] = JoyBtn(0);
+                    CurButtons[(int)PadButton.B] = JoyBtn(1);
+                    CurButtons[(int)PadButton.X] = JoyBtn(2);
+                    CurButtons[(int)PadButton.Y] = JoyBtn(3);
+                    CurButtons[(int)PadButton.LB] = JoyBtn(4);
+                    CurButtons[(int)PadButton.RB] = JoyBtn(5);
+                    CurButtons[(int)PadButton.Select] = JoyBtn(6);
+                    CurButtons[(int)PadButton.Start] = JoyBtn(7);
+                    break;
+
                 default:
                     CurButtons[(int)PadButton.A] = JoyBtn(0);
                     CurButtons[(int)PadButton.B] = JoyBtn(1);
@@ -302,11 +459,43 @@ namespace CrimsonCampus
                     break;
             }
 
-            // Triggers analogiques si configures dans InputManager
-            if (_hasPadLT && Input.GetAxisRaw("PadLT") > 0.45f) CurButtons[(int)PadButton.LT] = true;
-            if (_hasPadRT && Input.GetAxisRaw("PadRT") > 0.45f) CurButtons[(int)PadButton.RT] = true;
+            // 2. Triggers analogiques selon la plateforme et le profil (Xbox vs DualSense/PS)
+            if (IsLinuxPlatform())
+            {
+                // Sur Linux evdev / SteamOS (Xbox & DualSense hid-playstation) : LT/L2 = axe 2 (-1..+1), RT/R2 = axe 5 (-1..+1)
+                if ((_hasPadAxis2 && Input.GetAxisRaw("PadAxis2") > 0.25f) || (_hasPadLT && Input.GetAxisRaw("PadLT") > 0.45f))
+                    CurButtons[(int)PadButton.LT] = true;
+                if ((_hasPadAxis5 && Input.GetAxisRaw("PadAxis5") > 0.25f) || (_hasPadRT && Input.GetAxisRaw("PadRT") > 0.45f))
+                    CurButtons[(int)PadButton.RT] = true;
+            }
+            else if (IsWindowsPlatform())
+            {
+                if (_legacyProfile == LegacyProfile.PlayStationWindows)
+                {
+                    // DualSense / DualShock 4 Windows DirectInput : L2 = btn 6 ou axe 3 (-1..+1), R2 = btn 7 ou axe 4 (-1..+1)
+                    // Ne JAMAIS lire PadAxis2 ici (c'est le stick droit X sur DualSense Windows)
+                    if (_hasPadAxis3 && Input.GetAxisRaw("PadAxis3") > 0.25f) CurButtons[(int)PadButton.LT] = true;
+                    if (_hasPadAxis4 && Input.GetAxisRaw("PadAxis4") > 0.25f) CurButtons[(int)PadButton.RT] = true;
+                }
+                else
+                {
+                    // Windows / Proton XInput (Xbox) : LT = axe 8 (0..1) ou axe 2 > 0, RT = axe 9 (0..1) ou axe 2 < 0
+                    if ((_hasPadLT && Input.GetAxisRaw("PadLT") > 0.45f) || (_hasPadAxis2 && Input.GetAxisRaw("PadAxis2") > 0.45f))
+                        CurButtons[(int)PadButton.LT] = true;
+                    if ((_hasPadRT && Input.GetAxisRaw("PadRT") > 0.45f) || (_hasPadAxis2 && Input.GetAxisRaw("PadAxis2") < -0.45f))
+                        CurButtons[(int)PadButton.RT] = true;
+                }
+            }
+            else
+            {
+                // Repli macOS Legacy (hors GCController) : LT/L2 = axe 4 (-1..+1) ou PadLT, RT/R2 = axe 5 (-1..+1) ou PadRT
+                if ((_hasPadLT && Input.GetAxisRaw("PadLT") > 0.45f) || (_hasPadAxis4 && Input.GetAxisRaw("PadAxis4") > 0.25f))
+                    CurButtons[(int)PadButton.LT] = true;
+                if ((_hasPadRT && Input.GetAxisRaw("PadRT") > 0.45f) || (_hasPadAxis5 && Input.GetAxisRaw("PadAxis5") > 0.25f))
+                    CurButtons[(int)PadButton.RT] = true;
+            }
 
-            // 2. Axes stick gauche + D-pad
+            // 3. Axes stick gauche + D-pad (separation stricte par OS & profil pour ne jamais lire RT/Stick Droit comme D-pad)
             float sx = 0f;
             float sy = 0f;
             if (_hasPadMoveX && _hasPadMoveY)
@@ -322,10 +511,38 @@ namespace CrimsonCampus
 
             float dx = 0f;
             float dy = 0f;
-            if (_hasPadDpadX) dx = PickStrongerAxis(dx, Input.GetAxisRaw("PadDpadX"));
-            if (_hasPadDpadY) dy = PickStrongerAxis(dy, Input.GetAxisRaw("PadDpadY"));
-            if (_hasPadDpadX2) dx = PickStrongerAxis(dx, Input.GetAxisRaw("PadDpadX2"));
-            if (_hasPadDpadY2) dy = PickStrongerAxis(dy, Input.GetAxisRaw("PadDpadY2"));
+            if (IsLinuxPlatform())
+            {
+                // Linux evdev / Steam Deck / DualSense : D-pad X = axe 6, D-pad Y = axe 7 (inverse dans InputManager)
+                if (_hasPadAxis6) dx = Input.GetAxisRaw("PadAxis6");
+                else if (_hasPadDpadX2) dx = Input.GetAxisRaw("PadDpadX2");
+
+                if (_hasPadAxis7) dy = Input.GetAxisRaw("PadAxis7");
+                else if (_hasPadDpadY2) dy = Input.GetAxisRaw("PadDpadY2");
+            }
+            else if (IsWindowsPlatform())
+            {
+                if (_legacyProfile == LegacyProfile.PlayStationWindows)
+                {
+                    // DualSense / DualShock 4 Windows DirectInput : D-pad X = axe 6, D-pad Y = axe 7 (non inverse, donc -PadAxis7)
+                    // Ne JAMAIS lire PadAxis5 ici (c'est le stick droit Y sur DualSense Windows)
+                    if (_hasPadAxis6) dx = Input.GetAxisRaw("PadAxis6");
+                    if (_hasPadAxis7) dy = -Input.GetAxisRaw("PadAxis7");
+                }
+                else
+                {
+                    // Windows / Proton XInput (Xbox) : D-pad X = axe 5, D-pad Y = axe 6 (haut = +1, non inverse)
+                    if (_hasPadAxis5) dx = Input.GetAxisRaw("PadAxis5");
+                    if (_hasPadAxis6) dy = Input.GetAxisRaw("PadAxis6");
+                }
+            }
+            else
+            {
+                // Repli macOS Legacy : D-pad X = axe 6 (PadDpadX2), D-pad Y = axe 7 (PadDpadY2).
+                // Ne JAMAIS lire axes 4/5 (PadDpadX/PadDpadY) qui sont LT/RT sur Xbox & DualSense macOS !
+                if (_hasPadDpadX2) dx = Input.GetAxisRaw("PadDpadX2");
+                if (_hasPadDpadY2) dy = Input.GetAxisRaw("PadDpadY2");
+            }
 
             if (dx > 0.45f) CurButtons[(int)PadButton.DpadRight] = true;
             else if (dx < -0.45f) CurButtons[(int)PadButton.DpadLeft] = true;
@@ -359,258 +576,5 @@ namespace CrimsonCampus
                    Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow) ||
                    Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow);
         }
-
-#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-        /// <summary>
-        /// Pont direct vers Apple GameController.framework (GCController) via libobjc.A.dylib.
-        /// Fonctionne sur macOS ARM64 & x86_64 pour Xbox, DualSense, DualShock 4, Switch Pro, 8BitDo, MFi.
-        /// </summary>
-        private static class MacGameControllerBridge
-        {
-            private const int RtldNow = 2;
-
-            [DllImport("/usr/lib/libSystem.B.dylib")]
-            private static extern IntPtr dlopen(string path, int mode);
-
-            [DllImport("/usr/lib/libobjc.A.dylib")]
-            private static extern IntPtr objc_getClass(string name);
-
-            [DllImport("/usr/lib/libobjc.A.dylib")]
-            private static extern IntPtr sel_registerName(string name);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern IntPtr MsgIntPtr(IntPtr receiver, IntPtr selector);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern IntPtr MsgIntPtrULong(IntPtr receiver, IntPtr selector, ulong arg);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern ulong MsgULong(IntPtr receiver, IntPtr selector);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern byte MsgByte(IntPtr receiver, IntPtr selector);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern byte MsgByteIntPtr(IntPtr receiver, IntPtr selector, IntPtr arg);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern float MsgFloat(IntPtr receiver, IntPtr selector);
-
-            [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
-            private static extern void MsgVoidByte(IntPtr receiver, IntPtr selector, byte arg);
-
-            private static bool _initTried;
-            private static bool _available;
-
-            private static IntPtr _clsGCController;
-            private static IntPtr _selControllers;
-            private static IntPtr _selCount;
-            private static IntPtr _selObjectAtIndex;
-            private static IntPtr _selExtendedGamepad;
-            private static IntPtr _selMicroGamepad;
-            private static IntPtr _selVendorName;
-            private static IntPtr _selUtf8String;
-            private static IntPtr _selLeftThumbstick;
-            private static IntPtr _selDpad;
-            private static IntPtr _selXAxis;
-            private static IntPtr _selYAxis;
-            private static IntPtr _selValue;
-            private static IntPtr _selIsPressed;
-            private static IntPtr _selButtonA;
-            private static IntPtr _selButtonB;
-            private static IntPtr _selButtonX;
-            private static IntPtr _selButtonY;
-            private static IntPtr _selLeftShoulder;
-            private static IntPtr _selRightShoulder;
-            private static IntPtr _selLeftTrigger;
-            private static IntPtr _selRightTrigger;
-            private static IntPtr _selButtonMenu;
-            private static IntPtr _selButtonOptions;
-            private static IntPtr _selRespondsToSelector;
-            private static IntPtr _selSetShouldMonitorBackgroundEvents;
-
-            public static void EnsureInit()
-            {
-                if (_initTried) return;
-                _initTried = true;
-
-                try
-                {
-                    IntPtr handle = dlopen("/System/Library/Frameworks/GameController.framework/GameController", RtldNow);
-                    if (handle == IntPtr.Zero) return;
-
-                    _clsGCController = objc_getClass("GCController");
-                    if (_clsGCController == IntPtr.Zero) return;
-
-                    _selControllers = sel_registerName("controllers");
-                    _selCount = sel_registerName("count");
-                    _selObjectAtIndex = sel_registerName("objectAtIndex:");
-                    _selExtendedGamepad = sel_registerName("extendedGamepad");
-                    _selMicroGamepad = sel_registerName("microGamepad");
-                    _selVendorName = sel_registerName("vendorName");
-                    _selUtf8String = sel_registerName("UTF8String");
-                    _selLeftThumbstick = sel_registerName("leftThumbstick");
-                    _selDpad = sel_registerName("dpad");
-                    _selXAxis = sel_registerName("xAxis");
-                    _selYAxis = sel_registerName("yAxis");
-                    _selValue = sel_registerName("value");
-                    _selIsPressed = sel_registerName("isPressed");
-                    _selButtonA = sel_registerName("buttonA");
-                    _selButtonB = sel_registerName("buttonB");
-                    _selButtonX = sel_registerName("buttonX");
-                    _selButtonY = sel_registerName("buttonY");
-                    _selLeftShoulder = sel_registerName("leftShoulder");
-                    _selRightShoulder = sel_registerName("rightShoulder");
-                    _selLeftTrigger = sel_registerName("leftTrigger");
-                    _selRightTrigger = sel_registerName("rightTrigger");
-                    _selButtonMenu = sel_registerName("buttonMenu");
-                    _selButtonOptions = sel_registerName("buttonOptions");
-                    _selRespondsToSelector = sel_registerName("respondsToSelector:");
-                    _selSetShouldMonitorBackgroundEvents = sel_registerName("setShouldMonitorBackgroundEvents:");
-
-                    if (MsgByteIntPtr(_clsGCController, _selRespondsToSelector, _selSetShouldMonitorBackgroundEvents) != 0)
-                    {
-                        MsgVoidByte(_clsGCController, _selSetShouldMonitorBackgroundEvents, 1);
-                    }
-
-                    // Amorcer la decouverte des manettes aupres du RunLoop macOS
-                    MsgIntPtr(_clsGCController, _selControllers);
-                    _available = true;
-                }
-                catch
-                {
-                    _available = false;
-                }
-            }
-
-            public static bool TryPoll(bool[] buttons, out Vector2 move, out string name)
-            {
-                move = Vector2.zero;
-                name = "";
-
-                if (!_initTried) EnsureInit();
-                if (!_available || _clsGCController == IntPtr.Zero) return false;
-
-                try
-                {
-                    IntPtr arr = MsgIntPtr(_clsGCController, _selControllers);
-                    if (arr == IntPtr.Zero) return false;
-
-                    ulong count = MsgULong(arr, _selCount);
-                    if (count == 0) return false;
-
-                    Vector2 bestMove = Vector2.zero;
-                    bool foundAnyGamepad = false;
-
-                    for (ulong i = 0; i < count; i++)
-                    {
-                        IntPtr ctrl = MsgIntPtrULong(arr, _selObjectAtIndex, i);
-                        if (ctrl == IntPtr.Zero) continue;
-
-                        IntPtr ext = MsgIntPtr(ctrl, _selExtendedGamepad);
-                        if (ext != IntPtr.Zero)
-                        {
-                            foundAnyGamepad = true;
-                            if (string.IsNullOrEmpty(name))
-                                name = ReadVendorName(ctrl);
-
-                            buttons[(int)PadButton.A] |= IsButtonPressed(ext, _selButtonA);
-                            buttons[(int)PadButton.B] |= IsButtonPressed(ext, _selButtonB);
-                            buttons[(int)PadButton.X] |= IsButtonPressed(ext, _selButtonX);
-                            buttons[(int)PadButton.Y] |= IsButtonPressed(ext, _selButtonY);
-                            buttons[(int)PadButton.LB] |= IsButtonPressed(ext, _selLeftShoulder);
-                            buttons[(int)PadButton.RB] |= IsButtonPressed(ext, _selRightShoulder);
-                            buttons[(int)PadButton.LT] |= IsTriggerPressed(ext, _selLeftTrigger);
-                            buttons[(int)PadButton.RT] |= IsTriggerPressed(ext, _selRightTrigger);
-
-                            if (MsgByteIntPtr(ext, _selRespondsToSelector, _selButtonMenu) != 0)
-                                buttons[(int)PadButton.Start] |= IsButtonPressed(ext, _selButtonMenu);
-                            if (MsgByteIntPtr(ext, _selRespondsToSelector, _selButtonOptions) != 0)
-                                buttons[(int)PadButton.Select] |= IsButtonPressed(ext, _selButtonOptions);
-
-                            Vector2 stick = ApplyDeadzone(ReadDirectionPad(ext, _selLeftThumbstick), 0.18f);
-                            Vector2 dpadRaw = ReadDirectionPad(ext, _selDpad);
-                            Vector2 dpad = ApplyDeadzone(dpadRaw, 0.35f);
-
-                            if (dpadRaw.y > 0.45f) buttons[(int)PadButton.DpadUp] = true;
-                            if (dpadRaw.y < -0.45f) buttons[(int)PadButton.DpadDown] = true;
-                            if (dpadRaw.x < -0.45f) buttons[(int)PadButton.DpadLeft] = true;
-                            if (dpadRaw.x > 0.45f) buttons[(int)PadButton.DpadRight] = true;
-
-                            Vector2 combined = dpad.sqrMagnitude > stick.sqrMagnitude ? dpad : stick;
-                            if (combined.sqrMagnitude > bestMove.sqrMagnitude)
-                                bestMove = combined;
-                            continue;
-                        }
-
-                        IntPtr micro = MsgIntPtr(ctrl, _selMicroGamepad);
-                        if (micro != IntPtr.Zero)
-                        {
-                            foundAnyGamepad = true;
-                            if (string.IsNullOrEmpty(name))
-                                name = ReadVendorName(ctrl);
-
-                            buttons[(int)PadButton.A] |= IsButtonPressed(micro, _selButtonA);
-                            buttons[(int)PadButton.X] |= IsButtonPressed(micro, _selButtonX);
-                            if (MsgByteIntPtr(micro, _selRespondsToSelector, _selButtonMenu) != 0)
-                                buttons[(int)PadButton.Start] |= IsButtonPressed(micro, _selButtonMenu);
-
-                            Vector2 dpadRaw = ReadDirectionPad(micro, _selDpad);
-                            Vector2 dpad = ApplyDeadzone(dpadRaw, 0.25f);
-                            if (dpadRaw.y > 0.45f) buttons[(int)PadButton.DpadUp] = true;
-                            if (dpadRaw.y < -0.45f) buttons[(int)PadButton.DpadDown] = true;
-                            if (dpadRaw.x < -0.45f) buttons[(int)PadButton.DpadLeft] = true;
-                            if (dpadRaw.x > 0.45f) buttons[(int)PadButton.DpadRight] = true;
-                            if (dpad.sqrMagnitude > bestMove.sqrMagnitude)
-                                bestMove = dpad;
-                        }
-                    }
-
-                    move = bestMove;
-                    return foundAnyGamepad;
-                }
-                catch
-                {
-                    _available = false;
-                    return false;
-                }
-            }
-
-            private static string ReadVendorName(IntPtr ctrl)
-            {
-                IntPtr nsStr = MsgIntPtr(ctrl, _selVendorName);
-                if (nsStr == IntPtr.Zero) return "";
-                IntPtr utf8 = MsgIntPtr(nsStr, _selUtf8String);
-                if (utf8 == IntPtr.Zero) return "";
-                return Marshal.PtrToStringAnsi(utf8) ?? "";
-            }
-
-            private static bool IsButtonPressed(IntPtr pad, IntPtr buttonSel)
-            {
-                IntPtr btn = MsgIntPtr(pad, buttonSel);
-                if (btn == IntPtr.Zero) return false;
-                return MsgByte(btn, _selIsPressed) != 0;
-            }
-
-            private static bool IsTriggerPressed(IntPtr pad, IntPtr triggerSel)
-            {
-                IntPtr btn = MsgIntPtr(pad, triggerSel);
-                if (btn == IntPtr.Zero) return false;
-                if (MsgByte(btn, _selIsPressed) != 0) return true;
-                return MsgFloat(btn, _selValue) > 0.45f;
-            }
-
-            private static Vector2 ReadDirectionPad(IntPtr pad, IntPtr dpadSel)
-            {
-                IntPtr dpad = MsgIntPtr(pad, dpadSel);
-                if (dpad == IntPtr.Zero) return Vector2.zero;
-                IntPtr xAxis = MsgIntPtr(dpad, _selXAxis);
-                IntPtr yAxis = MsgIntPtr(dpad, _selYAxis);
-                float x = xAxis != IntPtr.Zero ? MsgFloat(xAxis, _selValue) : 0f;
-                float y = yAxis != IntPtr.Zero ? MsgFloat(yAxis, _selValue) : 0f;
-                return new Vector2(x, y);
-            }
-        }
-#endif
     }
 }

@@ -10,8 +10,9 @@ namespace CrimsonCampus
         {
             "blood", "heart", "star", "rose", "eye", "cape", "wings",
             "boots", "hunter", "wolf", "dash", "altar", "moon",
-            "stat_aura", "stat_speed", "stat_combo", "stat_tithe", "stat_charm_speed",
-            "pact", "sun"
+            "stat_aura", "stat_speed", "stat_combo", "stat_tithe", "stat_charm_speed", "stat_spawn",
+            "pact", "sun", "lure",
+            "double_dash", "charm_plus", "super_invis", "super_slowmo", "super_bloodform"
         };
 
         internal static Texture2D GetUiTexture(string name)
@@ -22,6 +23,16 @@ namespace CrimsonCampus
         internal static Texture2D GetUiIcon(string iconKey)
         {
             string key = string.IsNullOrEmpty(iconKey) ? "default" : iconKey;
+            if (key == "prestige")
+            {
+                Texture2D animRose = EternalRoseAnimService.GetAnimatedTexture();
+                if (animRose != null) return animRose;
+            }
+            if (key == "blood")
+            {
+                Texture2D animBlood = BloodDropAnimService.GetAnimatedTexture();
+                if (animBlood != null) return animBlood;
+            }
             if (PixelArtCache.IconCache.TryGetValue(key, out Texture2D cached)) return cached;
 
             Texture2D extIcon = BossMysterySpriteAtlas.GetUiIconExtension(key);

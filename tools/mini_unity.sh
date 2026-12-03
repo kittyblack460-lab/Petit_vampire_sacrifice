@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tools/mini_unity.sh [compile|test|build]
+# Usage: tools/mini_unity.sh [compile|test|build|build_linux|build_windows]
 # MacBook = source, Mac mini = execution. Unity tourne sur une copie jetable.
 # Config hors Git : ~/.config/crimsoncampus/config.json
 #   { "user":"maxime", "host":"Macmini-de-Maxime.local", "hostKeyAlias":"192.168.1.20",
@@ -33,8 +33,15 @@ case "$MODE" in
   compile) METHOD="CrimsonCI.Compile"; Q="-quit" ;;
   test)    METHOD="CrimsonCI.RunSmokeTest"; Q="" ;;
   demo)    METHOD="CrimsonCI.RecordTreeClimbDemo"; Q="" ;;
+  ascension_demo) METHOD="CrimsonCI.RecordAscensionDemo"; Q="" ;;
+  superpowers_demo) METHOD="CrimsonCI.RecordSuperPowersDemo"; Q="" ;;
   landing_demo) METHOD="CrimsonCI.RecordLandingDemo"; Q="" ;;
+  spider_demo) METHOD="CrimsonCI.RecordSpiderDemo"; Q="-quit" ;;
+  monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
   build)   METHOD="CrimsonCI.BuildMac"; Q="-quit" ;;
+  build_linux|steamdeck) METHOD="CrimsonCI.BuildLinux"; Q="-quit" ;;
+  build_windows|proton)  METHOD="CrimsonCI.BuildWindows"; Q="-quit" ;;
+  *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows)"; exit 5 ;;
 esac
 set +e
 $SSH "'$UNITY' -batchmode $Q -projectPath '$COPY' -executeMethod $METHOD -logFile '$OUT/unity.log' -buildOutput '$OUT'"

@@ -17,8 +17,27 @@ namespace CrimsonCampus
             if (_pulseCooldown > 0f)
                 _pulseCooldown = Mathf.Max(0f, _pulseCooldown - dt);
 
-            if (_dashCooldown > 0f)
-                _dashCooldown = Mathf.Max(0f, _dashCooldown - dt);
+            int maxDashCharges = GetMaxDashCharges();
+            if (_dashCharges > maxDashCharges)
+                _dashCharges = maxDashCharges;
+            if (_dashCharges < maxDashCharges)
+            {
+                if (_dashCooldown <= 0f)
+                    _dashCooldown = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
+                _dashCooldown -= dt;
+                if (_dashCooldown <= 0f)
+                {
+                    _dashCharges++;
+                    if (_dashCharges < maxDashCharges)
+                        _dashCooldown = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
+                    else
+                        _dashCooldown = 0f;
+                }
+            }
+            else if (_dashCooldown > 0f)
+            {
+                _dashCooldown = 0f;
+            }
 
             if (_dashInvulnTimer > 0f)
                 _dashInvulnTimer = Mathf.Max(0f, _dashInvulnTimer - dt);

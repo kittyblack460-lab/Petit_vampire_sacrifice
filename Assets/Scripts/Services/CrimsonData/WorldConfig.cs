@@ -14,6 +14,7 @@ namespace CrimsonCampus
         public const float AltarSanctuaryRadius = AltarRadius + 0.6f;
         public const bool AltarSanctuaryEnabled = false;
         public const bool SacrificeOutsideAltarEnabled = false;
+        public static readonly bool TreesEnabled = false;
 
         // Point de depart du joueur
         public static readonly Vector2 PlayerStartPos = new Vector2(49.5f, 28.05f);

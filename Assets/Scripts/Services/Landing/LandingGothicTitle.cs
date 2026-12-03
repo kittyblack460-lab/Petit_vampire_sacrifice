@@ -3,9 +3,9 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Renders the exact extracted gothic title crest ("Petit Vampires") in 1024x550
+    /// Renders the gothic title crest ("Vampire Ascension") in 1024x550
     /// reference space with subtle breathing float and repeating animated crimson blood drips
-    /// anchored to the exact 8 letter-bottom coordinates from landing_metrics.json.
+    /// anchored to the exact 8 letter-bottom coordinates.
     /// </summary>
     public sealed class LandingGothicTitle
     {
@@ -43,17 +43,17 @@ namespace CrimsonCampus
         private static readonly Color CrimsonCore = CatalogColors.Hex("#a81020");
         private static readonly Color CrimsonHighlight = CatalogColors.Hex("#d41c2c");
 
-        // 8 drips matching LandingArtCatalog.DripAnchors: P, t1, t2, V, m, p, r, s
+        // 8 drips matching LandingArtCatalog.DripAnchors: V, m, p, r, A, c, s, n
         public static readonly DripParams[] Drips =
         {
-            new DripParams(3.4f, 0.25f, 18f, 48f, 0.88f), // P  (105, 148)
-            new DripParams(4.1f, 1.75f, 15f, 42f, 0.74f), // t1 (188, 129)
-            new DripParams(3.7f, 2.95f, 16f, 45f, 0.78f), // t2 (236, 129)
-            new DripParams(3.1f, 1.05f, 22f, 54f, 0.94f), // V  (288, 129)
-            new DripParams(4.3f, 2.30f, 14f, 40f, 0.72f), // m  (382, 129)
-            new DripParams(3.5f, 0.55f, 20f, 50f, 0.86f), // p  (425, 143)
-            new DripParams(3.9f, 3.15f, 15f, 44f, 0.76f), // r  (481, 129)
-            new DripParams(3.3f, 2.05f, 19f, 52f, 0.88f)  // s  (549, 129)
+            new DripParams(3.4f, 0.25f, 18f, 48f, 0.88f), // V (117, 147)
+            new DripParams(4.1f, 1.75f, 15f, 42f, 0.74f), // m (186, 149)
+            new DripParams(3.7f, 2.95f, 18f, 46f, 0.82f), // p (216, 163)
+            new DripParams(3.1f, 1.05f, 20f, 52f, 0.90f), // r (263, 148)
+            new DripParams(4.3f, 2.30f, 19f, 48f, 0.86f), // A (341, 152)
+            new DripParams(3.5f, 0.55f, 16f, 44f, 0.78f), // c (388, 148)
+            new DripParams(3.9f, 3.15f, 15f, 44f, 0.76f), // s (431, 148)
+            new DripParams(3.3f, 2.05f, 19f, 52f, 0.88f)  // n (525, 148)
         };
 
         private float _time;

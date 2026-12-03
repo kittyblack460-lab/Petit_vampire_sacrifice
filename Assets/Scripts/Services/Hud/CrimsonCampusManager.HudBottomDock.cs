@@ -60,11 +60,22 @@ namespace CrimsonCampus
             // 1. Bat Dash [SHIFT / B] — verrouille tant que "Forme Chauve-Souris" n'est pas debloquee
             bool dashUnlocked = IsDashUnlocked();
             float dashMaxCd = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
-            bool dashReady = dashUnlocked && _dashCooldown <= 0f && _dashTimer <= 0f;
             if (dashUnlocked)
             {
-                if (DrawGothicActionSlot("slot_bat", new Rect(startX, slotY, slotS, slotS), "bat", GetActionHint("dash"), dashReady, _dashCooldown, dashMaxCd, null, Color.white, _slotDashRecoil, _slotDashReadyFlash))
+                int maxCharges = GetMaxDashCharges();
+                int curCharges = GetCurrentDashCharges();
+                bool dashReady = curCharges > 0 && _dashTimer <= 0f;
+                float visualCd = curCharges == 0 ? _dashCooldown : 0f;
+                Rect batR = new Rect(startX, slotY, slotS, slotS);
+                if (DrawGothicActionSlot("slot_bat", batR, "bat", GetActionHint("dash"), dashReady, visualCd, dashMaxCd, null, Color.white, _slotDashRecoil, _slotDashReadyFlash))
                     TriggerBatDash();
+                if (maxCharges > 1)
+                {
+                    float batHov = _hudHoverT.TryGetValue("slot_bat", out float bh) ? bh : 0f;
+                    Rect animBatR = ApplyHoverTransform(batR, batHov, 3.5f, 2.5f);
+                    animBatR.y += Mathf.Sin(Mathf.Clamp01(_slotDashRecoil) * Mathf.PI) * 5f;
+                    DrawDashChargePips(animBatR, curCharges, maxCharges, _dashCooldown, dashMaxCd);
+                }
             }
             else
             {
@@ -77,12 +88,7 @@ namespace CrimsonCampus
                 {
                     if (!IsPlayerClimbingOrDropping())
                     {
-                        _activeMerchantPanel = 0;
-                        _activeTab = 0;
-                        _shopSubTab = 0;
-                        _drawerOpen = true;
-                        _grimoireFocusIdx = 0;
-                        _shopScroll.y = 0f;
+                        OpenGrimoireTab(GrimoireTabShop, 0);
                     }
                 }
             }
@@ -107,12 +113,7 @@ namespace CrimsonCampus
                 {
                     if (!IsPlayerClimbingOrDropping())
                     {
-                        _activeMerchantPanel = 0;
-                        _activeTab = 0;
-                        _shopSubTab = 0;
-                        _drawerOpen = true;
-                        _grimoireFocusIdx = 0;
-                        _shopScroll.y = 0f;
+                        OpenGrimoireTab(GrimoireTabShop, 0);
                     }
                 }
             }
@@ -126,11 +127,13 @@ namespace CrimsonCampus
             Color sacTint = (atAltar && girls > 0)
                 ? Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 8f))
                 : (canSacrifice ? GameCatalog.Hex("#ffccd5") : new Color(0.5f, 0.45f, 0.5f, 0.7f));
-            if (DrawGothicActionSlot("slot_sacrifice", new Rect(startX + (slotS + gap) * 2f, slotY, slotS, slotS), "sacrifice", GetActionHint("sacrifice"), canSacrifice, 0f, 1f, sacBadge, sacTint, _slotSacRecoil, (atAltar && girls > 0) ? (0.4f + 0.4f * Mathf.Sin(Time.unscaledTime * 7f)) : 0f))
+            Rect sacR = new Rect(startX + (slotS + gap) * 2f, slotY, slotS, slotS);
+            _tutorialRectSacrificeSlot = sacR;
+            if (DrawGothicActionSlot("slot_sacrifice", sacR, "sacrifice", GetActionHint("sacrifice"), canSacrifice, 0f, 1f, sacBadge, sacTint, _slotSacRecoil, (atAltar && girls > 0) ? (0.4f + 0.4f * Mathf.Sin(Time.unscaledTime * 7f)) : 0f))
                 SacrificeCrowd(atAltar);
 
             // Rappel contextuel ultra-court sur l'Autel (sans texte permanent ailleurs)
-            if (atAltar && girls == 0 && !_state.eternalNightAchieved && (_state.tutorialCompleted || _state.tutorialStep >= 5) && IsMoonTabUnlocked())
+            if (atAltar && girls == 0 && !_state.eternalNightAchieved && _state.tutorialCompleted && IsMoonTabUnlocked())
             {
                 bool bossReady = IsCurrentSealReadyForBoss();
                 if (bossReady)
@@ -155,63 +158,55 @@ namespace CrimsonCampus
             DrawUpgradeIncentiveButton(dock);
         }
 
-        private bool HasAffordableBloodUpgrade()
+        private void DrawDashChargePips(Rect slotR, int curCharges, int maxCharges, float cdLeft, float cdMax)
         {
-            if (_state == null) return false;
-            if (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
-            if (!IsDashUnlocked() && _state.blood >= BatDashUnlockCost) return true;
-            foreach (RepeatableUpgrade rep in GameCatalog.RepeatableUpgrades)
-            {
-                if (GetRepLevel(rep.Id) < rep.MaxLevel && _state.blood >= GetRepCost(rep)) return true;
-            }
-            foreach (SexyUpgrade u in GameCatalog.SexyUpgrades)
-            {
-                if (!_state.upgrades.Contains(u.Id) && _state.blood >= u.Cost) return true;
-            }
-            return false;
-        }
-
-        private Rect GetUpgradeIncentiveRect(Rect dock)
-        {
-            float w = 236f;
-            float h = 28f;
-            return new Rect(dock.x + (dock.width - w) * 0.5f, dock.y - 34f, w, h);
-        }
-
-        private void DrawUpgradeIncentiveButton(Rect dock)
-        {
-            if (_drawerOpen || _paused || _isDead || _showVictoryOverlay || IsPlayerClimbingOrDropping()) return;
-            if (!HasAffordableBloodUpgrade()) return;
-            // Evite de chevaucher la pilule d'offrande/boss quand on est sur l'Autel sans meute
-            if (IsPlayerAtAltar() && GetTotalGirls() == 0 && IsMoonTabUnlocked() && !_state.eternalNightAchieved) return;
-
-            double wolfThresh = CrimsonBalance.CalcWerewolfBloodThreshold(_state);
-            bool urgentBlood = wolfThresh > 0.0 && _state.blood >= wolfThresh * 0.75;
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (urgentBlood ? 8.5f : 4.5f));
-
-            Rect r = GetUpgradeIncentiveRect(dock);
-            r.y -= pulse * 2.5f;
-
-            string keyHint = _usingGamepad ? "SELECT" : "TAB";
-            string bloodTxt = GameCatalog.FormatNumber(_state.blood);
-            string label = urgentBlood
-                ? CrimsonLoc.Pick($"[{keyHint}] DEPENSE ! ({bloodTxt} Sang)", $"[{keyHint}] SPEND! ({bloodTxt} Blood)", $"[{keyHint}] GASTA! ({bloodTxt} Sangre)")
-                : CrimsonLoc.Pick($"[{keyHint}] AMELIORER ({bloodTxt} Sang)", $"[{keyHint}] UPGRADE ({bloodTxt} Blood)", $"[{keyHint}] MEJORAR ({bloodTxt} Sangre)");
-
+            if (maxCharges <= 1) return;
             Color prev = GUI.color;
-            Color accent = urgentBlood
-                ? Color.Lerp(GameCatalog.Hex("#ef1d42"), GameCatalog.Hex("#f2cc72"), pulse)
-                : Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, pulse * 0.35f);
-            GUI.color = new Color(accent.r, accent.g, accent.b, 0.96f);
-            if (GUI.Button(r, label, urgentBlood ? _btnRedStyle : _btnGoldStyle))
+
+            float gap = 4f;
+            float totalW = Mathf.Min(slotR.width - 14f, maxCharges * 20f + (maxCharges - 1) * gap);
+            float pipW = (totalW - (maxCharges - 1) * gap) / maxCharges;
+            float pipH = 6f;
+            float startX = slotR.x + (slotR.width - totalW) * 0.5f;
+            float y = slotR.y + 4f;
+
+            for (int i = 0; i < maxCharges; i++)
             {
-                _activeMerchantPanel = 0;
-                _activeTab = 0;
-                _shopSubTab = 0;
-                _drawerOpen = true;
-                _grimoireFocusIdx = 0;
-                _shopScroll.y = 0f;
+                Rect pR = new Rect(startX + i * (pipW + gap), y, pipW, pipH);
+
+                // Cadre sombre net
+                GUI.color = new Color(0.05f, 0.01f, 0.08f, 0.96f);
+                GUI.DrawTexture(new Rect(pR.x - 1f, pR.y - 1f, pR.width + 2f, pR.height + 2f), _whiteTex);
+
+                if (i < curCharges)
+                {
+                    float pulse = 0.35f + 0.28f * Mathf.Sin(Time.unscaledTime * 6f + i * 1.4f);
+                    Color fillCol = Color.Lerp(GameCatalog.Hex("#c084fc"), GameCatalog.Hex("#f2cc72"), pulse);
+                    GUI.color = fillCol;
+                    GUI.DrawTexture(pR, _whiteTex);
+
+                    // Reflet lumineux superieur
+                    GUI.color = new Color(1f, 0.95f, 1f, 0.55f);
+                    GUI.DrawTexture(new Rect(pR.x, pR.y, pR.width, 1.5f), _whiteTex);
+                }
+                else
+                {
+                    GUI.color = new Color(0.18f, 0.11f, 0.24f, 0.88f);
+                    GUI.DrawTexture(pR, _whiteTex);
+
+                    // Progression visuelle de recharge sur le cran en cours de remplissage
+                    if (i == curCharges && cdLeft > 0.01f && cdMax > 0.01f)
+                    {
+                        float fillFrac = Mathf.Clamp01(1f - cdLeft / cdMax);
+                        if (fillFrac > 0.02f)
+                        {
+                            GUI.color = new Color(0.75f, 0.52f, 0.98f, 0.55f);
+                            GUI.DrawTexture(new Rect(pR.x, pR.y, pR.width * fillFrac, pR.height), _whiteTex);
+                        }
+                    }
+                }
             }
+
             GUI.color = prev;
         }
 

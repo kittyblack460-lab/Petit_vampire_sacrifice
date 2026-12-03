@@ -6,8 +6,8 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        public const double CharmPulseUnlockCost = 60.0;
-        public const double BatDashUnlockCost = 120.0;
+        public const double CharmPulseUnlockCost = 90.0;
+        public const double BatDashUnlockCost = 160.0;
         private float _dashLockToastCooldown;
         private float _pulseLockToastCooldown;
 
@@ -51,6 +51,8 @@ namespace CrimsonCampus
             _state.blood -= BatDashUnlockCost;
             if (!_state.upgrades.Contains("bat_dash"))
                 _state.upgrades.Add("bat_dash");
+            _dashCharges = GetMaxDashCharges();
+            _dashCooldown = 0f;
             _slotDashReadyFlash = 1f;
             _audio?.Play("buy");
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 12, GameCatalog.Hex("#c084fc"));
@@ -73,7 +75,7 @@ namespace CrimsonCampus
         // =====================================================================
         public void TriggerBatDash()
         {
-            if (_dashCooldown > 0f || _dashTimer > 0f || _isDead || IsPlayerClimbingOrDropping()) return;
+            if (_dashTimer > 0f || _isDead || IsPlayerClimbingOrDropping() || IsAscensionAnimActive()) return;
             if (!IsDashUnlocked())
             {
                 if (Time.unscaledTime >= _dashLockToastCooldown)
@@ -86,6 +88,7 @@ namespace CrimsonCampus
                 }
                 return;
             }
+            if (_dashCharges <= 0) return;
 
             Vector2 dir = ReadKeyboardDirection();
             if (dir.sqrMagnitude < 0.01f && !_usingGamepad && !IsPointerOverUi())
@@ -103,7 +106,9 @@ namespace CrimsonCampus
             _facingAngle = Mathf.Atan2(_dashDir.y, _dashDir.x);
             _dashTimer = batDashDuration;
             _dashInvulnTimer = batDashDuration + 0.10f + CrimsonBalance.CalcDashInvulnBonus(_state);
-            _dashCooldown = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
+            _dashCharges = Math.Max(0, _dashCharges - 1);
+            if (_dashCooldown <= 0f)
+                _dashCooldown = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
             _dashTrailAccum = 0f;
             _dashAfterimageAccum = 0f;
             _pointerTarget = null;
@@ -112,6 +117,7 @@ namespace CrimsonCampus
 
             _audio.Play("bat_dash");
             TriggerShake(0.12f, 0.14f);
+            TriggerHapticDash();
             NotifyHudSlotTriggered(0);
             NotifyTutorialDashed();
             TelemetryOnDashUsed();
@@ -154,16 +160,18 @@ namespace CrimsonCampus
 
         private void UpdatePlayerMovement(float dt)
         {
-            if (_paused || _drawerOpen || _mysteryModalOpen || _showConfirmModal || _showVictoryOverlay || _isDead)
+            if (_paused || _drawerOpen || _showConfirmModal || _showVictoryOverlay || _isDead)
             {
                 _pointerTarget = null;
                 _playerMoving = false;
                 return;
             }
-            if (IsPlayerClimbingOrDropping())
+            if (IsPlayerClimbingOrDropping() || IsAscensionAnimActive())
             {
                 _pointerTarget = null;
                 _playerMoving = false;
+                if (IsAscensionAnimActive())
+                    UpdateAuraVisual(dt);
                 return;
             }
 
@@ -188,7 +196,9 @@ namespace CrimsonCampus
                 _playerMoving = true;
                 _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
                 _playerGo.transform.localScale = new Vector3(1.12f, 0.88f, 1f);
-                _playerSr.sortingOrder = Mathf.RoundToInt(-_playerPos.y * 100f) + 5;
+                _playerSr.sortingOrder = (IsSlowMoSuperActive() || IsBloodFormActive() || IsPlayerInvisible())
+                    ? 5605
+                    : (Mathf.RoundToInt(-_playerPos.y * 100f) + 5);
                 RefreshPlayerSprite();
 
                 _dashAfterimageAccum += dt;
@@ -238,7 +248,7 @@ namespace CrimsonCampus
 
             if (move.sqrMagnitude > 0.001f)
             {
-                move.Normalize();
+                if (move.sqrMagnitude > 1f) move.Normalize();
                 float spd = GetPlayerSpeed();
                 float nx = _playerPos.x + move.x * spd * dt;
                 float ny = _playerPos.y + move.y * spd * dt;
@@ -275,20 +285,23 @@ namespace CrimsonCampus
                 _footstepDustTimer = 0.14f;
             }
 
-            // Subtil rebond de marche / respiration au repos (squash-and-stretch)
+            // Subtil rebond de marche / respiration au repos (squash-and-stretch + echelle Forme Sanglante)
+            float formScale = IsBloodFormActive() ? 1.12f : 1f;
             if (_playerMoving)
             {
                 float hop = Mathf.Abs(Mathf.Sin(_playerWalkTimer * Mathf.PI * 0.5f)) * 0.055f;
-                _playerGo.transform.localScale = new Vector3(1f - hop * 0.45f, 1f + hop, 1f);
+                _playerGo.transform.localScale = new Vector3((1f - hop * 0.45f) * formScale, (1f + hop) * formScale, 1f);
             }
             else
             {
                 float breath = Mathf.Sin(Time.time * 3.2f) * 0.02f;
-                _playerGo.transform.localScale = new Vector3(1f - breath * 0.4f, 1f + breath, 1f);
+                _playerGo.transform.localScale = new Vector3((1f - breath * 0.4f) * formScale, (1f + breath) * formScale, 1f);
             }
 
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
-            _playerSr.sortingOrder = Mathf.RoundToInt(-_playerPos.y * 100f);
+            _playerSr.sortingOrder = (IsSlowMoSuperActive() || IsBloodFormActive() || IsPlayerInvisible())
+                ? 5600
+                : Mathf.RoundToInt(-_playerPos.y * 100f);
             RefreshPlayerSprite();
             UpdateAuraVisual(dt);
         }
@@ -296,7 +309,7 @@ namespace CrimsonCampus
         private void UpdateAuraVisual(float dt)
         {
             if (_auraSr == null) return;
-            bool hideAura = IsPlayerClimbingOrDropping();
+            bool hideAura = IsPlayerClimbingOrDropping() || IsAscensionAnimActive();
             _auraSr.enabled = !hideAura;
             if (hideAura)
             {
@@ -315,7 +328,7 @@ namespace CrimsonCampus
             float invX = Mathf.Abs(ps.x) > 0.01f ? 1f / ps.x : 1f;
             float invY = Mathf.Abs(ps.y) > 0.01f ? 1f / ps.y : 1f;
             _auraSr.transform.localScale = new Vector3(r * invX, r * invY, 1f);
-            _auraSr.color = Color.white;
+            _auraSr.color = IsBloodFormActive() ? new Color(1f, 0.28f, 0.38f, 0.95f) : Color.white;
             UpdateBloodShieldVisual(dt);
         }
 
@@ -327,12 +340,19 @@ namespace CrimsonCampus
 
         private void RefreshPlayerSprite()
         {
+            if (IsAscensionAnimActive())
+            {
+                ApplyAscensionPlayerVisuals();
+                return;
+            }
             if (_dashTimer > 0f)
             {
                 int batFrame = Mathf.FloorToInt(Time.time * 28f) % 4;
                 _playerSr.sprite = PixelSpriteFactory.GetBatDashSprite(batFrame);
                 _playerSr.flipX = _dashDir.x < -0.1f;
-                _playerSr.color = Color.white;
+                _playerSr.color = IsPlayerInvisible()
+                    ? new Color(0.58f, 0.90f, 1.0f, 0.46f + 0.10f * Mathf.Sin(Time.time * 9f))
+                    : Color.white;
                 return;
             }
 
@@ -341,19 +361,28 @@ namespace CrimsonCampus
             int frame = isIdle
                 ? (Mathf.FloorToInt(Time.time * 2.2f) % 2)
                 : (Mathf.FloorToInt(_playerWalkTimer) % 4);
-            _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
-                _state.upgrades.Contains("hair"),
-                _state.upgrades.Contains("eyes"),
-                _state.upgrades.Contains("fangs"),
-                _state.upgrades.Contains("cape"),
-                _state.upgrades.Contains("rose"),
-                _state.upgrades.Contains("wings"),
-                _playerDir,
-                frame,
-                isIdle
-            );
-            // Legere translucidite durant les frames d'invincibilite post-dash, ou teinte pale si affaibli apres fuite dans un arbre
-            if (_dashInvulnTimer > 0f)
+            if (IsBloodFormActive())
+            {
+                _playerSr.sprite = PixelSpriteFactory.GetBloodFormSprite(_playerDir, frame, isIdle);
+            }
+            else
+            {
+                _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
+                    _state.upgrades.Contains("hair"),
+                    _state.upgrades.Contains("eyes"),
+                    _state.upgrades.Contains("fangs"),
+                    _state.upgrades.Contains("cape"),
+                    _state.upgrades.Contains("rose"),
+                    _state.upgrades.Contains("wings"),
+                    _playerDir,
+                    frame,
+                    isIdle
+                );
+            }
+            // Teinte translucide fantomatique en Invisibilite, post-dash, ou affaibli apres fuite dans un arbre
+            if (IsPlayerInvisible())
+                _playerSr.color = new Color(0.58f, 0.90f, 1.0f, 0.46f + 0.10f * Mathf.Sin(Time.time * 9f));
+            else if (_dashInvulnTimer > 0f)
                 _playerSr.color = new Color(1f, 0.85f, 0.95f, 0.78f);
             else if (IsPlayerTreeWeakened())
             {

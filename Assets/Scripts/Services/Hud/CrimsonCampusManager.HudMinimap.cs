@@ -42,11 +42,10 @@ namespace CrimsonCampus
             GUI.color = new Color(0.77f, 0.07f, 0.18f, alphaMult);
             GUI.DrawTexture(new Rect(altarX - altarPulse * 0.5f, altarY - altarPulse * 0.5f, altarPulse, altarPulse), _whiteTex);
 
-            int allure = GetAllure();
+            Color girlCol = GameCatalog.Hex("#ef1d42");
             foreach (GirlEntity g in _roamingGirls)
             {
-                Color gc = allure >= g.Type.ReqAllure ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#645470");
-                GUI.color = new Color(gc.r, gc.g, gc.b, alphaMult);
+                GUI.color = new Color(girlCol.r, girlCol.g, girlCol.b, alphaMult);
                 GUI.DrawTexture(new Rect(ix + g.Pos.x * sx - 1f, iy + ih - g.Pos.y * sy - 1f, 2.5f, 2.5f), _whiteTex);
             }
 
@@ -71,7 +70,6 @@ namespace CrimsonCampus
             DrawSolarSpotlightsOnMinimap(ix, iy, ih, sx, sy, alphaMult);
 
             DrawBossMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
-            DrawMysteryMinimapMarker(ix, iy, ih, sx, sy, alphaMult);
             DrawMerchantMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
 
             float px = ix + _playerPos.x * sx;
@@ -107,14 +105,20 @@ namespace CrimsonCampus
             GUI.Label(new Rect(r.x + 18f, r.y + 14f, r.width - 36f, 30f), _modalTitle, _titleStyle);
             GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, 68f), _modalBody, _smallStyle);
 
-            string cancelLbl = _usingGamepad ? "[B] " + T("ANNULER") : T("ANNULER");
-            string confirmLbl = _usingGamepad ? "[A] " + T("CONFIRMER") : T("CONFIRMER");
+            string cancelLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("ANNULER") : T("ANNULER");
+            string confirmLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.Confirm()}] " + T("CONFIRMER") : T("CONFIRMER");
             float bw = (r.width - 52f) * 0.5f;
             if (DrawBloodyButton("modal_cancel", new Rect(r.x + 18f, r.yMax - 50f, bw, 36f), cancelLbl, _btnDarkStyle))
+            {
                 _showConfirmModal = false;
+                _modalClosedThisFrame = true;
+                _pointerTarget = null;
+            }
             if (DrawBloodyButton("modal_confirm", new Rect(r.xMax - 18f - bw, r.yMax - 50f, bw, 36f), confirmLbl, _btnRedStyle))
             {
                 _showConfirmModal = false;
+                _modalClosedThisFrame = true;
+                _pointerTarget = null;
                 _modalAction?.Invoke();
             }
         }
@@ -208,8 +212,10 @@ namespace CrimsonCampus
 
             // 2 boutons : Grimoire Eternel & Nouvelle Run
             float btnW = (r.width - 56f) * 0.5f;
-            string eternalLbl = _usingGamepad ? "[X] " + T("GRIMOIRE ETERNEL") : T("GRIMOIRE ETERNEL");
-            string restartLbl = _usingGamepad ? CrimsonLoc.Pick("[A] NOUVELLE RUN", "[A] NEW RUN", "[A] NUEVA PARTIDA") : T("NOUVELLE RUN [R]");
+            string eternalLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.West()}] " + T("GRIMOIRE ETERNEL") : T("GRIMOIRE ETERNEL") + " [B]";
+            string restartLbl = _usingGamepad
+                ? $"[{CrimsonGamepadLabels.Confirm()}] " + CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA")
+                : T("NOUVELLE RUN [R]");
             if (DrawBloodyButton("death_eternal", new Rect(r.x + 20f, r.yMax - 58f, btnW, 42f), eternalLbl, _btnGoldStyle))
                 RestartAfterDeath(true);
             if (DrawBloodyButton("death_restart", new Rect(r.x + 36f + btnW, r.yMax - 58f, btnW, 42f), restartLbl, _btnRedStyle))
