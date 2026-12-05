@@ -7,7 +7,8 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         private enum ParticleKind { Heart, BloodOrb, MiniBat, FangBite, PerfectDodgeRing, AscensionBeam }
-        private enum EnemyKind { Hunter, HunterElite, Werewolf, WerewolfAlpha, PackHound, Exorcist, Varehim }
+        private enum EnemyKind { Hunter, HunterElite, Werewolf, WerewolfAlpha, PackHound, Exorcist, Varehim, WerewolfBoss }
+        private enum ProjectileKind { SilverBolt, HolyWaterJet, WoodenArrow, WoodenSpear }
 
         private class GirlEntity
         {
@@ -113,6 +114,10 @@ namespace CrimsonCampus
             public bool IsVictoryFleeing;
             public float VictoryPanicDustTimer;
             public bool VarehimSurvivalCounted;
+            public int BossLungeChainLeft;
+            public Vector2 LastProgressPos;
+            public float StuckTimer;
+            public float NavForceTimer;
         }
 
         private class HolyWaterZoneEntity
@@ -150,11 +155,13 @@ namespace CrimsonCampus
 
         private class ProjectileEntity
         {
+            public ProjectileKind Kind = ProjectileKind.SilverBolt;
             public GameObject Go;
             public SpriteRenderer Sr;
             public Vector2 Pos;
             public Vector2 Vel;
             public float LifeLeft;
+            public float HitRadius = 0.85f;
         }
     }
 }

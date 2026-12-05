@@ -196,18 +196,20 @@ namespace CrimsonCampus
                     : (e.Kind == EnemyKind.PackHound ? GameCatalog.Hex("#a3e635")
                     : (e.Kind == EnemyKind.Exorcist ? GameCatalog.Hex("#67e8f9")
                     : (e.Kind == EnemyKind.Hunter ? GameCatalog.Hex("#66d9ff")
-                    : (e.Kind == EnemyKind.WerewolfAlpha ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#ff9c42")))));
+                    : (e.Kind == EnemyKind.WerewolfBoss ? GameCatalog.Hex("#ff2a55")
+                    : (e.Kind == EnemyKind.WerewolfAlpha ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#ff9c42"))))));
                 float ex = ix + e.Pos.x * sx;
                 float ey = iy + ih - e.Pos.y * sy;
-                float pingS = 4f + enemyWave * 8f;
+                float pingS = (e.Kind == EnemyKind.WerewolfBoss ? 6f : 4f) + enemyWave * 8f;
                 GUI.color = new Color(ec.r, ec.g, ec.b, (1f - enemyWave) * 0.55f * alphaMult);
                 GUI.DrawTexture(new Rect(ex - pingS * 0.5f, ey - pingS * 0.5f, pingS, pingS), _whiteTex);
                 GUI.color = new Color(ec.r, ec.g, ec.b, alphaMult);
-                float dotS = (e.Kind == EnemyKind.HunterElite || e.Kind == EnemyKind.WerewolfAlpha) ? 6f : 5f;
+                float dotS = e.Kind == EnemyKind.WerewolfBoss ? 7.5f : ((e.Kind == EnemyKind.HunterElite || e.Kind == EnemyKind.WerewolfAlpha) ? 6f : 5f);
                 GUI.DrawTexture(new Rect(ex - dotS * 0.5f, ey - dotS * 0.5f, dotS, dotS), _whiteTex);
             }
 
             DrawSolarSpotlightsOnMinimap(ix, iy, ih, sx, sy, alphaMult);
+            DrawNgPlusMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
 
             DrawBossMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
             DrawMerchantMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);

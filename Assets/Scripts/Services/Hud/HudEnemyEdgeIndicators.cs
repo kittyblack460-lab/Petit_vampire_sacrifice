@@ -7,7 +7,7 @@ namespace CrimsonCampus
         private bool HasCloseCombatDanger(out float closestDist)
         {
             closestDist = float.MaxValue;
-            if (_state == null || _state.eternalNightAchieved || _isDead || _showVictoryOverlay)
+            if (_state == null || IsPeacefulEternalNightActive() || _isDead || _showVictoryOverlay)
                 return false;
 
             bool danger = false;
@@ -85,7 +85,7 @@ namespace CrimsonCampus
                 bool isVarehim = e.Kind == EnemyKind.Varehim;
                 if (!isVarehim && !IsWithinRadarRange(e.Pos)) continue;
                 Color accent = GetEnemyIndicatorColor(e.Kind);
-                string iconKey = isVarehim ? "varehim" : (IsHunterKind(e.Kind) ? "hunter" : "wolf");
+                string iconKey = isVarehim ? "varehim" : (e.Kind == EnemyKind.WerewolfBoss ? "threat" : (IsHunterKind(e.Kind) ? "hunter" : "wolf"));
                 float worldDist = Vector2.Distance(e.Pos, _playerPos);
                 DrawSingleEdgeIndicator(e.Pos, origin, safeBounds, accent, iconKey, worldDist);
             }
@@ -114,6 +114,7 @@ namespace CrimsonCampus
                 case EnemyKind.PackHound: return GameCatalog.Hex("#a3e635");
                 case EnemyKind.Werewolf: return GameCatalog.Hex("#ff9c42");
                 case EnemyKind.WerewolfAlpha: return GameCatalog.Hex("#ef1d42");
+                case EnemyKind.WerewolfBoss: return Color.Lerp(GameCatalog.Hex("#fb923c"), GameCatalog.Hex("#ef1d42"), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f));
                 case EnemyKind.Varehim: return Color.Lerp(GameCatalog.Hex("#c026d3"), GameCatalog.Hex("#ef1d42"), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
                 default: return GameCatalog.Hex("#ef1d42");
             }

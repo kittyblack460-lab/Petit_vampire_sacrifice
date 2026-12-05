@@ -31,6 +31,13 @@ namespace CrimsonCampus
             _cached = new MapVariantDefinition
             {
                 Id = "ballroom",
+                NgPlusScenario = NgPlusScenarioKind.SolarRays,
+                NgPlusBadgeFr = "NEW GAME+ III",
+                NgPlusBadgeEn = "NEW GAME+ III",
+                NgPlusBadgeEs = "NEW GAME+ III",
+                NgPlusFeatureFr = "Defi unique : Rayons de soleil mortels tombant du ciel a esquiver (Bat Dash = Esquive Parfaite).",
+                NgPlusFeatureEn = "Unique challenge: Lethal Solar Rays piercing from the sky to dodge (Bat Dash = Perfect Dodge).",
+                NgPlusFeatureEs = "Reto unico: Rayos de sol mortales que caen del cielo y debes esquivar (Bat Dash = Esquive Perfecto).",
                 DisplayNameFr = "Le Bal des Ruines Lunaires",
                 DisplayNameEn = "Moonlit Ruins Ballroom",
                 DisplayNameEs = "El Baile de las Ruinas Lunares",

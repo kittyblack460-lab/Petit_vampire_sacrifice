@@ -108,6 +108,8 @@ namespace CrimsonCampus
                     return CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, false, threatTier, rank, survivalTimeSec);
                 case EnemyKind.HunterElite:
                     return CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec);
+                case EnemyKind.WerewolfBoss:
+                    return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec) * 1.06f * (bloodMoonFrenzy ? 1.08f : 1f);
                 case EnemyKind.WerewolfAlpha:
                     return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec) * (bloodMoonFrenzy ? 1.08f : 1f);
                 default:
@@ -195,6 +197,7 @@ namespace CrimsonCampus
             else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false);
             else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false);
             else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false);
+            else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false);
             e.Sr.flipX = wanderDir.x < -0.1f;
@@ -265,15 +268,16 @@ namespace CrimsonCampus
                 : ComputeWolfBorderFleeDir(e.Pos, _playerPos);
 
             float spd = baseSpd * 1.32f;
-            float nx = e.Pos.x + moveDir.x * spd * dt;
-            float ny = e.Pos.y + moveDir.y * spd * dt;
-            bool moved = false;
-            if (!IsPointBlocked(nx, e.Pos.y, 0.5f)) { e.Pos.x = nx; moved = true; }
-            if (!IsPointBlocked(e.Pos.x, ny, 0.5f)) { e.Pos.y = ny; moved = true; }
+            Vector2 steeredRetreat = AvoidImmediateObstacle(e.Pos, moveDir, 0.50f);
+            MoveEnemyWithSmartSlide(ref e.Pos, steeredRetreat, spd, dt, 0.50f, true, out bool moved);
             if (!moved)
             {
                 e.RetreatDir = RotateVec2(moveDir, 38f).normalized;
                 moveDir = e.RetreatDir;
+            }
+            else
+            {
+                moveDir = steeredRetreat;
             }
 
             bool isVarehim = e.Kind == EnemyKind.Varehim;
@@ -292,6 +296,7 @@ namespace CrimsonCampus
             else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false);
             else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false);
             else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false);
+            else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false);
             e.Sr.flipX = moveDir.x < -0.1f;
@@ -421,6 +426,7 @@ namespace CrimsonCampus
             else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false);
             else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false);
             else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false);
+            else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false);
             e.Sr.flipX = moveDir.x < -0.1f;
@@ -463,6 +469,8 @@ namespace CrimsonCampus
         {
             if (kind == EnemyKind.Varehim)
                 return isDashInvuln ? 1.30f : 0.94f;
+            if (kind == EnemyKind.WerewolfBoss)
+                return isDashInvuln ? 1.48f : 1.08f;
             if (isDashInvuln)
                 return kind == EnemyKind.WerewolfAlpha ? 1.32f : 1.22f;
             return kind == EnemyKind.WerewolfAlpha ? 0.96f : 0.86f;
@@ -497,6 +505,8 @@ namespace CrimsonCampus
                 ShowToast(CrimsonLoc.Pick("Le Limier de Meute a abandonne la poursuite.", "The Pack Hound broke off the chase.", "El Sabueso de Manada abandono la persecucion."));
             else if (kind == EnemyKind.Exorcist)
                 ShowToast(CrimsonLoc.Pick("L'Exorciste s'est retire du campus.", "The Exorcist withdrew from campus.", "El Exorcista se retiro del campus."));
+            else if (kind == EnemyKind.WerewolfBoss)
+                ShowToast(CrimsonLoc.Pick("Un Chef Loup-Garou (Fenrir) s'est retire dans la nuit.", "A Werewolf Boss (Fenrir) retreated into the night.", "Un Jefe Hombre Lobo (Fenrir) se retiro en la noche."));
             else if (kind == EnemyKind.WerewolfAlpha)
                 ShowToast(CrimsonLoc.Pick("Un Loup-Garou Alpha s'est retire dans la nuit.", "An Alpha Werewolf retreated into the night.", "Un Hombre Lobo Alfa se retiro en la noche."));
             else
@@ -541,14 +551,16 @@ namespace CrimsonCampus
 
         private void SpawnEnemy(EnemyKind kind)
         {
+            bool isNgPlus = IsNgPlusMapActive();
             int followers = GetTotalGirls();
-            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followers);
+            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followers, isNgPlus);
             bool isGuaranteedMinWolf = IsWolfKind(kind) && CountActiveNonRetreatingWolves() == 0;
-            if (CountActiveNonRetreatingEnemies() >= maxTotal && !isGuaranteedMinWolf) return;
+            bool isGuaranteedNgTrio = IsNgPlusGuaranteedTrioSlot(kind);
+            if (CountActiveNonRetreatingEnemies() >= maxTotal && !isGuaranteedMinWolf && !isGuaranteedNgTrio) return;
 
             float survivalTime = _state != null ? Mathf.Max(0f, _state.runSurvivalTimeSec) : 0f;
             int rank = CrimsonBalance.CalcVampireRank(_state);
-            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, followers);
+            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, followers, isNgPlus);
             int hunterThresh = CrimsonBalance.CalcHunterThreshold(_state);
             int packExcess = Math.Max(0, followers - hunterThresh);
 
@@ -580,6 +592,7 @@ namespace CrimsonCampus
                 cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
                 if (Vector2.Distance(cand, _playerPos) >= 12.5f &&
                     !IsPointBlocked(cand.x, cand.y, 0.9f) &&
+                    IsNavReachableFromPlayer(cand) &&
                     (!sanctuaryActive || Vector2.Distance(cand, WorldConfig.AltarPos) > AltarEnemyBarrierRadius + 1.8f))
                 {
                     spawnPos = cand;
@@ -608,25 +621,29 @@ namespace CrimsonCampus
         {
             bool isHunter = kind == EnemyKind.Hunter || kind == EnemyKind.HunterElite;
             bool isElite = kind == EnemyKind.HunterElite;
+            bool isWolfBoss = kind == EnemyKind.WerewolfBoss;
             bool isAlpha = kind == EnemyKind.WerewolfAlpha;
             bool isHound = kind == EnemyKind.PackHound;
             bool isExorcist = kind == EnemyKind.Exorcist;
             bool isVarehim = kind == EnemyKind.Varehim;
 
             string goName = isVarehim ? "Varehim"
+                : (isWolfBoss ? "WerewolfBoss"
                 : (isElite ? "HunterElite"
                 : (isHound ? "PackHound"
                 : (isExorcist ? "Exorcist"
                 : (isHunter ? "VampireHunter"
-                : (isAlpha ? "WerewolfAlpha" : "Werewolf")))));
+                : (isAlpha ? "WerewolfAlpha" : "Werewolf"))))));
 
             GameObject go = new GameObject(goName);
             go.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
-            if (isVarehim) go.transform.localScale = Vector3.one * 1.15f;
+            if (isWolfBoss) go.transform.localScale = Vector3.one * 1.22f;
+            else if (isVarehim) go.transform.localScale = Vector3.one * 1.15f;
             else if (isAlpha) go.transform.localScale = Vector3.one * 1.10f;
 
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             if (isVarehim) sr.sprite = PixelSpriteFactory.GetVarehimSprite(0);
+            else if (isWolfBoss) sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, 0, false);
             else if (isHound) sr.sprite = PixelSpriteFactory.GetPackHoundSprite(0, false);
             else if (isExorcist) sr.sprite = PixelSpriteFactory.GetExorcistSprite(0, false);
             else if (isElite) sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(0, false);
@@ -638,9 +655,9 @@ namespace CrimsonCampus
             ringGo.transform.SetParent(go.transform);
             ringGo.transform.localPosition = Vector3.zero;
             SpriteRenderer ringSr = ringGo.AddComponent<SpriteRenderer>();
-            Color ringCol = isVarehim ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#f97316");
-            string ringKey = isVarehim ? "ring_enemy_varehim" : "ring_enemy_orange";
-            ringSr.sprite = PixelSpriteFactory.GetRingSprite(ringKey, 48, new Color(ringCol.r, ringCol.g, ringCol.b, isVarehim ? 0.22f : 0.14f), ringCol, isVarehim ? 3.0f : 2.5f);
+            Color ringCol = isVarehim ? GameCatalog.Hex("#c026d3") : (isWolfBoss ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#f97316"));
+            string ringKey = isVarehim ? "ring_enemy_varehim" : (isWolfBoss ? "ring_enemy_wolfboss" : "ring_enemy_orange");
+            ringSr.sprite = PixelSpriteFactory.GetRingSprite(ringKey, 48, new Color(ringCol.r, ringCol.g, ringCol.b, (isVarehim || isWolfBoss) ? 0.24f : 0.14f), ringCol, (isVarehim || isWolfBoss) ? 3.2f : 2.5f);
             ringSr.sortingOrder = -9960;
 
             GameObject teleGo = new GameObject("Telegraph");
@@ -652,7 +669,7 @@ namespace CrimsonCampus
             teleSr.enabled = false;
 
             SpriteRenderer auraSr = null;
-            if (isVarehim || isElite || isAlpha || isExorcist)
+            if (isVarehim || isWolfBoss || isElite || isAlpha || isExorcist)
             {
                 GameObject auraGo = new GameObject("ThreatAura");
                 auraGo.transform.SetParent(go.transform);
@@ -660,23 +677,25 @@ namespace CrimsonCampus
                 auraSr = auraGo.AddComponent<SpriteRenderer>();
                 auraSr.sprite = PixelSpriteFactory.GetThreatSkullAuraSprite();
                 if (isVarehim) auraSr.color = new Color(0.82f, 0.18f, 0.92f, 0.85f);
+                else if (isWolfBoss) auraSr.color = new Color(1f, 0.42f, 0.14f, 0.95f);
                 auraSr.sortingOrder = -9958;
             }
 
             GameObject iceGo = new GameObject("IcePrison");
             iceGo.transform.SetParent(go.transform);
             iceGo.transform.localPosition = new Vector3(0f, 0.38f, 0f);
-            iceGo.transform.localScale = Vector3.one * (isVarehim ? 1.22f : (isAlpha ? 1.25f : 1.05f));
+            iceGo.transform.localScale = Vector3.one * (isWolfBoss ? 1.45f : (isVarehim ? 1.22f : (isAlpha ? 1.25f : 1.05f)));
             SpriteRenderer iceSr = iceGo.AddComponent<SpriteRenderer>();
             iceSr.sprite = GetIcePrisonSprite();
             iceSr.sortingOrder = sr.sortingOrder + 2;
             iceSr.enabled = false;
 
             float defaultLife = isVarehim ? VarehimHuntDurationSec
+                : (isWolfBoss ? werewolfHuntDuration + 18f
                 : (isHound ? 21f
                 : (isExorcist ? 24f
                 : (isHunter ? (isElite ? hunterHuntDuration + 5f : hunterHuntDuration)
-                : (isAlpha ? werewolfHuntDuration + 6f : werewolfHuntDuration))));
+                : (isAlpha ? werewolfHuntDuration + 6f : werewolfHuntDuration)))));
 
             _enemies.Add(new EnemyEntity
             {
@@ -689,14 +708,19 @@ namespace CrimsonCampus
                 IceBlockSr = iceSr,
                 Pos = spawnPos,
                 LifeLeft = lifeOverride > 0f ? lifeOverride : defaultLife,
-                LungeTimer = isAlpha ? 2.4f : 3.0f,
-                AttackTimer = isHound ? 0f : (isExorcist ? 2.1f : 2.4f),
+                LungeTimer = isWolfBoss ? 2.1f : (isAlpha ? 2.4f : 3.0f),
+                AttackTimer = isHound ? 0f : (isExorcist ? 1.8f : 2.2f),
                 IsRaidUnit = isRaidUnit
             });
 
             if (silentToast) return;
 
-            if (isElite)
+            if (isWolfBoss)
+            {
+                _audio.Play("alpha_howl");
+                ShowToast(CrimsonLoc.Pick("BOSS LOUP-GAROU ! Un Chef Fenrir entre en chasse !", "WEREWOLF BOSS! A Fenrir Pack Lord joins the hunt!", "JEFE HOMBRE LOBO! Un Senor Fenrir entra en caza!"));
+            }
+            else if (isElite)
             {
                 _audio.Play("hunter_alert");
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Inquisiteur d'Argent traque ta meute !", "DANGER: A Silver Inquisitor is hunting your pack!", "PELIGRO: Un Inquisidor de Plata caza tu manada!"));

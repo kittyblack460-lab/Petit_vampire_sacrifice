@@ -14,7 +14,7 @@ namespace CrimsonCampus
             float nightIntervalMult = GetNightAttackIntervalMult() * CrimsonBalance.CalcRankEnemyAttackIntervalMult(rank);
             int volleyTier = Math.Max(threatTier, rank + 1);
             bool altarRush = IsChannelingAltarSacrifice();
-            bool bloodMoonFrenzy = _state != null && _state.moonTimeLeft > 0f && !_state.eternalNightAchieved;
+            bool bloodMoonFrenzy = _state != null && _state.moonTimeLeft > 0f && !IsPeacefulEternalNightActive();
             bool permHunt = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
             bool enragedPack = CrimsonBalance.HasPact(_state, BloodPactFlags.NoShield);
 
@@ -25,7 +25,7 @@ namespace CrimsonCampus
                 EnemyEntity ekEnt = _enemies[k];
                 if (ekEnt == null || ekEnt.IsRetreating) continue;
                 EnemyKind ek = ekEnt.Kind;
-                if (ek == EnemyKind.Werewolf || ek == EnemyKind.WerewolfAlpha)
+                if (ek == EnemyKind.Werewolf || ek == EnemyKind.WerewolfAlpha || ek == EnemyKind.WerewolfBoss)
                 {
                     if (!IsEnemyTreeRetreating(ekEnt) && ekEnt.LifeLeft > 0f)
                         activeWolvesCount++;
@@ -34,6 +34,8 @@ namespace CrimsonCampus
                 }
             }
             int maxSimultaneousWolfLungers = CrimsonBalance.CalcMaxSimultaneousWolfLeaps(survivalTime, rank);
+
+            UpdateEnemyNavFlowField();
 
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
@@ -56,7 +58,8 @@ namespace CrimsonCampus
 
                 bool isHunter = e.Kind == EnemyKind.Hunter || e.Kind == EnemyKind.HunterElite;
                 bool isElite = e.Kind == EnemyKind.HunterElite;
-                bool isAlpha = e.Kind == EnemyKind.WerewolfAlpha;
+                bool isWolfBoss = e.Kind == EnemyKind.WerewolfBoss;
+                bool isAlpha = e.Kind == EnemyKind.WerewolfAlpha || isWolfBoss;
                 bool isHound = e.Kind == EnemyKind.PackHound;
                 bool isExorcist = e.Kind == EnemyKind.Exorcist;
                 bool isVarehim = e.Kind == EnemyKind.Varehim;
@@ -109,7 +112,7 @@ namespace CrimsonCampus
 
                 if (!e.IsRaidUnit && !permHunt && !activelyChasingClose)
                 {
-                    if ((isHunter || isHound) && followersCount == 0 && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
+                    if ((isHunter || isHound) && !IsNgPlusMapActive() && followersCount == 0 && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
                     if (isWolf && !preserveGuaranteedWolf && threatTier <= 0 && !bloodMoonFrenzy && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
                 }
 
@@ -194,6 +197,8 @@ namespace CrimsonCampus
                 bool wolfRecovering = false;
                 bool exorcistCasting = false;
                 bool houndSprinting = false;
+                bool isDetouring = false;
+                bool forceNav = e.NavForceTimer > 0f;
 
                 if (isVarehim)
                 {
@@ -201,7 +206,8 @@ namespace CrimsonCampus
                     spd = Mathf.Max(GetPlayerSpeed() * 1.15f, refPlayerSpd * VarehimSpeedMultVsPlayer);
                     Vector2 leadTarget = _playerPos + _playerVelocity * 0.25f;
                     Vector2 toLead = leadTarget - e.Pos;
-                    moveDir = toLead.sqrMagnitude > 0.04f ? toLead.normalized : dir;
+                    Vector2 desiredDir = toLead.sqrMagnitude > 0.04f ? toLead.normalized : dir;
+                    moveDir = ComputeSmartChaseDirection(e.Pos, desiredDir, _playerPos, true, 0.50f, forceNav, out isDetouring);
                 }
                 else if (isHound)
                 {
@@ -213,12 +219,13 @@ namespace CrimsonCampus
                         e.AttackTimer = Mathf.Max(0f, e.AttackTimer - dt);
                         Vector2 away = -dir;
                         Vector2 tangent = new Vector2(-away.y, away.x);
-                        moveDir = (away * 0.65f + tangent * 0.75f).normalized;
+                        moveDir = AvoidImmediateObstacle(e.Pos, (away * 0.65f + tangent * 0.75f).normalized, 0.50f);
                         spd = baseHoundSpd * 0.92f;
                     }
                     else
                     {
                         Vector2 targetPos = _playerPos;
+                        bool targetIsPlayer = true;
                         if (_followers.Count > 0)
                         {
                             float bestD = float.MaxValue;
@@ -229,6 +236,7 @@ namespace CrimsonCampus
                                 {
                                     bestD = fd;
                                     targetPos = _followers[fIdx].Pos;
+                                    targetIsPlayer = false;
                                 }
                             }
                         }
@@ -245,6 +253,7 @@ namespace CrimsonCampus
                         {
                             moveDir = baseTgtDir;
                         }
+                        moveDir = ComputeSmartChaseDirection(e.Pos, moveDir, targetPos, targetIsPlayer, 0.50f, forceNav, out isDetouring);
                         houndSprinting = tgtDist < 8.5f;
                         spd = houndSprinting ? baseHoundSpd * 1.15f : baseHoundSpd;
 
@@ -269,8 +278,17 @@ namespace CrimsonCampus
                         spd = baseExoSpd * 0.14f;
                         if (e.TelegraphTimer <= 0f)
                         {
-                            Vector2 castPos = ChooseExorcistZoneTarget();
-                            SpawnHolyWaterZone(castPos, 2.55f, e.Pos);
+                            // Jette un jet d'eau benite direct sans laisser de marque ni de flaque au sol
+                            Vector2 throwDir = (_playerPos - e.Pos).sqrMagnitude > 0.01f ? (_playerPos - e.Pos).normalized : dir;
+                            SpawnHolyWaterThrowSplash(e.Pos, _playerPos);
+                            SpawnTypedProjectile(
+                                ProjectileKind.HolyWaterJet,
+                                e.Pos + Vector2.up * 0.65f,
+                                throwDir,
+                                9.2f,
+                                1.65f,
+                                0.78f,
+                                false);
                             e.AttackTimer = Mathf.Max(2.8f, 5.2f * nightIntervalMult);
                             _audio?.Play("pulse");
                         }
@@ -278,26 +296,28 @@ namespace CrimsonCampus
                     else
                     {
                         e.AttackTimer -= dt;
-                        if (dist < 6.2f)
+                        bool hasExoLos = HasClearLineOfSight(e.Pos, _playerPos, 0.30f);
+                        if (dist > 11.5f || (!hasExoLos && dist > 6.5f))
+                        {
+                            moveDir = ComputeSmartChaseDirection(e.Pos, dir, _playerPos, true, 0.50f, forceNav, out isDetouring);
+                            spd = baseExoSpd;
+                        }
+                        else if (dist < 6.2f)
                         {
                             // Recule en biais pour rester a portee de sort
                             Vector2 tangent = new Vector2(-dir.y, dir.x);
-                            moveDir = (-dir * 0.65f + tangent * 0.60f).normalized;
+                            moveDir = AvoidImmediateObstacle(e.Pos, (-dir * 0.65f + tangent * 0.60f).normalized, 0.50f);
                             spd = baseExoSpd * 0.85f;
-                        }
-                        else if (dist > 11.5f)
-                        {
-                            moveDir = dir;
-                            spd = baseExoSpd;
                         }
                         else
                         {
                             Vector2 tangent = new Vector2(-dir.y, dir.x);
-                            moveDir = tangent;
+                            moveDir = AvoidImmediateObstacle(e.Pos, tangent, 0.50f);
                             spd = baseExoSpd * 0.62f;
                         }
 
-                        if (e.AttackTimer <= 0f && dist < 15.5f)
+                        bool canCastExo = e.AttackTimer <= 0f && dist < 15.5f && hasExoLos;
+                        if (canCastExo)
                         {
                             e.TelegraphTimer = 0.55f;
                             exorcistCasting = true;
@@ -340,29 +360,33 @@ namespace CrimsonCampus
                         {
                             if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                             e.AttackTimer -= dt;
-                            hunterAiming = dist < 13.5f;
+                            bool hasShotLos = HasClearLineOfSight(e.Pos, _playerPos, 0.25f);
+                            hunterAiming = dist < 13.5f && hasShotLos;
 
-                            // Tireur d'elite : maintient une portee de 8.5..13.5u (recule si < 8.0u, strafe a portee)
-                            float strafeSign = (i % 2 == 0) ? 1f : -1f;
-                            Vector2 tangent = new Vector2(-dir.y, dir.x) * strafeSign;
-                            if (dist < 8.0f)
+                            // Tireur d'elite : contourne les obstacles s'il n'a pas de ligne de vue, sinon maintient 8.5..13.5u
+                            if (!hasShotLos || dist > 13.5f)
                             {
-                                moveDir = (-dir * 0.78f + tangent * 0.45f).normalized;
-                                spd = baseHunterSpd * 0.92f;
-                            }
-                            else if (dist <= 13.5f)
-                            {
-                                float radialBias = dist < 8.5f ? -0.25f : (dist > 12.8f ? 0.25f : 0f);
-                                moveDir = (tangent * 0.90f + dir * radialBias).normalized;
-                                spd = baseHunterSpd * 0.78f;
+                                moveDir = ComputeSmartChaseDirection(e.Pos, dir, _playerPos, true, 0.50f, forceNav, out isDetouring);
+                                spd = baseHunterSpd;
                             }
                             else
                             {
-                                moveDir = dir;
-                                spd = baseHunterSpd;
+                                float strafeSign = (i % 2 == 0) ? 1f : -1f;
+                                Vector2 tangent = new Vector2(-dir.y, dir.x) * strafeSign;
+                                if (dist < 8.0f)
+                                {
+                                    moveDir = AvoidImmediateObstacle(e.Pos, (-dir * 0.78f + tangent * 0.45f).normalized, 0.50f);
+                                    spd = baseHunterSpd * 0.92f;
+                                }
+                                else
+                                {
+                                    float radialBias = dist < 8.5f ? -0.25f : (dist > 12.8f ? 0.25f : 0f);
+                                    moveDir = AvoidImmediateObstacle(e.Pos, (tangent * 0.90f + dir * radialBias).normalized, 0.50f);
+                                    spd = baseHunterSpd * 0.78f;
+                                }
                             }
 
-                            if (e.AttackTimer <= 0f && dist < 14.5f)
+                            if (e.AttackTimer <= 0f && dist < 14.5f && hasShotLos)
                             {
                                 e.TelegraphTimer = Mathf.Max(0.38f, 0.55f * Mathf.Lerp(1f, nightIntervalMult, 0.5f));
                                 e.LungeDir = dir;
@@ -376,10 +400,10 @@ namespace CrimsonCampus
                         // Chasseur tactique : anticipe la trajectoire du joueur (_playerPos + _playerVelocity * 0.65f)
                         Vector2 leadTarget = _playerPos + _playerVelocity * 0.65f;
                         Vector2 toLead = leadTarget - e.Pos;
-                        if (toLead.sqrMagnitude > 0.01f)
-                            moveDir = toLead.normalized;
+                        Vector2 desiredDir = toLead.sqrMagnitude > 0.01f ? toLead.normalized : dir;
+                        moveDir = ComputeSmartChaseDirection(e.Pos, desiredDir, _playerPos, true, 0.50f, forceNav, out isDetouring);
 
-                        hunterAiming = dist < 8.5f;
+                        hunterAiming = dist < 8.5f && !isDetouring;
                         if (hunterAiming)
                         {
                             e.CueTimer -= dt;
@@ -397,21 +421,39 @@ namespace CrimsonCampus
                 }
                 else
                 {
-                    // LOUP-GAROU & ALPHA (+8% vitesse sous Lune de Sang "Frenesie", sur vitesse joueur hors Lune)
+                    // LOUP-GAROU, ALPHA & BOSS LOUP-GAROU (+8% vitesse sous Lune de Sang "Frenesie", sur vitesse joueur hors Lune)
                     float baseWolfSpd = CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, isAlpha, threatTier, rank, survivalTime);
+                    if (isWolfBoss) baseWolfSpd *= 1.06f;
                     if (bloodMoonFrenzy) baseWolfSpd *= 1.08f;
 
                     if (e.LungeActive > 0f)
                     {
                         e.LungeActive -= dt;
                         wolfLunging = true;
-                        spd = baseWolfSpd * CrimsonBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTime);
+                        spd = baseWolfSpd * CrimsonBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTime) * (isWolfBoss ? 1.12f : 1.0f);
                         moveDir = e.LungeDir;
                         if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                         if (e.LungeActive <= 0f)
                         {
                             e.LungeActive = 0f;
-                            if (isAlpha) e.CueTimer = 0.35f;
+                            if (isWolfBoss)
+                            {
+                                SpawnWerewolfBossShockwave(e.Pos);
+                                if (e.BossLungeChainLeft > 0 && HasClearLineOfSight(e.Pos, _playerPos, 0.50f))
+                                {
+                                    e.BossLungeChainLeft--;
+                                    e.TelegraphTimer = 0.44f;
+                                    e.LungeDir = dir;
+                                    if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
+                                    _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.6f, e.LungeDir, false);
+                                }
+                                else
+                                {
+                                    e.BossLungeChainLeft = 0;
+                                    e.CueTimer = 0.45f;
+                                }
+                            }
+                            else if (isAlpha) e.CueTimer = 0.35f;
                         }
                     }
                     else if (e.TelegraphTimer > 0f)
@@ -454,6 +496,7 @@ namespace CrimsonCampus
                             spd = Mathf.Max(spd, refPlayerSpd * 1.05f);
 
                         // Encerclement par flanc (angle par slot, fondu vers poursuite directe sous 3.6u)
+                        Vector2 desiredDir = dir;
                         float flankDeg = GetFlankSlotAngleDeg(i, enragedPack);
                         if (dist > 3.6f && Mathf.Abs(flankDeg) > 0.5f)
                         {
@@ -462,16 +505,21 @@ namespace CrimsonCampus
                             Vector2 flankOffset = RotateVec2(-dir, flankDeg) * flankRadius;
                             Vector2 toFlank = (_playerPos + flankOffset) - e.Pos;
                             if (toFlank.sqrMagnitude > 0.01f)
-                                moveDir = toFlank.normalized;
+                                desiredDir = toFlank.normalized;
                         }
 
+                        moveDir = ComputeSmartChaseDirection(e.Pos, desiredDir, _playerPos, true, 0.50f, forceNav, out isDetouring);
+
                         e.LungeTimer -= dt;
-                        if (e.LungeTimer <= 0f && dist < 11.5f && activeWolfLungers < maxSimultaneousWolfLungers)
+                        float leapTriggerDist = isWolfBoss ? 13.2f : 11.5f;
+                        if (e.LungeTimer <= 0f && dist < leapTriggerDist && activeWolfLungers < maxSimultaneousWolfLungers
+                            && !isDetouring && HasClearLineOfSight(e.Pos, _playerPos, 0.50f))
                         {
                             float leapCd = CrimsonBalance.CalcWolfLeapCooldownSec(survivalTime);
-                            e.LungeTimer = isAlpha ? Mathf.Max(2.6f, leapCd * 0.90f) : leapCd;
+                            e.LungeTimer = isWolfBoss ? Mathf.Max(2.9f, leapCd * 0.85f) : (isAlpha ? Mathf.Max(2.6f, leapCd * 0.90f) : leapCd);
                             e.TelegraphTimer = CrimsonBalance.CalcWolfLeapTelegraphSec(survivalTime);
                             e.LungeDir = dir;
+                            e.BossLungeChainLeft = isWolfBoss ? 1 : 0;
                             activeWolfLungers++;
                             if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
                             _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.5f, e.LungeDir, false);
@@ -480,14 +528,21 @@ namespace CrimsonCampus
                 }
 
                 // Repulsion legere entre ennemis (rayon 2.4u) pour eviter l'empilement et former une tenaille
-                if (!isVarehim && !wolfLunging && !wolfRecovering && e.TelegraphTimer <= 0f)
+                // Reduite lors d'un contournement d'obstacle pour ne jamais coincer une meute contre un mur
+                if (!isVarehim && !wolfLunging && !wolfRecovering && e.TelegraphTimer <= 0f && !forceNav)
                 {
                     Vector2 sep = ComputeEnemySeparation(i, e.Pos);
                     if (sep.sqrMagnitude > 0.0001f)
                     {
-                        Vector2 combined = moveDir + sep * 0.65f;
+                        float sepWeight = isDetouring ? 0.22f : 0.65f;
+                        Vector2 combined = moveDir + sep * sepWeight;
                         if (combined.sqrMagnitude > 0.001f)
-                            moveDir = combined.normalized;
+                        {
+                            Vector2 candDir = combined.normalized;
+                            Vector2 probe = e.Pos + candDir * 0.90f;
+                            if (!IsPointBlocked(probe.x, probe.y, 0.50f))
+                                moveDir = candDir;
+                        }
                     }
                 }
 
@@ -507,27 +562,8 @@ namespace CrimsonCampus
                     e.Sr.color = Color.white;
 
                 Vector2 prevEnemyPos = e.Pos;
-                float nx = e.Pos.x + moveDir.x * spd * enemySlow * eDt;
-                float ny = e.Pos.y + moveDir.y * spd * enemySlow * eDt;
-                bool movedX = false;
-                bool movedY = false;
-
-                if (!IsPointBlocked(nx, e.Pos.y, 0.5f)) { e.Pos.x = nx; movedX = true; }
-                if (!IsPointBlocked(e.Pos.x, ny, 0.5f)) { e.Pos.y = ny; movedY = true; }
-
-                if (!wolfLunging)
-                {
-                    if (!movedX && Mathf.Abs(moveDir.x) > 0.2f)
-                    {
-                        float slideY = e.Pos.y + (moveDir.y >= 0 ? 1f : -1f) * spd * enemySlow * eDt;
-                        if (!IsPointBlocked(e.Pos.x, slideY, 0.5f)) e.Pos.y = slideY;
-                    }
-                    if (!movedY && Mathf.Abs(moveDir.y) > 0.2f)
-                    {
-                        float slideX = e.Pos.x + (moveDir.x >= 0 ? 1f : -1f) * spd * enemySlow * eDt;
-                        if (!IsPointBlocked(slideX, e.Pos.y, 0.5f)) e.Pos.x = slideX;
-                    }
-                }
+                MoveEnemyWithSmartSlide(ref e.Pos, moveDir, spd * enemySlow, eDt, 0.50f, !wolfLunging, out _);
+                UpdateEnemyStuckTracker(e, prevEnemyPos, spd * enemySlow, eDt, !wolfLunging && !wolfRecovering && e.TelegraphTimer <= 0f);
 
                 EnforceAltarSanctuaryBarrier(e, moveDir, spd * enemySlow, eDt, ref wolfLunging);
 
@@ -552,6 +588,8 @@ namespace CrimsonCampus
                     e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming);
                 else if (isHunter)
                     e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, hunterAiming);
+                else if (isWolfBoss)
+                    e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, wolfLunging || e.TelegraphTimer > 0f);
                 else if (isAlpha)
                     e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging);
                 else

@@ -38,6 +38,7 @@ case "$MODE" in
   landing_demo) METHOD="CrimsonCI.RecordLandingDemo"; Q="" ;;
   spider_demo) METHOD="CrimsonCI.RecordSpiderDemo"; Q="-quit" ;;
   aura_showcase) METHOD="CrimsonCI.RecordAuraShowcase"; Q="" ;;
+  gameover_demo) METHOD="CrimsonCI.RecordGameOverDemo"; Q="" ;;
   monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
   build)   METHOD="CrimsonCI.BuildMac"; Q="-quit" ;;
   build_linux|steamdeck) METHOD="CrimsonCI.BuildLinux"; Q="-quit" ;;

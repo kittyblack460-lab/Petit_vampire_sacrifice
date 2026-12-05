@@ -23,7 +23,56 @@ namespace CrimsonCampus
             StartDeathFallSequence(killerPos);
 
             _deathTitle = "GAME OVER";
-            if (killer == EnemyKind.Varehim)
+            if (deathSource == "holy_fountain")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Une Fontaine d'Eau Benite vous a purifie ! Esquivez les jets ou passez au Bat Dash !",
+                    "A Holy Water Fountain purified you! Dodge the sprays or Bat Dash through them!",
+                    "Una Fuente de Agua Bendita te purifico! Esquiva los chorros o cruza con Bat Dash!");
+            }
+            else if (deathSource == "holy_water_jet")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un jet d'Eau Benite vous a touche ! Esquivez les projectiles des Pretres et des Fontaines !",
+                    "A Holy Water jet struck you! Dodge projectiles from Priests and Fountains!",
+                    "Un chorro de Agua Bendita te alcanzo! Esquiva los ataques de Padres y Fuentes!");
+            }
+            else if (deathSource == "wood_spikes")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Des Piques en Bois ont jailli du sol sous vos pieds ! Esquivez au signal ou utilisez le Bat Dash !",
+                    "Floor Wooden Spikes impaled you! Dodge on the warning telegraph or Bat Dash over them!",
+                    "Los Picos de Madera del piso te atravesaron! Esquiva con el aviso o usa Bat Dash!");
+            }
+            else if (deathSource == "wooden_arrow")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Une fleche en bois de Chasseur vous a transperce ! Esquivez les tirs au Bat Dash !",
+                    "A Hunter's wooden arrow pierced you! Dodge incoming arrows with Bat Dash!",
+                    "Una flecha de madera de Cazador te atraveso! Esquiva las flechas con Bat Dash!");
+            }
+            else if (deathSource == "wooden_spear")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Une lance en bois de Chasseur vous a empale ! Esquivez ses salves au Bat Dash !",
+                    "A Hunter's wooden spear impaled you! Dodge the spear volleys with Bat Dash!",
+                    "Una lanza de madera de Cazador te empalo! Esquiva sus rafagas con Bat Dash!");
+            }
+            else if (deathSource == "solar_ray")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un Rayon de Soleil vous a reduit en cendres ! Esquivez au signal dore ou traversez au Bat Dash !",
+                    "A Solar Ray burned you to ashes! Dodge on the golden telegraph or Bat Dash through it!",
+                    "Un Rayo de Sol te redujo a cenizas! Esquiva con el aviso dorado o cruza con Bat Dash!");
+            }
+            else if (deathSource == "werewolf_boss_shockwave" || killer == EnemyKind.WerewolfBoss)
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un Boss Loup-Garou (Fenrir) vous a aneanti ! Esquivez ses doubles bonds et ondes de choc au Bat Dash !",
+                    "A Werewolf Boss (Fenrir) crushed you! Dodge its chained leaps and shockwaves with Bat Dash!",
+                    "Un Jefe Hombre Lobo (Fenrir) te destrozo! Esquiva sus saltos dobles y ondas de choque con Bat Dash!");
+            }
+            else if (killer == EnemyKind.Varehim)
             {
                 float huntDur = Mathf.Max(VarehimHuntDurationSec, _activeVarehimMaxDurationSec);
                 _deathReason = CrimsonLoc.Pick(
@@ -152,6 +201,7 @@ namespace CrimsonCampus
             ResetTreeReactionsState();
             ResetNightAndRaidsState();
             ResetSolarSpotlightsForRun();
+            InitNgPlusForActiveMap();
             _specialEnemyCheckTimer = 8f;
             _postSacrificeSpawnGraceTimer = 0f;
             _packWarningShownForCycle = false;

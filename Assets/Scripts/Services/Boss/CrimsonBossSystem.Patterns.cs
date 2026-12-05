@@ -6,6 +6,8 @@ namespace CrimsonCampus
     {
         private void UpdateBossAI(float bossDt)
         {
+            UpdateEnemyNavFlowField();
+
             Vector2 toPlayer = _playerPos - _bossWorldPos;
             float dist = toPlayer.magnitude;
             Vector2 dir = dist > 0.01f ? toPlayer / dist : Vector2.right;
@@ -54,7 +56,7 @@ namespace CrimsonCampus
                         FireBossRadialVolley(_bossWorldPos + Vector2.up * 0.5f, _bossPhase2 ? 10 : 6, 11.5f, true, _bossDef.ProjectileColor);
                     }
 
-                    if (_bossLungeChainLeft > 0)
+                    if (_bossLungeChainLeft > 0 && HasClearLineOfSight(_bossWorldPos, _playerPos, 0.60f))
                     {
                         _bossLungeChainLeft--;
                         _bossLungeDir = dir;
@@ -64,6 +66,7 @@ namespace CrimsonCampus
                     }
                     else
                     {
+                        _bossLungeChainLeft = 0;
                         _bossPatternTimer = _bossPhase2 ? 1.55f : 2.15f;
                     }
                 }
@@ -127,19 +130,33 @@ namespace CrimsonCampus
                 return;
             }
 
-            // D. Deplacement par defaut entre les attaques
+            // D. Deplacement par defaut entre les attaques (avec contournement des obstacles)
+            bool bossHasLos = HasClearLineOfSight(_bossWorldPos, _playerPos, 0.55f);
             Vector2 moveDir = dir;
-            if ((_bossSealIndex == 0 || _bossSealIndex == 2) && dist < 6.8f)
+            if (bossHasLos && (_bossSealIndex == 0 || _bossSealIndex == 2) && dist < 6.8f)
             {
                 Vector2 tangent = new Vector2(-dir.y, dir.x);
-                moveDir = (-dir * 0.35f + tangent * 0.9f).normalized;
+                moveDir = AvoidImmediateObstacle(_bossWorldPos, (-dir * 0.35f + tangent * 0.9f).normalized, 0.65f);
+            }
+            else
+            {
+                moveDir = ComputeSmartChaseDirection(_bossWorldPos, dir, _playerPos, true, 0.65f, false, out _);
             }
             MoveBossWithSlide(moveDir, baseSpd, bossDt, true);
 
             _bossPatternTimer -= bossDt;
             if (_bossPatternTimer <= 0f)
             {
-                TriggerNextBossPattern(dir);
+                // Les boss a charge/tir direct attendent d'avoir contourne l'obstacle (sauf teleports/colonnes solaires)
+                bool needsClearShot = (_bossSealIndex == 0 || _bossSealIndex == 1);
+                if (!needsClearShot || HasClearLineOfSight(_bossWorldPos, _playerPos, 0.45f))
+                {
+                    TriggerNextBossPattern(dir);
+                }
+                else
+                {
+                    _bossPatternTimer = 0.25f;
+                }
             }
         }
 
@@ -336,27 +353,7 @@ namespace CrimsonCampus
 
         private void MoveBossWithSlide(Vector2 moveDir, float spd, float bossDt, bool allowSlide)
         {
-            float nx = _bossWorldPos.x + moveDir.x * spd * bossDt;
-            float ny = _bossWorldPos.y + moveDir.y * spd * bossDt;
-            bool movedX = false;
-            bool movedY = false;
-
-            if (!IsPointBlocked(nx, _bossWorldPos.y, 0.65f)) { _bossWorldPos.x = nx; movedX = true; }
-            if (!IsPointBlocked(_bossWorldPos.x, ny, 0.65f)) { _bossWorldPos.y = ny; movedY = true; }
-
-            if (allowSlide)
-            {
-                if (!movedX && Mathf.Abs(moveDir.x) > 0.2f)
-                {
-                    float sy = _bossWorldPos.y + (moveDir.y >= 0f ? 1f : -1f) * spd * bossDt;
-                    if (!IsPointBlocked(_bossWorldPos.x, sy, 0.65f)) _bossWorldPos.y = sy;
-                }
-                if (!movedY && Mathf.Abs(moveDir.y) > 0.2f)
-                {
-                    float sx = _bossWorldPos.x + (moveDir.x >= 0f ? 1f : -1f) * spd * bossDt;
-                    if (!IsPointBlocked(sx, _bossWorldPos.y, 0.65f)) _bossWorldPos.x = sx;
-                }
-            }
+            MoveEnemyWithSmartSlide(ref _bossWorldPos, moveDir, spd, bossDt, 0.65f, allowSlide, out _);
         }
     }
 }

@@ -18,8 +18,10 @@ namespace CrimsonCampus
             return activeHunters > 1 ? $"CHASSEURS x{activeHunters}" : "CHASSEUR";
         }
 
-        public static string Wolves(int activeWolves, int activeAlphas)
+        public static string Wolves(int activeWolves, int activeAlphas, int activeWolfBosses = 0)
         {
+            if (activeWolfBosses > 0)
+                return activeWolfBosses > 1 ? $"BOSS LOUPS x{activeWolfBosses}" : "BOSS LOUP";
             if (activeAlphas > 0 && activeWolves > activeAlphas)
                 return $"ALPHA x{activeAlphas} + {activeWolves - activeAlphas}";
             if (activeAlphas > 0)

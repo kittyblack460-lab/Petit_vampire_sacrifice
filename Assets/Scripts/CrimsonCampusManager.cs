@@ -198,6 +198,7 @@ namespace CrimsonCampus
             _followerRedIntensity = 0f;
             ResetNightAndRaidsState();
             InitSolarSpotlights();
+            InitNgPlusForActiveMap();
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
@@ -278,6 +279,7 @@ namespace CrimsonCampus
                 _audio.MusicSuppressed = _onSplashScreen;
                 _audio.MenuDimmed = IsMenuSlowMotionActive() || _onStoryScreen;
                 _audio.GameOverMusicActive = _isDead;
+                UpdateDynamicMusicIntensity();
             }
 
             if (_onSplashScreen)
@@ -470,6 +472,7 @@ namespace CrimsonCampus
                 UpdateFollowersFormation(slowDt);
                 UpdateSacrificeAnimations(slowDt);
                 UpdateThreatsAndEnemies(slowDt);
+                UpdateNgPlusSystems(slowDt, slowDt);
                 UpdateBossSystem(slowDt);
                 UpdateCampusMerchants(slowDt);
                 UpdateEternalMoon(slowDt);
@@ -501,6 +504,7 @@ namespace CrimsonCampus
             UpdateFollowersFormation(worldDt);
             UpdateSacrificeAnimations(dt);
             UpdateThreatsAndEnemies(worldDt, dt);
+            UpdateNgPlusSystems(worldDt, dt);
             UpdateBossSystem(worldDt);
             UpdateCampusMerchants(worldDt);
             UpdateEternalMoon(dt);
@@ -544,7 +548,9 @@ namespace CrimsonCampus
             if (Input.GetKeyDown(KeyCode.F) || PadDown(PadButton.Y))
             {
                 bool atAltar = IsPlayerAtAltar();
-                if (CanSacrificeAt(atAltar))
+                if (IsAltarBlockedByVarehim())
+                    NotifyAltarBlockedByVarehim();
+                else if (CanSacrificeAt(atAltar))
                     SacrificeCrowd(atAltar);
                 else if (GetTotalGirls() > 0)
                     ShowToast(CrimsonLoc.Pick(
@@ -697,6 +703,7 @@ namespace CrimsonCampus
                 if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal) GUI.enabled = false;
                 DrawSurvivalTimerPill();
                 DrawMapQuickSwitcherPill();
+                DrawNgPlusVarehimCountdownPill();
                 GUI.enabled = prevPillEnabled;
             }
             if (_showConfirmModal) DrawConfirmModal();

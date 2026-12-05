@@ -64,7 +64,7 @@ namespace CrimsonCampus
             {
                 EnemyEntity e = _enemies[i];
                 if (e == null) continue;
-                if ((e.Kind == EnemyKind.Werewolf || e.Kind == EnemyKind.WerewolfAlpha) && !IsEnemyTreeRetreating(e))
+                if ((e.Kind == EnemyKind.Werewolf || e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.WerewolfBoss) && !IsEnemyTreeRetreating(e))
                     return true;
             }
             return false;
@@ -124,7 +124,7 @@ namespace CrimsonCampus
                 if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                 e.LifeLeft = Mathf.Max(e.LifeLeft, WolfTreeRetreatDuration + 0.5f);
 
-                bool isWolf = e.Kind == EnemyKind.Werewolf || e.Kind == EnemyKind.WerewolfAlpha;
+                bool isWolf = e.Kind == EnemyKind.Werewolf || e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.WerewolfBoss;
                 if (isWolf) hadWolf = true;
                 string giveUpLabel = isWolf
                     ? CrimsonLoc.Pick("GRR... ABANDON !", "GRR... GAVE UP!", "GRR... SE VAN!")
@@ -256,6 +256,8 @@ namespace CrimsonCampus
                     return PixelSpriteFactory.GetHunterEliteSprite(activePose ? 0 : frame, activePose);
                 case EnemyKind.Hunter:
                     return PixelSpriteFactory.GetHunterSprite(frame, activePose);
+                case EnemyKind.WerewolfBoss:
+                    return BossMysterySpriteAtlas.GetBossSprite(1, activePose ? 0 : frame, activePose);
                 case EnemyKind.WerewolfAlpha:
                     return PixelSpriteFactory.GetWerewolfAlphaSprite(activePose ? 0 : frame, activePose);
                 default:
@@ -273,7 +275,7 @@ namespace CrimsonCampus
         private bool UpdateEnemyTreeBehavior(EnemyEntity e, float baseSpd, float enemySlow, float dt)
         {
             if (e == null || e.Go == null || e.Sr == null) return false;
-            bool isLargeThreat = e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.HunterElite;
+            bool isLargeThreat = e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.WerewolfBoss || e.Kind == EnemyKind.HunterElite;
 
             // Cas A : l'ennemi a abandonne et quitte le campus
             if (IsEnemyTreeRetreating(e))
@@ -355,9 +357,10 @@ namespace CrimsonCampus
                 if (distFromTree > WolfTreeOrbitRadius + 0.45f)
                 {
                     approaching = true;
-                    moveDir = distFromTree > 0.01f ? -fromTree / distFromTree : Vector2.right;
+                    Vector2 directToTree = distFromTree > 0.01f ? -fromTree / distFromTree : Vector2.right;
+                    moveDir = ComputeSmartChaseDirection(e.Pos, directToTree, treePos, false, 0.50f, false, out _);
                     float approachSpd = baseSpd * 1.05f * enemySlow;
-                    MoveEntityWithSlide(ref e.Pos, moveDir, approachSpd, dt, 0.5f, out _);
+                    MoveEnemyWithSmartSlide(ref e.Pos, moveDir, approachSpd, dt, 0.50f, true, out _);
                     Vector2 updated = e.Pos - treePos;
                     if (updated.sqrMagnitude > 0.01f)
                         st.OrbitAngle = Mathf.Atan2(updated.y, updated.x);
@@ -489,7 +492,7 @@ namespace CrimsonCampus
                 if (r == 1) return CrimsonLoc.Pick("DESCENDS !", "GET DOWN!", "BAJA!!");
                 return "...";
             }
-            if (kind == EnemyKind.Werewolf || kind == EnemyKind.WerewolfAlpha || kind == EnemyKind.PackHound)
+            if (kind == EnemyKind.Werewolf || kind == EnemyKind.WerewolfAlpha || kind == EnemyKind.WerewolfBoss || kind == EnemyKind.PackHound)
             {
                 if (r == 0) return "GRRR!";
                 if (r == 1) return "GRR?!";

@@ -29,7 +29,7 @@ namespace CrimsonCampus
 
         private bool IsAltarSanctuaryActive()
         {
-            return WorldConfig.AltarSanctuaryEnabled && !_bossActive;
+            return WorldConfig.AltarSanctuaryEnabled && !_bossActive && !IsAltarBlockedByVarehim();
         }
 
         private bool IsPlayerInAltarSanctuary()
@@ -39,6 +39,7 @@ namespace CrimsonCampus
 
         private bool CanSacrificeAt(bool atAltar)
         {
+            if (IsAltarBlockedByVarehim()) return false;
             return atAltar || WorldConfig.SacrificeOutsideAltarEnabled;
         }
 
@@ -71,7 +72,6 @@ namespace CrimsonCampus
         private float GetPlayerSpeed()
         {
             float spd = CrimsonBalance.CalcPlayerSpeed(_state);
-            if (_inHolyWater && _dashTimer <= 0f) spd *= 0.68f;
             spd *= GetTreeWeaknessSpeedMult();
             return spd;
         }

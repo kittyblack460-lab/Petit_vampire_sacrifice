@@ -17,47 +17,50 @@ namespace CrimsonCampus
             public double Amp, Decay, Env;
         }
 
-        private static void RenderPianoTrack(double[] dryL, double[] dryR, double[] revInL, double[] revInR)
+        private static void RenderPianoTrack(
+            double[] dryL, double[] dryR, double[] revInL, double[] revInR,
+            in RetroMusicScore.TempoLayout layout)
         {
+            double tailScale = RetroMusicScore.Bpm / layout.Bpm;
             for (int pass = 0; pass < RetroMusicScore.Passes; pass++)
             {
-                double passStart = pass * RetroMusicScore.LoopSec;
+                double passStart = pass * layout.LoopSec;
                 for (int bar = 0; bar < RetroMusicScore.NumBars; bar++)
                 {
                     RetroMusicScore.PianoBar b = RetroMusicScore.PianoBars[bar];
-                    double barStart = passStart + bar * RetroMusicScore.BarSec;
+                    double barStart = passStart + bar * layout.BarSec;
                     double dyn = b.Dyn;
 
                     for (int idx = 0; idx < b.Bass.Length; idx++)
                     {
                         int midi = b.Bass[idx];
                         double subTrim = midi <= 31 ? 0.88 : 1.0;
-                        double rollDelay = b.RollTop > 0 ? idx * 0.013 : idx * 0.008;
+                        double rollDelay = (b.RollTop > 0 ? idx * 0.013 : idx * 0.008) * tailScale;
                         double vel = Math.Min(0.95, (idx == 0 ? 0.82 : 0.69) * dyn * subTrim);
                         RenderPianoNote(
-                            dryL, dryR, revInL, revInR,
+                            dryL, dryR, revInL, revInR, layout.TotalFrames,
                             barStart + rollDelay,
-                            RetroMusicScore.BeatSec * (bar == 7 ? 2.18 : 2.30),
-                            midi, vel, 0.36, 1000 + bar * 31 + idx, 0.20);
+                            layout.BeatSec * (bar == 7 ? 2.18 : 2.30),
+                            midi, vel, 0.36 * tailScale, 1000 + bar * 31 + idx, 0.20);
                     }
 
                     if (b.RollTop > 0)
                     {
                         RenderPianoNote(
-                            dryL, dryR, revInL, revInR,
-                            barStart + 0.028,
-                            RetroMusicScore.BeatSec * 1.45,
-                            b.RollTop, Math.Min(0.80, 0.44 * dyn), 0.34, 1500 + bar * 19, 0.24);
+                            dryL, dryR, revInL, revInR, layout.TotalFrames,
+                            barStart + 0.028 * tailScale,
+                            layout.BeatSec * 1.45,
+                            b.RollTop, Math.Min(0.80, 0.44 * dyn), 0.34 * tailScale, 1500 + bar * 19, 0.24);
                     }
 
                     for (int idx = 0; idx < b.Chord.Length; idx++)
                     {
                         double topAccent = idx == b.Chord.Length - 1 ? 1.10 : 0.95;
                         RenderPianoNote(
-                            dryL, dryR, revInL, revInR,
-                            barStart + RetroMusicScore.BeatSec + RetroMusicScore.Beat2SwaySec + idx * 0.011,
-                            RetroMusicScore.BeatSec * 0.84,
-                            b.Chord[idx], Math.Min(0.94, 0.69 * dyn * topAccent), 0.34, 2000 + bar * 47 + idx, 0.25);
+                            dryL, dryR, revInL, revInR, layout.TotalFrames,
+                            barStart + layout.BeatSec + layout.Beat2SwaySec + idx * 0.011 * tailScale,
+                            layout.BeatSec * 0.84,
+                            b.Chord[idx], Math.Min(0.94, 0.69 * dyn * topAccent), 0.34 * tailScale, 2000 + bar * 47 + idx, 0.25);
                     }
 
                     int[] chord3 = b.Chord3 ?? b.Chord;
@@ -65,17 +68,17 @@ namespace CrimsonCampus
                     {
                         double topAccent = idx == chord3.Length - 1 ? 1.06 : 0.92;
                         RenderPianoNote(
-                            dryL, dryR, revInL, revInR,
-                            barStart + RetroMusicScore.BeatSec * 2.0 + 0.008 + idx * 0.007,
-                            RetroMusicScore.BeatSec * 0.44,
-                            chord3[idx], Math.Min(0.86, 0.50 * dyn * topAccent), 0.16, 3000 + bar * 53 + idx, 0.23);
+                            dryL, dryR, revInL, revInR, layout.TotalFrames,
+                            barStart + layout.BeatSec * 2.0 + 0.008 * tailScale + idx * 0.007 * tailScale,
+                            layout.BeatSec * 0.44,
+                            chord3[idx], Math.Min(0.86, 0.50 * dyn * topAccent), 0.16 * tailScale, 3000 + bar * 53 + idx, 0.23);
                     }
                 }
             }
         }
 
         private static void RenderPianoNote(
-            double[] dryL, double[] dryR, double[] revInL, double[] revInR,
+            double[] dryL, double[] dryR, double[] revInL, double[] revInR, int totalFrames,
             double startSec, double durSec, int midi, double velocity, double sustainTail, int seed, double reverbSend)
         {
             double f0 = MidiToFreq(midi);
@@ -83,7 +86,7 @@ namespace CrimsonCampus
             int holdFrames = Math.Max(1, (int)Math.Round(durSec * SR));
             int releaseFrames = (int)Math.Round(sustainTail * SR);
             int totalLen = holdFrames + releaseFrames;
-            if (startFrame >= TotalFrames || startFrame + totalLen <= 0) return;
+            if (startFrame >= totalFrames || startFrame + totalLen <= 0) return;
 
             var rng = new Mulberry32(seed);
             double pan = midi < 48
@@ -142,7 +145,7 @@ namespace CrimsonCampus
             {
                 int idx = startFrame + i;
                 if (idx < 0) continue;
-                if (idx >= TotalFrames) break;
+                if (idx >= totalFrames) break;
 
                 double sample = 0.0;
                 for (int k = 0; k < count; k++)
@@ -186,25 +189,27 @@ namespace CrimsonCampus
             }
         }
 
-        private static void RenderClavecinTrack(double[] dryL, double[] dryR, double[] revInL, double[] revInR)
+        private static void RenderClavecinTrack(
+            double[] dryL, double[] dryR, double[] revInL, double[] revInR,
+            in RetroMusicScore.TempoLayout layout)
         {
             for (int pass = 0; pass < RetroMusicScore.Passes; pass++)
             {
-                double passStart = pass * RetroMusicScore.LoopSec;
+                double passStart = pass * layout.LoopSec;
                 for (int idx = 0; idx < RetroMusicScore.ClavecinNotes.Length; idx++)
                 {
                     RetroMusicScore.ClavecinNote c = RetroMusicScore.ClavecinNotes[idx];
                     RenderClavecinNote(
-                        dryL, dryR, revInL, revInR,
-                        passStart + c.Beat * RetroMusicScore.BeatSec,
-                        c.Dur * RetroMusicScore.BeatSec,
+                        dryL, dryR, revInL, revInR, layout.TotalFrames,
+                        passStart + c.Beat * layout.BeatSec,
+                        c.Dur * layout.BeatSec,
                         c.Midi, c.Vel, 5000 + idx * 17, 0.22);
                 }
             }
         }
 
         private static void RenderClavecinNote(
-            double[] dryL, double[] dryR, double[] revInL, double[] revInR,
+            double[] dryL, double[] dryR, double[] revInL, double[] revInR, int totalFrames,
             double startSec, double durSec, int midi, double velocity, int seed, double reverbSend)
         {
             double f0 = MidiToFreq(midi);
@@ -212,7 +217,7 @@ namespace CrimsonCampus
             int holdFrames = Math.Max(1, (int)Math.Round(durSec * SR));
             int releaseFrames = (int)Math.Round(0.105 * SR);
             int totalLen = holdFrames + releaseFrames;
-            if (startFrame >= TotalFrames || startFrame + totalLen <= 0) return;
+            if (startFrame >= totalFrames || startFrame + totalLen <= 0) return;
 
             var rng = new Mulberry32(seed);
             double pan = Math.Max(0.12, Math.Min(0.54, 0.32 + ((midi - 72) / 36.0) * 0.18));
@@ -269,7 +274,7 @@ namespace CrimsonCampus
             {
                 int idx = startFrame + i;
                 if (idx < 0) continue;
-                if (idx >= TotalFrames) break;
+                if (idx >= totalFrames) break;
 
                 double sample = 0.0;
                 for (int k = 0; k < count; k++)
@@ -330,12 +335,15 @@ namespace CrimsonCampus
 
         private static void RenderChiptuneViolinTrack(
             double[] dryL, double[] dryR, double[] revInL, double[] revInR,
+            in RetroMusicScore.TempoLayout layout,
             RetroMusicScore.ViolinNote[] notes,
             double pan, double level, double reverbSend,
             int pwmCyclesPerLoop, int vibCyclesPerLoop, double vibCents,
             double cutoffBase, double triBlend)
         {
             PanGains(pan, out double gL, out double gR);
+            int totalFrames = layout.TotalFrames;
+            int loopFrames = layout.LoopFrames;
             int totalNotes = notes.Length * RetroMusicScore.Passes;
             TimelineNote[] timeline = new TimelineNote[totalNotes];
             int tIdx = 0;
@@ -346,8 +354,8 @@ namespace CrimsonCampus
                 {
                     RetroMusicScore.ViolinNote n = notes[j];
                     timeline[tIdx++] = new TimelineNote(
-                        (int)Math.Round((n.Beat + beatOffset) * RetroMusicScore.BeatSec * SR),
-                        (int)Math.Round((n.Beat + n.Dur + beatOffset) * RetroMusicScore.BeatSec * SR),
+                        (int)Math.Round((n.Beat + beatOffset) * layout.BeatSec * SR),
+                        (int)Math.Round((n.Beat + n.Dur + beatOffset) * layout.BeatSec * SR),
                         MidiToFreq(n.Midi), n.Vel, n.Legato, n.Breath, n.Grace);
                 }
             }
@@ -358,10 +366,10 @@ namespace CrimsonCampus
             int activeIdx = -1;
             int noteAge = 0;
             double env = 0.0, svfLow = 0.0, svfBand = 0.0;
-            double pwmOmega = (TwoPi * pwmCyclesPerLoop) / LoopFrames;
-            double vibOmega = (TwoPi * vibCyclesPerLoop) / LoopFrames;
+            double pwmOmega = (TwoPi * pwmCyclesPerLoop) / loopFrames;
+            double vibOmega = (TwoPi * vibCyclesPerLoop) / loopFrames;
 
-            for (int i = 0; i < TotalFrames; i++)
+            for (int i = 0; i < totalFrames; i++)
             {
                 while (noteIdx < totalNotes && i >= timeline[noteIdx].StartFrame)
                 {
@@ -449,8 +457,11 @@ namespace CrimsonCampus
             }
         }
 
-        private static void RenderChimeTrack(double[] dryL, double[] dryR, double[] revInL, double[] revInR)
+        private static void RenderChimeTrack(
+            double[] dryL, double[] dryR, double[] revInL, double[] revInR,
+            in RetroMusicScore.TempoLayout layout)
         {
+            int totalFrames = layout.TotalFrames;
             int totalLen = (int)Math.Round(1.60 * SR);
             double d1 = Math.Exp(-1.0 / (0.50 * SR));
             double d2 = Math.Exp(-1.0 / (0.25 * SR));
@@ -459,13 +470,13 @@ namespace CrimsonCampus
 
             for (int pass = 0; pass < RetroMusicScore.Passes; pass++)
             {
-                double passStart = pass * RetroMusicScore.LoopSec;
+                double passStart = pass * layout.LoopSec;
                 for (int cIdx = 0; cIdx < RetroMusicScore.ChimeNotes.Length; cIdx++)
                 {
                     RetroMusicScore.ChimeNote c = RetroMusicScore.ChimeNotes[cIdx];
                     double f0 = MidiToFreq(c.Midi);
-                    int startFrame = (int)Math.Round((passStart + c.Beat * RetroMusicScore.BeatSec) * SR);
-                    if (startFrame >= TotalFrames) continue;
+                    int startFrame = (int)Math.Round((passStart + c.Beat * layout.BeatSec) * SR);
+                    if (startFrame >= totalFrames) continue;
 
                     PanGains(c.Pan, out double gL, out double gR);
                     double dt = f0 / SR;
@@ -478,7 +489,7 @@ namespace CrimsonCampus
                     for (int i = 0; i < totalLen; i++)
                     {
                         int idx = startFrame + i;
-                        if (idx >= TotalFrames) break;
+                        if (idx >= totalFrames) break;
                         double triNes = Math.Round((4.0 * Math.Abs(ph - 0.5) - 1.0) * 7.5) / 7.5;
                         double bell = Math.Sin(ph2) * 0.24 * e2 + Math.Sin(ph3) * 0.14 * e3;
                         double atk = i < atkFrames ? (i / (double)atkFrames) : 1.0;

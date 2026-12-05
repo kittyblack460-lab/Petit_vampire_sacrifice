@@ -77,8 +77,9 @@ namespace CrimsonCampus
             bool atAltar = IsPlayerAtAltar();
             bool bossReady = IsCurrentSealReadyForBoss();
             bool firstSelfSacReady = IsFirstSelfSacrificeReady();
+            bool altarBlocked = IsAltarBlockedByVarehim();
 
-            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || distAltar < 10f)
+            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || altarBlocked || distAltar < 10f)
             {
                 Vector3 altarScreen = _cam.WorldToScreenPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                 if (altarScreen.z > 0)
@@ -86,7 +87,15 @@ namespace CrimsonCampus
                     Vector2 uiPt = WorldToUiPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                     string txt;
                     bool highlightGold = false;
-                    if (atAltar && girls > 0)
+                    if (altarBlocked)
+                    {
+                        int secs = Mathf.CeilToInt(GetVarehimAltarLockTimeLeft());
+                        txt = CrimsonLoc.Pick(
+                            $"VAREHIM EVEILLE : AUTEL BLOQUE ({secs}s)",
+                            $"AWAKENED VAREHIM: ALTAR SEALED ({secs}s)",
+                            $"VAREHIM DESPIERTO: ALTAR BLOQUEADO ({secs}s)");
+                    }
+                    else if (atAltar && girls > 0)
                     {
                         txt = CrimsonLoc.Pick("SACRIFICE... +50%", "SACRIFICE... +50%", "SACRIFICIO... +50%");
                         highlightGold = true;
@@ -127,7 +136,12 @@ namespace CrimsonCampus
                     }
 
                     Color col;
-                    if (firstSelfSacReady && girls == 0 && highlightGold)
+                    if (altarBlocked)
+                    {
+                        float p = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
+                        col = Color.Lerp(GameCatalog.Hex("#e879f9"), GameCatalog.Hex("#fdf4ff"), 0.35f * p);
+                    }
+                    else if (firstSelfSacReady && girls == 0 && highlightGold)
                     {
                         float p = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
                         col = Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.30f * p);

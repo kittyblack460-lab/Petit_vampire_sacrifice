@@ -8,25 +8,53 @@ namespace CrimsonCampus
     {
         private void SpawnSilverBolt(Vector2 origin, Vector2 dir, bool playSfx = true)
         {
+            float boltSpeed = CrimsonBalance.CalcRankSilverBoltSpeed(CrimsonBalance.CalcVampireRank(_state));
+            SpawnTypedProjectile(ProjectileKind.SilverBolt, origin, dir, boltSpeed, 1.9f, 0.85f, playSfx);
+        }
+
+        private void SpawnTypedProjectile(
+            ProjectileKind kind,
+            Vector2 origin,
+            Vector2 dir,
+            float speed,
+            float life,
+            float hitRadius = 0.85f,
+            bool playSfx = true)
+        {
             Vector2 norm = dir.sqrMagnitude > 0.001f ? dir.normalized : Vector2.right;
-            GameObject go = new GameObject("SilverBolt");
+            GameObject go = new GameObject("Proj_" + kind);
             go.transform.position = new Vector3(origin.x, origin.y, 0f);
             float ang = Mathf.Atan2(norm.y, norm.x) * Mathf.Rad2Deg;
             go.transform.rotation = Quaternion.Euler(0f, 0f, ang);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = PixelSpriteFactory.GetSilverBoltSprite();
+            switch (kind)
+            {
+                case ProjectileKind.HolyWaterJet:
+                    sr.sprite = NgPlusHazardSprites.GetHolyWaterJetSprite();
+                    break;
+                case ProjectileKind.WoodenArrow:
+                    sr.sprite = NgPlusHazardSprites.GetWoodenArrowSprite();
+                    break;
+                case ProjectileKind.WoodenSpear:
+                    sr.sprite = NgPlusHazardSprites.GetWoodenSpearSprite();
+                    break;
+                default:
+                    sr.sprite = PixelSpriteFactory.GetSilverBoltSprite();
+                    break;
+            }
             sr.sortingOrder = 5400;
 
-            float boltSpeed = CrimsonBalance.CalcRankSilverBoltSpeed(CrimsonBalance.CalcVampireRank(_state));
             _projectiles.Add(new ProjectileEntity
             {
+                Kind = kind,
                 Go = go,
                 Sr = sr,
                 Pos = origin,
-                Vel = norm * boltSpeed,
-                LifeLeft = 1.9f
+                Vel = norm * speed,
+                LifeLeft = life,
+                HitRadius = hitRadius
             });
-            if (playSfx) _audio.Play("hunter_alert");
+            if (playSfx) _audio.Play(kind == ProjectileKind.HolyWaterJet ? "pulse" : "hunter_alert");
         }
 
         private void UpdateProjectiles(float dt)
@@ -65,24 +93,34 @@ namespace CrimsonCampus
 
                 p.Go.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
 
-                float hitDist = _dashInvulnTimer > 0f ? 1.15f : 0.85f;
+                float baseRad = p.HitRadius > 0.1f ? p.HitRadius : 0.85f;
+                float hitDist = _dashInvulnTimer > 0f ? (baseRad + 0.30f) : baseRad;
                 if (!IsPlayerInTree() && !HasPostTreeDropInvuln()
                     && Vector2.Distance(p.Pos, _playerPos + Vector2.up * 0.35f) < hitDist)
                 {
+                    ProjectileKind hitKind = p.Kind;
+                    Vector2 hitPos = p.Pos;
                     if (p.Go != null) Destroy(p.Go);
                     _projectiles.RemoveAt(i);
 
                     if (IsPlayerInAltarSanctuary())
                     {
-                        TriggerAltarSanctuaryRepelFx(p.Pos, true);
+                        TriggerAltarSanctuaryRepelFx(hitPos, true);
                     }
                     else if (_dashInvulnTimer > 0f)
                     {
-                        TriggerPerfectDodge(p.Pos, null);
+                        TriggerPerfectDodge(hitPos, null);
                     }
                     else
                     {
-                        TriggerDeath(EnemyKind.HunterElite, "silver_bolt", null, p.Pos);
+                        if (hitKind == ProjectileKind.HolyWaterJet)
+                            TriggerDeath(EnemyKind.Exorcist, "holy_water_jet", null, hitPos);
+                        else if (hitKind == ProjectileKind.WoodenArrow)
+                            TriggerDeath(EnemyKind.Hunter, "wooden_arrow", null, hitPos);
+                        else if (hitKind == ProjectileKind.WoodenSpear)
+                            TriggerDeath(EnemyKind.HunterElite, "wooden_spear", null, hitPos);
+                        else
+                            TriggerDeath(EnemyKind.HunterElite, "silver_bolt", null, hitPos);
                         return;
                     }
                 }

@@ -564,12 +564,17 @@ namespace CrimsonCampus
         private void DrawOwnedSuperPowerCard(SuperPowerDef sp, bool isEquipped, float curCooldownSec)
         {
             EnsureSuperHudStyles();
+            EnsureUpgradeCardStyles();
             bool isRepaint = Event.current != null && Event.current.type == EventType.Repaint;
             bool isAnyActive = IsAnySuperPowerActive();
             Color accent = GameCatalog.Hex(sp.AccentHex);
             string keyHint = GetSuperPowerActivateKeyHint();
 
-            GUILayout.BeginVertical(isEquipped ? _cardBuyStyle : _cardStyle);
+            int actionIdx = _grimoireFrameActionCursor;
+            string hoverKey = "card_sp_owned_" + sp.Id;
+            bool isSelected = IsGrimoireCardSelected(actionIdx, hoverKey, out bool isFocused);
+
+            GUILayout.BeginVertical(isSelected ? _ucSelectedCardStyle : _ucBlackCardStyle);
             GUILayout.BeginHorizontal();
             GUILayout.Space(5f);
 
@@ -580,7 +585,7 @@ namespace CrimsonCampus
                 if (ic != null)
                 {
                     Color oldC = GUI.color;
-                    GUI.color = isEquipped ? Color.white : new Color(0.90f, 0.86f, 0.94f, 0.92f);
+                    GUI.color = (isEquipped || isSelected) ? Color.white : new Color(0.86f, 0.82f, 0.90f, 0.92f);
                     GUI.DrawTexture(new Rect(iconR.x, iconR.y + 3f, 28f, 28f), ic);
                     GUI.color = oldC;
                 }
@@ -593,7 +598,7 @@ namespace CrimsonCampus
             if (isRepaint)
             {
                 string titleTxt = isEquipped ? $"{T(sp.Name)}  {keyHint}" : T(sp.Name);
-                Color titleCol = isEquipped ? GameCatalog.Hex("#fff9db") : GameCatalog.Hex("#f2eaee");
+                Color titleCol = (isEquipped || isSelected) ? GameCatalog.Hex("#fff7f4") : GameCatalog.Hex("#e0d6dc");
                 DrawShadowedLabel(hdrR, titleTxt, _cardTitleStyle, titleCol, 0.88f);
             }
 
@@ -603,7 +608,7 @@ namespace CrimsonCampus
             if (!string.IsNullOrEmpty(tagline))
             {
                 Color prevTag = GUI.color;
-                GUI.color = isEquipped ? GameCatalog.Hex("#f3e8ec") : GameCatalog.Hex("#c9bec6");
+                GUI.color = (isEquipped || isSelected) ? GameCatalog.Hex("#ebe0e4") : GameCatalog.Hex("#b8aeb6");
                 GUILayout.Label(tagline, _cardSubStyle);
                 GUI.color = prevTag;
             }
@@ -611,11 +616,8 @@ namespace CrimsonCampus
             GUILayout.EndVertical();
 
             GUILayout.Space(4f);
-            int actionIdx = _grimoireFrameActionCursor;
-            bool isFocused = (_usingGamepad || _grimoireKeyboardFocus) && _drawerOpen && actionIdx == _grimoireFocusIdx;
-
             bool canEquipClick = !isEquipped && !isAnyActive;
-            GUIStyle btnStyle = isEquipped ? _btnGoldStyle : (canEquipClick ? _btnGoldStyle : _btnDarkStyle);
+            GUIStyle btnStyle = isSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle;
             bool clicked = DrawGrimoireActionButton(
                 "equip_sp_" + sp.Id,
                 "",
@@ -637,7 +639,7 @@ namespace CrimsonCampus
                 if (isEquipped)
                 {
                     string topLbl = CrimsonLoc.Pick("EQUIPE", "EQUIPPED", "EQUIPADO");
-                    DrawShadowedLabel(new Rect(btnR.x + 2f, btnR.y + 4f, btnR.width - 4f, 17f), topLbl, _spEquipBadgeTopStyle, GameCatalog.Hex("#fef08a"), 0.90f);
+                    DrawShadowedLabel(new Rect(btnR.x + 2f, btnR.y + 4f, btnR.width - 4f, 17f), topLbl, _spEquipBadgeTopStyle, GameCatalog.Hex("#f5dce0"), 0.90f);
                     DrawShadowedLabel(new Rect(btnR.x + 2f, btnR.y + 21f, btnR.width - 4f, 15f), keyHint, _spEquipBadgeSubStyle, Color.Lerp(accent, Color.white, 0.55f), 0.85f);
                 }
                 else
@@ -656,36 +658,12 @@ namespace CrimsonCampus
             GUILayout.EndVertical();
 
             Rect cardR = GUILayoutUtility.GetLastRect();
-            if (isRepaint && cardR.height > 4f)
+            if (isRepaint && cardR.height > 4f && isSelected)
             {
-                if (isFocused)
-                {
-                    DrawGrimoireCardFocusHighlight(cardR);
-                    DrawGrimoireFocusFrame(btnR);
-                }
-                else if (isEquipped)
-                {
-                    Color prevS = GUI.color;
-                    float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 4.4f);
-                    GUI.color = Color.Lerp(accent, GameCatalog.Hex("#fde047"), 0.45f);
-                    GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 4f, cardR.height - 6f), _whiteTex);
-                    GUI.color = Color.Lerp(GameCatalog.Hex("#f59e0b"), GameCatalog.Hex("#fef08a"), 0.55f * pulse);
-                    DrawRectOutline(cardR, 1.5f);
-                    GUI.color = prevS;
-                    DrawLandingStyleFocusGlow(cardR, accent, 0.55f * pulse);
-                }
-                else
-                {
-                    Color prevS = GUI.color;
-                    GUI.color = new Color(accent.r, accent.g, accent.b, 0.78f);
-                    GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
-                    GUI.color = prevS;
-                }
+                DrawGrimoireCardFocusHighlight(cardR);
             }
 
-            float cardHov = TrackHudHover("card_sp_owned_" + sp.Id, cardR, true, false);
-            if (!isFocused && cardHov > 0.01f)
-                DrawCleanHoverOverlay(cardR, cardHov * 0.65f, isEquipped ? GameCatalog.Hex("#fde047") : accent);
+            TrackHudHover(hoverKey, cardR, true, false);
 
             RegisterSuperPowerHoverCandidate(sp.Id, cardR, isFocused);
             GUILayout.Space(4f);

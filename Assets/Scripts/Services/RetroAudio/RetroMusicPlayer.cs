@@ -4,22 +4,30 @@ using UnityEngine;
 
 namespace CrimsonCampus
 {
-    // Lecteur de bande-son procedurale V3 ("Elan Pointe & Balancement de Bal"):
-    // - Synthese PCM stereo hors thread principal (0 freeze au lancement)
-    // - Creation du AudioClip stereo 44.1 kHz (15.000 s boucle sans clic) sur le thread principal
-    // - Fondu d'entree doux, attenuation en menu/pause (Time.unscaledDeltaTime), ducking sur grandes fanfares.
+    // Lecteur de bande-son procedurale multi-tempo en justesse pure (Sol mineur harmonique, A4 = 440 Hz):
+    // - Palier 0 : 96 BPM (Valse de reference V3 + Violoncelle baroque subtil, 661,500 frames)
+    // - Palier 1 : 112 BPM (Allegro Moderato + Violoncelle + Cordes Pizzicato + Flute baroque, 567,000 frames)
+    // - Palier 2 : 128 BPM (Vivace Poursuite + Ensemble de chambre complet + Timbales 3/4, 496,125 frames)
+    // - Transitions musicales propres sur le temps 1 exact du compas suivant (zero variation de hauteur/desaccordage).
     public class RetroMusicPlayer
     {
+        private const int TierCount = 3;
         private const float BaseVolume = 0.25f;
         private const float GameOverBaseVolume = 0.30f;
         private const float MenuDimMultiplier = 0.56f;
+        private const float BarFadeInDuration = 0.08f;
+        private const float BarFadeOutDuration = 0.16f;
+        private const float MinHoldBetweenSwitchesSec = 2.4f;
 
-        private readonly AudioSource _source;
+        private readonly AudioSource[] _tierSources = new AudioSource[TierCount];
+        private readonly Task<float[]>[] _tierTasks = new Task<float[]>[TierCount];
+        private readonly AudioClip[] _tierClips = new AudioClip[TierCount];
+        private readonly float[] _tierBlends = new float[TierCount];
+
         private readonly AudioSource _gameOverSource;
-        private Task<float[]> _synthTask;
         private Task<float[]> _gameOverSynthTask;
-        private AudioClip _clip;
         private AudioClip _gameOverClip;
+
         private bool _disposed;
         private float _fadeFactor;
         private float _gameOverFadeFactor;
@@ -28,31 +36,42 @@ namespace CrimsonCampus
         private float _duck;
         private float _pitchMultiplier = 1f;
 
+        private int _activeTier;
+        private int _desiredTier;
+        private float _targetIntensity;
+        private float _tierHoldTimer;
+        private int _lastObservedBar = -1;
+
         public bool IsActivelyPlaying =>
-            (_source != null && _clip != null && _source.isPlaying && _fadeFactor > 0.05f) ||
+            (_tierSources[_activeTier] != null && _tierClips[_activeTier] != null && _tierSources[_activeTier].isPlaying && _fadeFactor > 0.05f) ||
             (_gameOverSource != null && _gameOverClip != null && _gameOverSource.isPlaying && _gameOverFadeFactor > 0.05f);
 
         public RetroMusicPlayer(GameObject host)
         {
-            _source = host.AddComponent<AudioSource>();
-            _source.playOnAwake = false;
-            _source.loop = true;
-            _source.spatialBlend = 0f;
-            _source.priority = 180;
-            _source.volume = 0f;
-            _source.pitch = 1f;
+            for (int t = 0; t < TierCount; t++)
+                _tierSources[t] = CreateMusicSource(host, 180 + t);
+            _tierBlends[0] = 1f;
 
-            _gameOverSource = host.AddComponent<AudioSource>();
-            _gameOverSource.playOnAwake = false;
-            _gameOverSource.loop = true;
-            _gameOverSource.spatialBlend = 0f;
-            _gameOverSource.priority = 175;
-            _gameOverSource.volume = 0f;
-            _gameOverSource.pitch = 1f;
+            _gameOverSource = CreateMusicSource(host, 175);
 
-            _synthTask = Task.Run(() => RetroMusicSynth.SynthesizeV3WaltzPcm());
-            // Enchaine la synthese du Requiem Game Over juste apres la valse pour ne pas ralentir le demarrage
-            _gameOverSynthTask = _synthTask.ContinueWith(_ => RetroGameOverMusicSynth.SynthesizeGameOverRequiemPcm());
+            // Synthese hors thread principal : palier 0 (96 BPM) d'abord pour un demarrage instantane,
+            // puis paliers 112 BPM, 128 BPM et Requiem en parallele juste apres.
+            _tierTasks[0] = Task.Run(() => RetroMusicSynth.SynthesizeV3WaltzPcm(0));
+            _tierTasks[1] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(1));
+            _tierTasks[2] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(2));
+            _gameOverSynthTask = _tierTasks[0].ContinueWith(_ => RetroGameOverMusicSynth.SynthesizeGameOverRequiemPcm());
+        }
+
+        private static AudioSource CreateMusicSource(GameObject host, int priority)
+        {
+            AudioSource src = host.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = true;
+            src.spatialBlend = 0f;
+            src.priority = priority;
+            src.volume = 0f;
+            src.pitch = 1f;
+            return src;
         }
 
         public void Duck(float amount)
@@ -60,19 +79,26 @@ namespace CrimsonCampus
             _duck = Mathf.Clamp01(Mathf.Max(_duck, amount));
         }
 
+        public void SetIntensity(float intensity)
+        {
+            _targetIntensity = Mathf.Clamp01(intensity);
+        }
+
         public void SetPitchMultiplier(float pitchMultiplier)
         {
             _pitchMultiplier = Mathf.Clamp(pitchMultiplier, 0.45f, 1.5f);
-            if (_source != null)
-                _source.pitch = _pitchMultiplier;
+            for (int t = 0; t < TierCount; t++)
+            {
+                if (_tierSources[t] != null)
+                    _tierSources[t].pitch = _pitchMultiplier;
+            }
         }
 
         public void Tick(float dt, bool soundEnabled, float musicVolume, bool suppressed, bool menuDimmed, bool gameOverActive = false)
         {
-            if (_disposed || _source == null) return;
+            if (_disposed || _tierSources[0] == null) return;
 
-            TryFinalizeClip();
-            TryFinalizeGameOverClip();
+            TryFinalizeAllClips();
 
             float clampedVol = Mathf.Clamp01(musicVolume);
             bool musicOn = soundEnabled && clampedVol > 0.001f;
@@ -84,9 +110,7 @@ namespace CrimsonCampus
                 _gameOverFadeFactor = 0f;
                 _wasGameOverActive = gameOverActive;
                 _duck = 0f;
-                _source.volume = 0f;
-                if (_source.isPlaying)
-                    _source.Pause();
+                PauseAllTierSources();
                 if (_gameOverSource != null)
                 {
                     _gameOverSource.volume = 0f;
@@ -100,9 +124,9 @@ namespace CrimsonCampus
             {
                 _fadeFactor = Mathf.MoveTowards(_fadeFactor, 0f, safeDt * 2.2f);
                 _gameOverFadeFactor = Mathf.MoveTowards(_gameOverFadeFactor, 0f, safeDt * 2.2f);
-                _source.volume = BaseVolume * clampedVol * _fadeFactor;
-                if (_fadeFactor <= 0.001f && _source.isPlaying)
-                    _source.Pause();
+                ApplyTierVolumes(clampedVol, 1f, 1f);
+                if (_fadeFactor <= 0.001f)
+                    PauseAllTierSources();
                 if (_gameOverSource != null)
                 {
                     _gameOverSource.volume = GameOverBaseVolume * clampedVol * _gameOverFadeFactor;
@@ -113,13 +137,13 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Transition vers la musique de Game Over (fondu rapide de la valse + entree du Requiem des le debut)
+            // Transition vers la musique de Game Over (fondu rapide de la valse + entree du Requiem)
             if (gameOverActive)
             {
                 _fadeFactor = Mathf.MoveTowards(_fadeFactor, 0f, safeDt * 2.8f);
-                _source.volume = BaseVolume * clampedVol * _fadeFactor;
-                if (_fadeFactor <= 0.001f && _source.isPlaying)
-                    _source.Pause();
+                ApplyTierVolumes(clampedVol, 1f, 1f);
+                if (_fadeFactor <= 0.001f)
+                    PauseAllTierSources();
 
                 if (_gameOverSource != null && _gameOverClip != null)
                 {
@@ -148,11 +172,56 @@ namespace CrimsonCampus
                     _gameOverSource.Stop();
             }
 
-            bool shouldPlay = _clip != null;
-            if (!shouldPlay) return;
+            if (_tierClips[_activeTier] == null)
+            {
+                if (_tierClips[0] == null) return;
+                _activeTier = 0;
+            }
 
-            if (!_source.isPlaying)
-                _source.Play();
+            AudioSource activeSrc = _tierSources[_activeTier];
+            AudioClip activeClip = _tierClips[_activeTier];
+            if (!activeSrc.isPlaying)
+            {
+                activeSrc.pitch = _pitchMultiplier;
+                activeSrc.Play();
+                _lastObservedBar = GetCurrentBar(activeSrc, activeClip);
+            }
+
+            if (_tierHoldTimer > 0f)
+                _tierHoldTimer = Mathf.Max(0f, _tierHoldTimer - safeDt);
+
+            UpdateDesiredTierWithHysteresis(menuDimmed);
+
+            int curBar = GetCurrentBar(activeSrc, activeClip);
+            bool crossedBarBoundary = _lastObservedBar >= 0 && curBar != _lastObservedBar;
+            _lastObservedBar = curBar;
+
+            // Transition musicale exacte sur le temps 1 du compas suivant ("piu mosso" / retour calme)
+            bool urgentBossJump = _desiredTier == 2 && _activeTier == 0 && _targetIntensity >= 0.72f;
+            if (crossedBarBoundary && _desiredTier != _activeTier && _tierClips[_desiredTier] != null && (_tierHoldTimer <= 0f || urgentBossJump))
+            {
+                SwitchToTierOnBarDownbeat(_desiredTier, curBar);
+            }
+
+            // Mise a jour des fondus propres entre le palier entrant (80ms) et la queue de reverb sortante (160ms)
+            float fadeInRate = 1f / BarFadeInDuration;
+            float fadeOutRate = 1f / BarFadeOutDuration;
+            for (int t = 0; t < TierCount; t++)
+            {
+                if (t == _activeTier)
+                {
+                    _tierBlends[t] = Mathf.MoveTowards(_tierBlends[t], 1f, safeDt * fadeInRate);
+                }
+                else
+                {
+                    _tierBlends[t] = Mathf.MoveTowards(_tierBlends[t], 0f, safeDt * fadeOutRate);
+                    if (_tierBlends[t] <= 0.001f && _tierSources[t] != null && _tierSources[t].isPlaying)
+                    {
+                        _tierSources[t].volume = 0f;
+                        _tierSources[t].Pause();
+                    }
+                }
+            }
 
             _fadeFactor = Mathf.MoveTowards(_fadeFactor, 1f, safeDt * 0.85f);
             _menuDimBlend = Mathf.MoveTowards(_menuDimBlend, menuDimmed ? 1f : 0f, safeDt * 2.6f);
@@ -160,96 +229,162 @@ namespace CrimsonCampus
 
             float menuMult = Mathf.Lerp(1f, MenuDimMultiplier, _menuDimBlend);
             float duckMult = 1f - _duck * 0.52f;
-            float targetVol = BaseVolume * clampedVol * _fadeFactor * menuMult * duckMult;
+            ApplyTierVolumes(clampedVol, menuMult, duckMult);
 
-            _source.volume = Mathf.Clamp(targetVol, 0f, 0.40f);
-            _source.pitch = _pitchMultiplier;
-        }
-
-        private void TryFinalizeGameOverClip()
-        {
-            if (_gameOverClip != null || _gameOverSynthTask == null || !_gameOverSynthTask.IsCompleted) return;
-
-            Task<float[]> done = _gameOverSynthTask;
-            _gameOverSynthTask = null;
-
-            if (done.IsFaulted || done.IsCanceled)
+            for (int t = 0; t < TierCount; t++)
             {
-                if (done.Exception != null)
-                    Debug.LogWarning("RetroMusicPlayer: echec synthese musique Game Over: " + done.Exception.GetBaseException().Message);
-                return;
-            }
-
-            float[] pcm = done.Result;
-            if (pcm == null || pcm.Length != RetroGameOverMusicSynth.LoopFrames * 2) return;
-
-            try
-            {
-                _gameOverClip = AudioClip.Create(
-                    "crimson_gameover_requiem",
-                    RetroGameOverMusicSynth.LoopFrames,
-                    2,
-                    RetroGameOverMusicSynth.SampleRate,
-                    false);
-                _gameOverClip.SetData(pcm, 0);
-                _gameOverSource.clip = _gameOverClip;
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning("RetroMusicPlayer: echec creation AudioClip Game Over: " + ex.Message);
+                if (_tierSources[t] != null && _tierSources[t].isPlaying)
+                    _tierSources[t].pitch = _pitchMultiplier;
             }
         }
 
-        private void TryFinalizeClip()
+        private void UpdateDesiredTierWithHysteresis(bool menuDimmed)
         {
-            if (_clip != null || _synthTask == null || !_synthTask.IsCompleted) return;
-
-            Task<float[]> done = _synthTask;
-            _synthTask = null;
-
-            if (done.IsFaulted || done.IsCanceled)
+            if (menuDimmed)
             {
-                if (done.Exception != null)
-                    Debug.LogWarning("RetroMusicPlayer: echec synthese bande-son V3: " + done.Exception.GetBaseException().Message);
+                _desiredTier = 0;
                 return;
             }
 
+            float x = _targetIntensity;
+            if (_activeTier == 0)
+            {
+                if (x >= 0.64f) _desiredTier = 2;
+                else if (x >= 0.28f) _desiredTier = 1;
+                else _desiredTier = 0;
+            }
+            else if (_activeTier == 1)
+            {
+                if (x >= 0.64f) _desiredTier = 2;
+                else if (x <= 0.16f) _desiredTier = 0;
+                else _desiredTier = 1;
+            }
+            else
+            {
+                if (x <= 0.16f) _desiredTier = 0;
+                else if (x <= 0.48f) _desiredTier = 1;
+                else _desiredTier = 2;
+            }
+
+            // Si le palier vise est encore en cours de synthese au tout debut du lancement, on reste sur un palier pret
+            while (_desiredTier > 0 && _tierClips[_desiredTier] == null)
+                _desiredTier--;
+        }
+
+        private static int GetCurrentBar(AudioSource src, AudioClip clip)
+        {
+            if (src == null || clip == null || clip.samples <= 0) return 0;
+            double barPos = (src.timeSamples / (double)clip.samples) * RetroMusicScore.NumBars;
+            return Mathf.Clamp((int)barPos, 0, RetroMusicScore.NumBars - 1);
+        }
+
+        private void SwitchToTierOnBarDownbeat(int nextTier, int barIndex)
+        {
+            AudioSource nextSrc = _tierSources[nextTier];
+            AudioClip nextClip = _tierClips[nextTier];
+            if (nextSrc == null || nextClip == null) return;
+
+            int barStartSample = (int)Math.Round((barIndex / (double)RetroMusicScore.NumBars) * nextClip.samples);
+            nextSrc.Stop();
+            nextSrc.timeSamples = Mathf.Clamp(barStartSample, 0, Math.Max(0, nextClip.samples - 1));
+            nextSrc.pitch = _pitchMultiplier;
+            nextSrc.volume = 0f;
+            nextSrc.Play();
+
+            _activeTier = nextTier;
+            _tierBlends[nextTier] = 0.08f;
+            _tierHoldTimer = MinHoldBetweenSwitchesSec;
+            _lastObservedBar = barIndex;
+        }
+
+        private void ApplyTierVolumes(float clampedVol, float menuMult, float duckMult)
+        {
+            float sharedScale = BaseVolume * clampedVol * _fadeFactor * menuMult * duckMult;
+            for (int t = 0; t < TierCount; t++)
+            {
+                AudioSource src = _tierSources[t];
+                if (src == null) continue;
+                float b = _tierBlends[t];
+                float smooth = b * b * (3f - 2f * b);
+                src.volume = Mathf.Clamp(sharedScale * smooth, 0f, 0.40f);
+            }
+        }
+
+        private void PauseAllTierSources()
+        {
+            for (int t = 0; t < TierCount; t++)
+            {
+                AudioSource src = _tierSources[t];
+                if (src == null) continue;
+                src.volume = 0f;
+                if (src.isPlaying)
+                    src.Pause();
+            }
+        }
+
+        private void TryFinalizeAllClips()
+        {
+            string[] names = { "crimson_waltz_96", "crimson_waltz_112", "crimson_waltz_128" };
+            for (int t = 0; t < TierCount; t++)
+            {
+                if (_tierClips[t] != null || _tierTasks[t] == null || !_tierTasks[t].IsCompleted) continue;
+                Task<float[]> done = _tierTasks[t];
+                _tierTasks[t] = null;
+                int expectedFrames = RetroMusicScore.GetTierLoopFrames(t);
+                _tierClips[t] = BuildLoopClip(done, names[t], expectedFrames, RetroMusicScore.SampleRate, _tierSources[t]);
+            }
+
+            if (_gameOverClip == null && _gameOverSynthTask != null && _gameOverSynthTask.IsCompleted)
+            {
+                Task<float[]> done = _gameOverSynthTask;
+                _gameOverSynthTask = null;
+                _gameOverClip = BuildLoopClip(done, "crimson_gameover_requiem", RetroGameOverMusicSynth.LoopFrames, RetroGameOverMusicSynth.SampleRate, _gameOverSource);
+            }
+        }
+
+        private static AudioClip BuildLoopClip(Task<float[]> done, string clipName, int frames, int sampleRate, AudioSource targetSource)
+        {
+            if (done.IsFaulted || done.IsCanceled)
+            {
+                if (done.Exception != null)
+                    Debug.LogWarning("RetroMusicPlayer: echec synthese " + clipName + ": " + done.Exception.GetBaseException().Message);
+                return null;
+            }
+
             float[] pcm = done.Result;
-            if (pcm == null || pcm.Length != RetroMusicScore.LoopFrames * 2) return;
+            if (pcm == null || pcm.Length != frames * 2) return null;
 
             try
             {
-                _clip = AudioClip.Create(
-                    "crimson_waltz_v3",
-                    RetroMusicScore.LoopFrames,
-                    2,
-                    RetroMusicScore.SampleRate,
-                    false);
-                _clip.SetData(pcm, 0);
-                _source.clip = _clip;
+                AudioClip clip = AudioClip.Create(clipName, frames, 2, sampleRate, false);
+                clip.SetData(pcm, 0);
+                if (targetSource != null)
+                    targetSource.clip = clip;
+                return clip;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("RetroMusicPlayer: echec creation AudioClip: " + ex.Message);
+                Debug.LogWarning("RetroMusicPlayer: echec creation AudioClip " + clipName + ": " + ex.Message);
+                return null;
             }
         }
 
         public void Dispose()
         {
             _disposed = true;
-            if (_source != null && _source.isPlaying)
-                _source.Stop();
-            if (_gameOverSource != null && _gameOverSource.isPlaying)
-                _gameOverSource.Stop();
-            if (_clip != null)
+            for (int t = 0; t < TierCount; t++)
+                StopAndDestroy(ref _tierClips[t], _tierSources[t]);
+            StopAndDestroy(ref _gameOverClip, _gameOverSource);
+        }
+
+        private static void StopAndDestroy(ref AudioClip clip, AudioSource src)
+        {
+            if (src != null && src.isPlaying)
+                src.Stop();
+            if (clip != null)
             {
-                UnityEngine.Object.Destroy(_clip);
-                _clip = null;
-            }
-            if (_gameOverClip != null)
-            {
-                UnityEngine.Object.Destroy(_gameOverClip);
-                _gameOverClip = null;
+                UnityEngine.Object.Destroy(clip);
+                clip = null;
             }
         }
     }

@@ -169,7 +169,9 @@ namespace CrimsonCampus
                 normal = { textColor = GameCatalog.Hex("#f5e6e8") }
             };
 
-            string header = CrimsonLoc.Pick($"CARTE {idx}/{total} [M]", $"MAP {idx}/{total} [M]", $"MAPA {idx}/{total} [M]");
+            string header = active.IsNgPlus
+                ? $"{active.GetLocalizedNgPlusBadge()} [M]"
+                : CrimsonLoc.Pick($"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]");
             GUI.Label(new Rect(midR.x, midR.y + 1f, midR.width, 13f), header, topLbl);
             GUI.Label(new Rect(midR.x, midR.y + 12f, midR.width, 16f), active.GetLocalizedName(), nameLbl);
 
@@ -192,18 +194,18 @@ namespace CrimsonCampus
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
             DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
 
-            GUIStyle titleStyle = new GUIStyle(_titleStyle) { fontSize = 21, alignment = TextAnchor.MiddleCenter };
+            GUIStyle titleStyle = new GUIStyle(_titleStyle) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
             string title = CrimsonLoc.Pick(
-                "SELECTEUR DE CARTE (MODE TEST)",
-                "MAP SELECTOR (TEST MODE)",
-                "SELECTOR DE MAPA (MODO PRUEBA)");
+                "CARTES & POST-GAME (NEW GAME+)",
+                "MAPS & POST-GAME (NEW GAME+)",
+                "MAPAS Y POST-GAME (NEW GAME+)");
             GUI.Label(new Rect(r.x + 18f, r.y + 12f, w - 36f, 28f), title, titleStyle);
 
-            GUIStyle subStyle = new GUIStyle(_smallStyle) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
+            GUIStyle subStyle = new GUIStyle(_smallStyle) { fontSize = 11, alignment = TextAnchor.MiddleCenter };
             string sub = CrimsonLoc.Pick(
-                "Change de variante instantanement sans perdre ta partie en cours.",
-                "Switch map variants instantly without losing your current run.",
-                "Cambia de variante al instante sin perder tu partida actual.");
+                "4 cartes debloquees par defaut — 1 defi unique par carte pour tester le Post-Game.",
+                "4 maps unlocked by default — 1 unique challenge per map to test Post-Game.",
+                "4 mapas desbloqueados por defecto — 1 reto extra por mapa para probar el Post-Game.");
             GUI.Label(new Rect(r.x + 18f, r.y + 39f, w - 36f, 20f), sub, subStyle);
 
             // Gold rule
@@ -281,17 +283,20 @@ namespace CrimsonCampus
                     fontSize = 10,
                     alignment = TextAnchor.UpperLeft,
                     wordWrap = true,
-                    normal = { textColor = m.AccentColor }
+                    normal = { textColor = m.IsNgPlus ? GameCatalog.Hex("#f472b6") : m.AccentColor }
                 };
-                GUI.Label(new Rect(tx, cardR.y + 44f, tw, 24f), m.GetLocalizedVibeTags(), vibeStyle);
+                GUI.Label(new Rect(tx, cardR.y + 44f, tw, 18f), m.GetLocalizedNgPlusBadge(), vibeStyle);
 
                 GUIStyle descStyle = new GUIStyle(_smallStyle)
                 {
-                    fontSize = 11,
+                    fontSize = 10,
                     wordWrap = true,
-                    normal = { textColor = new Color(0.88f, 0.82f, 0.86f, 0.94f) }
+                    normal = { textColor = new Color(0.92f, 0.86f, 0.90f, 0.96f) }
                 };
-                GUI.Label(new Rect(tx, cardR.y + 68f, cardR.width - 24f, cardR.height - 104f), m.GetLocalizedTagline(), descStyle);
+                string featureTxt = !string.IsNullOrEmpty(m.GetLocalizedNgPlusFeature())
+                    ? m.GetLocalizedNgPlusFeature()
+                    : m.GetLocalizedTagline();
+                GUI.Label(new Rect(tx, cardR.y + 62f, cardR.width - 24f, cardR.height - 98f), featureTxt, descStyle);
 
                 // Bottom action button / active pill
                 Rect btnR = new Rect(cardR.x + 12f, cardR.yMax - 33f, cardR.width - 24f, 25f);

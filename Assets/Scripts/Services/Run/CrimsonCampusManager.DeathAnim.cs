@@ -21,7 +21,6 @@ namespace CrimsonCampus
         private bool _deathFlipX;
         private bool _deathImpactDone;
         private bool _deathTitleSlamDone;
-        private float _deathMistAccum;
 
         // Apparence du vampire figee au moment du coup mortel (avant reinitialisation des ameliorations)
         private bool _deathSnapHair, _deathSnapEyes, _deathSnapFangs, _deathSnapCape, _deathSnapRose, _deathSnapWings;
@@ -90,7 +89,6 @@ namespace CrimsonCampus
             _deathOriginPos = _playerPos;
             _deathImpactDone = false;
             _deathTitleSlamDone = false;
-            _deathMistAccum = 0f;
             _deathInputGraceTimer = DeathInputUnlockDelay;
 
             // Direction de chute opposee au tueur (ou selon l'orientation courante)
@@ -117,7 +115,6 @@ namespace CrimsonCampus
             if (_pulseWaveSr != null) _pulseWaveSr.enabled = false;
 
             CreateDeathVisualHelpers();
-            SpawnDeathBloodBurst(_playerPos + Vector2.up * 0.65f, 16, 1.8f, 4.6f);
             ApplyDeathPlayerVisuals();
         }
 
@@ -195,13 +192,12 @@ namespace CrimsonCampus
                 if (!IsPointBlocked(_playerPos.x, ny, 0.45f)) _playerPos.y = ny;
             }
 
-            // Impact au sol : secousse lourde + eclaboussure sanglante + demarrage de la mare
+            // Impact au sol : secousse lourde + flash cramoisi + demarrage de la mare
             if (!_deathImpactDone && _deathElapsed >= DeathTippingEnd)
             {
                 _deathImpactDone = true;
                 TriggerShake(0.24f, 0.28f);
                 _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.42f);
-                SpawnDeathBloodBurst(_playerPos + Vector2.up * 0.22f, 20, 1.4f, 4.2f);
                 _audio?.Play("sacrifice_start");
             }
 
@@ -211,19 +207,6 @@ namespace CrimsonCampus
                 _deathTitleSlamDone = true;
                 TriggerShake(0.18f, 0.16f);
                 SpawnGameOverTitleBloodBurst();
-            }
-
-            // Gouttes / brumes sanglantes lentes s'elevant du corps sur le fond sombre
-            _deathMistAccum += step;
-            if (_deathElapsed >= DeathRecoilEnd && _deathMistAccum >= (_deathImpactDone ? 0.24f : 0.08f))
-            {
-                _deathMistAccum = 0f;
-                Vector2 offset = new Vector2(UnityEngine.Random.Range(-0.75f, 0.75f), _deathImpactDone ? 0.14f : UnityEngine.Random.Range(0.25f, 0.70f));
-                Vector2 vel = _deathImpactDone
-                    ? new Vector2(UnityEngine.Random.Range(-0.25f, 0.25f), UnityEngine.Random.Range(0.35f, 0.85f))
-                    : new Vector2(_deathFallDir.x * UnityEngine.Random.Range(0.5f, 1.6f), UnityEngine.Random.Range(-0.4f, 0.8f));
-                Color col = UnityEngine.Random.value < 0.55f ? GameCatalog.Hex("#be123c") : GameCatalog.Hex("#e11d48");
-                SpawnDeathBloodParticle(_playerPos + offset, vel, UnityEngine.Random.Range(0.55f, 0.95f), col, UnityEngine.Random.Range(0.32f, 0.58f));
             }
 
             UpdateDeathWorldHelpers();
@@ -349,31 +332,90 @@ namespace CrimsonCampus
             _playerGo.transform.localScale = new Vector3(squashX, squashY, 1f);
         }
 
-        private void SpawnDeathBloodBurst(Vector2 pos, int count, float speedMin, float speedMax)
+#if UNITY_EDITOR
+        public void SetupGameOverDemo()
         {
-            for (int i = 0; i < count; i++)
+            _onSplashScreen = false;
+            _onLandingScreen = false;
+            _paused = false;
+            _drawerOpen = false;
+            _showVictoryOverlay = false;
+            _showConfirmModal = false;
+            _showMapSelectorModal = false;
+            Time.timeScale = 1f;
+
+            _playerPos = WorldConfig.AltarPos + new Vector2(0f, -0.35f);
+            _prevPlayerPosForVel = _playerPos;
+            _playerVelocity = Vector2.zero;
+            _facingAngle = 0f;
+            _playerDir = 3;
+
+            if (_state != null)
             {
-                float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                float spd = UnityEngine.Random.Range(speedMin, speedMax);
-                Vector2 vel = new Vector2(
-                    Mathf.Cos(ang) * spd + _deathFallDir.x * 0.7f,
-                    Mathf.Sin(ang) * spd * 0.65f + UnityEngine.Random.Range(0.2f, 1.4f));
-                Color col = (i % 3 == 0)
-                    ? GameCatalog.Hex("#fb7185")
-                    : (i % 2 == 0 ? GameCatalog.Hex("#e11d48") : GameCatalog.Hex("#881337"));
-                SpawnDeathBloodParticle(pos, vel, UnityEngine.Random.Range(0.45f, 0.92f), col, UnityEngine.Random.Range(0.40f, 0.78f));
+                _state.tutorialCompleted = true;
+                _state.tutorialStep = 6;
+                _state.eternalNightAchieved = false;
+            }
+
+            ClearList(_followers);
+            ClearList(_roamingGirls);
+            ClearEnemies();
+            ClearProjectiles();
+            ClearRitualsAndParticles();
+
+            // Place a few charmed students around the altar for authentic gothic backdrop
+            Vector2[] offsets =
+            {
+                new Vector2(-2.2f, 1.7f), new Vector2(-1.1f, 2.0f), new Vector2(0.4f, 1.9f),
+                new Vector2(1.9f, 1.6f), new Vector2(-2.5f, 0.2f), new Vector2(2.4f, 0.3f)
+            };
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                GirlArchetype type = GameCatalog.GirlTypes[i % GameCatalog.GirlTypes.Length];
+                GirlEntity g = CreateGirlEntity(type, _playerPos + offsets[i], true, i * 2);
+                _followers.Add(g);
+            }
+
+            if (_cam != null)
+            {
+                _baseCamOrthoSize = 6.2f;
+                _cam.orthographicSize = _baseCamOrthoSize;
+                _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y - 0.5f, -10f);
+            }
+
+            _isDead = true;
+            StartDeathFallSequence(_playerPos + new Vector2(2.2f, 0.2f));
+        }
+
+        public void AdvanceGameOverDemo(float dt)
+        {
+            UpdateDeathSequence(dt);
+            if (_cam != null)
+            {
+                float targetOrtho = _baseCamOrthoSize * GetDeathCameraZoomFactor();
+                _cam.orthographicSize = Mathf.Lerp(_cam.orthographicSize, targetOrtho, Mathf.Min(1f, dt * 8.5f));
+                float halfH = _cam.orthographicSize;
+                Vector2 focus = GetDeathCameraFocusPos(halfH);
+                Vector3 cur = _cam.transform.position;
+                Vector3 next = Vector3.Lerp(cur, new Vector3(focus.x, focus.y, -10f), Mathf.Min(1f, dt * 10f));
+                if (_shakeTimer > 0f)
+                {
+                    _shakeTimer = Mathf.Max(0f, _shakeTimer - dt);
+                    Vector2 off = UnityEngine.Random.insideUnitCircle * _shakeIntensity * (_shakeTimer / 0.35f);
+                    next.x += off.x;
+                    next.y += off.y;
+                }
+                _cam.transform.position = next;
             }
         }
 
-        private void SpawnDeathBloodParticle(Vector2 pos, Vector2 vel, float life, Color color, float scale)
+        public void GetGameOverDemoState(out float darkAlpha, out float titleT, out float panelT, out float sinceTitle)
         {
-            SpawnParticle(pos, vel, life, color, ParticleKind.BloodOrb, scale);
-            if (_particles.Count > 0)
-            {
-                ParticleFx last = _particles[_particles.Count - 1];
-                if (last.Sr != null)
-                    last.Sr.sortingOrder = 6015;
-            }
+            darkAlpha = GetDeathDarkBackdropAlpha();
+            titleT = GetDeathTitleRevealT();
+            panelT = GetDeathPanelRevealT();
+            sinceTitle = Mathf.Max(0f, _deathElapsed - DeathTitleStart);
         }
+#endif
     }
 }

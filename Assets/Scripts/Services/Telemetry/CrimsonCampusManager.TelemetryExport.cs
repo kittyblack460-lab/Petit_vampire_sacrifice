@@ -187,7 +187,10 @@ namespace CrimsonCampus
                     case EnemyKind.Hunter: hunters++; break;
                     case EnemyKind.HunterElite: elites++; break;
                     case EnemyKind.Werewolf: wolves++; break;
-                    case EnemyKind.WerewolfAlpha: alphas++; break;
+                    case EnemyKind.WerewolfAlpha:
+                    case EnemyKind.WerewolfBoss:
+                        alphas++;
+                        break;
                     case EnemyKind.PackHound: hounds++; break;
                     case EnemyKind.Exorcist: exorcists++; break;
                     case EnemyKind.Varehim: break;

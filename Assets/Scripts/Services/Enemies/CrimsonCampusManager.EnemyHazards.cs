@@ -135,7 +135,7 @@ namespace CrimsonCampus
             if (_holyWaterFxCooldown > 0f)
                 _holyWaterFxCooldown = Mathf.Max(0f, _holyWaterFxCooldown - dt);
 
-            if (_state.eternalNightAchieved || IsTutorialSafePhase() || _bossActive)
+            if (IsPeacefulEternalNightActive() || IsTutorialSafePhase() || _bossActive)
             {
                 if (_holyWaterZones.Count > 0) ClearHolyWaterZones();
                 return;
@@ -390,7 +390,7 @@ namespace CrimsonCampus
             if (_solarBeamFxCooldown > 0f)
                 _solarBeamFxCooldown = Mathf.Max(0f, _solarBeamFxCooldown - dt);
 
-            bool disableAll = _state.eternalNightAchieved || IsTutorialSafePhase() || _bossActive;
+            bool disableAll = IsPeacefulEternalNightActive() || IsTutorialSafePhase() || _bossActive;
             int anyActive = 0;
             bool hitBeam = false;
             float phaseSpeedMult = _currentNightPhase >= 3 ? 1.25f : 1.0f;

@@ -301,18 +301,27 @@ namespace CrimsonCampus
         private void DrawMinimalThreatPill()
         {
             bool varehimActive = GetActiveVarehimTimeLeft() > 0f;
-            if (_state.eternalNightAchieved && !varehimActive) return;
+            bool varehimAltarLocked = IsAltarBlockedByVarehim();
+            bool peacefulEternal = IsPeacefulEternalNightActive();
+            if (peacefulEternal && !varehimActive && !varehimAltarLocked) return;
 
             CountActivePredators(out int activeHunters, out int activeWolves, out int activeElites, out int activeAlphas);
             CountSpecialEnemies(out int activeHounds, out int activeExorcists);
-            bool raidActive = !_state.eternalNightAchieved && IsInquisitionRaidActive();
-            bool showNormalPredators = !_state.eternalNightAchieved && (activeHunters > 0 || activeWolves > 0);
+            int activeWolfBosses = CountActiveWerewolfBosses();
+            bool raidActive = !peacefulEternal && IsInquisitionRaidActive();
+            bool showNormalPredators = !peacefulEternal && (activeHunters > 0 || activeWolves > 0);
 
-            if (!varehimActive && !showNormalPredators && !raidActive) return;
+            if (!varehimActive && !varehimAltarLocked && !showNormalPredators && !raidActive) return;
 
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
             float nextBannerY = GetTopCenterBelowTimerY();
+
+            if (varehimAltarLocked)
+            {
+                nextBannerY = DrawVarehimAltarLockBanner(cx, nextBannerY);
+                GUI.color = Color.white;
+            }
 
             if (varehimActive)
             {
@@ -349,8 +358,8 @@ namespace CrimsonCampus
                     DrawPredatorChip(
                         new Rect(startX, chipY, chipW, chipH),
                         "wolf",
-                        HudThreatBannerText.Wolves(activeWolves, activeAlphas),
-                        activeAlphas > 0 ? GameCatalog.Hex("#ff4563") : GameCatalog.Hex("#ff9c42"),
+                        HudThreatBannerText.Wolves(activeWolves, activeAlphas, activeWolfBosses),
+                        activeWolfBosses > 0 ? GameCatalog.Hex("#fb923c") : (activeAlphas > 0 ? GameCatalog.Hex("#ff4563") : GameCatalog.Hex("#ff9c42")),
                         pulse, alpha);
                 }
 

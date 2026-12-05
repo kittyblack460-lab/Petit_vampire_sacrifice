@@ -82,7 +82,7 @@ namespace CrimsonCampus
             if (_sealBreakBannerTimer > 0f)
                 _sealBreakBannerTimer = Mathf.Max(0f, _sealBreakBannerTimer - dt);
 
-            if (_state != null && _state.eternalNightAchieved)
+            if (IsPeacefulEternalNightActive())
             {
                 _hunterHeat = 0f;
                 _lastThreatTier = 0;
@@ -609,7 +609,15 @@ namespace CrimsonCampus
             float btnGap = 12f;
             float halfW = (innerW - btnGap) * 0.5f;
 
-            if (DrawBloodyButton("victory_continue", new Rect(r.x + 22f, row1Y, innerW, 38f), CrimsonLoc.Pick("CONTINUER (NUIT ETERNELLE)", "CONTINUE (ETERNAL NIGHT)", "CONTINUAR (NOCHE ETERNA)"), _btnGoldStyle))
+            if (DrawBloodyButton("victory_ngplus", new Rect(r.x + 22f, row1Y, halfW, 38f), CrimsonLoc.Pick("POST-GAME : NEW GAME+ (3 CARTES)", "POST-GAME: NEW GAME+ (3 MAPS)", "POST-GAME: NEW GAME+ (3 MAPAS)"), _btnGoldStyle))
+            {
+                _showVictoryOverlay = false;
+                _state.victoryModalDismissed = true;
+                SaveGame(false);
+                OpenMapSelectorModal();
+            }
+
+            if (DrawBloodyButton("victory_continue", new Rect(r.x + 22f + halfW + btnGap, row1Y, halfW, 38f), CrimsonLoc.Pick("CONTINUER (NUIT ETERNELLE)", "CONTINUE (ETERNAL NIGHT)", "CONTINUAR (NOCHE ETERNA)"), _btnDarkStyle))
             {
                 _showVictoryOverlay = false;
                 _state.victoryModalDismissed = true;

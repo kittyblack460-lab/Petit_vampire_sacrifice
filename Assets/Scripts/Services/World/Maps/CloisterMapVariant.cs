@@ -125,6 +125,13 @@ namespace CrimsonCampus
             _cached = new MapVariantDefinition
             {
                 Id = "cloister",
+                NgPlusScenario = NgPlusScenarioKind.HolyFountains,
+                NgPlusBadgeFr = "NEW GAME+ I",
+                NgPlusBadgeEn = "NEW GAME+ I",
+                NgPlusBadgeEs = "NEW GAME+ I",
+                NgPlusFeatureFr = "Defi unique : Fontaines d'eau benite mortelles a esquiver (Bat Dash = Esquive Parfaite).",
+                NgPlusFeatureEn = "Unique challenge: Lethal Holy Water Fountains to dodge (Bat Dash = Perfect Dodge).",
+                NgPlusFeatureEs = "Reto unico: Fuentes de agua bendita mortales que esquivar (Bat Dash = Esquive Perfecto).",
                 DisplayNameFr = "Le Cloitre des Roses Noires",
                 DisplayNameEn = "Cloister of Black Roses",
                 DisplayNameEs = "Claustro de las Rosas Negras",

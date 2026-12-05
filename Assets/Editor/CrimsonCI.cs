@@ -90,6 +90,25 @@ public static class CrimsonCI
         prop.FindPropertyRelative("joyNum").intValue = 0; // All Joysticks
     }
 
+    static void ConfigureAppIcon()
+    {
+        const string iconPath = "Assets/Editor/AppIcon/AppIcon.png";
+        var iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(iconPath);
+        if (iconTex == null)
+        {
+            Debug.LogWarning("CrimsonCI: AppIcon.png introuvable a " + iconPath);
+            return;
+        }
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
+        int[] sizes = PlayerSettings.GetIconSizes(UnityEditor.Build.NamedBuildTarget.Standalone, IconKind.Any);
+        if (sizes != null && sizes.Length > 0)
+        {
+            var icons = new Texture2D[sizes.Length];
+            for (int i = 0; i < icons.Length; i++) icons[i] = iconTex;
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Standalone, icons, IconKind.Any);
+        }
+    }
+
     static void ConfigureMacPlayerSettings()
     {
         PlayerSettings.companyName = "CrimsonCampus";
@@ -104,6 +123,7 @@ public static class CrimsonCI
         PlayerSettings.SplashScreen.show = false;
         PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.031f, 0.008f, 0.020f, 1f);
+        ConfigureAppIcon();
         ConfigureGamepadInputManager();
     }
 
@@ -124,6 +144,21 @@ public static class CrimsonCI
     {
         string plist = Path.Combine(appPath, "Contents", "Info.plist");
         if (!File.Exists(plist)) return;
+
+        // Install crisp multi-resolution pixel-art macOS icon (.icns)
+        string srcIcns = Path.Combine("Assets", "Editor", "AppIcon", "AppIcon.icns");
+        if (File.Exists(srcIcns))
+        {
+            string resDir = Path.Combine(appPath, "Contents", "Resources");
+            Directory.CreateDirectory(resDir);
+            string dstIcns = Path.Combine(resDir, "AppIcon.icns");
+            File.Copy(srcIcns, dstIcns, true);
+            string oldUnityIcns = Path.Combine(resDir, "PlayerIcon.icns");
+            if (File.Exists(oldUnityIcns)) File.Delete(oldUnityIcns);
+            RunTool("/usr/libexec/PlistBuddy", $"-c \"Delete :CFBundleIconFile\" \"{plist}\"");
+            RunTool("/usr/libexec/PlistBuddy", $"-c \"Add :CFBundleIconFile string AppIcon.icns\" \"{plist}\"");
+        }
+
         RunTool("/usr/libexec/PlistBuddy", $"-c \"Delete :CFBundleDisplayName\" \"{plist}\"");
         RunTool("/usr/libexec/PlistBuddy", $"-c \"Add :CFBundleDisplayName string Vampire Ascension\" \"{plist}\"");
         RunTool("/usr/libexec/PlistBuddy", $"-c \"Delete :GCSupportsControllerUserInteraction\" \"{plist}\"");
@@ -576,6 +611,88 @@ public static class CrimsonCI
             }
 
             SessionState.SetInt("cc_aura_showcase_stage", stage + 1);
+        };
+    }
+
+    // Enregistre une sequence PNG de l'ecran Game Over (chute vampire + titre sanglant + recap).
+    public static void RecordGameOverDemo()
+    {
+        ConfigureMacPlayerSettings();
+        ScenePath();
+        SessionState.SetBool("cc_gameover_demo", true);
+        SessionState.SetBool("cc_gameover_demo_init", false);
+        SessionState.SetInt("cc_gameover_demo_frame", 0);
+        EditorApplication.isPlaying = true;
+    }
+
+    [InitializeOnLoadMethod]
+    static void HookGameOverDemo()
+    {
+        if (!SessionState.GetBool("cc_gameover_demo", false)) return;
+        const int width = 768;
+        const int height = 480;
+        const float fps = 12f;
+        const int totalFrames = 72; // 6.0s at 12fps
+        RenderTexture rt = null;
+        Texture2D tex = null;
+        GameOverDemoOverlay overlay = null;
+
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            if (mgr == null) return;
+
+            if (!SessionState.GetBool("cc_gameover_demo_init", false))
+            {
+                SessionState.SetBool("cc_gameover_demo_init", true);
+                mgr.SetupGameOverDemo();
+                overlay = new GameOverDemoOverlay();
+            }
+
+            int frameIdx = SessionState.GetInt("cc_gameover_demo_frame", 0);
+            if (frameIdx >= totalFrames)
+            {
+                SessionState.SetBool("cc_gameover_demo", false);
+                overlay?.Dispose();
+                if (rt != null) rt.Release();
+                EditorApplication.Exit(0);
+                return;
+            }
+
+            float subDt = 1f / (fps * 2f);
+            mgr.AdvanceGameOverDemo(subDt);
+            mgr.AdvanceGameOverDemo(subDt);
+
+            Camera cam = mgr.GetDemoCamera();
+            if (cam != null)
+            {
+                if (rt == null) rt = new RenderTexture(width, height, 24);
+                if (tex == null) tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+
+                cam.aspect = width / (float)height;
+                cam.cullingMask &= ~(1 << 31);
+
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = prevTarget;
+
+                mgr.GetGameOverDemoState(out float darkA, out float titleT, out float panelT, out float sinceTitle);
+                overlay?.UpdateAndRender(rt, (frameIdx + 1) / fps, darkA, titleT, panelT, sinceTitle);
+
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prevActive;
+
+                string framesDir = Path.Combine(Arg("-buildOutput", "."), "frames");
+                Directory.CreateDirectory(framesDir);
+                File.WriteAllBytes(Path.Combine(framesDir, $"frame_{frameIdx:D3}.png"), tex.EncodeToPNG());
+            }
+
+            SessionState.SetInt("cc_gameover_demo_frame", frameIdx + 1);
         };
     }
 

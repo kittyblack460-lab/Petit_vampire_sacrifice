@@ -18,6 +18,7 @@ namespace CrimsonCampus
 
         private bool _invisAudioActive;
         private bool _slowMoAudioActive;
+        private float _musicIntensity;
         private float _musicPitch = 1f;
         private float _ambiencePitch = 1f;
         private float _sfxPitch = 1f;
@@ -54,6 +55,11 @@ namespace CrimsonCampus
             _slowMoAudioActive = slowMoActive;
         }
 
+        public void SetMusicIntensity(float intensity)
+        {
+            _musicIntensity = Mathf.Clamp01(intensity);
+        }
+
         private void Update()
         {
             float udt = Time.unscaledDeltaTime;
@@ -61,7 +67,7 @@ namespace CrimsonCampus
             float sfxVol = Mathf.Clamp01(SfxVolume);
             float musicVol = Mathf.Clamp01(MusicVolume);
 
-            UpdateSuperPowerAudioModulation(safeUdt);
+            UpdateDynamicAndSuperPowerAudio(safeUdt);
 
             _player?.SetVolume(sfxVol);
             _player?.SyncSoundEnabled(SoundEnabled && sfxVol > 0.001f);
@@ -70,8 +76,10 @@ namespace CrimsonCampus
             _ambience?.Tick(udt, SoundEnabled, musicPlaying, sfxVol);
         }
 
-        private void UpdateSuperPowerAudioModulation(float dt)
+        private void UpdateDynamicAndSuperPowerAudio(float dt)
         {
+            // Justesse de concert pure (A4 = 440 Hz, pitch = 1.0) en jeu normal :
+            // l'acceleration se fait par vrai changement de tempo (96 -> 112 -> 128 BPM) au debut du compas.
             float targetMusicPitch = 1f;
             float targetAmbPitch = 1f;
             float targetSfxPitch = 1f;
@@ -94,6 +102,7 @@ namespace CrimsonCampus
             _sfxPitch = SmoothPitch(_sfxPitch, targetSfxPitch, dt);
 
             _music?.SetPitchMultiplier(_musicPitch);
+            _music?.SetIntensity((MenuDimmed || GameOverMusicActive) ? 0f : _musicIntensity);
             _ambience?.SetPitchMultiplier(_ambiencePitch);
             _player?.SetGlobalPitchMultiplier(_sfxPitch);
 

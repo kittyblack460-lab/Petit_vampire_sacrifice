@@ -7,6 +7,8 @@ namespace CrimsonCampus
     {
         public const int SampleRate = 44100;
         public const double Bpm = 96.0;
+        public const double MediumBpm = 112.0;               // +16.7% Allegro Moderato (567,000 frames exacts)
+        public const double FastBpm = 128.0;                 // +33.3% Vivace / Poursuite (496,125 frames exacts)
         public const double BeatSec = 60.0 / Bpm;            // 0.625 s
         public const int BarBeats = 3;                       // 3/4 valse
         public const double BarSec = BeatSec * BarBeats;     // 1.875 s
@@ -14,10 +16,49 @@ namespace CrimsonCampus
         public const int LoopBeats = NumBars * BarBeats;     // 24 temps
         public const double LoopSec = NumBars * BarSec;      // 15.000000 s
         public const int LoopFrames = 661500;                // exact 15.0 s * 44100 Hz
+        public const int MediumLoopFrames = 567000;          // exact 12.857143 s * 44100 Hz
+        public const int FastLoopFrames = 496125;            // exact 11.250000 s * 44100 Hz
         public const int Passes = 2;
         public const int TotalFrames = LoopFrames * Passes;  // 1,323,000 frames (30.0 s)
-        public const double Beat2SwaySec = -0.012;           // anticipation viennoise -12 ms
+        public const double Beat2SwaySec = -0.012;           // anticipation viennoise -12 ms (a 96 BPM)
         public const double Beat2SwayBeats = Beat2SwaySec / BeatSec;
+
+        public readonly struct TempoLayout
+        {
+            public readonly double Bpm;
+            public readonly double BeatSec;
+            public readonly double BarSec;
+            public readonly double LoopSec;
+            public readonly int LoopFrames;
+            public readonly int TotalFrames;
+            public readonly double Beat2SwaySec;
+
+            public TempoLayout(double bpm)
+            {
+                Bpm = bpm;
+                BeatSec = 60.0 / bpm;
+                BarSec = BeatSec * BarBeats;
+                LoopSec = NumBars * BarSec;
+                LoopFrames = (int)System.Math.Round(LoopSec * SampleRate);
+                TotalFrames = LoopFrames * Passes;
+                // Conserve exactement le meme pourcentage d'elan viennois sur le 2e temps a tout tempo
+                Beat2SwaySec = Beat2SwayBeats * BeatSec;
+            }
+        }
+
+        public static double GetTierBpm(int tier)
+        {
+            if (tier == 1) return MediumBpm;
+            if (tier >= 2) return FastBpm;
+            return Bpm;
+        }
+
+        public static int GetTierLoopFrames(int tier)
+        {
+            if (tier == 1) return MediumLoopFrames;
+            if (tier >= 2) return FastLoopFrames;
+            return LoopFrames;
+        }
 
         public readonly struct PianoBar
         {
@@ -217,6 +258,91 @@ namespace CrimsonCampus
             new ChimeNote(20.25, 90, 0.42, +0.40),
             new ChimeNote(21.00, 86, 0.58, +0.38),
             new ChimeNote(22.00, 90, 0.50, -0.42),
+        };
+
+        // =====================================================================
+        // INSTRUMENTS DE CHAMBRE ADDITIONNELS (SOLFEGE AUDITE : 0 PARALLELES,
+        // 100% SOL MINEUR HARMONIQUE, RESOLUTIONS F#->G / C->Bb / Eb->D)
+        // =====================================================================
+
+        // Violoncelle baroque (contrepoint tenor/basse en mouvement contraire)
+        public static readonly ViolinNote[] BaroqueCello =
+        {
+            // Mesure 1 (Gm)
+            new ViolinNote(0.00, 1.50, 55, 0.84, false, false, false),
+            new ViolinNote(1.50, 1.44, 50, 0.78, true,  false, false),
+            // Mesure 2 (Cm/G)
+            new ViolinNote(3.00, 1.50, 51, 0.86, true,  false, false),
+            new ViolinNote(4.50, 1.44, 48, 0.82, true,  false, false),
+            // Mesure 3 (D7/F#)
+            new ViolinNote(6.00, 1.50, 50, 0.88, true,  false, false),
+            new ViolinNote(7.50, 1.44, 57, 0.84, true,  false, false),
+            // Mesure 4 (Gm)
+            new ViolinNote(9.00, 1.50, 55, 0.84, true,  false, false),
+            new ViolinNote(10.50, 1.44, 50, 0.80, true, false, false),
+            // Mesure 5 (EbMaj7)
+            new ViolinNote(12.00, 1.50, 51, 0.90, true, false, false),
+            new ViolinNote(13.50, 0.50, 50, 0.80, true, false, false),
+            new ViolinNote(14.00, 0.96, 55, 0.86, true, false, false),
+            // Mesure 6 (Cm7)
+            new ViolinNote(15.00, 1.00, 55, 0.86, true, false, false),
+            new ViolinNote(16.00, 1.00, 51, 0.82, true, false, false),
+            new ViolinNote(17.00, 0.94, 48, 0.80, true, false, false),
+            // Mesure 7 (Adim7)
+            new ViolinNote(18.00, 1.00, 48, 0.86, true, false, false),
+            new ViolinNote(19.00, 1.00, 45, 0.84, true, false, false),
+            new ViolinNote(20.00, 0.96, 51, 0.90, true, false, false),
+            // Mesure 8 (D7b9 -> F#3 resout en G3 a la mesure 1)
+            new ViolinNote(21.00, 1.00, 50, 0.92, true, false, false),
+            new ViolinNote(22.00, 0.75, 45, 0.84, true, false, false),
+            new ViolinNote(22.75, 1.20, 54, 0.94, true, false, false),
+        };
+
+        // Flute traversiere baroque (reponses dans les soupirs du violon + contrechant aigu)
+        public static readonly ViolinNote[] BaroqueFlute =
+        {
+            // Mesure 1 (resolution A5 -> G5)
+            new ViolinNote(0.00, 0.94, 79, 0.78, true,  true,  false),
+            // Mesure 2 temps 3 (reponse dans le soupir du violon)
+            new ViolinNote(5.00, 0.50, 79, 0.76, false, false, false),
+            new ViolinNote(5.50, 0.46, 84, 0.80, true,  false, false),
+            // Mesure 3 temps 1
+            new ViolinNote(6.00, 0.90, 81, 0.76, true,  true,  false),
+            // Mesure 4 temps 2.5 (reponse dans le demi-soupir du violon)
+            new ViolinNote(10.50, 0.50, 82, 0.76, false, false, false),
+            new ViolinNote(11.00, 0.92, 79, 0.78, true,  false, false),
+            // Mesure 5 (EbMaj7 : suspension lumineuse D6)
+            new ViolinNote(12.00, 1.50, 82, 0.82, true,  false, false),
+            new ViolinNote(13.50, 1.46, 86, 0.84, true,  false, false),
+            // Mesure 6 (Cm7 : resolution D6 -> C6 puis reponse au temps 3)
+            new ViolinNote(15.00, 1.94, 84, 0.82, true,  true,  false),
+            new ViolinNote(17.00, 0.50, 79, 0.78, false, false, false),
+            new ViolinNote(17.50, 0.46, 82, 0.82, true,  false, false),
+            // Mesure 7 (Adim7 : tierce mineure chantante A5 -> C6)
+            new ViolinNote(18.00, 1.00, 81, 0.84, true,  false, false),
+            new ViolinNote(19.00, 1.96, 84, 0.88, true,  false, false),
+            // Mesure 8 (D7b9 : D6 puis A5 -> resout en G5 a la mesure 1)
+            new ViolinNote(21.00, 1.75, 86, 0.90, true,  false, false),
+            new ViolinNote(22.75, 0.70, 81, 0.84, true,  true,  false),
+        };
+
+        // Timbales d'orchestre (valse 3/4, uniquement fondamentales/dominantes d'accord)
+        public static readonly ChimeNote[] ConcertTimpani =
+        {
+            new ChimeNote(0.00, 43, 0.86, -0.06), // B1 Gm: G2
+            new ChimeNote(2.00, 38, 0.44, +0.06), // B1 D2 discret
+            new ChimeNote(3.00, 43, 0.80, -0.06), // B2 Cm/G: G2
+            new ChimeNote(6.00, 38, 0.84, +0.06), // B3 D7/F#: D2
+            new ChimeNote(9.00, 43, 0.82, -0.06), // B4 Gm: G2
+            new ChimeNote(11.00, 38, 0.46, +0.06), // B4 D2 discret
+            new ChimeNote(12.00, 39, 0.88, -0.05), // B5 EbMaj7: Eb2
+            new ChimeNote(15.00, 36, 0.84, +0.05), // B6 Cm7: C2
+            new ChimeNote(18.00, 33, 0.84, -0.05), // B7 Adim7: A1
+            new ChimeNote(20.00, 33, 0.48, +0.05), // B7 A1 discret
+            new ChimeNote(21.00, 38, 0.92, -0.04), // B8 D7b9: D2
+            new ChimeNote(22.50, 38, 0.56, +0.04), // B8 roulement classique -> G2
+            new ChimeNote(23.00, 38, 0.68, -0.04),
+            new ChimeNote(23.50, 38, 0.80, +0.04),
         };
     }
 }

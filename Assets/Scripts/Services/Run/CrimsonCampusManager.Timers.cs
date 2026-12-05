@@ -53,7 +53,8 @@ namespace CrimsonCampus
 
             bool atAltar = IsPlayerAtAltar();
             int totalGirls = GetTotalGirls();
-            if (atAltar && totalGirls > 0)
+            bool altarBlocked = IsAltarBlockedByVarehim();
+            if (atAltar && totalGirls > 0 && !altarBlocked)
             {
                 _altarTimer += dt;
                 _altarChargeSr.enabled = true;
@@ -66,7 +67,7 @@ namespace CrimsonCampus
             }
             else
             {
-                _altarTimer = Mathf.Max(0f, _altarTimer - dt * 2f);
+                _altarTimer = altarBlocked ? 0f : Mathf.Max(0f, _altarTimer - dt * 2f);
                 _altarChargeSr.enabled = _altarTimer > 0.02f;
                 if (_altarChargeSr.enabled)
                 {

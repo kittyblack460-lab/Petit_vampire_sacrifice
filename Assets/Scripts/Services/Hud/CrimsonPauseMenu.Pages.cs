@@ -106,7 +106,7 @@ namespace CrimsonCampus
             y += bh + gap;
 
             string mapLbl = CrimsonLoc.Pick("CARTES (MODE TEST)", "MAPS (TEST MODE)", "MAPAS (MODO PRUEBA)");
-            if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 1 ? _btnGoldStyle : _btnDarkStyle, 1))
+            if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 1 ? _btnRedStyle : _btnDarkStyle, 1))
             {
                 SetPaused(false);
                 OpenMapSelectorModal();

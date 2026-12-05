@@ -16,6 +16,13 @@ namespace CrimsonCampus
             _cached = new MapVariantDefinition
             {
                 Id = "classic",
+                NgPlusScenario = NgPlusScenarioKind.VarehimAltar,
+                NgPlusBadgeFr = "CARTE 1 : VAREHIM",
+                NgPlusBadgeEn = "MAP 1: VAREHIM",
+                NgPlusBadgeEs = "MAPA 1: VAREHIM",
+                NgPlusFeatureFr = "Defi unique : Varehim Eveille bloque l'Autel 15s toutes les 30s.",
+                NgPlusFeatureEn = "Unique challenge: Awakened Varehim seals the Altar for 15s every 30s.",
+                NgPlusFeatureEs = "Reto unico: Varehim Despierto bloquea el Altar 15s cada 30s.",
                 DisplayNameFr = "Campus Cramoisi",
                 DisplayNameEn = "Crimson Campus",
                 DisplayNameEs = "Campus Carmesi",

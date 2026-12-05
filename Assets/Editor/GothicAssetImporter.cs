@@ -26,7 +26,26 @@ namespace CrimsonCampus.Editor
 
         private void OnPreprocessTexture()
         {
-            if (string.IsNullOrEmpty(assetPath) || !assetPath.Contains("Resources/GothicArt/"))
+            if (string.IsNullOrEmpty(assetPath))
+                return;
+
+            if (assetPath.EndsWith("Assets/Editor/AppIcon/AppIcon.png"))
+            {
+                TextureImporter iconImp = (TextureImporter)assetImporter;
+                iconImp.textureType = TextureImporterType.Default;
+                iconImp.alphaIsTransparency = true;
+                iconImp.alphaSource = TextureImporterAlphaSource.FromInput;
+                iconImp.mipmapEnabled = false;
+                iconImp.npotScale = TextureImporterNPOTScale.None;
+                iconImp.maxTextureSize = 1024;
+                iconImp.textureCompression = TextureImporterCompression.Uncompressed;
+                iconImp.filterMode = FilterMode.Point;
+                iconImp.wrapMode = TextureWrapMode.Clamp;
+                iconImp.isReadable = true;
+                return;
+            }
+
+            if (!assetPath.Contains("Resources/GothicArt/"))
                 return;
 
             TextureImporter imp = (TextureImporter)assetImporter;

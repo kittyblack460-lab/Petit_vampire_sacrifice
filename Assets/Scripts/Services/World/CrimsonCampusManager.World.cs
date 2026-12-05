@@ -57,6 +57,9 @@ namespace CrimsonCampus
             }
 
             BuildCampusWorld();
+            ClearProjectiles();
+            ClearHolyWaterZones();
+            InitNgPlusForActiveMap();
             UpdateAltarAscensionVisual(true);
 
             if (_cam != null)
@@ -74,6 +77,7 @@ namespace CrimsonCampus
 
             // Ensure no follower, roaming girl, or enemy is stuck inside a new obstacle
             RelocateEntitiesOutOfBlockedTiles();
+            UpdateEnemyNavFlowField(true);
 
             SaveGame(false);
             _audio?.Play("mystery_chime");
@@ -375,6 +379,8 @@ namespace CrimsonCampus
                     }
                 }
             }
+
+            RebuildNavGrid();
         }
 
         private void BuildClassicCrossSurfaces(Transform parent, float cx, float cy, MapVariantDefinition map)

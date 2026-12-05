@@ -31,6 +31,13 @@ namespace CrimsonCampus
             _cached = new MapVariantDefinition
             {
                 Id = "alleys",
+                NgPlusScenario = NgPlusScenarioKind.HunterSpikes,
+                NgPlusBadgeFr = "NEW GAME+ II",
+                NgPlusBadgeEn = "NEW GAME+ II",
+                NgPlusBadgeEs = "NEW GAME+ II",
+                NgPlusFeatureFr = "Defi unique : Piques en bois jaillissant du sol a esquiver (Bat Dash = Esquive Parfaite).",
+                NgPlusFeatureEn = "Unique challenge: Floor Wooden Spikes bursting from the ground to dodge (Bat Dash = Perfect Dodge).",
+                NgPlusFeatureEs = "Reto unico: Picos de madera que salen del piso y debes esquivar (Bat Dash = Esquive Perfecto).",
                 DisplayNameFr = "Les Ruelles de la Lune Rouge",
                 DisplayNameEn = "Red Moon Alleys",
                 DisplayNameEs = "Callejones de la Luna Roja",

@@ -7,7 +7,7 @@ namespace CrimsonCampus
     /// dark spotlight vignette, top oozing blood curtain, arterial blood splatters,
     /// multi-pass crimson gothic lettering, and 13 staggered viscous blood drips.
     /// </summary>
-    internal static class HudGameOverBloodPainter
+    public static class HudGameOverBloodPainter
     {
         private readonly struct LetterDripSpec
         {
@@ -227,18 +227,6 @@ namespace CrimsonCampus
             // Fin reflet liquide brillant sur le haut des lettres
             st.normal.textColor = new Color(1.0f, 0.54f, 0.62f, (0.28f + 0.10f * pulse) * ease);
             GUI.Label(new Rect(r.x, r.y - 1.2f, r.width, r.height), titleText, st);
-
-            // 5. Filet sanglant ornemental sous le titre
-            if (whiteTex != null)
-            {
-                float lineW = Mathf.Min(r.width * 0.86f, 440f) * ease;
-                float lx = r.x + (r.width - lineW) * 0.5f;
-                float ly = r.yMax + 2f;
-                GUI.color = new Color(0.38f, 0.01f, 0.06f, 0.80f * ease);
-                GUI.DrawTexture(new Rect(lx, ly + 1f, lineW, 3f), whiteTex);
-                GUI.color = new Color(0.88f, 0.09f, 0.20f, 0.92f * ease);
-                GUI.DrawTexture(new Rect(lx + lineW * 0.08f, ly, lineW * 0.84f, 2f), whiteTex);
-            }
 
             GUI.color = prev;
         }
@@ -562,5 +550,30 @@ namespace CrimsonCampus
             state = state * 1664525 + 1013904223;
             return ((state >> 8) & 0x00FFFFFF) / 16777215f;
         }
+
+#if UNITY_EDITOR
+        public static void EnsureAssetsForEditor() => EnsureAssets();
+        public static Texture2D EditorDarkVignetteTex => _darkVignetteTex;
+        public static Texture2D EditorBloodCurtainTex => _bloodCurtainTex;
+        public static Texture2D EditorBloodSplatterTex => _bloodSplatterTex;
+        public static Texture2D EditorBloodGlowTex => _bloodGlowTex;
+        public static Texture2D EditorBloodBeadTex => _bloodBeadTex;
+        public static int EditorDripCount => LetterDrips.Length;
+
+        public static void EditorGetDripSpec(
+            int index,
+            out float normX, out float startOffsetY, out float delay,
+            out float cycleSec, out float maxStretch, out float fallDist, out float width)
+        {
+            LetterDripSpec s = LetterDrips[index];
+            normX = s.NormX;
+            startOffsetY = s.StartOffsetY;
+            delay = s.Delay;
+            cycleSec = s.CycleSec;
+            maxStretch = s.MaxStretch;
+            fallDist = s.FallDist;
+            width = s.Width;
+        }
+#endif
     }
 }

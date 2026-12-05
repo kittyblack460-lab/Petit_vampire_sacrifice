@@ -121,13 +121,6 @@ namespace CrimsonCampus
             PixelDraw.FillEllipse(tex, cx + 6f, cy + 2.2f, 2.0f, 0.9f, PixelDraw.Alpha(BloodHi, 0.80f), true);
             PixelDraw.SetPx(tex, (int)(cx + 5f), (int)(cy + 2.5f), BloodSpec);
 
-            // Detached blood droplets around the puddle perimeter
-            PixelDraw.FillCircle(tex, cx - 29f, cy + 5f, 1.8f, BloodDark);
-            PixelDraw.FillCircle(tex, cx + 30f, cy - 4f, 2.1f, BloodDeep);
-            PixelDraw.FillCircle(tex, cx + 24f, cy + 9f, 1.5f, BloodMid);
-            PixelDraw.FillCircle(tex, cx - 22f, cy - 8f, 1.6f, BloodMid);
-            PixelDraw.SetPx(tex, (int)(cx + 30f), (int)(cy - 3f), BloodBright);
-
             Sprite sp = PixelDraw.ToSprite(tex, 24f, new Vector2(0.5f, 0.5f));
             SpriteCache[key] = sp;
             return sp;

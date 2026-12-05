@@ -115,13 +115,17 @@ namespace CrimsonCampus
             GUILayout.EndVertical();
             GUILayout.Space(5);
 
+            EnsureUpgradeCardStyles();
             for (int i = 0; i < BloodPactCatalog.Length; i++)
             {
                 BloodPactDef p = BloodPactCatalog[i];
                 bool isPendingOn = CrimsonBalance.HasPendingPact(_state, p.Flag);
                 bool isActiveOn = CrimsonBalance.HasPact(_state, p.Flag);
+                int pactActionIdx = _grimoireFrameActionCursor;
+                string pactHoverKey = "card_pact_" + i;
+                bool pactSelected = IsGrimoireCardSelected(pactActionIdx, pactHoverKey, out _);
 
-                GUILayout.BeginVertical(isPendingOn ? _cardBuyStyle : _cardStyle);
+                GUILayout.BeginVertical(pactSelected ? _ucSelectedCardStyle : _ucBlackCardStyle);
                 GUILayout.BeginHorizontal();
                 GUILayout.Box(PixelSpriteFactory.GetUiIcon(p.IconKey), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
                 GUILayout.BeginVertical();
@@ -140,20 +144,17 @@ namespace CrimsonCampus
                 GUILayout.EndVertical();
 
                 string btnLbl = isPendingOn ? T("ACTIF") : CrimsonLoc.Pick("ACTIVER", "ENABLE", "ACTIVAR");
-                int pactActionIdx = _grimoireFrameActionCursor;
-                bool pactFocused = (_usingGamepad || _grimoireKeyboardFocus) && _drawerOpen && pactActionIdx == _grimoireFocusIdx;
-                if (DrawGrimoireActionButton("pact_" + i, btnLbl, isPendingOn ? _btnRedStyle : _btnDarkStyle, true, false, isPendingOn, true, GUILayout.Width(76), GUILayout.Height(34)))
+                if (DrawGrimoireActionButton("pact_" + i, btnLbl, pactSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle, true, false, isPendingOn, true, GUILayout.Width(76), GUILayout.Height(34)))
                     ToggleBloodPact(p.Flag);
-                Rect pactBtnR = GUILayoutUtility.GetLastRect();
 
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
                 Rect pactCardR = GUILayoutUtility.GetLastRect();
-                if (Event.current != null && Event.current.type == EventType.Repaint && pactFocused)
+                if (Event.current != null && Event.current.type == EventType.Repaint && pactSelected)
                 {
                     DrawGrimoireCardFocusHighlight(pactCardR);
-                    DrawGrimoireFocusFrame(pactBtnR);
                 }
+                TrackHudHover(pactHoverKey, pactCardR, true, false);
                 GUILayout.Space(4);
             }
 

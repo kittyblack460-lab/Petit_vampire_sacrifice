@@ -40,7 +40,7 @@ namespace CrimsonCampus
         {
             if (_state == null) return;
 
-            if (_state.eternalNightAchieved)
+            if (IsPeacefulEternalNightActive())
             {
                 _currentNightPhase = 0;
                 _inquisitionRaidTimeLeft = 0f;

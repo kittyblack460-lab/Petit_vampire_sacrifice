@@ -9,8 +9,6 @@ namespace CrimsonCampus
     public static partial class RetroMusicSynth
     {
         private const int SR = RetroMusicScore.SampleRate;
-        private const int LoopFrames = RetroMusicScore.LoopFrames;
-        private const int TotalFrames = RetroMusicScore.TotalFrames;
         private const double TwoPi = Math.PI * 2.0;
 
         private struct Mulberry32
@@ -128,44 +126,73 @@ namespace CrimsonCampus
             return 0.0;
         }
 
-        // Genere le tampon PCM stereo entrelace [L0, R0, L1, R1, ...] (661,500 frames = 15.000000 s exactes).
-        public static float[] SynthesizeV3WaltzPcm()
+        // Genere le tampon PCM stereo entrelace [L0, R0, L1, R1, ...] en Sol mineur harmonique (A4 = 440 Hz):
+        // - arrangementTier 0 : 96 BPM (661,500 frames) — Reference V3 + Violoncelle baroque subtil
+        // - arrangementTier 1 : 112 BPM (567,000 frames) — Reference V3 + Violoncelle + Cordes Pizzicato + Flute baroque
+        // - arrangementTier 2 : 128 BPM (496,125 frames) — Ensemble de chambre complet + Timbales d'orchestre 3/4
+        public static float[] SynthesizeV3WaltzPcm(int arrangementTier = 0)
         {
-            double[] dryL = new double[TotalFrames];
-            double[] dryR = new double[TotalFrames];
-            double[] revInL = new double[TotalFrames];
-            double[] revInR = new double[TotalFrames];
+            double bpm = RetroMusicScore.GetTierBpm(arrangementTier);
+            RetroMusicScore.TempoLayout layout = new RetroMusicScore.TempoLayout(bpm);
+            int totalFrames = layout.TotalFrames;
+            int loopFrames = layout.LoopFrames;
 
-            RenderPianoTrack(dryL, dryR, revInL, revInR);
-            RenderClavecinTrack(dryL, dryR, revInL, revInR);
+            double[] dryL = new double[totalFrames];
+            double[] dryR = new double[totalFrames];
+            double[] revInL = new double[totalFrames];
+            double[] revInR = new double[totalFrames];
+
+            // 1. Ensemble de reference V3 (intact dans son solfege et sa justesse A4 = 440 Hz)
+            RenderPianoTrack(dryL, dryR, revInL, revInR, in layout);
+            RenderClavecinTrack(dryL, dryR, revInL, revInR, in layout);
+
+            int leadVibCycles = Math.Max(1, (int)Math.Round(84.0 * (RetroMusicScore.Bpm / layout.Bpm)));
+            int harmVibCycles = Math.Max(1, (int)Math.Round(78.0 * (RetroMusicScore.Bpm / layout.Bpm)));
 
             RenderChiptuneViolinTrack(
-                dryL, dryR, revInL, revInR,
+                dryL, dryR, revInL, revInR, in layout,
                 RetroMusicScore.ViolinLead,
                 pan: -0.22, level: 0.148, reverbSend: 0.34,
-                pwmCyclesPerLoop: 3, vibCyclesPerLoop: 84, vibCents: 12.0,
+                pwmCyclesPerLoop: 3, vibCyclesPerLoop: leadVibCycles, vibCents: 12.0,
                 cutoffBase: 2750.0, triBlend: 0.33);
 
             RenderChiptuneViolinTrack(
-                dryL, dryR, revInL, revInR,
+                dryL, dryR, revInL, revInR, in layout,
                 RetroMusicScore.ViolinHarmony,
                 pan: +0.26, level: 0.076, reverbSend: 0.36,
-                pwmCyclesPerLoop: 2, vibCyclesPerLoop: 78, vibCents: 10.0,
+                pwmCyclesPerLoop: 2, vibCyclesPerLoop: harmVibCycles, vibCents: 10.0,
                 cutoffBase: 2150.0, triBlend: 0.45);
 
-            RenderChimeTrack(dryL, dryR, revInL, revInR);
+            RenderChimeTrack(dryL, dryR, revInL, revInR, in layout);
+
+            // 2. Instruments de chambre acoustiques audites (solfege strict, 0 paralleles, meme salle de bal)
+            double celloLevel = arrangementTier == 0 ? 0.068 : (arrangementTier == 1 ? 0.112 : 0.132);
+            RenderBaroqueCelloTrack(dryL, dryR, revInL, revInR, in layout, celloLevel);
+
+            if (arrangementTier >= 1)
+            {
+                double pizzLevel = arrangementTier == 1 ? 0.125 : 0.165;
+                double fluteLevel = arrangementTier == 1 ? 0.082 : 0.106;
+                RenderPizzicatoStringsTrack(dryL, dryR, revInL, revInR, in layout, pizzLevel);
+                RenderBaroqueFluteTrack(dryL, dryR, revInL, revInR, in layout, fluteLevel);
+            }
+
+            if (arrangementTier >= 2)
+            {
+                RenderConcertTimpaniTrack(dryL, dryR, revInL, revInR, in layout, 0.145);
+            }
 
             // Reverb salle de bal + Bus master (EQ + M/S + DC block + soft tanh)
-            ApplyBallroomReverbAndMaster(revInL, revInR, dryL, dryR);
+            ApplyBallroomReverbAndMaster(revInL, revInR, dryL, dryR, totalFrames);
 
-            // Extraction Passe 2 [LoopFrames .. TotalFrames), normalisation -1.00 dBFS + micro-lissage raccord
-            double[] outL = new double[LoopFrames];
-            double[] outR = new double[LoopFrames];
+            // Extraction Passe 2 [loopFrames .. totalFrames), normalisation -1.00 dBFS + micro-lissage raccord
+            double[] outL = new double[loopFrames];
+            double[] outR = new double[loopFrames];
             double peak = 0.0;
-            for (int i = 0; i < LoopFrames; i++)
+            for (int i = 0; i < loopFrames; i++)
             {
-                double l = dryL[LoopFrames + i];
-                double r = dryR[LoopFrames + i];
+                double l = dryL[loopFrames + i];
+                double r = dryR[loopFrames + i];
                 if (double.IsNaN(l) || double.IsInfinity(l)) l = 0.0;
                 if (double.IsNaN(r) || double.IsInfinity(r)) r = 0.0;
                 outL[i] = l;
@@ -179,7 +206,7 @@ namespace CrimsonCampus
             if (peak > 1e-6)
             {
                 double normGain = Math.Pow(10.0, -1.0 / 20.0) / peak;
-                for (int i = 0; i < LoopFrames; i++)
+                for (int i = 0; i < loopFrames; i++)
                 {
                     outL[i] *= normGain;
                     outR[i] *= normGain;
@@ -189,8 +216,8 @@ namespace CrimsonCampus
             PolishLoopSeam(outL);
             PolishLoopSeam(outR);
 
-            float[] interleaved = new float[LoopFrames * 2];
-            for (int i = 0, o = 0; i < LoopFrames; i++, o += 2)
+            float[] interleaved = new float[loopFrames * 2];
+            for (int i = 0, o = 0; i < loopFrames; i++, o += 2)
             {
                 double l = outL[i];
                 double r = outR[i];
@@ -220,7 +247,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static void ApplyBallroomReverbAndMaster(double[] revInL, double[] revInR, double[] dryL, double[] dryR)
+        private static void ApplyBallroomReverbAndMaster(double[] revInL, double[] revInR, double[] dryL, double[] dryR, int totalFrames)
         {
             int preDelaySamples = (int)Math.Round(0.018 * SR);
             double[] preBufL = new double[preDelaySamples];
@@ -258,7 +285,7 @@ namespace CrimsonCampus
             const double drive = 1.24;
             double invTanhDrive = 1.0 / Math.Tanh(drive);
 
-            for (int i = 0; i < TotalFrames; i++)
+            for (int i = 0; i < totalFrames; i++)
             {
                 double feedL = revInL[i] * 0.78 + revInR[i] * 0.22;
                 double feedR = revInR[i] * 0.78 + revInL[i] * 0.22;

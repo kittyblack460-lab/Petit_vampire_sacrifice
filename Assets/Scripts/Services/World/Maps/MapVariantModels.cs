@@ -49,12 +49,35 @@ namespace CrimsonCampus
     }
 
     /// <summary>
+    /// Signature challenge modifier attached to each map variant (1 distinct extra challenge per map):
+    /// - Map 1 (classic): Varehim "Despierto" seals the Altar 15s every 40s
+    /// - Map 2 (cloister): Lethal Holy Water Fountains
+    /// - Map 3 (alleys): Lethal Floor Wooden Spikes
+    /// - Map 4 (ballroom): Lethal Solar Rays descending from the sky
+    /// </summary>
+    public enum NgPlusScenarioKind
+    {
+        VarehimAltar = 0,
+        HolyFountains = 1,
+        HunterSpikes = 2,
+        SolarRays = 3
+    }
+
+    /// <summary>
     /// Complete data-driven definition for a Crimson Campus map variant (same 103.95 x 75.075 world footprint).
     /// </summary>
     [Serializable]
     public class MapVariantDefinition
     {
         public string Id;
+        public NgPlusScenarioKind NgPlusScenario = NgPlusScenarioKind.VarehimAltar;
+        public string NgPlusBadgeFr = "NORMAL";
+        public string NgPlusBadgeEn = "NORMAL";
+        public string NgPlusBadgeEs = "NORMAL";
+        public string NgPlusFeatureFr = "";
+        public string NgPlusFeatureEn = "";
+        public string NgPlusFeatureEs = "";
+
         public string DisplayNameFr;
         public string DisplayNameEn;
         public string DisplayNameEs;
@@ -107,5 +130,17 @@ namespace CrimsonCampus
         {
             return CrimsonLoc.Pick(VibeTagsFr, VibeTagsEn, VibeTagsEs);
         }
+
+        public string GetLocalizedNgPlusBadge()
+        {
+            return CrimsonLoc.Pick(NgPlusBadgeFr, NgPlusBadgeEn, NgPlusBadgeEs);
+        }
+
+        public string GetLocalizedNgPlusFeature()
+        {
+            return CrimsonLoc.Pick(NgPlusFeatureFr, NgPlusFeatureEn, NgPlusFeatureEs);
+        }
+
+        public bool IsNgPlus => NgPlusScenario != NgPlusScenarioKind.VarehimAltar;
     }
 }
