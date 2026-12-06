@@ -217,6 +217,7 @@ namespace CrimsonCampus
             InitMissions();
             InitBossSystem();
             InitCampusMerchants();
+            InitMorganaAntagonist();
             InitProgressiveUnlocks();
             InitLandingScreen();
             InitSplashScreen();
@@ -480,6 +481,7 @@ namespace CrimsonCampus
                 UpdateNgPlusSystems(slowDt, slowDt);
                 UpdateBossSystem(slowDt);
                 UpdateCampusMerchants(slowDt);
+                UpdateMorganaAntagonist(slowDt, slowDt);
                 UpdateEternalMoon(slowDt);
                 UpdateBloodGoal(slowDt);
                 UpdateMissions(slowDt);
@@ -512,6 +514,7 @@ namespace CrimsonCampus
             UpdateNgPlusSystems(worldDt, dt);
             UpdateBossSystem(worldDt);
             UpdateCampusMerchants(worldDt);
+            UpdateMorganaAntagonist(worldDt, dt);
             UpdateEternalMoon(dt);
             UpdateBloodGoal(dt);
             UpdateMissions(dt);
@@ -666,7 +669,9 @@ namespace CrimsonCampus
                 DrawFirstAscensionReadyBanner();
                 DrawMinimalTopRightTools();
                 if (_bossActive) DrawBossHealthBar();
+                else if (IsMorganaDuelActive()) DrawMorganaDuelBar();
                 else DrawMinimalThreatPill();
+                DrawMorganaHud();
                 DrawMinimalBottomDock();
                 BeginSuperPowerHoverFrame();
                 DrawSuperPowersDock();

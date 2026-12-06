@@ -104,9 +104,12 @@ namespace CrimsonCampus
                 _lastBloodGoalMilestoneIdx = milestoneIdx;
             }
 
+            CheckMorganaProgressTaunts(targetFrac);
+
             if (!_isDead && !_state.eternalNightAchieved && _state.runBlood >= CrimsonBalance.BloodGoalTarget)
             {
-                TriggerEternalNightVictory();
+                if (!IsMorganaDuelActive())
+                    TryStartMorganaFinalDuel();
             }
         }
 
@@ -177,11 +180,15 @@ namespace CrimsonCampus
                 : Color.Lerp(GameCatalog.Hex("#f5e6e8"), GameCatalog.Hex("#ff8095"), _bloodGoalPulseT * 0.6f);
             GUI.Label(new Rect(r.x + 30f, r.y + 3f, Mathf.Max(90f, moonR.x - (r.x + 88f)), 17f), leftTxt, _bloodGoalLeftStyle);
 
-            string rightTxt = won
-                ? CrimsonLoc.Pick("10T !", "10T!", "10T!")
-                : $"{Mathf.RoundToInt(frac * 100f)}%";
-            GUI.color = won ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(moonR.x - 56f, r.y + 3f, 48f, 17f), rightTxt, _bloodGoalRightStyle);
+            string rightTxt = IsMorganaDuelActive()
+                ? "MORGANA!"
+                : (won
+                    ? CrimsonLoc.Pick("10T !", "10T!", "10T!")
+                    : $"{Mathf.RoundToInt(frac * 100f)}%");
+            GUI.color = IsMorganaDuelActive()
+                ? GameCatalog.Hex("#d8b4fe")
+                : (won ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72"));
+            GUI.Label(new Rect(moonR.x - 68f, r.y + 3f, 60f, 17f), rightTxt, _bloodGoalRightStyle);
 
             // Source de sang animee a gauche du conduit
             HudBloodDropPainter.DrawAnimatedBlood(

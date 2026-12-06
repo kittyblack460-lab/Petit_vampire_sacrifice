@@ -212,6 +212,7 @@ namespace CrimsonCampus
             DrawNgPlusMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
 
             DrawBossMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
+            DrawMorganaMinimapMarker(ix, iy, ih, sx, sy, alphaMult);
             DrawMerchantMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
 
             // Brouillard de guerre + anneau de portee radar (tant que Vision Nocturne < Niv.4)

@@ -103,6 +103,10 @@ namespace CrimsonCampus
         // --- Flag de test Ours & Varehim : escalade +10% de duree par survie (conserve en Ascension, reinitialise a la mort) ---
         public int varehimSurvivedCount;
 
+        // --- Antagoniste Morgana : apparitions sarcastiques (0..3) & duel final de rituel ---
+        public int morganaTauntStage;
+        public bool morganaFinalDuelPending;
+
         public void EnsureValid()
         {
             int girlTypeCount = GameCatalog.GirlTypes != null ? GameCatalog.GirlTypes.Length : 10;
@@ -182,6 +186,8 @@ namespace CrimsonCampus
             pendingBloodPacts &= validPactMask;
             if (string.IsNullOrEmpty(selectedMapId)) selectedMapId = "classic";
             if (varehimSurvivedCount < 0) varehimSurvivedCount = 0;
+            morganaTauntStage = Mathf.Clamp(morganaTauntStage, 0, 3);
+            if (eternalNightAchieved) morganaFinalDuelPending = false;
             if (float.IsNaN(savedPlayerPosX) || float.IsInfinity(savedPlayerPosX) ||
                 float.IsNaN(savedPlayerPosY) || float.IsInfinity(savedPlayerPosY))
             {

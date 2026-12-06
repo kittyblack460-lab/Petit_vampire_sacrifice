@@ -215,6 +215,16 @@ namespace CrimsonCampus
                 return;
             }
 
+            // Pendant le duel final contre Morgana, seuls ses sbires invoques chassent sur le campus
+            if (IsMorganaDuelActive())
+            {
+                _hunterHeat = 0f;
+                UpdateHolyWaterZones(dt);
+                UpdateSolarSpotlights(dt, 0);
+                UpdateActiveEnemies(dt, GetTotalGirls(), 0, varehimDt);
+                return;
+            }
+
             // Nuit Eternelle (uniquement paisible sur la carte normale), Tutoriel etapes 0..3, ou duel de Boss : aucun predateur classique
             bool isNgPlus = IsNgPlusMapActive();
             bool peacefulEternal = IsPeacefulEternalNightActive();

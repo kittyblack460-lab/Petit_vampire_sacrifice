@@ -23,7 +23,21 @@ namespace CrimsonCampus
             StartDeathFallSequence(killerPos);
 
             _deathTitle = "GAME OVER";
-            if (deathSource == "holy_fountain")
+            if (deathSource == "morgana_orb")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un orbe lunaire de Morgana vous a pulverise ! Esquivez ses salves au Bat Dash et sacrifiez a l'Autel !",
+                    "Morgana's lunar orb shattered you! Bat Dash through her volleys and sacrifice at the Altar!",
+                    "Un orbe lunar de Morgana te destruyo! Esquiva sus rafagas con Bat Dash y sacrifica en el Altar!");
+            }
+            else if (deathSource == "morgana_curse")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un cercle maudit de Morgana vous a consume ! Sortez du cercle ou traversez au Bat Dash !",
+                    "Morgana's curse circle consumed you! Step out of the warning ring or Bat Dash across!",
+                    "Un circulo maldito de Morgana te consumio! Sal del aviso o cruza con Bat Dash!");
+            }
+            else if (deathSource == "holy_fountain")
             {
                 _deathReason = CrimsonLoc.Pick(
                     "Une Fontaine d'Eau Benite vous a purifie ! Esquivez les jets ou passez au Bat Dash !",
@@ -128,6 +142,9 @@ namespace CrimsonCampus
             _state.activeBloodPacts = 0;
             _state.pendingBloodPacts = 0;
             _state.eternalNightAchieved = false;
+            _state.morganaTauntStage = 0;
+            _state.morganaFinalDuelPending = false;
+            ClearMorganaDuelHazards();
             _state.varehimSurvivedCount = 0;
             _state.totalRuns++;
             _state.runInProgressAlive = false;
@@ -191,6 +208,8 @@ namespace CrimsonCampus
             _state.savedHunterHeat = 0f;
             _state.activeBloodPacts = _state.pendingBloodPacts;
             _state.bloodShieldsLeft = 0;
+            _state.morganaTauntStage = 0;
+            _state.morganaFinalDuelPending = false;
             _state.EnsureValid();
 
             ClearList(_followers);
@@ -200,6 +219,7 @@ namespace CrimsonCampus
             ClearHolyWaterZones();
             ClearProjectiles();
             ClearBossEntities();
+            ResetMorganaAntagonistState();
             ClearRitualsAndParticles();
             CancelAscensionAnim();
             CleanupDeathVisuals();
@@ -271,6 +291,7 @@ namespace CrimsonCampus
             InitMissions();
             InitBossSystem();
             InitCampusMerchants();
+            InitMorganaAntagonist();
             InitProgressiveUnlocks();
         }
 

@@ -62,6 +62,7 @@ namespace CrimsonCampus
             ClearHolyWaterZones();
             ResetSolarSpotlightsForRun();
             ClearBossHazardsOnlyForVictory();
+            ClearMorganaHazardsOnlyForVictory();
 
             _victorySeqPhase = VictorySequencePhase.MoonAwakening;
             _victorySeqElapsed = 0f;

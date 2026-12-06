@@ -71,9 +71,9 @@ namespace CrimsonCampus
 
         private void UpdateNgPlusSystems(float worldDt, float realDt)
         {
-            if (_isDead || IsVictorySequenceActive() || _bossActive || IsTutorialSafePhase())
+            if (_isDead || IsVictorySequenceActive() || _bossActive || IsMorganaDuelActive() || IsTutorialSafePhase())
             {
-                if (_bossActive || IsVictorySequenceActive())
+                if (_bossActive || IsMorganaDuelActive() || IsVictorySequenceActive())
                     CleanupNgPlusVarehimVisuals();
                 return;
             }

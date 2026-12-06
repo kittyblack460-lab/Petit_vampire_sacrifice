@@ -19,7 +19,7 @@ namespace CrimsonCampus
             double payout = GetCrowdSacrificeValue(atAltar);
             _teddyBonusSacrificeBlood = 0.0;
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
-            bool wasHunted = (activeHunters + activeWolves) > 0 || _bossActive;
+            bool wasHunted = (activeHunters + activeWolves) > 0 || _bossActive || IsMorganaDuelActive();
             if (wasHunted)
             {
                 _state.runHuntedSacrifices++;
@@ -177,6 +177,7 @@ namespace CrimsonCampus
                         _state.bestSingleSacrifice = fx.PendingPayout;
 
                     OnBossSacrificeTriggered(fx.SacrificedCount, fx.AtAltar);
+                    OnMorganaSacrificeTriggered(fx.SacrificedCount, fx.AtAltar, fx.CenterPos);
                     int retreatedEnemies = DisperseEnemiesAfterSacrifice(fx.SacrificedCount, fx.AtAltar, fx.CenterPos);
                     NotifyTutorialSacrificed();
                     NotifyMissionEvent(MissionEventType.SacrificeDone, fx.SacrificedCount);
