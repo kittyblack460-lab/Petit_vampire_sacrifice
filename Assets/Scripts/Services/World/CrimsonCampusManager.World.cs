@@ -541,7 +541,15 @@ namespace CrimsonCampus
 
         private void BuildPlayer()
         {
-            _playerPos = FindSafeWalkablePos(GetActiveMap().PlayerStartPos, 0.72f);
+            Vector2 startPos = GetActiveMap().PlayerStartPos;
+            if (_state != null && _state.runInProgressAlive && _state.hasSavedPlayerPos)
+            {
+                startPos = new Vector2(_state.savedPlayerPosX, _state.savedPlayerPosY);
+                _playerDir = Mathf.Clamp(_state.savedPlayerDir, 0, 3);
+            }
+            _playerPos = FindSafeWalkablePos(startPos, 0.72f);
+            if (_cam != null)
+                _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y, -10f);
             _playerGo = new GameObject("VampirePlayer");
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
             _playerSr = _playerGo.AddComponent<SpriteRenderer>();

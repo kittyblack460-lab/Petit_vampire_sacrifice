@@ -123,6 +123,12 @@ namespace CrimsonCampus
 
         public static void ApplyFrameRateCap()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // En WebGL, requestAnimationFrame pilote la synchronisation verticale nativement
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            return;
+#else
             int cap = (FpsCapMode >= 0 && FpsCapMode < FpsCapValues.Length) ? FpsCapValues[FpsCapMode] : 0;
             if (cap <= 0)
             {
@@ -135,6 +141,7 @@ namespace CrimsonCampus
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = cap;
             }
+#endif
         }
 
         public static string GetPlatformBadge()
@@ -146,6 +153,7 @@ namespace CrimsonCampus
                 if (Application.platform == RuntimePlatform.WindowsPlayer) return "Steam Deck (Proton)";
                 return "Steam Deck";
             }
+            if (Application.platform == RuntimePlatform.WebGLPlayer) return "WebGL (Portable)";
             if (Application.platform == RuntimePlatform.LinuxPlayer) return "Linux";
             if (Application.platform == RuntimePlatform.WindowsPlayer) return "Windows";
             if (Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor) return "macOS";

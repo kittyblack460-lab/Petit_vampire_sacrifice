@@ -232,6 +232,7 @@ namespace CrimsonCampus
             if (_state == null) return;
 
             _state.eternalNightAchieved = true;
+            _state.gameCompletedOnce = true;
             _state.victoryModalDismissed = false;
             _showVictoryOverlay = false;
             _hunterHeat = 0f;
@@ -609,10 +610,13 @@ namespace CrimsonCampus
             float btnGap = 12f;
             float halfW = (innerW - btnGap) * 0.5f;
 
-            if (DrawBloodyButton("victory_ngplus", new Rect(r.x + 22f, row1Y, halfW, 38f), CrimsonLoc.Pick("POST-GAME : NEW GAME+ (3 CARTES)", "POST-GAME: NEW GAME+ (3 MAPS)", "POST-GAME: NEW GAME+ (3 MAPAS)"), _btnGoldStyle))
+            if (DrawBloodyButton("victory_ngplus", new Rect(r.x + 22f, row1Y, halfW, 38f), CrimsonLoc.Pick("POST-GAME : NEW GAME+ (4 DEFIS)", "POST-GAME: NEW GAME+ (4 CHALLENGES)", "POST-GAME: NEW GAME+ (4 RETOS)"), _btnGoldStyle))
             {
                 _showVictoryOverlay = false;
                 _state.victoryModalDismissed = true;
+                _state.gameCompletedOnce = true;
+                _state.ngPlusActive = true;
+                InitNgPlusForActiveMap();
                 SaveGame(false);
                 OpenMapSelectorModal();
             }
@@ -621,6 +625,8 @@ namespace CrimsonCampus
             {
                 _showVictoryOverlay = false;
                 _state.victoryModalDismissed = true;
+                _state.ngPlusActive = false;
+                InitNgPlusForActiveMap();
                 SaveGame(false);
                 ShowToast(CrimsonLoc.Pick("NUIT ETERNELLE ACTIVE", "ETERNAL NIGHT ACTIVE", "NOCHE ETERNA ACTIVA"));
             }

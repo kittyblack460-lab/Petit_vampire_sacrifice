@@ -131,6 +131,8 @@ namespace CrimsonCampus
             _state.varehimSurvivedCount = 0;
             _state.totalRuns++;
             _state.runInProgressAlive = false;
+            _state.hasSavedPlayerPos = false;
+            _state.savedHunterHeat = 0f;
             _state.EnsureValid();
 
             SaveGame(false);
@@ -182,6 +184,11 @@ namespace CrimsonCampus
             _state.runPerfectDodges = 0;
             _state.runSurvivalTimeSec = 0f;
             _state.runInProgressAlive = false;
+            _state.hasSavedPlayerPos = false;
+            _state.savedPlayerPosX = 0f;
+            _state.savedPlayerPosY = 0f;
+            _state.savedPlayerDir = 0;
+            _state.savedHunterHeat = 0f;
             _state.activeBloodPacts = _state.pendingBloodPacts;
             _state.bloodShieldsLeft = 0;
             _state.EnsureValid();

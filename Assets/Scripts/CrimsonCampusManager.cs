@@ -191,7 +191,10 @@ namespace CrimsonCampus
             _hunterCheckTimer = hunterCheckInterval;
             _werewolfCheckTimer = werewolfCheckInterval;
             _specialEnemyCheckTimer = 8f;
-            _hunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
+            float baseHunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
+            _hunterHeat = (_state.runInProgressAlive && _state.savedHunterHeat > baseHunterHeat)
+                ? Mathf.Clamp(_state.savedHunterHeat, 0f, 100f)
+                : baseHunterHeat;
             _passiveBloodAccum = 0.0;
             _passiveBloodTickTimer = 0f;
             _lastThreatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
@@ -271,6 +274,8 @@ namespace CrimsonCampus
             CrimsonGamepad.Poll();
             UpdateInputDeviceDetection();
             UpdateHudAnimations(Time.unscaledDeltaTime);
+            if (_pauseSaveFeedbackTimer > 0f)
+                _pauseSaveFeedbackTimer = Mathf.Max(0f, _pauseSaveFeedbackTimer - Mathf.Min(0.06f, Time.unscaledDeltaTime));
 
             if (_audio != null)
             {

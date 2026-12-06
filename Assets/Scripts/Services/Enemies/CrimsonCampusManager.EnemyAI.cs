@@ -112,7 +112,7 @@ namespace CrimsonCampus
 
                 if (!e.IsRaidUnit && !permHunt && !activelyChasingClose)
                 {
-                    if ((isHunter || isHound) && !IsNgPlusMapActive() && followersCount == 0 && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
+                    if ((isHunter || isHound) && followersCount == 0 && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
                     if (isWolf && !preserveGuaranteedWolf && threatTier <= 0 && !bloodMoonFrenzy && e.LifeLeft > 2.5f) e.LifeLeft = 2.5f;
                 }
 

@@ -171,7 +171,9 @@ namespace CrimsonCampus
 
             string header = active.IsNgPlus
                 ? $"{active.GetLocalizedNgPlusBadge()} [M]"
-                : CrimsonLoc.Pick($"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]");
+                : (IsMap1NgPlusVarehimActive()
+                    ? CrimsonLoc.Pick("NEW GAME+ : VAREHIM [M]", "NEW GAME+: VAREHIM [M]", "NEW GAME+: VAREHIM [M]")
+                    : CrimsonLoc.Pick($"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]"));
             GUI.Label(new Rect(midR.x, midR.y + 1f, midR.width, 13f), header, topLbl);
             GUI.Label(new Rect(midR.x, midR.y + 12f, midR.width, 16f), active.GetLocalizedName(), nameLbl);
 
@@ -278,14 +280,19 @@ namespace CrimsonCampus
                 };
                 GUI.Label(new Rect(tx, cardR.y + 9f, tw, 34f), $"{i + 1}. {m.GetLocalizedName()}", cardTitle);
 
+                bool isMap1NgPlus = !m.IsNgPlus && HasUnlockedPostGame() && _state != null && _state.ngPlusActive;
+                string badgeTxt = isMap1NgPlus
+                    ? CrimsonLoc.Pick("NEW GAME+ : VAREHIM", "NEW GAME+: VAREHIM", "NEW GAME+: VAREHIM")
+                    : m.GetLocalizedNgPlusBadge();
+
                 GUIStyle vibeStyle = new GUIStyle(_keyStyle)
                 {
                     fontSize = 10,
                     alignment = TextAnchor.UpperLeft,
                     wordWrap = true,
-                    normal = { textColor = m.IsNgPlus ? GameCatalog.Hex("#f472b6") : m.AccentColor }
+                    normal = { textColor = (m.IsNgPlus || isMap1NgPlus) ? GameCatalog.Hex("#f472b6") : m.AccentColor }
                 };
-                GUI.Label(new Rect(tx, cardR.y + 44f, tw, 18f), m.GetLocalizedNgPlusBadge(), vibeStyle);
+                GUI.Label(new Rect(tx, cardR.y + 44f, tw, 18f), badgeTxt, vibeStyle);
 
                 GUIStyle descStyle = new GUIStyle(_smallStyle)
                 {
@@ -293,9 +300,20 @@ namespace CrimsonCampus
                     wordWrap = true,
                     normal = { textColor = new Color(0.92f, 0.86f, 0.90f, 0.96f) }
                 };
-                string featureTxt = !string.IsNullOrEmpty(m.GetLocalizedNgPlusFeature())
-                    ? m.GetLocalizedNgPlusFeature()
-                    : m.GetLocalizedTagline();
+                string featureTxt;
+                if (!m.IsNgPlus && isMap1NgPlus)
+                {
+                    featureTxt = CrimsonLoc.Pick(
+                        "Defi New Game+ actif : Varehim Eveille bloque l'Autel 15s toutes les 30s.",
+                        "New Game+ challenge active: Awakened Varehim seals the Altar 15s every 30s.",
+                        "Reto New Game+ activo: Varehim Despierto bloquea el Altar 15s cada 30s.");
+                }
+                else
+                {
+                    featureTxt = !string.IsNullOrEmpty(m.GetLocalizedNgPlusFeature())
+                        ? m.GetLocalizedNgPlusFeature()
+                        : m.GetLocalizedTagline();
+                }
                 GUI.Label(new Rect(tx, cardR.y + 62f, cardR.width - 24f, cardR.height - 98f), featureTxt, descStyle);
 
                 // Bottom action button / active pill
@@ -323,14 +341,42 @@ namespace CrimsonCampus
                 if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * 0.45f, false);
             }
 
-            // Close button + hint footer
-            float closeW = 180f;
-            Rect closeR = new Rect(r.x + (w - closeW) * 0.5f, r.yMax - 48f, closeW, 28f);
-            string closeLbl = _usingGamepad
-                ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
-                : T("FERMER") + " [M / Echap]";
-            if (DrawBloodyButton("map_modal_close", closeR, closeLbl, _btnDarkStyle))
-                CloseMapSelectorModal();
+            // Close button (+ optional Map 1 NG+ Varehim toggle once Post-Game is unlocked)
+            if (HasUnlockedPostGame() && _state != null)
+            {
+                float ngBtnW = 246f;
+                float closeW = 160f;
+                float totalBtnW = ngBtnW + 12f + closeW;
+                float bx0 = r.x + (w - totalBtnW) * 0.5f;
+
+                Rect ngR = new Rect(bx0, r.yMax - 48f, ngBtnW, 28f);
+                string ngLbl = _state.ngPlusActive
+                    ? CrimsonLoc.Pick("CARTE 1 NEW GAME+ : ACTIF", "MAP 1 NEW GAME+: ON", "MAPA 1 NEW GAME+: ACTIVO")
+                    : CrimsonLoc.Pick("CARTE 1 NEW GAME+ : INACTIF", "MAP 1 NEW GAME+: OFF", "MAPA 1 NEW GAME+: INACTIVO");
+                if (DrawBloodyButton("map_toggle_ngplus", ngR, ngLbl, _state.ngPlusActive ? _btnPurpleStyle : _btnDarkStyle))
+                {
+                    _state.ngPlusActive = !_state.ngPlusActive;
+                    InitNgPlusForActiveMap();
+                    SaveGame(false);
+                }
+
+                Rect closeR = new Rect(ngR.xMax + 12f, r.yMax - 48f, closeW, 28f);
+                string closeLbl = _usingGamepad
+                    ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
+                    : T("FERMER") + " [M / Echap]";
+                if (DrawBloodyButton("map_modal_close", closeR, closeLbl, _btnDarkStyle))
+                    CloseMapSelectorModal();
+            }
+            else
+            {
+                float closeW = 180f;
+                Rect closeR = new Rect(r.x + (w - closeW) * 0.5f, r.yMax - 48f, closeW, 28f);
+                string closeLbl = _usingGamepad
+                    ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
+                    : T("FERMER") + " [M / Echap]";
+                if (DrawBloodyButton("map_modal_close", closeR, closeLbl, _btnDarkStyle))
+                    CloseMapSelectorModal();
+            }
 
             string footer = _usingGamepad
                 ? CrimsonLoc.Pick(

@@ -26,7 +26,7 @@ namespace CrimsonCampus
 
         private bool IsAltarBlockedByVarehim()
         {
-            return IsVarehimAltarMap() && !IsPeacefulEternalNightActive() && _varehimAltarLockLeft > 0f;
+            return IsMap1NgPlusVarehimActive() && _varehimAltarLockLeft > 0f;
         }
 
         private float GetVarehimAltarLockTimeLeft()
@@ -36,7 +36,7 @@ namespace CrimsonCampus
 
         private float GetSecondsUntilVarehimAltarLock()
         {
-            if (!IsVarehimAltarMap() || IsPeacefulEternalNightActive()) return 0f;
+            if (!IsMap1NgPlusVarehimActive()) return 0f;
             if (_varehimAltarLockLeft > 0f) return 0f;
             return Mathf.Max(0f, VarehimAltarIntervalSec - _varehimAltarCycleTimer);
         }
@@ -293,10 +293,10 @@ namespace CrimsonCampus
             return y + h + 5f;
         }
 
-        /// <summary>Compact countdown chip below the Map Quick-Switcher on Map 1 (where Varehim appears).</summary>
+        /// <summary>Compact countdown chip below the Map Quick-Switcher when Map 1 NG+ Varehim is active.</summary>
         private void DrawNgPlusVarehimCountdownPill()
         {
-            if (!IsVarehimAltarMap() || IsPeacefulEternalNightActive() || _isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
+            if (!IsMap1NgPlusVarehimActive() || _isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
 
             Rect sw = GetMapQuickSwitcherRect();
             Rect r = new Rect(sw.x, sw.yMax + 5f, sw.width, 22f);

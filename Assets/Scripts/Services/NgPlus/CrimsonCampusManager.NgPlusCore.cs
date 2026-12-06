@@ -3,17 +3,17 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Core Post-Game / Map-Challenge coordinator (1 signature extra challenge per map):
-    /// - Map 1 (classic): Varehim "Despierto" seals the Altar 15s every 30s.
-    /// - Map 2 (cloister): Lethal Holy Water Fountains + balanced wolves / 1 Priest / 1 Hunter.
-    /// - Map 3 (alleys): Lethal Floor Wooden Spikes + balanced wolves / 1 Priest / 1 Hunter.
-    /// - Map 4 (ballroom): Lethal Solar Rays descending from the sky + balanced wolves / 1 Priest / 1 Hunter.
-    /// Maps 2..4 remain active even after Eternal Night victory for Post-Game replayability.
+    /// Core Post-Game / New Game+ coordinator:
+    /// - All maps share the exact same enemy roster & spawning rules (wolves, alpha/boss wolf, hunters, priests).
+    /// - Only the 4 extra map challenges belong to New Game+:
+    ///   1. Map 1 (classic): Varehim "Despierto" seals the Altar 15s every 30s — ONLY after finishing the game (Post-Game NG+);
+    ///      in Normal Game (before finishing), Map 1 has NO Varehim at the Altar.
+    ///   2. Map 2 (cloister): Lethal Holy Water Fountains.
+    ///   3. Map 3 (alleys): Lethal Floor Wooden Spikes.
+    ///   4. Map 4 (ballroom): Lethal Solar Rays descending from the sky.
     /// </summary>
     public partial class CrimsonCampusManager
     {
-        private float _ngTrioSpawnTimer;
-
         private NgPlusScenarioKind GetActiveNgPlusScenario()
         {
             MapVariantDefinition map = GetActiveMap();
@@ -25,13 +25,31 @@ namespace CrimsonCampus
             return GetActiveNgPlusScenario() == NgPlusScenarioKind.VarehimAltar;
         }
 
-        private bool IsNgPlusMapActive()
+        private bool HasUnlockedPostGame()
         {
-            return GetActiveNgPlusScenario() != NgPlusScenarioKind.VarehimAltar;
+            return _state != null && (_state.gameCompletedOnce || _state.eternalNightAchieved);
         }
 
         /// <summary>
-        /// Eternal Night only makes Map 1 peaceful; Maps 2..4 stay active in Post-Game so players can keep playing.
+        /// Map 1's Varehim Altar-blocking challenge ONLY activates in New Game+ after finishing the game.
+        /// Never active on Map 1 during the Normal Game!
+        /// </summary>
+        private bool IsMap1NgPlusVarehimActive()
+        {
+            return IsVarehimAltarMap()
+                && _state != null
+                && _state.gameCompletedOnce
+                && _state.ngPlusActive;
+        }
+
+        private bool IsNgPlusMapActive()
+        {
+            return GetActiveNgPlusScenario() != NgPlusScenarioKind.VarehimAltar || IsMap1NgPlusVarehimActive();
+        }
+
+        /// <summary>
+        /// Eternal Night only makes Map 1 peaceful when New Game+ is NOT active.
+        /// In New Game+ (Map 1 NG+ or Maps 2..4), enemies and map challenges remain active in Post-Game.
         /// </summary>
         private bool IsPeacefulEternalNightActive()
         {
@@ -41,7 +59,6 @@ namespace CrimsonCampus
         private void InitNgPlusForActiveMap()
         {
             ClearNgPlusEntities();
-            _ngTrioSpawnTimer = 5.0f;
             ResetNgPlusVarehimState();
             BuildNgPlusMapHazards();
         }
@@ -61,90 +78,19 @@ namespace CrimsonCampus
                 return;
             }
 
-            if (IsVarehimAltarMap())
+            if (IsMap1NgPlusVarehimActive())
             {
-                if (IsPeacefulEternalNightActive())
-                {
-                    if (_varehimAltarLockLeft > 0f || _varehimAltarGo != null)
-                        ResetNgPlusVarehimState();
-                    return;
-                }
                 UpdateNgPlusVarehim(realDt);
             }
-            else
+            else if (_varehimAltarLockLeft > 0f || _varehimAltarGo != null)
+            {
+                ResetNgPlusVarehimState();
+            }
+
+            if (GetActiveNgPlusScenario() != NgPlusScenarioKind.VarehimAltar)
             {
                 UpdateNgPlusHazards(worldDt);
-                UpdateNgPlusBaseTrioPresence(worldDt);
             }
-        }
-
-        /// <summary>
-        /// Ensures Maps 2, 3, and 4 always feature wolves + 1 Priest (Exorcist) + 1 Hunter (Cazador)
-        /// without spawning swarms of extra enemies.
-        /// </summary>
-        private void UpdateNgPlusBaseTrioPresence(float dt)
-        {
-            if (IsPlayerClimbingOrDropping()) return;
-            if (_postSacrificeSpawnGraceTimer > 0f && !IsInquisitionRaidActive())
-            {
-                _ngTrioSpawnTimer = Mathf.Max(_ngTrioSpawnTimer, 3.5f);
-                return;
-            }
-
-            _ngTrioSpawnTimer -= dt;
-            if (_ngTrioSpawnTimer > 0f) return;
-            _ngTrioSpawnTimer = 4.5f;
-
-            int activeWolves = CountActiveNonRetreatingWolves();
-            int activePriests = 0;
-            int activeCoreHunters = 0;
-            for (int i = 0; i < _enemies.Count; i++)
-            {
-                EnemyEntity e = _enemies[i];
-                if (e == null || e.IsRetreating || IsEnemyTreeRetreating(e)) continue;
-                if (e.Kind == EnemyKind.Exorcist) activePriests++;
-                else if (e.Kind == EnemyKind.Hunter || e.Kind == EnemyKind.HunterElite) activeCoreHunters++;
-            }
-
-            if (activeWolves < 1)
-            {
-                SpawnEnemy(EnemyKind.Werewolf);
-            }
-            else if (activePriests < 1)
-            {
-                SpawnEnemy(EnemyKind.Exorcist);
-            }
-            else if (activeCoreHunters < 1)
-            {
-                SpawnEnemy(EnemyKind.Hunter);
-            }
-        }
-
-        private bool IsNgPlusGuaranteedTrioSlot(EnemyKind kind)
-        {
-            if (!IsNgPlusMapActive()) return false;
-            if (kind == EnemyKind.Exorcist)
-            {
-                for (int i = 0; i < _enemies.Count; i++)
-                {
-                    EnemyEntity e = _enemies[i];
-                    if (e != null && !e.IsRetreating && !IsEnemyTreeRetreating(e) && e.Kind == EnemyKind.Exorcist)
-                        return false;
-                }
-                return true;
-            }
-            if (kind == EnemyKind.Hunter)
-            {
-                for (int i = 0; i < _enemies.Count; i++)
-                {
-                    EnemyEntity e = _enemies[i];
-                    if (e != null && !e.IsRetreating && !IsEnemyTreeRetreating(e) &&
-                        (e.Kind == EnemyKind.Hunter || e.Kind == EnemyKind.HunterElite))
-                        return false;
-                }
-                return true;
-            }
-            return false;
         }
 
         private int CountActiveWerewolfBosses()

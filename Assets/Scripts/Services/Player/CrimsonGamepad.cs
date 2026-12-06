@@ -49,7 +49,8 @@ namespace CrimsonCampus
             XboxLinux = 4,
             PlayStationLinux = 5,
             XboxWindows = 6,
-            PlayStationWindows = 7
+            PlayStationWindows = 7,
+            WebGLStandard = 8
         }
 
         private static readonly bool[] CurButtons = new bool[(int)PadButton.Count];
@@ -291,6 +292,7 @@ namespace CrimsonCampus
             if (IsMacPlatform()) _legacyProfile = LegacyProfile.XboxMac;
             else if (IsLinuxPlatform()) _legacyProfile = LegacyProfile.XboxLinux;
             else if (IsWindowsPlatform()) _legacyProfile = LegacyProfile.XboxWindows;
+            else if (IsWebGLPlatform()) _legacyProfile = LegacyProfile.WebGLStandard;
             else _legacyProfile = LegacyProfile.Standard;
 
             string[] names = Input.GetJoystickNames();
@@ -332,10 +334,19 @@ namespace CrimsonCampus
                 else
                     _legacyProfile = LegacyProfile.XboxWindows;
             }
+            else if (IsWebGLPlatform())
+            {
+                _legacyProfile = LegacyProfile.WebGLStandard;
+            }
             else
             {
                 _legacyProfile = LegacyProfile.Standard;
             }
+        }
+
+        private static bool IsWebGLPlatform()
+        {
+            return Application.platform == RuntimePlatform.WebGLPlayer;
         }
 
         private static bool IsMacPlatform()
@@ -447,6 +458,24 @@ namespace CrimsonCampus
                     CurButtons[(int)PadButton.Start] = JoyBtn(7);
                     break;
 
+                case LegacyProfile.WebGLStandard:
+                    // Mapping W3C Standard Gamepad API (navigateurs Windows 8 / Chrome / Firefox)
+                    CurButtons[(int)PadButton.A] = JoyBtn(0);
+                    CurButtons[(int)PadButton.B] = JoyBtn(1);
+                    CurButtons[(int)PadButton.X] = JoyBtn(2);
+                    CurButtons[(int)PadButton.Y] = JoyBtn(3);
+                    CurButtons[(int)PadButton.LB] = JoyBtn(4);
+                    CurButtons[(int)PadButton.RB] = JoyBtn(5);
+                    CurButtons[(int)PadButton.LT] = JoyBtn(6);
+                    CurButtons[(int)PadButton.RT] = JoyBtn(7);
+                    CurButtons[(int)PadButton.Select] = JoyBtn(8);
+                    CurButtons[(int)PadButton.Start] = JoyBtn(9);
+                    CurButtons[(int)PadButton.DpadUp] = JoyBtn(12);
+                    CurButtons[(int)PadButton.DpadDown] = JoyBtn(13);
+                    CurButtons[(int)PadButton.DpadLeft] = JoyBtn(14);
+                    CurButtons[(int)PadButton.DpadRight] = JoyBtn(15);
+                    break;
+
                 default:
                     CurButtons[(int)PadButton.A] = JoyBtn(0);
                     CurButtons[(int)PadButton.B] = JoyBtn(1);
@@ -486,7 +515,7 @@ namespace CrimsonCampus
                         CurButtons[(int)PadButton.RT] = true;
                 }
             }
-            else
+            else if (!IsWebGLPlatform())
             {
                 // Repli macOS Legacy (hors GCController) : LT/L2 = axe 4 (-1..+1) ou PadLT, RT/R2 = axe 5 (-1..+1) ou PadRT
                 if ((_hasPadLT && Input.GetAxisRaw("PadLT") > 0.45f) || (_hasPadAxis4 && Input.GetAxisRaw("PadAxis4") > 0.25f))
@@ -535,6 +564,14 @@ namespace CrimsonCampus
                     if (_hasPadAxis5) dx = Input.GetAxisRaw("PadAxis5");
                     if (_hasPadAxis6) dy = Input.GetAxisRaw("PadAxis6");
                 }
+            }
+            else if (IsWebGLPlatform())
+            {
+                // En WebGL, les boutons D-pad W3C (12..15) sont deja lus dans CurButtons
+                if (CurButtons[(int)PadButton.DpadRight]) dx = 1f;
+                else if (CurButtons[(int)PadButton.DpadLeft]) dx = -1f;
+                if (CurButtons[(int)PadButton.DpadUp]) dy = 1f;
+                else if (CurButtons[(int)PadButton.DpadDown]) dy = -1f;
             }
             else
             {

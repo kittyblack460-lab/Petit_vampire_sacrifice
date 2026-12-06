@@ -6,7 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public static class CrimsonCI
+public static partial class CrimsonCI
 {
     static string Arg(string name, string def)
     {

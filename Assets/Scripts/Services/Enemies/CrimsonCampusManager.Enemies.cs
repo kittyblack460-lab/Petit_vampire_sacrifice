@@ -146,6 +146,51 @@ namespace CrimsonCampus
             }
         }
 
+        private int CountActiveCoreHunters()
+        {
+            int n = 0;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                EnemyEntity e = _enemies[i];
+                if (e == null || e.IsRetreating || IsEnemyTreeRetreating(e)) continue;
+                if (e.Kind == EnemyKind.Hunter || e.Kind == EnemyKind.HunterElite) n++;
+            }
+            return n;
+        }
+
+        private int CountActiveExorcists()
+        {
+            int n = 0;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                EnemyEntity e = _enemies[i];
+                if (e == null || e.IsRetreating || IsEnemyTreeRetreating(e)) continue;
+                if (e.Kind == EnemyKind.Exorcist) n++;
+            }
+            return n;
+        }
+
+        private int CountActiveAlphaWolves()
+        {
+            int n = 0;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                EnemyEntity e = _enemies[i];
+                if (e == null || e.IsRetreating || IsEnemyTreeRetreating(e)) continue;
+                if (e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.WerewolfBoss) n++;
+            }
+            return n;
+        }
+
+        private bool IsUnderStrictRosterCap(EnemyKind kind)
+        {
+            if (kind == EnemyKind.PackHound) return false;
+            if (kind == EnemyKind.Exorcist) return CountActiveExorcists() < 1;
+            if (kind == EnemyKind.Hunter || kind == EnemyKind.HunterElite) return CountActiveCoreHunters() < 1;
+            if (kind == EnemyKind.WerewolfAlpha || kind == EnemyKind.WerewolfBoss) return CountActiveAlphaWolves() < 1;
+            return true;
+        }
+
         private void CountSpecialEnemies(out int activeHounds, out int activeExorcists)
         {
             activeHounds = 0;
@@ -194,7 +239,7 @@ namespace CrimsonCampus
             }
 
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out int activeAlphas);
-            CountSpecialEnemies(out int activeHounds, out int activeExorcists);
+            CountSpecialEnemies(out _, out int activeExorcists);
             int activeTotal = activeHunters + activeWolves;
 
             if (_postSacrificeSpawnGraceTimer > 0f)
@@ -225,12 +270,14 @@ namespace CrimsonCampus
                 _hunterHeat = Mathf.Clamp(_hunterHeat + heatRate * dt, minHeat, 100f);
 
             int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followersCount, isNgPlus);
-            int maxHunters = CrimsonBalance.CalcMaxHunters(followersCount, hunterThresh, _state, isNgPlus);
-            if (!inTree && !spawnPausedAfterSacrifice && _hunterHeat >= 100f && activeHunters < maxHunters && activeTotal < maxTotal)
+            int activeCoreHunters = CountActiveCoreHunters();
+            int maxHunters = Math.Min(1, CrimsonBalance.CalcMaxHunters(followersCount, hunterThresh, _state, isNgPlus));
+            if (!inTree && !spawnPausedAfterSacrifice && _hunterHeat >= 100f && activeCoreHunters < maxHunters && activeTotal < maxTotal)
             {
                 bool spawnElite = CrimsonBalance.ShouldSpawnEliteHunter(followersCount, hunterThresh, _state);
-                _hunterHeat = activeHunters == 0 ? Mathf.Max(minHeat, 25f) : minHeat;
+                _hunterHeat = minHeat;
                 SpawnEnemy(spawnElite ? EnemyKind.HunterElite : EnemyKind.Hunter);
+                activeCoreHunters++;
                 activeHunters++;
                 activeTotal++;
             }
@@ -261,7 +308,7 @@ namespace CrimsonCampus
             bool packScentActive = packExcess >= 3;
             bool werewolfGracePassed = survivalTime >= 45f || permHunt;
             int maxWolves = CrimsonBalance.CalcMaxWerewolves(threatTier, _state, isNgPlus);
-            int targetAlphas = CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus);
+            int targetAlphas = Math.Min(1, CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus));
             bool needGuaranteedWolf = activeWolves == 0 && maxWolves >= 1;
             bool canSpawnAdditionalWolf = !spawnPausedAfterSacrifice && werewolfGracePassed && activeWolves < maxWolves && activeTotal < maxTotal;
             if (!inTree && (needGuaranteedWolf || canSpawnAdditionalWolf))
@@ -293,7 +340,7 @@ namespace CrimsonCampus
                 _werewolfCheckTimer = Mathf.Max(0.80f, werewolfCheckInterval * 0.34f - rankTier * 0.14f);
             }
 
-            // Apparition dynamique : Limiers (meute / puissance) & Exorcistes (temps / Rang 3+ / Rangs 5-6)
+            // Apparition dynamique : uniquement 1 Exorciste (Pretre) maximum (pas de Limiers)
             if (!inTree && !spawnPausedAfterSacrifice)
             {
                 _specialEnemyCheckTimer -= dt * (1f + powerPressure * 0.04f + highRankTier * 0.15f + (packExcess >= 6 ? 0.25f : 0f));
@@ -302,25 +349,12 @@ namespace CrimsonCampus
                     float minSpecCd = highRankTier >= 2 ? 1.75f : (highRankTier == 1 ? 1.95f : 2.2f);
                     _specialEnemyCheckTimer = Mathf.Max(minSpecCd, 7.2f - threatTier * 0.45f - rankTier * 0.42f - _currentNightPhase * 0.70f);
 
-                    bool enragedPack = CrimsonBalance.HasPact(_state, BloodPactFlags.NoShield);
-                    bool houndReady = survivalTime >= 150f || (survivalTime >= 60f && (rank >= 2 || packExcess >= 4));
                     bool exorcistReady = survivalTime >= 300f || (survivalTime >= 90f && rank >= 3);
-
-                    int houndPackCap = 1 + packExcess / 5 + (survivalTime >= 420f ? 1 : 0) + (enragedPack && survivalTime >= 660f ? 1 : 0) + highRankTier;
-                    int maxHounds = (houndReady && (followersCount >= Math.Max(2, hunterThresh - 2) || permHunt))
-                        ? Mathf.Min(4 + highRankTier, houndPackCap)
-                        : 0;
                     int maxExorcists = (exorcistReady && (threatTier >= 2 || _currentNightPhase >= 1 || packScentActive || rank >= 3 || permHunt))
-                        ? Mathf.Min(3 + (highRankTier >= 2 ? 1 : 0), (survivalTime >= 660f || rank >= 4 ? 2 : 1) + (highRankTier >= 2 ? 1 : 0) + (enragedPack && survivalTime >= 900f ? 1 : 0))
+                        ? 1
                         : 0;
 
-                    if (activeTotal < maxTotal && activeHounds < maxHounds && UnityEngine.Random.value < 0.76f)
-                    {
-                        SpawnEnemy(EnemyKind.PackHound);
-                        activeHounds++;
-                        activeTotal++;
-                    }
-                    else if (activeTotal < maxTotal && activeExorcists < maxExorcists && UnityEngine.Random.value < 0.72f)
+                    if (activeTotal < maxTotal && activeExorcists < maxExorcists && UnityEngine.Random.value < 0.72f)
                     {
                         SpawnEnemy(EnemyKind.Exorcist);
                         activeExorcists++;

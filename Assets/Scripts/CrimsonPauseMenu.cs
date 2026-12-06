@@ -70,7 +70,9 @@ namespace CrimsonCampus
             int w = PlayerPrefs.GetInt(PrefResW, Screen.width);
             int h = PlayerPrefs.GetInt(PrefResH, Screen.height);
             _resIndex = FindResolution(w, h);
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
             if (PlayerPrefs.HasKey(PrefResW) && !CrimsonSteamDeck.IsGamescope) ApplyResolution();
+#endif
         }
 
         private void BuildResolutionList()
@@ -96,6 +98,12 @@ namespace CrimsonCampus
 
         private void ApplyResolution()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Screen.fullScreen = _fullscreen;
+            PlayerPrefs.SetInt(PrefFull, _fullscreen ? 1 : 0);
+            PlayerPrefs.Save();
+            return;
+#else
             if (_resolutions.Count == 0) return;
             Vector2Int r = _resolutions[Mathf.Clamp(_resIndex, 0, _resolutions.Count - 1)];
             Screen.SetResolution(r.x, r.y, _fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
@@ -103,6 +111,7 @@ namespace CrimsonCampus
             PlayerPrefs.SetInt(PrefResH, r.y);
             PlayerPrefs.SetInt(PrefFull, _fullscreen ? 1 : 0);
             PlayerPrefs.Save();
+#endif
         }
 
         private void SetPaused(bool p)
@@ -152,7 +161,7 @@ namespace CrimsonCampus
         {
             switch (_pausePage)
             {
-                case PausePage.Main: return 6;
+                case PausePage.Main: return 8;
                 case PausePage.Help: return (_pauseHelpTab == 1 && CanReplayVictoryInPause()) ? 3 : 2;
                 case PausePage.Options: return _pauseOptionsTab == 0 ? 8 : 5;
                 default: return 1;
@@ -372,11 +381,13 @@ namespace CrimsonCampus
                 switch (_pauseFocusIdx)
                 {
                     case 0: SetPaused(false); break;
-                    case 1: SetPaused(false); OpenMapSelectorModal(); break;
-                    case 2: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
-                    case 3: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
-                    case 4: TriggerRestartRunFromPause(); break;
-                    case 5: TriggerQuitConfirm(); break;
+                    case 1: TriggerSaveFromPause(); break;
+                    case 2: SetPaused(false); OpenMapSelectorModal(); break;
+                    case 3: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
+                    case 4: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
+                    case 5: TriggerRestartRunFromPause(); break;
+                    case 6: TriggerSaveAndReturnToMenuConfirm(); break;
+                    case 7: TriggerQuitConfirm(); break;
                 }
             }
             else if (_pausePage == PausePage.Help)
@@ -391,7 +402,7 @@ namespace CrimsonCampus
                     else
                     {
                         _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 1;
+                        _pauseFocusIdx = 3;
                     }
                 }
                 else
@@ -408,7 +419,7 @@ namespace CrimsonCampus
                     else
                     {
                         _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 1;
+                        _pauseFocusIdx = 3;
                     }
                 }
             }
@@ -420,12 +431,12 @@ namespace CrimsonCampus
                     else if (_pauseFocusIdx == 2) SetMusicVolumeSetting(_musicVolume > 0.001f ? 0f : 1f);
                     else if (_pauseFocusIdx == 3 || _pauseFocusIdx == 4 || _pauseFocusIdx == 5) AdjustOptionByStep(_pauseFocusIdx, 1);
                     else if (_pauseFocusIdx == 6) TriggerEraseConfirm();
-                    else if (_pauseFocusIdx == 7) { _pausePage = PausePage.Main; _pauseFocusIdx = 2; }
+                    else if (_pauseFocusIdx == 7) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
                 }
                 else
                 {
                     if (_pauseFocusIdx >= 0 && _pauseFocusIdx <= 3) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 4) { _pausePage = PausePage.Main; _pauseFocusIdx = 2; }
+                    else if (_pauseFocusIdx == 4) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
                 }
             }
         }
@@ -464,9 +475,57 @@ namespace CrimsonCampus
                 });
         }
 
+        private void TriggerSaveFromPause()
+        {
+            if (!CanSaveCurrentAliveRun()) return;
+            SaveAliveRunManually();
+            TriggerHapticOptionConfirm();
+        }
+
+        private void TriggerSaveAndReturnToMenuConfirm()
+        {
+            if (!CanSaveCurrentAliveRun()) return;
+            SetPaused(false);
+            OpenConfirm(
+                CrimsonLoc.Pick(
+                    "Sauvegarder et quitter la partie ?",
+                    "Save and return to menu?",
+                    "Guardar y volver al menu?"),
+                CrimsonLoc.Pick(
+                    "Ta partie en cours sera sauvegardee. Tu pourras la reprendre plus tard avec CONTINUER.",
+                    "Your current run will be saved. You can resume it later via CONTINUE.",
+                    "Tu partida actual se guardara. Podras retomarla mas tarde desde CONTINUAR."),
+                SaveAliveRunAndReturnToLanding);
+        }
+
         private void TriggerQuitConfirm()
         {
+            bool savingLiveRun = CanSaveCurrentAliveRun();
             SetPaused(false);
+            if (savingLiveRun)
+            {
+                OpenConfirm(
+                    CrimsonLoc.Pick(
+                        "Sauvegarder et quitter le jeu ?",
+                        "Save and quit game?",
+                        "Guardar y salir del juego?"),
+                    CrimsonLoc.Pick(
+                        "Ta partie en cours sera sauvegardee. Tu la retrouveras en cliquant sur CONTINUER.",
+                        "Your current run will be saved. Click CONTINUE next time to pick up where you left off.",
+                        "Tu partida actual se guardara. Podras retomarla al pulsar CONTINUAR."),
+                    () =>
+                    {
+                        CaptureAliveRunSnapshotToState();
+                        SaveGame(false);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                        SaveAliveRunAndReturnToLanding();
+#else
+                        Application.Quit();
+#endif
+                    });
+                return;
+            }
+
             OpenConfirm(
                 T("Quitter le jeu ?"),
                 T("Ta progression est sauvegardee automatiquement."),

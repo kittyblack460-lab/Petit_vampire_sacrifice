@@ -551,12 +551,13 @@ namespace CrimsonCampus
 
         private void SpawnEnemy(EnemyKind kind)
         {
+            if (!IsUnderStrictRosterCap(kind)) return;
+
             bool isNgPlus = IsNgPlusMapActive();
             int followers = GetTotalGirls();
             int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followers, isNgPlus);
             bool isGuaranteedMinWolf = IsWolfKind(kind) && CountActiveNonRetreatingWolves() == 0;
-            bool isGuaranteedNgTrio = IsNgPlusGuaranteedTrioSlot(kind);
-            if (CountActiveNonRetreatingEnemies() >= maxTotal && !isGuaranteedMinWolf && !isGuaranteedNgTrio) return;
+            if (CountActiveNonRetreatingEnemies() >= maxTotal && !isGuaranteedMinWolf) return;
 
             float survivalTime = _state != null ? Mathf.Max(0f, _state.runSurvivalTimeSec) : 0f;
             int rank = CrimsonBalance.CalcVampireRank(_state);

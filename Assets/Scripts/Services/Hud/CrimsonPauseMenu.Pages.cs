@@ -13,10 +13,10 @@ namespace CrimsonCampus
             float maxW = UiW - 32f;
             float maxH = UiH - 32f;
             float targetW = _pausePage == PausePage.Main
-                ? 400f
+                ? 420f
                 : (_pausePage == PausePage.Help && _pauseHelpTab == 0 ? 748f : 540f);
             float targetH = _pausePage == PausePage.Main
-                ? 414f
+                ? 474f
                 : (_pausePage == PausePage.Help
                     ? (_pauseHelpTab == 0 ? 506f : 494f)
                     : (_pauseOptionsTab == 0 ? 450f : 334f));
@@ -95,18 +95,68 @@ namespace CrimsonCampus
 
         private void DrawPauseMainPage(Rect r)
         {
-            float bx = r.x + 44f;
-            float bw = r.width - 88f;
-            float y = r.y + 62f;
-            float bh = 40f;
-            float gap = 11f;
+            // Statut de sauvegarde en direct sous le titre
+            Color prevStatusCol = GUI.color;
+            Rect statusR = new Rect(r.x + 20f, r.y + 50f, r.width - 40f, 18f);
+            GUIStyle statusStyle = new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 };
+            if (_pauseSaveFeedbackTimer > 0f)
+            {
+                GUI.color = GameCatalog.Hex("#86efac");
+                GUI.Label(statusR, CrimsonLoc.Pick(
+                    "Partie sauvegardee ! Tu peux quitter sans rien perdre.",
+                    "Game saved! You can stop playing safely.",
+                    "Partida guardada! Puedes dejar de jugar sin perder nada."), statusStyle);
+            }
+            else if (CanSaveCurrentAliveRun() && _hasSavedThisSession)
+            {
+                int agoSec = Mathf.Max(0, Mathf.FloorToInt(Time.unscaledTime - _lastSaveUnscaledTime));
+                string agoTxt = agoSec <= 2
+                    ? CrimsonLoc.Pick("Sauvegarde a jour", "Save up to date", "Guardado al dia")
+                    : CrimsonLoc.Pick(
+                        $"Derniere sauvegarde : il y a {agoSec}s",
+                        $"Last saved: {agoSec}s ago",
+                        $"Ultimo guardado: hace {agoSec}s");
+                GUI.color = new Color(0.84f, 0.76f, 0.80f, 0.86f);
+                GUI.Label(statusR, agoTxt, statusStyle);
+            }
+            GUI.color = prevStatusCol;
+
+            float bx = r.x + 42f;
+            float bw = r.width - 84f;
+            float y = r.y + 72f;
+            float gap = 7f;
+            float availH = (r.yMax - 30f) - y;
+            float bh = Mathf.Clamp((availH - gap * 7f) / 8f, 30f, 38f);
 
             if (DrawPauseMenuButton("pm_resume", new Rect(bx, y, bw, bh), T("REPRENDRE"), _pauseFocusIdx == 0 ? _btnRedStyle : _btnDarkStyle, 0))
                 SetPaused(false);
             y += bh + gap;
 
+            bool canSave = CanSaveCurrentAliveRun();
+            bool justSaved = _pauseSaveFeedbackTimer > 0f;
+            string saveLbl = justSaved
+                ? CrimsonLoc.Pick("PARTIE SAUVEGARDEE !", "GAME SAVED!", "PARTIDA GUARDADA!")
+                : CrimsonLoc.Pick("SAUVEGARDER LA PARTIE", "SAVE GAME", "GUARDAR PARTIDA");
+            Rect saveRect = new Rect(bx, y, bw, bh);
+            if (canSave)
+            {
+                GUIStyle saveStyle = justSaved
+                    ? _btnGoldStyle
+                    : (_pauseFocusIdx == 1 ? _btnRedStyle : _btnDarkStyle);
+                if (DrawPauseMenuButton("pm_save_game", saveRect, saveLbl, saveStyle, 1))
+                    TriggerSaveFromPause();
+            }
+            else
+            {
+                Color prevS = GUI.color;
+                GUI.color = new Color(0.55f, 0.48f, 0.56f, 0.42f);
+                GUI.Box(saveRect, saveLbl, _btnDarkStyle);
+                GUI.color = prevS;
+            }
+            y += bh + gap;
+
             string mapLbl = CrimsonLoc.Pick("CARTES (MODE TEST)", "MAPS (TEST MODE)", "MAPAS (MODO PRUEBA)");
-            if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 1 ? _btnRedStyle : _btnDarkStyle, 1))
+            if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 2 ? _btnRedStyle : _btnDarkStyle, 2))
             {
                 SetPaused(false);
                 OpenMapSelectorModal();
@@ -114,7 +164,7 @@ namespace CrimsonCampus
             y += bh + gap;
 
             string helpLbl = CrimsonLoc.Pick("COMMANDES & AIDE", "CONTROLS & HELP", "CONTROLES Y AYUDA");
-            if (DrawPauseMenuButton("pm_help", new Rect(bx, y, bw, bh), helpLbl, _pauseFocusIdx == 2 ? _btnRedStyle : _btnDarkStyle, 2))
+            if (DrawPauseMenuButton("pm_help", new Rect(bx, y, bw, bh), helpLbl, _pauseFocusIdx == 3 ? _btnRedStyle : _btnDarkStyle, 3))
             {
                 _pausePage = PausePage.Help;
                 _pauseHelpTab = 0;
@@ -123,7 +173,7 @@ namespace CrimsonCampus
             }
             y += bh + gap;
 
-            if (DrawPauseMenuButton("pm_options", new Rect(bx, y, bw, bh), T("OPTIONS"), _pauseFocusIdx == 3 ? _btnRedStyle : _btnDarkStyle, 3))
+            if (DrawPauseMenuButton("pm_options", new Rect(bx, y, bw, bh), T("OPTIONS"), _pauseFocusIdx == 4 ? _btnRedStyle : _btnDarkStyle, 4))
             {
                 _pausePage = PausePage.Options;
                 _pauseOptionsTab = 0;
@@ -135,7 +185,7 @@ namespace CrimsonCampus
             Rect restartRect = new Rect(bx, y, bw, bh);
             if (!_isDead)
             {
-                if (DrawPauseMenuButton("pm_restart_run", restartRect, restartLbl, _pauseFocusIdx == 4 ? _btnRedStyle : _btnDarkStyle, 4))
+                if (DrawPauseMenuButton("pm_restart_run", restartRect, restartLbl, _pauseFocusIdx == 5 ? _btnRedStyle : _btnDarkStyle, 5))
                     TriggerRestartRunFromPause();
             }
             else
@@ -147,7 +197,26 @@ namespace CrimsonCampus
             }
             y += bh + gap;
 
-            if (DrawPauseMenuButton("pm_quit", new Rect(bx, y, bw, bh), T("QUITTER"), _pauseFocusIdx == 5 ? _btnRedStyle : _btnDarkStyle, 5))
+            string menuLbl = CrimsonLoc.Pick("SAUVEGARDER & MENU", "SAVE & TITLE MENU", "GUARDAR Y MENU");
+            Rect menuRect = new Rect(bx, y, bw, bh);
+            if (canSave)
+            {
+                if (DrawPauseMenuButton("pm_save_menu", menuRect, menuLbl, _pauseFocusIdx == 6 ? _btnRedStyle : _btnDarkStyle, 6))
+                    TriggerSaveAndReturnToMenuConfirm();
+            }
+            else
+            {
+                Color prevM = GUI.color;
+                GUI.color = new Color(0.55f, 0.48f, 0.56f, 0.42f);
+                GUI.Box(menuRect, menuLbl, _btnDarkStyle);
+                GUI.color = prevM;
+            }
+            y += bh + gap;
+
+            string quitLbl = canSave
+                ? CrimsonLoc.Pick("SAUVEGARDER & QUITTER", "SAVE & QUIT", "GUARDAR Y SALIR")
+                : T("QUITTER");
+            if (DrawPauseMenuButton("pm_quit", new Rect(bx, y, bw, bh), quitLbl, _pauseFocusIdx == 7 ? _btnRedStyle : _btnDarkStyle, 7))
                 TriggerQuitConfirm();
         }
 
@@ -234,7 +303,7 @@ namespace CrimsonCampus
             if (DrawPauseMenuButton("pc_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnDarkStyle, 1))
             {
                 _pausePage = PausePage.Main;
-                _pauseFocusIdx = 1;
+                _pauseFocusIdx = 3;
             }
         }
 
@@ -290,7 +359,7 @@ namespace CrimsonCampus
                 if (DrawPauseMenuButton("px_back", new Rect(x + (thirdW + gap) * 2f, btnY, thirdW, 34f), T("RETOUR"), _btnRedStyle, 2))
                 {
                     _pausePage = PausePage.Main;
-                    _pauseFocusIdx = 1;
+                    _pauseFocusIdx = 3;
                 }
             }
             else
@@ -303,7 +372,7 @@ namespace CrimsonCampus
                 if (DrawPauseMenuButton("px_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 1))
                 {
                     _pausePage = PausePage.Main;
-                    _pauseFocusIdx = 1;
+                    _pauseFocusIdx = 3;
                 }
             }
         }
@@ -420,7 +489,7 @@ namespace CrimsonCampus
             if (DrawPauseMenuButton("po_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 7))
             {
                 _pausePage = PausePage.Main;
-                _pauseFocusIdx = 2;
+                _pauseFocusIdx = 4;
             }
         }
 
@@ -503,7 +572,7 @@ namespace CrimsonCampus
             if (DrawPauseMenuButton("po_disp_back", new Rect(r.x + (r.width - 180f) * 0.5f, r.yMax - 64f, 180f, 34f), T("RETOUR"), _btnRedStyle, 4))
             {
                 _pausePage = PausePage.Main;
-                _pauseFocusIdx = 2;
+                _pauseFocusIdx = 4;
             }
         }
     }

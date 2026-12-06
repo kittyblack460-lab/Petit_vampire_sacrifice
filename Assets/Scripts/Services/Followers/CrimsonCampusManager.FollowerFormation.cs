@@ -163,7 +163,7 @@ namespace CrimsonCampus
                 int c = type.Index < _state.girlCounts.Length ? _state.girlCounts[type.Index] : 0;
                 for (int i = 0; i < c && added < maxVis; i++)
                 {
-                    Vector2 slot = GetBlockSlotTarget(added, total);
+                    Vector2 slot = FindSafeWalkablePos(GetBlockSlotTarget(added, total), 0.45f);
                     int diverseVar = GirlDiversity.PickDiverseVariant(added + type.Index * 3);
                     _followers.Add(CreateGirlEntity(type, slot, true, diverseVar));
                     added++;

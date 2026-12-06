@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tools/mini_unity.sh [compile|test|build|build_linux|build_windows]
+# Usage: tools/mini_unity.sh [compile|test|build|build_linux|build_windows|build_win8_portable]
 # MacBook = source, Mac mini = execution. Unity tourne sur une copie jetable.
 # Config hors Git : ~/.config/crimsoncampus/config.json
 #   { "user":"maxime", "host":"Macmini-de-Maxime.local", "hostKeyAlias":"192.168.1.20",
@@ -26,7 +26,7 @@ COPY="/tmp/cc_$ID"                       # chemin court (socket Unity <= 104 car
 OUT="$T7/CrimsonCampus/$ID"
 $SSH "mkdir -p '$COPY' '$OUT'"
 rsync -az --delete -e "ssh ${SSHO[*]}" \
-  --exclude Library --exclude Temp --exclude Builds --exclude .git \
+  --exclude Library --exclude Temp --exclude Builds --exclude .git --exclude /VERSION \
   ./ "$USER_@$TARGET:$COPY/"
 
 case "$MODE" in
@@ -43,7 +43,13 @@ case "$MODE" in
   build)   METHOD="CrimsonCI.BuildMac"; Q="-quit" ;;
   build_linux|steamdeck) METHOD="CrimsonCI.BuildLinux"; Q="-quit" ;;
   build_windows|proton)  METHOD="CrimsonCI.BuildWindows"; Q="-quit" ;;
-  *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows)"; exit 5 ;;
+  build_win8_portable|build_webgl|win8)
+    METHOD="CrimsonCI.BuildWebGL"; Q="-quit"
+    # Selectionner automatiquement l'editeur Unity equipe du module WebGLSupport sur le Mac mini
+    WEBGL_UNITY=$($SSH 'for u in "'"$UNITY"'" /Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity /Applications/Unity/*/Unity.app/Contents/MacOS/Unity; do [ -x "$u" ] || continue; d="$(dirname "$(dirname "$(dirname "$(dirname "$u")")")")"; if [ -d "$d/PlaybackEngines/WebGLSupport" ]; then echo "$u"; break; fi; done')
+    if [ -n "$WEBGL_UNITY" ]; then UNITY="$WEBGL_UNITY"; fi
+    ;;
+  *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows|build_win8_portable)"; exit 5 ;;
 esac
 set +e
 $SSH "'$UNITY' -batchmode $Q -projectPath '$COPY' -executeMethod $METHOD -logFile '$OUT/unity.log' -buildOutput '$OUT'"
