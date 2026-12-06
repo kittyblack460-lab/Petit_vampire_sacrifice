@@ -7,23 +7,23 @@ $ErrorActionPreference = "Stop"
 try {
     if ([string]::IsNullOrWhiteSpace($Root)) {
         $scriptPath = $MyInvocation.MyCommand.Path
-        $serverFolder = Split-Path -Parent $scriptPath
-        $rootFull = Split-Path -Parent $serverFolder
+        $serverFolder = [System.IO.Path]::GetDirectoryName($scriptPath)
+        $rootFull = [System.IO.Path]::GetDirectoryName($serverFolder)
     } else {
         $cleaned = $Root.Trim().Trim('"').TrimEnd('\', '/')
         $rootFull = [System.IO.Path]::GetFullPath($cleaned)
     }
 
-    $gameDir = Join-Path $rootFull "game"
-    $saveDir = Join-Path $rootFull "SaveData"
+    $gameDir = [System.IO.Path]::Combine($rootFull, "game")
+    $saveDir = [System.IO.Path]::Combine($rootFull, "SaveData")
 
-    if (-not (Test-Path (Join-Path $gameDir "index.html"))) {
+    if (-not [System.IO.File]::Exists([System.IO.Path]::Combine($gameDir, "index.html"))) {
         Write-Host "ERROR: game\index.html not found in: $rootFull" -ForegroundColor Red
         exit 1
     }
 
-    if (-not (Test-Path $saveDir)) {
-        New-Item -ItemType Directory -Path $saveDir -Force | Out-Null
+    if (-not [System.IO.Directory]::Exists($saveDir)) {
+        [System.IO.Directory]::CreateDirectory($saveDir) | Out-Null
     }
 
     $serverCode = @'
@@ -41,6 +41,7 @@ public sealed class VampirePortableHttpServer
     private readonly string _saveFile;
     private readonly object _saveLock = new object();
     private readonly Dictionary<string, string> _mimeTypes;
+    private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
     private TcpListener _listener;
     private volatile bool _running;
 
@@ -193,7 +194,7 @@ public sealed class VampirePortableHttpServer
 
                 if (!File.Exists(fullPath))
                 {
-                    SendSimple(stream, 404, "Not Found", "text/plain", Encoding.UTF8.GetBytes("Not Found"), method == "HEAD");
+                    SendSimple(stream, 404, "Not Found", "text/plain", Utf8NoBom.GetBytes("Not Found"), method == "HEAD");
                     return;
                 }
 
@@ -239,7 +240,7 @@ public sealed class VampirePortableHttpServer
                     data = File.ReadAllBytes(_saveFile);
             }
             if (data == null || data.Length == 0)
-                SendSimple(stream, 204, "No Content", "application/json; charset=utf-8", new byte[0], false);
+                SendNoContent(stream);
             else
                 SendSimple(stream, 200, "OK", "application/json; charset=utf-8", data, false);
             return;
@@ -262,21 +263,28 @@ public sealed class VampirePortableHttpServer
                 if (n <= 0) break;
                 copied += n;
             }
-            string text = Encoding.UTF8.GetString(body, 0, copied).Trim().TrimStart('\uFEFF');
-            if (text.StartsWith("{"))
+            if (copied != contentLength)
             {
-                lock (_saveLock)
-                {
-                    string dir = Path.GetDirectoryName(_saveFile);
-                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                        Directory.CreateDirectory(dir);
-                    string tmp = _saveFile + ".tmp";
-                    File.WriteAllText(tmp, text, Encoding.UTF8);
-                    if (File.Exists(_saveFile)) File.Delete(_saveFile);
-                    File.Move(tmp, _saveFile);
-                }
+                SendSimple(stream, 400, "Bad Request", "text/plain", new byte[0], false);
+                return;
             }
-            SendSimple(stream, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), false);
+            string text = Utf8NoBom.GetString(body, 0, copied).Trim().TrimStart('\uFEFF');
+            if (!text.StartsWith("{") || !text.EndsWith("}"))
+            {
+                SendSimple(stream, 400, "Bad Request", "text/plain", new byte[0], false);
+                return;
+            }
+            lock (_saveLock)
+            {
+                string dir = Path.GetDirectoryName(_saveFile);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+                string tmp = _saveFile + ".tmp";
+                File.WriteAllText(tmp, text, Utf8NoBom);
+                if (File.Exists(_saveFile)) File.Delete(_saveFile);
+                File.Move(tmp, _saveFile);
+            }
+            SendSimple(stream, 200, "OK", "application/json; charset=utf-8", Utf8NoBom.GetBytes("{\"ok\":true}"), false);
             return;
         }
 
@@ -287,7 +295,7 @@ public sealed class VampirePortableHttpServer
                 if (File.Exists(_saveFile)) File.Delete(_saveFile);
                 if (File.Exists(_saveFile + ".tmp")) File.Delete(_saveFile + ".tmp");
             }
-            SendSimple(stream, 200, "OK", "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"ok\":true}"), false);
+            SendSimple(stream, 200, "OK", "application/json; charset=utf-8", Utf8NoBom.GetBytes("{\"ok\":true}"), false);
             return;
         }
 
@@ -333,6 +341,17 @@ public sealed class VampirePortableHttpServer
         stream.Write(bytes, 0, bytes.Length);
     }
 
+    private static void SendNoContent(NetworkStream stream)
+    {
+        string hdr =
+            "HTTP/1.1 204 No Content\r\n" +
+            "Cache-Control: no-cache, no-store, must-revalidate\r\n" +
+            "Connection: close\r\n\r\n";
+        byte[] bytes = Encoding.ASCII.GetBytes(hdr);
+        stream.Write(bytes, 0, bytes.Length);
+        stream.Flush();
+    }
+
     private static void SendSimple(NetworkStream stream, int code, string reason, string contentType, byte[] body, bool headOnly)
     {
         WriteResponseHeaders(stream, code, reason, contentType, body.Length);
@@ -353,16 +372,26 @@ public sealed class VampirePortableHttpServer
             Start-Process $targetUrl
         } catch {
             try {
-                cmd.exe /c start "" "$targetUrl" | Out-Null
+                Start-Process "cmd.exe" -ArgumentList "/c start `"Vampire Ascension`" `"$targetUrl`""
             } catch {
                 Write-Host "Open this URL manually in your browser: $targetUrl" -ForegroundColor Yellow
             }
         }
     }
 
+    function Find-HeaderEnd([byte[]]$data) {
+        for ($i = 0; $i -le ($data.Length - 4); $i++) {
+            if ($data[$i] -eq 13 -and $data[$i + 1] -eq 10 -and $data[$i + 2] -eq 13 -and $data[$i + 3] -eq 10) {
+                return $i
+            }
+        }
+        return -1
+    }
+
     function Start-PurePowerShellServer([string]$gDir, [string]$sDir) {
         $gamePrefix = [System.IO.Path]::GetFullPath($gDir).TrimEnd('\') + '\'
-        $saveFile = Join-Path ([System.IO.Path]::GetFullPath($sDir)) "crimson_save.json"
+        $saveFile = [System.IO.Path]::Combine([System.IO.Path]::GetFullPath($sDir), "crimson_save.json")
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         $mimeMap = @{
             ".html" = "text/html; charset=utf-8"
             ".htm"  = "text/html; charset=utf-8"
@@ -380,6 +409,7 @@ public sealed class VampirePortableHttpServer
         $listener = $null
         $chosenPort = 0
         for ($p = 48713; $p -le 48730; $p++) {
+            $cand = $null
             try {
                 $cand = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $p)
                 $cand.Start(32)
@@ -400,68 +430,108 @@ public sealed class VampirePortableHttpServer
             while ($true) {
                 $client = $listener.AcceptTcpClient()
                 try {
-                    $client.ReceiveTimeout = 10000
+                    $client.ReceiveTimeout = 2000
                     $client.SendTimeout = 30000
                     $stream = $client.GetStream()
-                    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII)
-                    $reqLine = $reader.ReadLine()
-                    if ([string]::IsNullOrEmpty($reqLine)) { continue }
-                    $contentLen = 0
-                    while ($true) {
-                        $line = $reader.ReadLine()
-                        if ([string]::IsNullOrEmpty($line)) { break }
-                        if ($line -match '^(?i)Content-Length:\s*(\d+)') {
-                            $contentLen = [int]$Matches[1]
-                        }
+                    $ms = New-Object System.IO.MemoryStream
+                    $rbuf = New-Object byte[] 4096
+                    $headerEnd = -1
+                    while ($ms.Length -lt 65536) {
+                        $rn = $stream.Read($rbuf, 0, $rbuf.Length)
+                        if ($rn -le 0) { break }
+                        $ms.Write($rbuf, 0, $rn)
+                        $curBytes = $ms.ToArray()
+                        $headerEnd = Find-HeaderEnd $curBytes
+                        if ($headerEnd -ge 0) { break }
                     }
-                    $parts = $reqLine.Split(' ')
+                    $headerBytes = $ms.ToArray()
+                    $ms.Dispose()
+                    if ($headerEnd -lt 0) { continue }
+
+                    $hdrText = [System.Text.Encoding]::ASCII.GetString($headerBytes, 0, $headerEnd)
+                    $lines = $hdrText -split "`r`n"
+                    if ($lines.Length -eq 0) { continue }
+                    $parts = $lines[0].Split(' ')
                     if ($parts.Length -lt 2) { continue }
                     $method = $parts[0].ToUpperInvariant()
                     $rawPath = ($parts[1] -split '\?')[0]
                     $urlPath = [System.Uri]::UnescapeDataString($rawPath)
 
+                    $contentLen = 0
+                    for ($i = 1; $i -lt $lines.Length; $i++) {
+                        if ($lines[$i] -match '^(?i)Content-Length:\s*(\d+)') {
+                            $contentLen = [int]$Matches[1]
+                        }
+                    }
+
                     if ($urlPath -ieq "/__portable_save") {
                         if ($method -eq "GET") {
-                            if (Test-Path $saveFile) {
+                            if ([System.IO.File]::Exists($saveFile)) {
                                 $bytes = [System.IO.File]::ReadAllBytes($saveFile)
                                 $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($bytes.Length)`r`nCache-Control: no-store`r`nConnection: close`r`n`r`n")
                                 $stream.Write($hdr, 0, $hdr.Length)
                                 $stream.Write($bytes, 0, $bytes.Length)
                             } else {
-                                $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+                                $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nCache-Control: no-store`r`nConnection: close`r`n`r`n")
                                 $stream.Write($hdr, 0, $hdr.Length)
                             }
-                        } elseif ($method -eq "POST" -and $contentLen -gt 0 -and $contentLen -le 4194304) {
-                            $chars = New-Object char[] $contentLen
-                            $readTotal = 0
-                            while ($readTotal -lt $contentLen) {
-                                $r = $reader.Read($chars, $readTotal, $contentLen - $readTotal)
-                                if ($r -le 0) { break }
-                                $readTotal += $r
+                        } elseif ($method -eq "POST") {
+                            if ($contentLen -le 0 -or $contentLen -gt 4194304) {
+                                $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 400 Bad Request`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+                                $stream.Write($hdr, 0, $hdr.Length)
+                            } else {
+                                $bodyBytes = New-Object byte[] $contentLen
+                                $bodyStart = $headerEnd + 4
+                                $already = $headerBytes.Length - $bodyStart
+                                $copied = [Math]::Min($already, $contentLen)
+                                if ($copied -gt 0) {
+                                    [System.Buffer]::BlockCopy($headerBytes, $bodyStart, $bodyBytes, 0, $copied)
+                                }
+                                while ($copied -lt $contentLen) {
+                                    $r = $stream.Read($bodyBytes, $copied, $contentLen - $copied)
+                                    if ($r -le 0) { break }
+                                    $copied += $r
+                                }
+                                $txt = if ($copied -eq $contentLen) { $utf8NoBom.GetString($bodyBytes, 0, $copied).Trim().TrimStart([char]0xFEFF) } else { "" }
+                                if ($copied -eq $contentLen -and $txt.StartsWith("{") -and $txt.EndsWith("}")) {
+                                    $tmpFile = $saveFile + ".tmp"
+                                    [System.IO.File]::WriteAllText($tmpFile, $txt, $utf8NoBom)
+                                    if ([System.IO.File]::Exists($saveFile)) { [System.IO.File]::Delete($saveFile) }
+                                    [System.IO.File]::Move($tmpFile, $saveFile)
+                                    $ok = $utf8NoBom.GetBytes('{"ok":true}')
+                                    $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($ok.Length)`r`nConnection: close`r`n`r`n")
+                                    $stream.Write($hdr, 0, $hdr.Length)
+                                    $stream.Write($ok, 0, $ok.Length)
+                                } else {
+                                    $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 400 Bad Request`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+                                    $stream.Write($hdr, 0, $hdr.Length)
+                                }
                             }
-                            $txt = (New-Object string($chars, 0, $readTotal)).Trim()
-                            if ($txt.StartsWith("{")) {
-                                [System.IO.File]::WriteAllText($saveFile, $txt, [System.Text.Encoding]::UTF8)
-                            }
-                            $ok = [System.Text.Encoding]::UTF8.GetBytes('{"ok":true}')
-                            $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nContent-Length: $($ok.Length)`r`nConnection: close`r`n`r`n")
-                            $stream.Write($hdr, 0, $hdr.Length)
-                            $stream.Write($ok, 0, $ok.Length)
                         } elseif ($method -eq "DELETE") {
-                            if (Test-Path $saveFile) { Remove-Item $saveFile -Force }
-                            $ok = [System.Text.Encoding]::UTF8.GetBytes('{"ok":true}')
-                            $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json`r`nContent-Length: $($ok.Length)`r`nConnection: close`r`n`r`n")
+                            if ([System.IO.File]::Exists($saveFile)) { [System.IO.File]::Delete($saveFile) }
+                            $ok = $utf8NoBom.GetBytes('{"ok":true}')
+                            $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($ok.Length)`r`nConnection: close`r`n`r`n")
                             $stream.Write($hdr, 0, $hdr.Length)
                             $stream.Write($ok, 0, $ok.Length)
+                        } else {
+                            $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 405 Method Not Allowed`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+                            $stream.Write($hdr, 0, $hdr.Length)
                         }
+                        $stream.Flush()
+                        continue
+                    }
+
+                    if ($method -ne "GET" -and $method -ne "HEAD") {
+                        $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 405 Method Not Allowed`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
+                        $stream.Write($hdr, 0, $hdr.Length)
                         $stream.Flush()
                         continue
                     }
 
                     if ($urlPath -eq "/" -or [string]::IsNullOrEmpty($urlPath)) { $urlPath = "/index.html" }
                     $rel = $urlPath.TrimStart('/').Replace('/', '\')
-                    $full = [System.IO.Path]::GetFullPath((Join-Path $gamePrefix $rel))
-                    if (-not $full.StartsWith($gamePrefix, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $full -PathType Leaf)) {
+                    $full = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($gamePrefix, $rel))
+                    if (-not $full.StartsWith($gamePrefix, [System.StringComparison]::OrdinalIgnoreCase) -or -not [System.IO.File]::Exists($full)) {
                         $hdr = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 404 Not Found`r`nContent-Length: 0`r`nConnection: close`r`n`r`n")
                         $stream.Write($hdr, 0, $hdr.Length)
                         $stream.Flush()

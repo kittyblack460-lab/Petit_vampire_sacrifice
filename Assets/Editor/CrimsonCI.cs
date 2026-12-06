@@ -696,6 +696,98 @@ public static partial class CrimsonCI
         };
     }
 
+    // Enregistre une sequence RGBA de la demo du Duel Final contre Morgana dans -buildOutput.
+    public static void RecordMorganaDemo()
+    {
+        ConfigureMacPlayerSettings();
+        ScenePath();
+        SessionState.SetBool("cc_morgana_demo", true);
+        SessionState.SetBool("cc_morgana_demo_init", false);
+        SessionState.SetInt("cc_morgana_demo_frame", 0);
+        EditorApplication.isPlaying = true;
+    }
+
+    [InitializeOnLoadMethod]
+    static void HookMorganaDemo()
+    {
+        if (!SessionState.GetBool("cc_morgana_demo", false)) return;
+        const int width = 640;
+        const int height = 400;
+        const float fps = 12f;
+        const int totalFrames = 104; // ~8.6s at 12fps
+        RenderTexture rt = null;
+        Texture2D tex = null;
+        MorganaDuelDemoOverlay overlay = null;
+
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            if (mgr == null) return;
+
+            if (!SessionState.GetBool("cc_morgana_demo_init", false))
+            {
+                SessionState.SetBool("cc_morgana_demo_init", true);
+                mgr.SetupMorganaDuelDemo();
+                overlay = new MorganaDuelDemoOverlay();
+            }
+
+            int frameIdx = SessionState.GetInt("cc_morgana_demo_frame", 0);
+            if (frameIdx >= totalFrames)
+            {
+                SessionState.SetBool("cc_morgana_demo", false);
+                overlay?.Dispose();
+                if (rt != null) rt.Release();
+                EditorApplication.Exit(0);
+                return;
+            }
+
+            float subDt = 1f / (fps * 2f);
+            float t0 = frameIdx / fps;
+            mgr.AdvanceMorganaDuelDemo(subDt, t0);
+            mgr.AdvanceMorganaDuelDemo(subDt, t0 + subDt);
+
+            Camera cam = mgr.GetDemoCamera();
+            if (cam != null)
+            {
+                if (rt == null) rt = new RenderTexture(width, height, 24);
+                if (tex == null) tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+
+                cam.aspect = width / (float)height;
+                cam.cullingMask &= ~(1 << 31);
+
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = prevTarget;
+
+                mgr.GetMorganaDemoHudState(
+                    out int shieldsLeft,
+                    out int shieldsMax,
+                    out int phase,
+                    out bool defeated,
+                    out float hitFlash,
+                    out string quote,
+                    out string sub,
+                    out float quoteAlpha,
+                    out int animFrame);
+                overlay?.UpdateAndRender(rt, (frameIdx + 1) / fps, shieldsLeft, shieldsMax, phase, defeated, hitFlash, quote, sub, quoteAlpha, mgr.GetMorganaDemoPortraitSprite(animFrame));
+
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prevActive;
+
+                string framesDir = Path.Combine(Arg("-buildOutput", "."), "frames");
+                Directory.CreateDirectory(framesDir);
+                File.WriteAllBytes(Path.Combine(framesDir, $"frame_{frameIdx:D3}.rgba"), tex.GetRawTextureData());
+            }
+
+            SessionState.SetInt("cc_morgana_demo_frame", frameIdx + 1);
+        };
+    }
+
     // Exporte les frames PNG pixel-perfect de tous les monstres (ennemis + boss) dans -buildOutput.
     public static void ExportMonsterSprites()
     {

@@ -20,7 +20,10 @@
     }
     #unity-container {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
       width: 100%;
       height: 100%;
       background: #080205;
@@ -34,7 +37,12 @@
     }
     #loading-overlay {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -95,12 +103,12 @@
     }
     #toolbar {
       position: fixed;
-      top: 8px;
-      right: 10px;
+      bottom: 8px;
+      left: 10px;
       z-index: 15;
       display: flex;
       gap: 6px;
-      opacity: 0.72;
+      opacity: 0.68;
       transition: opacity 0.2s ease;
     }
     #toolbar:hover { opacity: 1; }
@@ -244,15 +252,32 @@
         document.body.appendChild(script);
       }
 
+      // Flush pending portable save via sendBeacon on tab close (Firefox 115 ESR safe)
+      function flushPortableSaveOnExit() {
+        try {
+          if (window.__ccPortableSaveDirty && window.__ccPortableSave && typeof navigator.sendBeacon === "function") {
+            var blob = new Blob([window.__ccPortableSave], { type: "application/json; charset=utf-8" });
+            navigator.sendBeacon("/__portable_save", blob);
+            window.__ccPortableSaveDirty = false;
+          }
+        } catch (e) {}
+      }
+      window.addEventListener("pagehide", flushPortableSaveOnExit, false);
+      window.addEventListener("beforeunload", flushPortableSaveOnExit, false);
+
       // Preload portable save file from the local Windows 8 portable server (SaveData/crimson_save.json)
       window.__ccPortableSave = "";
+      window.__ccPortableSaveDirty = false;
       if (typeof fetch === "function") {
         statusText.textContent = "Loading portable save...";
         fetch("/__portable_save", { cache: "no-store" })
           .then(function (res) { return res.ok ? res.text() : ""; })
           .then(function (txt) {
-            if (txt && txt.charAt(0) === "{") {
-              window.__ccPortableSave = txt;
+            if (txt) {
+              txt = txt.replace(/^\uFEFF/, "").trim();
+              if (txt.charAt(0) === "{" && txt.charAt(txt.length - 1) === "}") {
+                window.__ccPortableSave = txt;
+              }
             }
           })
           .catch(function () {})

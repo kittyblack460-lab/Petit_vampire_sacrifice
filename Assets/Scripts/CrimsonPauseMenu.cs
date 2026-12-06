@@ -532,7 +532,14 @@ namespace CrimsonCampus
                 () =>
                 {
                     SaveGame(false);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    ShowToast(CrimsonLoc.Pick(
+                        "Sauvegarde OK ! Fermez l'onglet et la fenetre noire pour quitter.",
+                        "Saved! Close this tab and the console window to exit.",
+                        "Guardado! Cierra la pestana y la ventana consola para salir."));
+#else
                     Application.Quit();
+#endif
                 });
         }
 
