@@ -326,34 +326,76 @@ namespace CrimsonCampus
                 _bossPendingAction = BossPendingAction.None;
                 if (_bossTelegraphSr != null) _bossTelegraphSr.enabled = false;
 
+                bool cracking = IsFreezeCrackingPhase();
+                float crackT = cracking ? GetFreezeCrackProgress01() : 0f;
+
                 Color frostTint = GameCatalog.Hex("#bae6fd");
                 for (int i = 0; i < _bossProjectiles.Count; i++)
                 {
                     BossProjectile bp = _bossProjectiles[i];
                     if (bp == null || bp.Sr == null) continue;
+                    if (!IsPositionReachedByFreezeWave(bp.Pos)) continue;
                     if (!_frozenBossProjColors.ContainsKey(bp))
                         _frozenBossProjColors[bp] = bp.Sr.color;
                     bp.Sr.color = frostTint;
                 }
 
                 if (_bossSr != null)
-                {
                     _bossSr.sortingOrder = Mathf.RoundToInt(-_bossWorldPos.y * 100f);
-                    _bossSr.color = new Color(0.64f, 0.90f, 1f, 1f);
+
+                bool waveReached = IsPositionReachedByFreezeWave(_bossWorldPos);
+                if (!waveReached)
+                {
+                    if (_bossIceSr != null && _bossIceSr.enabled)
+                        _bossIceSr.enabled = false;
+                    _bossGo.transform.position = new Vector3(_bossWorldPos.x, _bossWorldPos.y, 0f);
+                    return;
+                }
+
+                if (_bossSr != null)
+                {
+                    _bossSr.color = cracking
+                        ? Color.Lerp(new Color(0.64f, 0.90f, 1f, 1f), new Color(0.92f, 0.98f, 1f, 1f), 0.35f * crackT)
+                        : new Color(0.64f, 0.90f, 1f, 1f);
                 }
                 if (_bossIceSr != null)
                 {
-                    if (_bossIceSr.sprite == null) _bossIceSr.sprite = GetIcePrisonSprite();
+                    Sprite targetIce = cracking ? GetIcePrisonCrackedSprite() : GetIcePrisonSprite();
+                    if (_bossIceSr.sprite != targetIce)
+                        _bossIceSr.sprite = targetIce;
                     _bossIceSr.enabled = true;
                     if (_bossSr != null) _bossIceSr.sortingOrder = _bossSr.sortingOrder + 2;
-                    float shimmer = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7.0f);
-                    _bossIceSr.color = new Color(0.84f, 0.96f, 1f, shimmer);
+                    if (cracking)
+                    {
+                        float flash = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (22f + crackT * 18f));
+                        _bossIceSr.color = Color.Lerp(
+                            new Color(0.84f, 0.96f, 1f, 0.92f),
+                            Color.white,
+                            (0.35f + 0.65f * crackT) * (0.45f + 0.55f * flash));
+                    }
+                    else
+                    {
+                        float shimmer = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7.0f);
+                        _bossIceSr.color = new Color(0.84f, 0.96f, 1f, shimmer);
+                    }
+                }
+                if (cracking)
+                {
+                    float j = Mathf.Sin(Time.unscaledTime * (36f + crackT * 26f)) * (0.02f + 0.05f * crackT);
+                    _bossGo.transform.position = new Vector3(_bossWorldPos.x + j, _bossWorldPos.y, 0f);
+                }
+                else
+                {
+                    _bossGo.transform.position = new Vector3(_bossWorldPos.x, _bossWorldPos.y, 0f);
                 }
                 return;
             }
 
             if (_bossIceSr != null && _bossIceSr.enabled)
+            {
                 _bossIceSr.enabled = false;
+                _bossGo.transform.position = new Vector3(_bossWorldPos.x, _bossWorldPos.y, 0f);
+            }
             if (_frozenBossProjColors.Count > 0)
             {
                 foreach (KeyValuePair<BossProjectile, Color> kv in _frozenBossProjColors)

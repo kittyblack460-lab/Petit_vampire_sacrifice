@@ -454,7 +454,7 @@ namespace CrimsonCampus
 
             _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.48f);
             TriggerShake(0.32f, 0.36f);
-            _audio?.Play("alpha_howl");
+            _audio?.PlayAt("varehim_spawn", spawnPos);
             if (_hapticsEnabled && _usingGamepad)
                 CrimsonGamepad.TriggerHapticPulse(0.74f, 0.65f, 0.22f);
 

@@ -11,17 +11,21 @@ namespace CrimsonCampus
     public static class CrimsonSteamDeck
     {
         public const string PrefUiScaleMode = "cc_ui_scale_mode"; // 0=Auto, 1=100%, 2=110%, 3=120%
-        public const string PrefFpsCapMode = "cc_fps_cap_mode";   // 0=Auto, 1=90, 2=60, 3=45, 4=30
+        public const string PrefFpsCapMode = "cc_fps_cap_mode";   // 0=Auto, 1=90, 2=60, 3=45, 4=40, 5=30
 
-        public static readonly int[] FpsCapValues = { 0, 90, 60, 45, 30 };
+        public static readonly int[] FpsCapValues = { 0, 90, 60, 45, 40, 30 };
         public static readonly float[] UiScaleMultipliers = { 0f, 1.00f, 1.10f, 1.20f };
 
         private static bool _initialized;
 
         public static bool IsSteamDeck { get; private set; }
+        public static bool IsOledModel { get; private set; }
+        public static bool IsLcdModel => IsSteamDeck && !IsOledModel;
         public static bool IsBigPictureOrGamepadUi { get; private set; }
         public static bool IsGamescope { get; private set; }
+        public static bool IsGamescopeHdrEnvEnabled { get; private set; }
         public static bool IsSteamDeckOrConsoleUi => IsSteamDeck || IsBigPictureOrGamepadUi || IsGamescope;
+        public static bool IsHandheldBatteryProfile => IsSteamDeck;
 
         public static int UiScaleMode { get; private set; }
         public static int FpsCapMode { get; private set; }
@@ -51,18 +55,27 @@ namespace CrimsonCampus
             string cpu = (SystemInfo.processorType ?? "").ToLowerInvariant();
             string model = (SystemInfo.deviceModel ?? "").ToLowerInvariant();
 
-            bool hwDeck = gpu.Contains("amd custom gpu 0405")
-                || gpu.Contains("vangogh")
-                || gpu.Contains("sephiroth")
+            bool hwOled = gpu.Contains("sephiroth")
                 || gpu.Contains("galileo")
-                || cpu.Contains("amd custom apu 0405")
                 || cpu.Contains("amd custom apu 0932")
-                || model.Contains("jupiter")
                 || model.Contains("galileo")
+                || model.Contains("steam deck oled");
+
+            bool hwDeck = hwOled
+                || gpu.Contains("amd custom gpu 0405")
+                || gpu.Contains("vangogh")
+                || cpu.Contains("amd custom apu 0405")
+                || model.Contains("jupiter")
                 || model.Contains("steam deck");
+
+            bool hdrEnv = IsEnvTruthy("ENABLE_HDR_WSI")
+                || IsEnvTruthy("DXVK_HDR")
+                || IsEnvTruthy("GAMESCOPE_HDR");
 
             IsGamescope = envGamescope;
             IsSteamDeck = envDeck || hwDeck;
+            IsOledModel = hwOled || (IsSteamDeck && GetDisplayRefreshRate() >= 85);
+            IsGamescopeHdrEnvEnabled = hdrEnv;
             IsBigPictureOrGamepadUi = envBigPic;
         }
 
@@ -149,9 +162,10 @@ namespace CrimsonCampus
             Initialize();
             if (IsSteamDeck)
             {
-                if (Application.platform == RuntimePlatform.LinuxPlayer) return "Steam Deck (SteamOS)";
-                if (Application.platform == RuntimePlatform.WindowsPlayer) return "Steam Deck (Proton)";
-                return "Steam Deck";
+                string tier = IsOledModel ? "Steam Deck OLED" : "Steam Deck LCD";
+                if (Application.platform == RuntimePlatform.LinuxPlayer) return tier + " (SteamOS)";
+                if (Application.platform == RuntimePlatform.WindowsPlayer) return tier + " (Proton)";
+                return tier;
             }
             if (Application.platform == RuntimePlatform.WebGLPlayer) return "WebGL (Portable)";
             if (Application.platform == RuntimePlatform.LinuxPlayer) return "Linux";
@@ -164,7 +178,11 @@ namespace CrimsonCampus
         {
             try
             {
+#if UNITY_2022_2_OR_NEWER
                 double hz = Screen.currentResolution.refreshRateRatio.value;
+#else
+                double hz = Screen.currentResolution.refreshRate;
+#endif
                 if (hz >= 24.0 && hz <= 360.0)
                     return Mathf.RoundToInt((float)hz);
             }

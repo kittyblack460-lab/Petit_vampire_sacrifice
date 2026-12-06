@@ -12,6 +12,7 @@ namespace CrimsonCampus
             _state.girlCounts[g.Type.Index]++;
             _state.lifetimeGirls++;
             _audio.Play("woo");
+            TriggerHapticGirlObtained();
             NotifyTutorialCharmed();
             NotifyMissionEvent(MissionEventType.GirlCharmed, 1.0);
             NotifyGirlCharmedForTreeWeakness(g);

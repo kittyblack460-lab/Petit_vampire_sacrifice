@@ -346,7 +346,7 @@ namespace CrimsonCampus
             });
 
             TriggerShake(0.16f, 0.20f);
-            _audio?.Play("alpha_howl");
+            _audio?.PlayAt("wolf_boss_shockwave", pos);
             SpawnBurst(pos, 8, GameCatalog.Hex("#fb923c"));
         }
 
@@ -450,7 +450,7 @@ namespace CrimsonCampus
                         if (Vector2.Distance(r.CurrentPos, _playerPos) < 16f)
                         {
                             SpawnBurst(r.CurrentPos + Vector2.up * 0.5f, 7, GameCatalog.Hex("#fde047"));
-                            _audio?.Play("pulse");
+                            _audio?.PlayAt("solar_ray_ignite", r.CurrentPos);
                         }
                     }
                 }
@@ -641,7 +641,7 @@ namespace CrimsonCampus
 
             SpawnBurst(f.Pos + Vector2.up * 0.8f, 7, GameCatalog.Hex("#7dd3fc"));
             if (Vector2.Distance(f.Pos, _playerPos) < 15f)
-                _audio?.Play("pulse");
+                _audio?.PlayAt("holy_water_throw", f.Pos, 0.85f);
 
             float step = 360f / jetCount;
             for (int k = 0; k < jetCount; k++)
@@ -705,7 +705,7 @@ namespace CrimsonCampus
                         if (Vector2.Distance(t.Pos, _playerPos) < 14f)
                         {
                             SpawnBurst(t.Pos + Vector2.up * 0.5f, 6, GameCatalog.Hex("#f59e0b"));
-                            _audio?.Play("click");
+                            _audio?.PlayAt("wood_spikes_erupt", t.Pos);
                         }
                     }
                 }

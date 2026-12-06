@@ -6,20 +6,21 @@ namespace CrimsonCampus
     /// <summary>Procedural dark-gothic vampire hunter and elite inquisitor sprites (44x54, 28 ppu).</summary>
     internal static class HunterSpriteService
     {
-        public static Sprite GetHunterSprite(int frame, bool isAiming = false)
+        public static Sprite GetHunterSprite(int frame, bool isAiming = false, int powerTier = 0)
         {
-            return BuildHunterSprite(frame, isAiming, false);
+            return BuildHunterSprite(frame, isAiming, false, powerTier);
         }
 
-        public static Sprite GetHunterEliteSprite(int frame, bool isAiming = false)
+        public static Sprite GetHunterEliteSprite(int frame, bool isAiming = false, int powerTier = 0)
         {
-            return BuildHunterSprite(frame, isAiming, true);
+            return BuildHunterSprite(frame, isAiming, true, powerTier);
         }
 
-        private static Sprite BuildHunterSprite(int frame, bool isAiming, bool isElite)
+        private static Sprite BuildHunterSprite(int frame, bool isAiming, bool isElite, int powerTier)
         {
             int f = WrapIndex(frame, 4);
-            string key = isElite ? $"hunter_elite_{f}_{isAiming}" : $"hunter_{f}_{isAiming}";
+            int tier = Mathf.Clamp(powerTier, 0, 2);
+            string key = isElite ? $"hunter_elite_{f}_{isAiming}_t{tier}" : $"hunter_{f}_{isAiming}_t{tier}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
 
             Texture2D tex = PixelDraw.CreateBlank(44, 54);
@@ -137,6 +138,20 @@ namespace CrimsonCampus
                 PixelDraw.FillRect(tex, rHemX, hemY, 12, 1, leatherVoid);
                 PixelDraw.FillRect(tex, 19 + coatSway / 2, hemY + 1, 1, 7, crimsonDark);
                 PixelDraw.FillRect(tex, 23 + coatSway / 2, hemY + 1, 1, 7, crimsonDark);
+
+                if (tier >= 2)
+                {
+                    Color tierCrimson = PixelDraw.Hex("#e11d48");
+                    Color tierRose = PixelDraw.Hex("#fb7185");
+                    PixelDraw.FillRect(tex, lHemX, hemY, 11, 2, tierCrimson);
+                    PixelDraw.FillRect(tex, rHemX, hemY, 12, 2, tierCrimson);
+                    PixelDraw.SetPx(tex, lHemX + 2, hemY + 1, tierRose);
+                    PixelDraw.SetPx(tex, lHemX + 7, hemY + 1, tierRose);
+                    PixelDraw.SetPx(tex, rHemX + 3, hemY + 1, tierRose);
+                    PixelDraw.SetPx(tex, rHemX + 8, hemY + 1, tierRose);
+                    PixelDraw.FillRect(tex, 19 + coatSway / 2, hemY + 1, 1, 7, tierCrimson);
+                    PixelDraw.FillRect(tex, 23 + coatSway / 2, hemY + 1, 1, 7, tierCrimson);
+                }
             }
 
             // 3. Sculpted torso greatcoat & lapels
@@ -196,6 +211,48 @@ namespace CrimsonCampus
                 PixelDraw.DrawLine(tex, 29, 28 + bob, 35, 28 + bob, crimsonMid, 1);
                 PixelDraw.SetPx(tex, 31, 32 + bob, Color.white);
                 PixelDraw.SetPx(tex, 32, 32 + bob, goldHi);
+
+                if (tier >= 1)
+                {
+                    // Reinforced gilded pauldrons with spiked gold-amber bevels
+                    Color eliteAmber = PixelDraw.Hex("#f59e0b");
+                    Color eliteGoldHi = PixelDraw.Hex("#fde047");
+                    PixelArtShapes.FillShadedEllipse(tex, 11.0f, 30.6f + bob, 4.8f, 3.1f, goldDeep, eliteAmber, eliteGoldHi);
+                    PixelDraw.DrawLine(tex, 7, 29 + bob, 15, 29 + bob, eliteGoldHi, 1);
+                    PixelDraw.SetPx(tex, 7, 31 + bob, eliteGoldHi);
+                    PixelDraw.SetPx(tex, 10, 33 + bob, Color.white);
+
+                    PixelArtShapes.FillShadedEllipse(tex, 33.0f, 30.6f + bob, 4.8f, 3.1f, goldDeep, eliteAmber, eliteGoldHi);
+                    PixelDraw.DrawLine(tex, 29, 29 + bob, 37, 29 + bob, eliteGoldHi, 1);
+                    PixelDraw.SetPx(tex, 36, 31 + bob, eliteGoldHi);
+                    PixelDraw.SetPx(tex, 33, 33 + bob, Color.white);
+                }
+
+                if (tier >= 2)
+                {
+                    // Bright crimson inquisitor gem set in gold bezel on upper chest/cloak
+                    Color gemGold = PixelDraw.Hex("#fde047");
+                    Color gemRed = PixelDraw.Hex("#f43f5e");
+                    Color gemCore = PixelDraw.Hex("#fff1f2");
+                    PixelDraw.FillRect(tex, 20, 25 + bob, 4, 4, goldDeep);
+                    PixelDraw.DrawRectOutline(tex, 20, 25 + bob, 4, 4, gemGold);
+                    PixelDraw.FillRect(tex, 21, 26 + bob, 2, 2, gemRed);
+                    PixelDraw.SetPx(tex, 21, 27 + bob, gemCore);
+                }
+            }
+            else if (tier >= 1)
+            {
+                // Copper/amber shoulder pauldron trim for Tier 1+ Hunter
+                Color copperDark = PixelDraw.Hex("#b45309");
+                Color copperMid = PixelDraw.Hex("#f59e0b");
+                Color copperHi = PixelDraw.Hex("#fbbf24");
+                PixelArtShapes.FillShadedEllipse(tex, 11.5f, 30.0f + bob, 3.4f, 2.2f, copperDark, copperMid, copperHi);
+                PixelDraw.DrawLine(tex, 9, 28 + bob, 14, 28 + bob, copperDark, 1);
+                PixelDraw.SetPx(tex, 10, 31 + bob, copperHi);
+
+                PixelArtShapes.FillShadedEllipse(tex, 32.5f, 30.0f + bob, 3.4f, 2.2f, copperDark, copperMid, copperHi);
+                PixelDraw.DrawLine(tex, 30, 28 + bob, 35, 28 + bob, copperDark, 1);
+                PixelDraw.SetPx(tex, 32, 31 + bob, copperHi);
             }
 
             // Beveled high collar & crimson inquisitor scarf with trailing wind-tip
@@ -246,7 +303,7 @@ namespace CrimsonCampus
             PixelDraw.FillRect(tex, 15, faceY + 3, 14, 4, skinShadow);
             PixelDraw.FillRect(tex, 15, faceY + 5, 14, 2, leatherVoid);
 
-            // Piercing cyan eyes (intensify during aiming frames)
+            // Piercing cyan eyes (intensify during aiming frames or Tier 2 Hunter)
             int eyeY = faceY + 4;
             bool hotEye = isAiming && (f == 1 || f == 2);
             PixelDraw.FillRect(tex, 17, eyeY, 3, 2, cyanDeep);
@@ -255,6 +312,14 @@ namespace CrimsonCampus
             PixelDraw.FillRect(tex, 24, eyeY, 2, 2, cyanGlow);
             PixelDraw.SetPx(tex, 18, eyeY + 1, hotEye ? Color.white : cyanBright);
             PixelDraw.SetPx(tex, 25, eyeY + 1, hotEye ? Color.white : cyanBright);
+            if (!isElite && tier >= 2)
+            {
+                Color eyeWhiteCyan = PixelDraw.Hex("#e0f2fe");
+                PixelDraw.FillRect(tex, 18, eyeY, 2, 2, eyeWhiteCyan);
+                PixelDraw.FillRect(tex, 24, eyeY, 2, 2, eyeWhiteCyan);
+                PixelDraw.SetPx(tex, 18, eyeY + 1, Color.white);
+                PixelDraw.SetPx(tex, 25, eyeY + 1, Color.white);
+            }
 
             // 8. Sculpted wide-brim gothic inquisitor hat
             int hatY = 39 + bob;
@@ -275,6 +340,26 @@ namespace CrimsonCampus
             // Crimson hatband ribbon & inquisitor buckle
             PixelDraw.FillRect(tex, 13, hatY + 2, 18, 2, crimsonDark);
             PixelDraw.FillRect(tex, 14, hatY + 3, 16, 1, crimsonHi);
+            if (!isElite && tier >= 1)
+            {
+                // Cyan hatband ribbon accent for Tier 1+ Hunter
+                PixelDraw.FillRect(tex, 14, hatY + 2, 16, 1, cyanGlow);
+                PixelDraw.SetPx(tex, 16, hatY + 2, cyanBright);
+                PixelDraw.SetPx(tex, 27, hatY + 2, cyanBright);
+            }
+            if (!isElite && tier >= 2)
+            {
+                // Crimson hat brim & crown edge trim for Tier 2 Hunter
+                Color hatTrimCrimson = PixelDraw.Hex("#e11d48");
+                Color hatTrimRose = PixelDraw.Hex("#fb7185");
+                PixelDraw.DrawLine(tex, 7, hatY + 2, 12, hatY + 2, hatTrimCrimson, 1);
+                PixelDraw.DrawLine(tex, 31, hatY + 2, 36, hatY + 2, hatTrimCrimson, 1);
+                PixelDraw.SetPx(tex, 7, hatY + 3, hatTrimRose);
+                PixelDraw.SetPx(tex, 36, hatY + 3, hatTrimRose);
+                PixelDraw.FillRect(tex, 16, hatY + 9, 12, 1, hatTrimCrimson);
+                PixelDraw.SetPx(tex, 18, hatY + 9, hatTrimRose);
+                PixelDraw.SetPx(tex, 25, hatY + 9, hatTrimRose);
+            }
             PixelDraw.FillRect(tex, 20, hatY + 2, 4, 3, metalMid);
             PixelDraw.SetPx(tex, 21, hatY + 3, Color.white);
             PixelDraw.SetPx(tex, 22, hatY + 2, metalDark);
@@ -287,6 +372,18 @@ namespace CrimsonCampus
                 PixelArtShapes.DrawTaperedLine(tex, 28.5f, hatY + 4.8f, 37.5f, hatY + 8.7f + plumeLift, 1.4f, 0.5f, crimsonMid);
                 PixelArtShapes.DrawTaperedLine(tex, 29.5f, hatY + 5.6f, 36.5f, hatY + 8.9f + plumeLift, 0.7f, 0.4f, crimsonHi);
                 PixelDraw.SetPx(tex, 38, Mathf.Clamp(Mathf.RoundToInt(hatY + 8.5f + plumeLift), 6, 51), crimsonHi);
+
+                if (tier >= 1)
+                {
+                    // Golden crest & gilded plume accent on hat for Tier 1+ Elite
+                    Color crestAmber = PixelDraw.Hex("#f59e0b");
+                    Color crestGold = PixelDraw.Hex("#fde047");
+                    PixelDraw.FillRect(tex, 21, hatY + 5, 2, 5, crestAmber);
+                    PixelDraw.FillRect(tex, 20, hatY + 7, 4, 1, crestGold);
+                    PixelDraw.SetPx(tex, 21, hatY + 9, Color.white);
+                    PixelArtShapes.DrawTaperedLine(tex, 29.0f, hatY + 5.4f, 37.2f, hatY + 9.2f + plumeLift, 0.8f, 0.45f, crestGold);
+                    PixelDraw.SetPx(tex, 38, Mathf.Clamp(Mathf.RoundToInt(hatY + 9.0f + plumeLift), 6, 51), Color.white);
+                }
             }
 
             // 9. Right arm & intricate gothic crossbow
@@ -345,11 +442,38 @@ namespace CrimsonCampus
                 PixelDraw.SetPx(tex, boltTipX - 1, prodCy - 1, cyanGlow);
                 PixelDraw.SetPx(tex, boltTipX, prodCy, Color.white);
             }
+            if (!isElite && tier >= 1)
+            {
+                // Luminous bolt/arrow tip for Tier 1+ Hunter
+                Color tipAmber = PixelDraw.Hex("#fbbf24");
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy + 1, tipAmber);
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy - 1, tipAmber);
+                PixelDraw.SetPx(tex, boltTipX, prodCy, Color.white);
+                if (tier >= 2)
+                {
+                    // Double luminous nock glint on crossbow rail
+                    Color nockCyan = PixelDraw.Hex("#e0f2fe");
+                    PixelDraw.SetPx(tex, cbX + 2, prodCy, nockCyan);
+                    PixelDraw.SetPx(tex, cbX + 4, prodCy + 1, cyanGlow);
+                    PixelDraw.SetPx(tex, cbX + 4, prodCy - 1, cyanGlow);
+                }
+            }
+            else if (isElite && tier >= 1)
+            {
+                // Radiant golden weapon tip for Tier 1+ Elite
+                Color tipGold = PixelDraw.Hex("#fde047");
+                Color tipAmber = PixelDraw.Hex("#f59e0b");
+                PixelDraw.SetPx(tex, boltTipX - 2, prodCy, tipAmber);
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy + 1, tipGold);
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy - 1, tipGold);
+                PixelDraw.SetPx(tex, boltTipX - 1, prodCy, tipGold);
+                PixelDraw.SetPx(tex, boltTipX, prodCy, Color.white);
+            }
 
             // Crisp dark-gothic pixel outline
             PixelDraw.AddPixelOutline(tex, OutlineCol, 6);
 
-            // 10. Post-outline luminous VFX (eye glints, 4-frame aim charge & flare, elite shimmer)
+            // 10. Post-outline luminous VFX (eye glints, 4-frame aim charge & flare, elite shimmer, power tiers)
             if (isAiming)
             {
                 float eyeAlpha = f == 2 ? 0.65f : (f == 1 ? 0.45f : 0.30f);
@@ -388,6 +512,54 @@ namespace CrimsonCampus
             {
                 // Subtle golden sheen on elite pauldron during stride
                 PixelArtShapes.DrawSparkle(tex, 11, 32 + bob, 1, Color.white, goldHi);
+            }
+
+            if (tier >= 1)
+            {
+                if (!isElite)
+                {
+                    Color tipAmber = PixelDraw.Hex("#fbbf24");
+                    if (!isAiming)
+                    {
+                        PixelDraw.AddRadialGlow(tex, boltTipX, prodCy, 3.0f, PixelDraw.Alpha(tipAmber, 0.42f), 1.8f);
+                        PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, 1, Color.white, tipAmber);
+                    }
+                    if (tier >= 2)
+                    {
+                        // Bright cyan-white eye flare & double luminous nock spark
+                        Color eyeWhiteCyan = PixelDraw.Hex("#e0f2fe");
+                        PixelDraw.AddRadialGlow(tex, 18.5f, eyeY + 0.5f, 3.0f, PixelDraw.Alpha(cyanGlow, 0.45f), 1.8f);
+                        PixelDraw.AddRadialGlow(tex, 25.0f, eyeY + 0.5f, 3.0f, PixelDraw.Alpha(cyanGlow, 0.45f), 1.8f);
+                        PixelArtShapes.DrawSparkle(tex, cbX + 2, prodCy, 1, eyeWhiteCyan, cyanGlow);
+                        PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, 2, Color.white, cyanGlow);
+                    }
+                }
+                else
+                {
+                    // Radiant golden weapon tip flare
+                    Color tipGold = PixelDraw.Hex("#fde047");
+                    PixelDraw.AddRadialGlow(tex, boltTipX, prodCy, isAiming ? 5.2f : 3.6f, PixelDraw.Alpha(tipGold, 0.52f), 1.6f);
+                    PixelArtShapes.DrawSparkle(tex, boltTipX, prodCy, isAiming ? 3 : 2, Color.white, tipGold);
+
+                    if (tier >= 2)
+                    {
+                        // Hovering golden-crimson inquisition crown/halo above hat + chest gem glint
+                        Color crownGold = PixelDraw.Hex("#fde047");
+                        Color crownCrimson = PixelDraw.Hex("#f43f5e");
+                        int haloY = Mathf.Min(51, hatY + 11);
+                        PixelDraw.AddRadialGlow(tex, 22f, haloY + 0.5f, 7.5f, PixelDraw.Alpha(crownGold, 0.34f), 1.9f);
+                        PixelDraw.FillRect(tex, 17, haloY, 10, 1, crownGold);
+                        PixelDraw.BlendPx(tex, 16, haloY, PixelDraw.Alpha(crownCrimson, 0.90f));
+                        PixelDraw.BlendPx(tex, 27, haloY, PixelDraw.Alpha(crownCrimson, 0.90f));
+                        PixelDraw.SetPx(tex, 17, Mathf.Min(53, haloY + 1), crownCrimson);
+                        PixelDraw.SetPx(tex, 21, Mathf.Min(53, haloY + 1), crownGold);
+                        PixelDraw.SetPx(tex, 22, Mathf.Min(53, haloY + 1), crownGold);
+                        PixelDraw.SetPx(tex, 21, Mathf.Min(53, haloY + 2), Color.white);
+                        PixelDraw.SetPx(tex, 22, Mathf.Min(53, haloY + 2), crownCrimson);
+                        PixelDraw.SetPx(tex, 26, Mathf.Min(53, haloY + 1), crownCrimson);
+                        PixelDraw.AddRadialGlow(tex, 21.5f, 26.5f + bob, 3.2f, PixelDraw.Alpha(crownCrimson, 0.48f), 1.7f);
+                    }
+                }
             }
 
             Sprite sp = PixelDraw.ToSprite(tex, 28f, new Vector2(0.5f, 0.08f));

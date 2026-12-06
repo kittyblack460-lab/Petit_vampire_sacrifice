@@ -12,7 +12,7 @@ namespace CrimsonCampus
     public class RetroMusicPlayer
     {
         private const int TierCount = 3;
-        private const float BaseVolume = 0.25f;
+        private const float BaseVolume = 0.235f;
         private const float GameOverBaseVolume = 0.30f;
         private const float MenuDimMultiplier = 0.56f;
         private const float BarFadeInDuration = 0.08f;
@@ -236,7 +236,11 @@ namespace CrimsonCampus
 
             _fadeFactor = Mathf.MoveTowards(_fadeFactor, 1f, safeDt * 0.85f);
             _menuDimBlend = Mathf.MoveTowards(_menuDimBlend, menuDimmed ? 1f : 0f, safeDt * 2.6f);
-            _duck = Mathf.MoveTowards(_duck, 0f, safeDt * 0.55f);
+            if (_duck > 0f)
+            {
+                _duck *= Mathf.Exp(-safeDt * 2.1f);
+                if (_duck < 0.002f) _duck = 0f;
+            }
 
             float menuMult = Mathf.Lerp(1f, MenuDimMultiplier, _menuDimBlend);
             float duckMult = 1f - _duck * 0.52f;

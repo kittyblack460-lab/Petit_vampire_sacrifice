@@ -1,0 +1,142 @@
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>
+    /// Materiaux partages (zero-allocation) pour les effets lumineux et magiques 2D.
+    /// En mode HDR / XDR / OLED, augmente l'intensite lineaire au-dessus de 1.0 pour declencher
+    /// le bloom Dual-Kawase et exploiter la reserve lumineuse des ecrans XDR / OLED / Mini-LED.
+    /// </summary>
+    public static class CrimsonHdrMaterials
+    {
+        private static readonly int PropHdrIntensity = Shader.PropertyToID("_HdrIntensity");
+
+        private static Shader _emissiveShader;
+        private static Material _additiveGlowMat;
+        private static Material _magicPulseMat;
+        private static Material _subtleRimMat;
+
+        private static Shader ResolveShader()
+        {
+            if (_emissiveShader != null) return _emissiveShader;
+            _emissiveShader = Resources.Load<Shader>("GothicArt/Shaders/CrimsonHdrEmissive");
+            if (_emissiveShader == null)
+                _emissiveShader = Shader.Find("Hidden/CrimsonCampus/HdrEmissive");
+            return _emissiveShader;
+        }
+
+        public static Material AdditiveGlow
+        {
+            get
+            {
+                EnsureCreated();
+                return _additiveGlowMat;
+            }
+        }
+
+        public static Material MagicPulse
+        {
+            get
+            {
+                EnsureCreated();
+                return _magicPulseMat;
+            }
+        }
+
+        public static Material SubtleRim
+        {
+            get
+            {
+                EnsureCreated();
+                return _subtleRimMat;
+            }
+        }
+
+        private static void EnsureCreated()
+        {
+            if (_additiveGlowMat != null && _magicPulseMat != null && _subtleRimMat != null)
+                return;
+
+            Shader sh = ResolveShader();
+            if (sh == null || !sh.isSupported)
+                return;
+
+            if (_additiveGlowMat == null)
+            {
+                _additiveGlowMat = new Material(sh) { name = "CrimsonHdr_AdditiveGlow", hideFlags = HideFlags.HideAndDontSave };
+            }
+            if (_magicPulseMat == null)
+            {
+                _magicPulseMat = new Material(sh) { name = "CrimsonHdr_MagicPulse", hideFlags = HideFlags.HideAndDontSave };
+            }
+            if (_subtleRimMat == null)
+            {
+                _subtleRimMat = new Material(sh) { name = "CrimsonHdr_SubtleRim", hideFlags = HideFlags.HideAndDontSave };
+            }
+
+            RefreshAll();
+        }
+
+        public static void ApplyGlow(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            Material m = AdditiveGlow;
+            if (m != null) sr.sharedMaterial = m;
+        }
+
+        public static void ApplyMagicPulse(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            Material m = MagicPulse;
+            if (m != null) sr.sharedMaterial = m;
+        }
+
+        public static void ApplySubtleRim(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            Material m = SubtleRim;
+            if (m != null) sr.sharedMaterial = m;
+        }
+
+        public static void RefreshAll()
+        {
+            if (_additiveGlowMat == null && _magicPulseMat == null && _subtleRimMat == null)
+                return;
+
+            bool hdrActive = CrimsonDisplayProfile.IsHdrOutputActive;
+            bool oled = CrimsonDisplayProfile.IsOledProfileActive;
+            bool miniLed = CrimsonDisplayProfile.IsMiniLedXdrProfileActive;
+            float peakRatio = CrimsonDisplayProfile.EffectiveHdrPeakRatio;
+
+            float glowBoost;
+            float magicBoost;
+            float rimBoost;
+
+            if (hdrActive)
+            {
+                // Echelle douce avec la reserve lumineuse (XDR 1600 nits / Steam Deck OLED 1000 nits)
+                float headroom = Mathf.Clamp((peakRatio - 1.5f) / 4.5f, 0f, 1f);
+                float miniLedClamp = miniLed ? 0.88f : 1.0f;
+                glowBoost = Mathf.Lerp(1.55f, 2.35f, headroom) * miniLedClamp;
+                magicBoost = Mathf.Lerp(1.80f, 2.85f, headroom) * miniLedClamp;
+                rimBoost = Mathf.Lerp(1.35f, 1.95f, headroom) * miniLedClamp;
+            }
+            else if (oled)
+            {
+                glowBoost = 1.24f;
+                magicBoost = 1.38f;
+                rimBoost = 1.14f;
+            }
+            else
+            {
+                glowBoost = 1.15f;
+                magicBoost = 1.25f;
+                rimBoost = 1.08f;
+            }
+
+            if (_additiveGlowMat != null) _additiveGlowMat.SetFloat(PropHdrIntensity, glowBoost);
+            if (_magicPulseMat != null) _magicPulseMat.SetFloat(PropHdrIntensity, magicBoost);
+            if (_subtleRimMat != null) _subtleRimMat.SetFloat(PropHdrIntensity, rimBoost);
+        }
+    }
+}

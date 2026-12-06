@@ -135,6 +135,7 @@ namespace CrimsonCampus
                 site.RuneSr.sprite = runeSprite;
                 site.RuneSr.sortingOrder = GroundRuneSortingOrder;
                 site.RuneSr.color = new Color(1f, 0.60f, 0.66f, 0f);
+                CrimsonHdrMaterials.ApplyMagicPulse(site.RuneSr);
 
                 site.BeamGo = new GameObject("CrimsonSkyBeam_" + i);
                 site.BeamGo.transform.SetParent(_root, false);
@@ -143,6 +144,7 @@ namespace CrimsonCampus
                 site.BeamSr.sprite = beamSprite;
                 site.BeamSr.sortingOrder = SkyBeamSortingOrder;
                 site.BeamSr.color = new Color(1f, 1f, 1f, 0f);
+                CrimsonHdrMaterials.ApplyGlow(site.BeamSr);
 
                 _beams.Add(site);
             }

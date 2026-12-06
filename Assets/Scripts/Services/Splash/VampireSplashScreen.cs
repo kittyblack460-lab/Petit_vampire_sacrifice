@@ -198,10 +198,10 @@ namespace CrimsonCampus
         {
             Color prev = GUI.color;
 
-            // 1. Deep gothic obsidian-crimson backdrop (#0d0305 matching LandingArtCatalog)
+            // 1. Deep gothic obsidian-crimson backdrop (true #000000 on OLED displays)
             if (whiteTex != null)
             {
-                GUI.color = BgColor;
+                GUI.color = CrimsonDisplayProfile.GetBackdropColor(BgColor);
                 GUI.DrawTexture(new Rect(0f, 0f, uiW, uiH), whiteTex);
             }
 

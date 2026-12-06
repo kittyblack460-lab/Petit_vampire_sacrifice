@@ -232,7 +232,7 @@ namespace CrimsonCampus
                     SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), orbSpeed);
                 }
 
-                _audio?.Play("pulse");
+                _audio?.PlayAt("morgana_orb_cast", _morganaPos);
                 SpawnBurst(origin, 6, _morganaDuelPhase >= 3 ? GameCatalog.Hex("#fb7185") : GameCatalog.Hex("#c084fc"));
                 _morganaOrbCooldown = _morganaDuelPhase == 3 ? 2.05f : (_morganaDuelPhase == 2 ? 2.35f : 2.65f);
             }
@@ -351,7 +351,7 @@ namespace CrimsonCampus
                     HitPlayer = false
                 });
             }
-            _audio?.Play("hunter_alert");
+            _audio?.PlayAt("morgana_curse_warn", _morganaPos);
         }
 
         private void UpdateMorganaOrbs(float dt)
@@ -460,7 +460,7 @@ namespace CrimsonCampus
                         Color burstCol = _morganaDuelPhase >= 3 ? GameCatalog.Hex("#ff2a55") : GameCatalog.Hex("#d946ef");
                         SpawnBurst(c.Pos + Vector2.up * 0.3f, 12, burstCol);
                         SpawnParticle(c.Pos, Vector2.zero, 0.45f, burstCol, ParticleKind.PerfectDodgeRing, 1.35f);
-                        _audio?.Play("sacrifice_start");
+                        _audio?.PlayAt("morgana_curse_boom", c.Pos);
                     }
 
                     float at = Mathf.Clamp01((c.Elapsed - c.WarningDuration) / Mathf.Max(0.05f, c.ActiveDuration));

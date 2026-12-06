@@ -134,8 +134,8 @@ namespace CrimsonCampus
                 case "bat_dash": return GameCatalog.Hex("#c084fc");
                 case "double_dash": return GameCatalog.Hex("#c084fc");
                 case "charm_wave_plus": return GameCatalog.Hex("#f472b6");
-                case "super_invis": return GameCatalog.Hex("#818cf8");
-                case "super_slowmo": return GameCatalog.Hex("#c084fc");
+                case "super_invis": return GameCatalog.Hex("#5eead4");
+                case "super_slowmo": return GameCatalog.Hex("#fbbf24");
                 case "super_freeze": return GameCatalog.Hex("#38bdf8");
                 case "rep_glamour": return GameCatalog.Hex("#ff6b8b");
                 case "rep_boots": return GameCatalog.Hex("#5eead4");

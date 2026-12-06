@@ -37,55 +37,63 @@ namespace CrimsonCampus
 
             Color prevColor = GUI.color;
             Rect fullScreen = new Rect(0f, 0f, Screen.width, Screen.height);
+            // Sur ecran Ultrawide (21:9 / 32:9), dilate legerement la largeur des halos radiaux pour eviter l'ecrasement ovale
+            float aspect = Screen.width / Mathf.Max(1f, (float)Screen.height);
+            float uwOverscanX = aspect > 1.95f ? Screen.width * Mathf.Clamp01((aspect - 1.95f) / 1.8f) * 0.08f : 0f;
+            Rect edgeScreen = new Rect(-uwOverscanX, 0f, Screen.width + uwOverscanX * 2f, Screen.height);
+            float linearOverlayScale = QualitySettings.activeColorSpace == ColorSpace.Linear ? 0.88f : 1.0f;
+            float ovScale = CrimsonVfxSettings.OverlayIntensity;
+            float flashScale = CrimsonVfxSettings.FlashIntensity;
+            bool decorativeVfx = CrimsonVfxSettings.DecorativeFxEnabled;
 
             // 0. Teinte progressive des Sceaux Lunaires -> Nuit Eternelle (halo indigo-cramoisi serein)
-            if (eternalNight && _flatWhiteTex != null)
+            if (decorativeVfx && eternalNight && _flatWhiteTex != null)
             {
                 float shimmer = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 1.4f);
-                GUI.color = new Color(0.16f, 0.06f, 0.28f, 0.14f + 0.04f * shimmer);
+                GUI.color = new Color(0.16f, 0.06f, 0.28f, (0.14f + 0.04f * shimmer) * ovScale);
                 GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
                 if (_edgeGlowTex != null)
                 {
-                    GUI.color = new Color(0.75f, 0.58f, 0.96f, 0.18f + 0.07f * shimmer);
+                    GUI.color = new Color(0.75f, 0.58f, 0.96f, (0.18f + 0.07f * shimmer) * ovScale);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
                 }
             }
-            else if (lunarSealStage > 0 && _flatWhiteTex != null)
+            else if (decorativeVfx && lunarSealStage > 0 && _flatWhiteTex != null)
             {
                 float stageT = Mathf.Clamp01(lunarSealStage / 5f);
-                GUI.color = new Color(0.20f, 0.03f, 0.18f, 0.05f * stageT);
+                GUI.color = new Color(0.20f, 0.03f, 0.18f, 0.05f * stageT * ovScale);
                 GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
             }
 
             // 0b. Teinte subtile de Pre-Aube (lueur ambre/rose sur les bords a partir de 4h / Pre-Aube)
-            if (!eternalNight && nightPhase >= 2 && _edgeGlowTex != null)
+            if (decorativeVfx && !eternalNight && nightPhase >= 2 && _edgeGlowTex != null)
             {
-                float dawnAlpha = nightPhase >= 3 ? 0.16f : 0.07f;
+                float dawnAlpha = (nightPhase >= 3 ? 0.16f : 0.07f) * ovScale;
                 GUI.color = new Color(0.95f, 0.52f, 0.24f, dawnAlpha);
                 GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
             }
 
-            // 0c. Alerte visuelle projecteur solaire ou eau benite
+            // 0c. Alerte visuelle projecteur solaire ou eau benite (toujours lisible en gameplay)
             if (solarWarning && _edgeGlowTex != null)
             {
-                float sp = 0.22f + 0.12f * Mathf.Sin(Time.unscaledTime * 10f);
+                float sp = (0.22f + 0.12f * Mathf.Sin(Time.unscaledTime * 10f)) * Mathf.Max(0.55f, ovScale);
                 GUI.color = new Color(1f, 0.88f, 0.30f, sp);
                 GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
             }
             if (holyWarning && _edgeGlowTex != null)
             {
-                float hp = 0.26f + 0.14f * Mathf.Sin(Time.unscaledTime * 12f);
+                float hp = (0.26f + 0.14f * Mathf.Sin(Time.unscaledTime * 12f)) * Mathf.Max(0.55f, ovScale);
                 GUI.color = new Color(0.32f, 0.82f, 1f, hp);
                 GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
             }
 
-            // 1. Subtle atmospheric gothic vignette
+            // 1. Subtle atmospheric gothic vignette (adapte Ultrawide + espace Lineaire / OLED)
             Texture2D vig = VfxSpriteAtlas.GetVignetteTexture();
-            if (vig != null)
+            if (vig != null && decorativeVfx)
             {
-                float vigAlpha = Mathf.Lerp(0.56f, 0.72f, _ctx.BloodMoonBlend);
+                float vigAlpha = Mathf.Clamp01(Mathf.Lerp(0.56f, 0.72f, _ctx.BloodMoonBlend) * ovScale * linearOverlayScale);
                 GUI.color = new Color(1f, 1f, 1f, vigAlpha);
-                GUI.DrawTexture(fullScreen, vig, ScaleMode.StretchToFill);
+                GUI.DrawTexture(edgeScreen, vig, ScaleMode.StretchToFill);
             }
 
             // 2. Blood Moon pulsing crimson edge glow + light blood tint
@@ -94,15 +102,15 @@ namespace CrimsonCampus
             {
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.1f);
 
-                if (_flatWhiteTex != null)
+                if (_flatWhiteTex != null && decorativeVfx)
                 {
-                    GUI.color = new Color(0.76f, 0.05f, 0.18f, (0.06f + 0.03f * pulse) * moonIntensity);
+                    GUI.color = new Color(0.76f, 0.05f, 0.18f, (0.06f + 0.03f * pulse) * moonIntensity * ovScale);
                     GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
                 }
 
                 if (_edgeGlowTex != null)
                 {
-                    float edgeAlpha = (0.24f + 0.18f * pulse) * moonIntensity;
+                    float edgeAlpha = (0.24f + 0.18f * pulse) * moonIntensity * ovScale;
                     GUI.color = new Color(0.90f, 0.09f, 0.24f, edgeAlpha);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
                 }
@@ -250,9 +258,9 @@ namespace CrimsonCampus
             }
 
             // 3. Crimson impact flash (sacrifice climax / damage) — weighted toward edges so center pixel art stays legible
-            if (crimsonFlashAlpha > 0.001f)
+            if (crimsonFlashAlpha > 0.001f && flashScale > 0.01f)
             {
-                float flash = Mathf.Clamp01(crimsonFlashAlpha);
+                float flash = Mathf.Clamp01(crimsonFlashAlpha * flashScale);
                 if (_flatWhiteTex != null)
                 {
                     GUI.color = new Color(0.88f, 0.07f, 0.22f, flash * 0.58f);

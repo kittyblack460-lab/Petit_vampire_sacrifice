@@ -31,8 +31,14 @@ namespace CrimsonCampus
             MapVariantDefinition map = GetActiveMap();
             _cam.orthographic = true;
             _cam.orthographicSize = 9.8f;
-            _cam.backgroundColor = map.CameraBgColor;
+            _cam.allowHDR = true;
+            _cam.allowMSAA = false;
+            _cam.backgroundColor = CrimsonDisplayProfile.GetBackdropColor(map.CameraBgColor);
             _cam.transform.position = new Vector3(map.PlayerStartPos.x, map.PlayerStartPos.y, -10f);
+
+            CrimsonHdrPostProcess post = _cam.GetComponent<CrimsonHdrPostProcess>();
+            if (post == null) post = _cam.gameObject.AddComponent<CrimsonHdrPostProcess>();
+            post.ConfigureCameraHdr();
         }
 
         private void SwitchMapVariant(string mapId, bool showToast = true)
@@ -63,7 +69,7 @@ namespace CrimsonCampus
             UpdateAltarAscensionVisual(true);
 
             if (_cam != null)
-                _cam.backgroundColor = next.CameraBgColor;
+                _cam.backgroundColor = CrimsonDisplayProfile.GetBackdropColor(next.CameraBgColor);
 
             // Relocate player cleanly to the new map's start point
             _playerPos = FindSafeWalkablePos(next.PlayerStartPos, 0.72f);
@@ -154,6 +160,20 @@ namespace CrimsonCampus
             GameObject worldRoot = new GameObject("CampusWorld_" + map.Id);
             _campusWorldRoot = worldRoot;
             _fx.Initialize(worldRoot.transform);
+
+            // Pourtour nocturne etendu (empeche toute bordure abrupte lors d'un zoom arriere en 21:9 / 32:9)
+            GameObject outerBackdrop = new GameObject("OuterVoidBackdrop");
+            outerBackdrop.transform.SetParent(worldRoot.transform);
+            outerBackdrop.transform.position = new Vector3(WorldConfig.WorldW * 0.5f, WorldConfig.WorldH * 0.5f, 0f);
+            SpriteRenderer bgsr = outerBackdrop.AddComponent<SpriteRenderer>();
+            bgsr.sprite = EnvironmentSpriteAtlas.GetGroundTileSprite(map.BaseGroundKind);
+            bgsr.drawMode = SpriteDrawMode.Tiled;
+            bgsr.size = new Vector2(WorldConfig.WorldW + 64f, WorldConfig.WorldH + 44f);
+            Color outerTint = CrimsonDisplayProfile.IsOledProfileActive
+                ? new Color(map.BaseGroundTint.r * 0.22f, map.BaseGroundTint.g * 0.22f, map.BaseGroundTint.b * 0.26f, 1f)
+                : new Color(map.BaseGroundTint.r * 0.36f, map.BaseGroundTint.g * 0.36f, map.BaseGroundTint.b * 0.42f, 1f);
+            bgsr.color = outerTint;
+            bgsr.sortingOrder = -10010;
 
             // Base tiled ground (grass, wet_cobble, dark_soil, etc.)
             GameObject baseGround = new GameObject("BaseGround");

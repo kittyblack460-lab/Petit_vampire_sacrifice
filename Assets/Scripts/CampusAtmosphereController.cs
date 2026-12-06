@@ -134,8 +134,14 @@ namespace CrimsonCampus
             bool slowMoActive = false,
             bool freezeActive = false,
             float slowMoClockPulse = 0f,
-            float victoryMoonAwakenIntensity = 0f)
+            float victoryMoonAwakenIntensity = 0f,
+            float invisTimeLeft = 0f,
+            float slowMoTimeLeft = 0f,
+            float freezeTimeLeft = 0f)
         {
+            _ = invisTimeLeft;
+            _ = slowMoTimeLeft;
+            _ = freezeTimeLeft;
             _overlay.DrawScreenOverlay(
                 bloodMoonActive,
                 crimsonFlashAlpha,
@@ -157,84 +163,110 @@ namespace CrimsonCampus
 
         public void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _transient.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, sortingOrder);
         }
 
+        public void SpawnChronoGhostTrail(Sprite sprite, Vector3 worldPos, bool flipX, bool isProjectile = false)
+        {
+            Color tint = isProjectile
+                ? new Color(0.45f, 0.88f, 1f, 0.50f)
+                : new Color(0.42f, 0.78f, 1f, 0.42f);
+            SpawnAfterimage(sprite, worldPos, flipX, tint, 0.24f, 0);
+        }
+
         public void SpawnFootstepDust(Vector2 pos, Color tint)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && Random.value < 0.5f) return;
             _ctx.Host = transform;
             _actions.SpawnFootstepDust(pos, tint);
         }
 
         public void SpawnCharmSparkle(Vector2 pos)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && Random.value < 0.5f) return;
             _ctx.Host = transform;
             _actions.SpawnCharmSparkle(pos);
         }
 
         public void SpawnCharmBurst(Vector2 pos, Color accentColor)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnCharmBurst(pos, accentColor);
         }
 
         public void SpawnWinkWave(Vector2 pos, float maxRadius)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnWinkWave(pos, maxRadius);
         }
 
         public void SpawnDashBurst(Vector2 pos, Vector2 dashDir, bool isStart)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnDashBurst(pos, dashDir, isStart);
         }
 
         public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
-            _actions.SpawnSacrificeClimax(center, count, atAltar);
+            int scaledCount = CrimsonVfxSettings.ScaleCount(count, 1);
+            _actions.SpawnSacrificeClimax(center, scaledCount, atAltar);
         }
 
         public void SpawnSoulWisp(Vector2 startPos, Vector2 targetPos, Color tint)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && Random.value < 0.45f) return;
             _ctx.Host = transform;
             _transient.SpawnSoulWisp(startPos, targetPos, tint);
         }
 
         public void SpawnEnemyCue(Vector2 pos, Vector2 dir, bool isHunter)
         {
+            // Toujours actif pour la lisibilite des attaques ennemies
             _ctx.Host = transform;
             _actions.SpawnEnemyCue(pos, dir, isHunter);
         }
 
         public void SpawnPerfectDodgeBurst(Vector2 pos)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnPerfectDodgeBurst(pos);
         }
 
         public void SpawnBloodShieldShatter(Vector2 pos)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnBloodShieldShatter(pos);
         }
 
         public void SpawnFangBiteImpact(Vector2 pos)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnFangBiteImpact(pos);
         }
 
         public void SpawnAscensionClimax(Vector2 pos)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnAscensionClimax(pos);
         }
 
         public void SpawnUpgradeBurst(Vector2 pos)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnUpgradeBurst(pos);
         }

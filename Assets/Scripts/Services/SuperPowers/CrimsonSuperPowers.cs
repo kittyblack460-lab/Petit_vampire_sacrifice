@@ -27,6 +27,34 @@ namespace CrimsonCampus
 
         private float _superCdToastCooldown;
 
+        private bool IsInvisWarningPhase()
+        {
+            return _invisTimeLeft > 0f && _invisTimeLeft <= 1.4f;
+        }
+
+        private float GetSuperPowerCameraZoomFactor()
+        {
+            if (_slowMoTimeLeft > 0f) return 0.94f;
+            if (_freezeTimeLeft > 0f) return 0.97f;
+            return 1f;
+        }
+
+        private bool IsFreezeCrackingPhase()
+        {
+            return _freezeTimeLeft > 0f && _freezeTimeLeft <= 1.2f;
+        }
+
+        private float GetFreezeCrackProgress01()
+        {
+            return _freezeTimeLeft > 0f ? 1f - Mathf.Clamp01(_freezeTimeLeft / 1.2f) : 0f;
+        }
+
+        private bool IsPositionReachedByFreezeWave(Vector2 pos)
+        {
+            _ = pos;
+            return _freezeTimeLeft > 0f;
+        }
+
         private bool HasDoubleDash()
         {
             return _state != null && _state.upgrades != null && _state.upgrades.Contains("double_dash");

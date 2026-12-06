@@ -18,7 +18,7 @@ namespace CrimsonCampus
             if (strong)
             {
                 SpawnParticle(impactPos, Vector2.zero, 0.36f, GameCatalog.Hex("#f2cc72"), ParticleKind.PerfectDodgeRing, 0.65f);
-                _audio?.Play("pulse");
+                _audio?.PlayAt("pulse", impactPos);
             }
         }
 
@@ -119,19 +119,17 @@ namespace CrimsonCampus
 
         private static float GetFlankSlotAngleDeg(int index, bool enragedPack)
         {
-            int slot = Mathf.Abs(index) % 7;
+            int slot = Mathf.Abs(index) % 5;
             float deg;
             switch (slot)
             {
                 case 0: deg = 0f; break;
-                case 1: deg = 50f; break;
-                case 2: deg = -50f; break;
-                case 3: deg = 85f; break;
-                case 4: deg = -85f; break;
-                case 5: deg = 120f; break;
-                default: deg = -120f; break;
+                case 1: deg = 24f; break;
+                case 2: deg = -24f; break;
+                case 3: deg = 42f; break;
+                default: deg = -42f; break;
             }
-            return enragedPack ? deg * 0.82f : deg;
+            return enragedPack ? deg * 0.75f : deg;
         }
 
         private Vector2 ComputeEnemySeparation(int selfIndex, Vector2 selfPos)
@@ -319,9 +317,9 @@ namespace CrimsonCampus
                 if (e.LifeLeft <= 0f)
                     return true;
             }
-            else if (e.RetreatTimer >= 4.2f)
+            else if (e.RetreatTimer >= 8.0f)
             {
-                alpha = Mathf.Clamp01(1f - (e.RetreatTimer - 4.2f) / 0.8f);
+                alpha = Mathf.Clamp01(1f - (e.RetreatTimer - 8.0f) / 0.8f);
                 if (alpha <= 0.01f)
                     return true;
             }
@@ -554,8 +552,11 @@ namespace CrimsonCampus
             if (!IsUnderStrictRosterCap(kind)) return;
 
             bool isNgPlus = IsNgPlusMapActive();
+            bool tutorialMode = IsTutorialEnemiesMode();
             int followers = GetTotalGirls();
-            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followers, isNgPlus);
+            int maxTotal = tutorialMode
+                ? GetTutorialMaxEnemies()
+                : CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followers, isNgPlus);
             bool isGuaranteedMinWolf = IsWolfKind(kind) && CountActiveNonRetreatingWolves() == 0;
             if (CountActiveNonRetreatingEnemies() >= maxTotal && !isGuaranteedMinWolf) return;
 
@@ -565,6 +566,13 @@ namespace CrimsonCampus
             int hunterThresh = CrimsonBalance.CalcHunterThreshold(_state);
             int packExcess = Math.Max(0, followers - hunterThresh);
 
+            if (tutorialMode)
+            {
+                if (kind == EnemyKind.WerewolfAlpha || kind == EnemyKind.WerewolfBoss)
+                    kind = EnemyKind.Werewolf;
+                if (kind == EnemyKind.HunterElite)
+                    kind = EnemyKind.Hunter;
+            }
             if (kind == EnemyKind.WerewolfAlpha && !(survivalTime >= 420f || (survivalTime >= 105f && (rank >= 3 || threatTier >= 3))))
                 kind = EnemyKind.Werewolf;
             if (kind == EnemyKind.HunterElite && !(survivalTime >= 210f || (survivalTime >= 75f && (rank >= 2 || packExcess >= 5))))
@@ -606,6 +614,7 @@ namespace CrimsonCampus
             {
                 spawnPos.x = Mathf.Clamp(spawnPos.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
                 spawnPos.y = Mathf.Clamp(spawnPos.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
+                spawnPos = FindSafeWalkablePos(spawnPos, 0.9f);
             }
             if (sanctuaryActive && Vector2.Distance(spawnPos, WorldConfig.AltarPos) < AltarEnemyBarrierRadius + 1.2f)
             {
@@ -709,7 +718,7 @@ namespace CrimsonCampus
                 IceBlockSr = iceSr,
                 Pos = spawnPos,
                 LifeLeft = lifeOverride > 0f ? lifeOverride : defaultLife,
-                LungeTimer = isWolfBoss ? 2.1f : (isAlpha ? 2.4f : 3.0f),
+                LungeTimer = IsTutorialEnemiesMode() ? 4.5f : (isWolfBoss ? 2.1f : (isAlpha ? 2.4f : 3.0f)),
                 AttackTimer = isHound ? 0f : (isExorcist ? 1.8f : 2.2f),
                 IsRaidUnit = isRaidUnit
             });
@@ -718,37 +727,37 @@ namespace CrimsonCampus
 
             if (isWolfBoss)
             {
-                _audio.Play("alpha_howl");
+                _audio?.PlayAt("alpha_howl", spawnPos, 1.12f);
                 ShowToast(CrimsonLoc.Pick("BOSS LOUP-GAROU ! Un Chef Fenrir entre en chasse !", "WEREWOLF BOSS! A Fenrir Pack Lord joins the hunt!", "JEFE HOMBRE LOBO! Un Senor Fenrir entra en caza!"));
             }
             else if (isElite)
             {
-                _audio.Play("hunter_alert");
+                _audio?.PlayAt("inquisitor_spawn", spawnPos);
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Inquisiteur d'Argent traque ta meute !", "DANGER: A Silver Inquisitor is hunting your pack!", "PELIGRO: Un Inquisidor de Plata caza tu manada!"));
             }
             else if (isHound)
             {
-                _audio.Play("wolf_howl");
+                _audio?.PlayAt("hound_bark", spawnPos);
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Limier de Meute fonce sur tes fideles !", "DANGER: A Pack Hound is charging your followers!", "PELIGRO: Un Sabueso de Manada carga contra tus fieles!"));
             }
             else if (isExorcist)
             {
-                _audio.Play("hunter_alert");
+                _audio?.PlayAt("exorcist_spawn", spawnPos);
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Exorciste benit le sol autour de l'Autel !", "DANGER: An Exorcist is consecrating the ground!", "PELIGRO: Un Exorcista consagra el suelo alrededor del Altar!"));
             }
             else if (isHunter)
             {
-                _audio.Play("hunter_alert");
+                _audio?.PlayAt("hunter_alert", spawnPos);
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Chasseur de Vampire a repere ta meute !", "DANGER: A Vampire Hunter spotted your pack!", "PELIGRO: Un Cazador de Vampiros avisto tu manada!"));
             }
             else if (isAlpha)
             {
-                _audio.Play("alpha_howl");
+                _audio?.PlayAt("alpha_howl", spawnPos);
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Loup-Garou ALPHA entre en chasse !", "DANGER: An ALPHA Werewolf joins the hunt!", "PELIGRO: Un Hombre Lobo ALFA entra en caza!"));
             }
             else
             {
-                _audio.Play("wolf_howl");
+                _audio?.PlayAt("wolf_howl", spawnPos);
                 ShowToast(CrimsonLoc.Pick("DANGER : Un Loup-Garou est attire par ton sang !", "DANGER: A Werewolf is drawn to your blood!", "PELIGRO: Un Hombre Lobo es atraido por tu sangre!"));
             }
         }

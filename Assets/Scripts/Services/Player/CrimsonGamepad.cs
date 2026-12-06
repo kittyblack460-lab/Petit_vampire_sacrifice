@@ -66,6 +66,8 @@ namespace CrimsonCampus
         public static bool AnyInputThisFrame { get; private set; }
         public static bool HapticsSupported => CrimsonGamepadHaptics.IsSupported;
         public static float CurrentHapticIntensity => CrimsonGamepadHaptics.CurrentOutputIntensity;
+        public static bool LightSupported => CrimsonGamepadLight.IsSupported;
+        public static Color CurrentLightColor => CrimsonGamepadLight.CurrentOutputColor;
 
         public static bool HapticsEnabled
         {
@@ -82,9 +84,9 @@ namespace CrimsonCampus
             CrimsonGamepadHaptics.SetContinuous(intensity, sharpness);
         }
 
-        public static void TriggerHapticPulse(float intensity, float sharpness, float duration)
+        public static void TriggerHapticPulse(float intensity, float sharpness, float duration, bool forceOverride = false)
         {
-            CrimsonGamepadHaptics.TriggerPulse(intensity, sharpness, duration);
+            CrimsonGamepadHaptics.TriggerPulse(intensity, sharpness, duration, forceOverride);
         }
 
         public static void StopHaptics()
@@ -100,6 +102,36 @@ namespace CrimsonCampus
         public static void ShutdownHaptics()
         {
             CrimsonGamepadHaptics.Shutdown();
+        }
+
+        public static void SetLightAmbient(Color color)
+        {
+            CrimsonGamepadLight.SetAmbient(color);
+        }
+
+        public static void TriggerLightFlash(Color color, float duration, int priority = 1, float holdRatio = 0.45f)
+        {
+            CrimsonGamepadLight.TriggerFlash(color, duration, priority, holdRatio);
+        }
+
+        public static void TriggerLightDualFlash(Color startColor, Color endColor, float duration, int priority = 1, float holdRatio = 0.45f)
+        {
+            CrimsonGamepadLight.TriggerDualStageFlash(startColor, endColor, duration, priority, holdRatio);
+        }
+
+        public static void ClearLightFlash()
+        {
+            CrimsonGamepadLight.ClearFlash();
+        }
+
+        public static void UpdateLight(float unscaledDt)
+        {
+            CrimsonGamepadLight.Tick(unscaledDt);
+        }
+
+        public static void ShutdownLight()
+        {
+            CrimsonGamepadLight.Shutdown();
         }
 
         private static int _lastPolledFrame = -1;
@@ -169,11 +201,13 @@ namespace CrimsonCampus
             }
 #endif
             CrimsonGamepadHaptics.BindMacController(polledNative ? activeMacController : IntPtr.Zero);
+            CrimsonGamepadLight.BindMacController(polledNative ? activeMacController : IntPtr.Zero);
 
             if (!polledNative)
             {
                 PollLegacyInput();
             }
+            CrimsonGamepadHaptics.RefreshPlatformSupport(IsConnected);
 
             for (int i = 0; i < (int)PadButton.Count; i++)
             {

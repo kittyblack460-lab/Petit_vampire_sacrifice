@@ -14,12 +14,14 @@ namespace CrimsonCampus
             float maxH = UiH - 32f;
             float targetW = _pausePage == PausePage.Main
                 ? 420f
-                : (_pausePage == PausePage.Help && _pauseHelpTab == 0 ? 748f : 540f);
+                : (_pausePage == PausePage.Help
+                    ? (_pauseHelpTab == 0 ? 748f : 540f)
+                    : (_pauseOptionsTab == 2 ? 644f : 596f));
             float targetH = _pausePage == PausePage.Main
                 ? 474f
                 : (_pausePage == PausePage.Help
                     ? (_pauseHelpTab == 0 ? 506f : 494f)
-                    : (_pauseOptionsTab == 0 ? 450f : 334f));
+                    : (_pauseOptionsTab == 0 ? 416f : (_pauseOptionsTab == 1 ? 452f : (_pauseOptionsTab == 2 ? 498f : 362f))));
             float w = Mathf.Min(targetW, maxW);
             float h = Mathf.Min(targetH, maxH);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
@@ -253,9 +255,14 @@ namespace CrimsonCampus
             Rect padBox = new Rect(x, y, w, 26f);
             GUI.Box(padBox, GUIContent.none, _cardStyle);
             string badge = CrimsonSteamDeck.GetPlatformBadge();
+            string featureTag = CrimsonGamepad.HapticsSupported && CrimsonGamepad.LightSupported
+                ? "Haptique & LED"
+                : (CrimsonGamepad.HapticsSupported ? "Haptique" : (CrimsonGamepad.LightSupported ? "LED" : ""));
             string platformTag = CrimsonGamepad.UsingNativeMacGC
-                ? (CrimsonGamepad.HapticsSupported ? " (macOS - Haptique)" : " (macOS)")
-                : (!string.IsNullOrEmpty(badge) ? $" ({badge})" : "");
+                ? (!string.IsNullOrEmpty(featureTag) ? $" (macOS - {featureTag})" : " (macOS)")
+                : (!string.IsNullOrEmpty(badge)
+                    ? (!string.IsNullOrEmpty(featureTag) ? $" ({badge} - {featureTag})" : $" ({badge})")
+                    : (!string.IsNullOrEmpty(featureTag) ? $" ({featureTag})" : ""));
             string padStatus = CrimsonGamepad.IsConnected
                 ? CrimsonLoc.Pick(
                     $"Manette : {CrimsonGamepad.ConnectedName}{platformTag} — Appuie ou survole une commande",
@@ -377,199 +384,360 @@ namespace CrimsonCampus
             }
         }
 
+        private void DrawPauseSubTabs4(
+            Rect r,
+            string idPrefix,
+            int active,
+            string label0,
+            string label1,
+            string label2,
+            string label3,
+            System.Action<int> onChange)
+        {
+            float padX = 20f;
+            float gap = 6f;
+            float y = r.y + 54f;
+            float tabW = (r.width - padX * 2f - gap * 3f) / 4f;
+            string[] labels = { label0, label1, label2, label3 };
+
+            for (int i = 0; i < 4; i++)
+            {
+                Rect tabR = new Rect(r.x + padX + i * (tabW + gap), y, tabW, 28f);
+                if (DrawBloodyButton(idPrefix + "_" + i, tabR, labels[i], active == i ? _tabActiveStyle : _tabInactiveStyle))
+                {
+                    if (active != i) onChange(i);
+                }
+                if (active == i) DrawLandingStyleFocusGlow(tabR, GameCatalog.Hex("#e11d48"), 0.70f);
+            }
+        }
+
         private void DrawPauseOptionsPage(Rect r)
         {
-            DrawPauseSubTabs(
+            DrawPauseSubTabs4(
                 r,
                 "popt_tab",
                 _pauseOptionsTab,
-                CrimsonLoc.Pick("AUDIO & JEU", "AUDIO & GAME", "AUDIO Y JUEGO"),
-                CrimsonLoc.Pick("AFFICHAGE", "DISPLAY", "PANTALLA"),
+                T("AUDIO"),
+                T("AFFICHAGE & VFX"),
+                CrimsonLoc.Pick("HDR & ECRAN", "HDR & DISPLAY", "HDR Y PANTALLA"),
+                T("LANGUE & JEU"),
                 next =>
                 {
+                    _pauseHdrCalibrationOpen = false;
                     _pauseOptionsTab = next;
                     _pauseFocusIdx = 0;
-                    _audio?.Play("click");
+                    _audio?.Play("mystery_chime");
                 });
 
             if (_pauseOptionsTab == 0)
-                DrawPauseOptionsAudioGameTab(r);
+                DrawPauseOptionsAudioTab(r);
+            else if (_pauseOptionsTab == 1)
+                DrawPauseOptionsDisplayVfxTab(r);
+            else if (_pauseOptionsTab == 2)
+                DrawPauseOptionsHdrDisplayTab(r);
             else
-                DrawPauseOptionsDisplayTab(r);
+                DrawPauseOptionsLanguageGameTab(r);
         }
 
-        private void DrawPauseOptionsAudioGameTab(Rect r)
+        private void DrawAudioSliderRow(
+            Rect r,
+            float x,
+            float y,
+            float lw,
+            float cx,
+            float cw,
+            string idPrefix,
+            string label,
+            float currentVol,
+            int focusIdx,
+            System.Action onToggleMute,
+            System.Action<float> onValueChanged)
+        {
+            Rect row = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
+            DrawPauseFocusFrame(row, _pauseFocusIdx == focusIdx);
+            GUI.Label(new Rect(x, y, lw, 28f), label, _boldStyle);
+
+            bool active = currentVol > 0.001f;
+            Rect muteR = new Rect(cx, y, 32f, 28f);
+            if (DrawBloodyButton(idPrefix + "_mute", muteR, "", active ? _btnRedStyle : _btnDarkStyle))
+            {
+                _pauseFocusIdx = focusIdx;
+                onToggleMute();
+            }
+            Texture2D icon = PixelSpriteFactory.GetUiIcon(active ? "sound_on" : "sound_off");
+            if (icon != null)
+            {
+                Color prev = GUI.color;
+                GUI.color = active ? Color.white : new Color(0.70f, 0.58f, 0.64f, 0.75f);
+                GUI.DrawTexture(new Rect(muteR.x + 7f, muteR.y + 5f, 18f, 18f), icon);
+                GUI.color = prev;
+            }
+
+            float sliderX = cx + 40f;
+            float sliderW = Mathf.Max(60f, cw - 88f);
+            float nv = GUI.HorizontalSlider(new Rect(sliderX, y + 8f, sliderW, 20f), currentVol, 0f, 1f);
+            GUI.Label(new Rect(cx + cw - 44f, y, 44f, 28f), Mathf.RoundToInt(nv * 100f) + "%", _centerBoldStyle);
+            if (!Mathf.Approximately(nv, currentVol))
+            {
+                _pauseFocusIdx = focusIdx;
+                onValueChanged(nv);
+            }
+        }
+
+        private void DrawPauseOptionsAudioTab(Rect r)
         {
             float x = r.x + 24f;
-            float lw = 168f;
+            float lw = 186f;
             float cx = x + lw;
             float cw = r.width - 48f - lw;
             float y = r.y + 96f;
-            float stepY = 40f;
+            float btnY = r.yMax - 64f;
+            float availForRows = btnY - y - 10f;
+            float stepY = Mathf.Clamp((availForRows - 28f) / 4f, 32f, 40f);
 
-            // 0. Volume global
-            Rect volRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(volRow, _pauseFocusIdx == 0);
-            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Volume global", "Master volume", "Volumen global"), _boldStyle);
-            float nv = GUI.HorizontalSlider(new Rect(cx, y + 8f, cw - 48f, 20f), _masterVolume, 0f, 1f);
-            GUI.Label(new Rect(cx + cw - 42f, y, 42f, 28f), Mathf.RoundToInt(nv * 100f) + "%", _boldStyle);
-            if (!Mathf.Approximately(nv, _masterVolume))
-            {
-                _pauseFocusIdx = 0;
-                _masterVolume = nv;
-                AudioListener.volume = nv;
-                PlayerPrefs.SetFloat(PrefVolume, nv);
-            }
+            // 0. Son general (Master)
+            DrawAudioSliderRow(
+                r, x, y, lw, cx, cw,
+                "po_master",
+                T("Son general"),
+                _masterVolume,
+                0,
+                ToggleMasterMute,
+                v => SetMasterVolumeSetting(v, false));
 
-            // 1. Volume SFX (bruitages & ambiance)
+            // 1. Effets sonores (SFX)
             y += stepY;
-            Rect sfxRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(sfxRow, _pauseFocusIdx == 1);
-            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Volume SFX", "SFX volume", "Volumen SFX"), _boldStyle);
-            float nsfx = GUI.HorizontalSlider(new Rect(cx, y + 8f, cw - 48f, 20f), _sfxVolume, 0f, 1f);
-            GUI.Label(new Rect(cx + cw - 42f, y, 42f, 28f), Mathf.RoundToInt(nsfx * 100f) + "%", _boldStyle);
-            if (!Mathf.Approximately(nsfx, _sfxVolume))
-            {
-                _pauseFocusIdx = 1;
-                SetSfxVolumeSetting(nsfx, false);
-            }
+            DrawAudioSliderRow(
+                r, x, y, lw, cx, cw,
+                "po_sfx",
+                T("Effets sonores (SFX)"),
+                _sfxVolume,
+                1,
+                ToggleSfxMute,
+                v => SetSfxVolumeSetting(v, false));
 
-            // 2. Volume musique
+            // 2. Musique
             y += stepY;
-            Rect musRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(musRow, _pauseFocusIdx == 2);
-            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Volume musique", "Music volume", "Volumen musica"), _boldStyle);
-            float nmus = GUI.HorizontalSlider(new Rect(cx, y + 8f, cw - 48f, 20f), _musicVolume, 0f, 1f);
-            GUI.Label(new Rect(cx + cw - 42f, y, 42f, 28f), Mathf.RoundToInt(nmus * 100f) + "%", _boldStyle);
-            if (!Mathf.Approximately(nmus, _musicVolume))
+            DrawAudioSliderRow(
+                r, x, y, lw, cx, cw,
+                "po_music",
+                T("Musique"),
+                _musicVolume,
+                2,
+                ToggleMusicMute,
+                SetMusicVolumeSetting);
+
+            // 3. Alertes Ennemis (telegraphes audio Normal / Renforce +25%)
+            y += stepY;
+            GUI.Label(new Rect(x, y, lw, 28f), T("Alertes Ennemis"), _boldStyle);
+            string alertLbl = _enemyAlertBoostEnabled ? T("Renforce (+25%)") : T("Normal");
+            if (DrawPauseMenuButton("po_enemy_alerts", new Rect(cx, y, Mathf.Min(cw, 196f), 28f), alertLbl, _enemyAlertBoostEnabled ? _btnRedStyle : _btnDarkStyle, 3))
             {
-                _pauseFocusIdx = 2;
-                SetMusicVolumeSetting(nmus);
+                ToggleEnemyAlertBoostSetting(true);
             }
 
-            // 3. Vibrations manette (haptique)
+            // 4. Vibrations manette (haptique)
             y += stepY;
             GUI.Label(new Rect(x, y, lw, 28f), T("Vibrations"), _boldStyle);
-            if (DrawPauseMenuButton("po_haptics", new Rect(cx, y, 108f, 28f), _hapticsEnabled ? T("OUI") : T("NON"), _hapticsEnabled ? _btnRedStyle : _btnDarkStyle, 3))
+            if (DrawPauseMenuButton("po_haptics", new Rect(cx, y, 116f, 28f), _hapticsEnabled ? T("OUI") : T("NON"), _hapticsEnabled ? _btnRedStyle : _btnDarkStyle, 4))
             {
                 ToggleHapticsSetting();
             }
 
-            // 4. Langue
-            y += stepY;
-            Rect langRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(langRow, _pauseFocusIdx == 4);
-            GUI.Label(new Rect(x, y, lw, 28f), T("Langue"), _boldStyle);
-            float bw = (cw - 8f) / LanguageNames.Length;
-            for (int i = 0; i < LanguageNames.Length; i++)
-            {
-                if (DrawBloodyButton("pause_lang_" + i, new Rect(cx + i * (bw + 4f), y, bw, 28f), LanguageNames[i], _language == i ? _btnRedStyle : _btnDarkStyle))
-                {
-                    _pauseFocusIdx = 4;
-                    _language = i;
-                    CrimsonLoc.SetLanguage(i);
-                }
-            }
-
-            // 5. Flag de test : Rose Scellee & Varehim
-            y += stepY;
-            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Test : Rose & Varehim", "Test: Rose & Varehim", "Test: Rosa y Varehim"), _boldStyle);
-            if (DrawPauseMenuButton("po_teddy_varehim", new Rect(cx, y, 108f, 28f), _teddyVarehimTestEnabled ? T("OUI") : T("NON"), _teddyVarehimTestEnabled ? _btnRedStyle : _btnDarkStyle, 5))
-            {
-                ToggleTeddyVarehimTestFlag();
-            }
-
-            // 6 & 7. Effacer progression + Retour
-            float btnY = r.yMax - 64f;
+            // 5 & 6. Reinitialiser audio + Retour
             float totalW = r.width - 48f;
             float halfW = (totalW - 12f) * 0.5f;
-            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 6))
-                TriggerEraseConfirm();
+            if (DrawPauseMenuButton("po_audio_reset", new Rect(x, btnY, halfW, 34f), T("Reinitialiser audio"), _btnDarkStyle, 5))
+                ResetAudioSettingsToDefault();
 
-            if (DrawPauseMenuButton("po_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 7))
+            if (DrawPauseMenuButton("po_audio_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 6))
             {
                 _pausePage = PausePage.Main;
                 _pauseFocusIdx = 4;
             }
         }
 
-        private void DrawPauseOptionsDisplayTab(Rect r)
+        private void DrawStepperOptionRow(
+            Rect r,
+            float x,
+            float y,
+            float lw,
+            float cx,
+            float cw,
+            string idPrefix,
+            string label,
+            string valueText,
+            int focusIdx,
+            bool interactive,
+            System.Action<int> onStep)
+        {
+            Rect row = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
+            DrawPauseFocusFrame(row, _pauseFocusIdx == focusIdx);
+            GUI.Label(new Rect(x, y, lw, 28f), label, _boldStyle);
+
+            if (!interactive)
+            {
+                Color prev = GUI.color;
+                GUI.color = new Color(0.84f, 0.76f, 0.80f, 0.80f);
+                GUI.Label(new Rect(cx, y, cw, 28f), valueText, _centerBoldStyle);
+                GUI.color = prev;
+                return;
+            }
+
+            if (DrawBloodyButton(idPrefix + "_prev", new Rect(cx, y, 32f, 28f), "<", _btnDarkStyle))
+            {
+                _pauseFocusIdx = focusIdx;
+                onStep(-1);
+            }
+            GUI.Label(new Rect(cx + 34f, y, cw - 68f, 28f), valueText, _centerBoldStyle);
+            if (DrawBloodyButton(idPrefix + "_next", new Rect(cx + cw - 32f, y, 32f, 28f), ">", _btnDarkStyle))
+            {
+                _pauseFocusIdx = focusIdx;
+                onStep(1);
+            }
+        }
+
+        private void DrawPauseOptionsDisplayVfxTab(Rect r)
         {
             float x = r.x + 24f;
-            float lw = 148f;
+            float lw = 186f;
             float cx = x + lw;
             float cw = r.width - 48f - lw;
             float y = r.y + 96f;
             float stepY = 40f;
 
             // 0. Resolution
-            Rect resRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(resRow, _pauseFocusIdx == 0);
-            GUI.Label(new Rect(x, y, lw, 28f), T("Resolution"), _boldStyle);
-            if (DrawBloodyButton("pause_res_prev", new Rect(cx, y, 32f, 28f), "<", _btnDarkStyle) && _resolutions.Count > 0)
-            {
-                _pauseFocusIdx = 0;
-                _resIndex = (_resIndex - 1 + _resolutions.Count) % _resolutions.Count;
-                ApplyResolution();
-            }
-            Vector2Int cur = _resolutions.Count > 0 ? _resolutions[Mathf.Clamp(_resIndex, 0, _resolutions.Count - 1)] : new Vector2Int(Screen.width, Screen.height);
-            GUI.Label(new Rect(cx + 32f, y, cw - 64f, 28f), cur.x + " x " + cur.y, _centerBoldStyle);
-            if (DrawBloodyButton("pause_res_next", new Rect(cx + cw - 32f, y, 32f, 28f), ">", _btnDarkStyle) && _resolutions.Count > 0)
-            {
-                _pauseFocusIdx = 0;
-                _resIndex = (_resIndex + 1) % _resolutions.Count;
-                ApplyResolution();
-            }
+            Vector2Int curRes = _resolutions.Count > 0
+                ? _resolutions[Mathf.Clamp(_resIndex, 0, _resolutions.Count - 1)]
+                : new Vector2Int(Screen.width, Screen.height);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            DrawStepperOptionRow(
+                r, x, y, lw, cx, cw,
+                "pause_res",
+                T("Resolution"),
+                T("Gere par le navigateur"),
+                0,
+                false,
+                null);
+#else
+            DrawStepperOptionRow(
+                r, x, y, lw, cx, cw,
+                "pause_res",
+                T("Resolution"),
+                FormatResolutionLabel(curRes),
+                0,
+                _resolutions.Count > 0,
+                dir => AdjustOptionByStep(0, dir));
+#endif
 
-            // 1. Plein ecran
+            // 1. Mode d'affichage (Plein ecran fenetre / Plein ecran / Fenetre)
             y += stepY;
-            GUI.Label(new Rect(x, y, lw, 28f), T("Plein ecran"), _boldStyle);
-            if (DrawPauseMenuButton("pause_full", new Rect(cx, y, 108f, 28f), _fullscreen ? T("OUI") : T("NON"), _fullscreen ? _btnRedStyle : _btnDarkStyle, 1))
-            {
-                _fullscreen = !_fullscreen;
-                ApplyResolution();
-            }
+            DrawStepperOptionRow(
+                r, x, y, lw, cx, cw,
+                "pause_dmode",
+                T("Mode d'affichage"),
+                GetDisplayModeLabel(),
+                1,
+                true,
+                dir => AdjustOptionByStep(1, dir));
 
-            // 2. Echelle UI (Steam Deck / ecrans portables)
+            // 2. Effets visuels (VFX)
             y += stepY;
-            Rect uiScaleRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(uiScaleRow, _pauseFocusIdx == 2);
-            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Echelle UI", "UI Scale", "Escala UI"), _boldStyle);
-            if (DrawBloodyButton("pause_uiscale_prev", new Rect(cx, y, 32f, 28f), "<", _btnDarkStyle))
-            {
-                _pauseFocusIdx = 2;
-                int count = CrimsonSteamDeck.UiScaleMultipliers.Length;
-                CrimsonSteamDeck.SetUiScaleMode((CrimsonSteamDeck.UiScaleMode - 1 + count) % count);
-            }
-            GUI.Label(new Rect(cx + 32f, y, cw - 64f, 28f), CrimsonSteamDeck.GetUiScaleLabel(), _centerBoldStyle);
-            if (DrawBloodyButton("pause_uiscale_next", new Rect(cx + cw - 32f, y, 32f, 28f), ">", _btnDarkStyle))
-            {
-                _pauseFocusIdx = 2;
-                int count = CrimsonSteamDeck.UiScaleMultipliers.Length;
-                CrimsonSteamDeck.SetUiScaleMode((CrimsonSteamDeck.UiScaleMode + 1) % count);
-            }
+            DrawStepperOptionRow(
+                r, x, y, lw, cx, cw,
+                "pause_vfx",
+                T("Effets visuels (VFX)"),
+                CrimsonVfxSettings.GetLevelLabel(),
+                2,
+                true,
+                dir => AdjustOptionByStep(2, dir));
 
-            // 3. Limite FPS
+            // 3. Secousses & Flashs ecran
             y += stepY;
-            Rect fpsRow = new Rect(x - 4f, y - 2f, r.width - 40f, 32f);
-            DrawPauseFocusFrame(fpsRow, _pauseFocusIdx == 3);
-            GUI.Label(new Rect(x, y, lw, 28f), CrimsonLoc.Pick("Limite FPS", "FPS Limit", "Limite FPS"), _boldStyle);
-            if (DrawBloodyButton("pause_fps_prev", new Rect(cx, y, 32f, 28f), "<", _btnDarkStyle))
+            bool shakeOn = CrimsonVfxSettings.ScreenShakeEnabled;
+            GUI.Label(new Rect(x, y, lw, 28f), T("Secousses & Flashs"), _boldStyle);
+            if (DrawPauseMenuButton("pause_shake", new Rect(cx, y, 116f, 28f), shakeOn ? T("OUI") : T("NON"), shakeOn ? _btnRedStyle : _btnDarkStyle, 3))
             {
-                _pauseFocusIdx = 3;
-                int count = CrimsonSteamDeck.FpsCapValues.Length;
-                CrimsonSteamDeck.SetFpsCapMode((CrimsonSteamDeck.FpsCapMode - 1 + count) % count);
-            }
-            GUI.Label(new Rect(cx + 32f, y, cw - 64f, 28f), CrimsonSteamDeck.GetFpsCapLabel(), _centerBoldStyle);
-            if (DrawBloodyButton("pause_fps_next", new Rect(cx + cw - 32f, y, 32f, 28f), ">", _btnDarkStyle))
-            {
-                _pauseFocusIdx = 3;
-                int count = CrimsonSteamDeck.FpsCapValues.Length;
-                CrimsonSteamDeck.SetFpsCapMode((CrimsonSteamDeck.FpsCapMode + 1) % count);
+                AdjustOptionByStep(3, 1);
             }
 
-            // 4. Retour
-            if (DrawPauseMenuButton("po_disp_back", new Rect(r.x + (r.width - 180f) * 0.5f, r.yMax - 64f, 180f, 34f), T("RETOUR"), _btnRedStyle, 4))
+            // 4. Echelle UI (Steam Deck / ecrans portables / HiDPI)
+            y += stepY;
+            DrawStepperOptionRow(
+                r, x, y, lw, cx, cw,
+                "pause_uiscale",
+                T("Echelle UI"),
+                CrimsonSteamDeck.GetUiScaleLabel(),
+                4,
+                true,
+                dir => AdjustOptionByStep(4, dir));
+
+            // 5. Limite FPS
+            y += stepY;
+            DrawStepperOptionRow(
+                r, x, y, lw, cx, cw,
+                "pause_fps",
+                T("Limite FPS"),
+                CrimsonSteamDeck.GetFpsCapLabel(),
+                5,
+                true,
+                dir => AdjustOptionByStep(5, dir));
+
+            // 6. Retour
+            if (DrawPauseMenuButton("po_disp_back", new Rect(r.x + (r.width - 190f) * 0.5f, r.yMax - 64f, 190f, 34f), T("RETOUR"), _btnRedStyle, 6))
+            {
+                _pausePage = PausePage.Main;
+                _pauseFocusIdx = 4;
+            }
+        }
+
+        private void DrawPauseOptionsLanguageGameTab(Rect r)
+        {
+            float x = r.x + 24f;
+            float totalW = r.width - 48f;
+            float y = r.y + 96f;
+
+            // 0. Langue du jeu (grille 2 x 3 pour 6 langues)
+            Rect langHeaderR = new Rect(x - 4f, y - 4f, totalW + 8f, 96f);
+            DrawPauseFocusFrame(langHeaderR, _pauseFocusIdx == 0);
+            GUI.Label(new Rect(x, y, totalW, 22f), T("Langue du jeu"), _boldStyle);
+
+            string[] langs = CrimsonLoc.LanguageNames;
+            const int cols = 3;
+            float gapX = 8f;
+            float gapY = 6f;
+            float cellW = (totalW - gapX * (cols - 1)) / cols;
+            float gridY = y + 26f;
+
+            for (int i = 0; i < langs.Length; i++)
+            {
+                int rowIdx = i / cols;
+                int colIdx = i % cols;
+                Rect btnR = new Rect(x + colIdx * (cellW + gapX), gridY + rowIdx * (28f + gapY), cellW, 28f);
+                string btnLabel = $"[{CrimsonLoc.GetLanguageCode(i)}] {langs[i]}";
+                if (DrawBloodyButton("pause_lang_" + i, btnR, btnLabel, _language == i ? _btnRedStyle : _btnDarkStyle))
+                {
+                    _pauseFocusIdx = 0;
+                    SetLanguageSetting(i);
+                }
+            }
+
+            // 1. Flag de test : Rose Scellee & Varehim
+            float testY = gridY + 74f;
+            float lw = 210f;
+            GUI.Label(new Rect(x, testY, lw, 28f), CrimsonLoc.Pick("Test : Rose & Varehim", "Test: Rose & Varehim", "Test: Rosa y Varehim"), _boldStyle);
+            if (DrawPauseMenuButton("po_teddy_varehim", new Rect(x + lw, testY, 116f, 28f), _teddyVarehimTestEnabled ? T("OUI") : T("NON"), _teddyVarehimTestEnabled ? _btnRedStyle : _btnDarkStyle, 1))
+            {
+                ToggleTeddyVarehimTestFlag();
+            }
+
+            // 2 & 3. Effacer progression + Retour
+            float btnY = r.yMax - 64f;
+            float halfW = (totalW - 12f) * 0.5f;
+            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 2))
+                TriggerEraseConfirm();
+
+            if (DrawPauseMenuButton("po_lang_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 3))
             {
                 _pausePage = PausePage.Main;
                 _pauseFocusIdx = 4;

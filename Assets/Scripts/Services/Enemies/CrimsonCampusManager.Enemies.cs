@@ -53,12 +53,19 @@ namespace CrimsonCampus
             _packWarningShownForCycle = false;
             _postSacrificeSpawnGraceTimer = Mathf.Clamp(2.5f + sacrificedCount * 0.25f, 3.0f, 6.0f);
 
+            const float minDisperseDistSq = 4.8f * 4.8f;
             List<EnemyEntity> candidates = new List<EnemyEntity>();
+            int remainingWolves = 0;
             for (int i = 0; i < _enemies.Count; i++)
             {
                 EnemyEntity e = _enemies[i];
-                if (e != null && !e.IsRetreating && e.Kind != EnemyKind.Varehim)
-                    candidates.Add(e);
+                if (e == null || e.IsRetreating || e.Kind == EnemyKind.Varehim) continue;
+                if (IsWolfKind(e.Kind))
+                    remainingWolves++;
+                // Ne jamais annuler un ennemi en plein bond/attaque ou deja au contact du joueur
+                if (e.LungeActive > 0f || e.TelegraphTimer > 0f || (e.Pos - _playerPos).sqrMagnitude < minDisperseDistSq)
+                    continue;
+                candidates.Add(e);
             }
             if (candidates.Count == 0) return 0;
 
@@ -70,17 +77,10 @@ namespace CrimsonCampus
                 int pa = GetSacrificeRetreatPriority(a);
                 int pb = GetSacrificeRetreatPriority(b);
                 if (pa != pb) return pa.CompareTo(pb);
-                float da = (a.Pos - ritualCenter).sqrMagnitude;
-                float db = (b.Pos - ritualCenter).sqrMagnitude;
-                return da.CompareTo(db);
+                float da = (a.Pos - _playerPos).sqrMagnitude;
+                float db = (b.Pos - _playerPos).sqrMagnitude;
+                return db.CompareTo(da);
             });
-
-            int remainingWolves = 0;
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                if (IsWolfKind(candidates[i].Kind))
-                    remainingWolves++;
-            }
 
             int retreated = 0;
             for (int i = 0; i < candidates.Count && retreated < toRetreat; i++)
@@ -221,14 +221,15 @@ namespace CrimsonCampus
                 _hunterHeat = 0f;
                 UpdateHolyWaterZones(dt);
                 UpdateSolarSpotlights(dt, 0);
-                UpdateActiveEnemies(dt, GetTotalGirls(), 0, varehimDt);
+                int duelThreatTier = Math.Max(2, _morganaDuelPhase);
+                UpdateActiveEnemies(dt, GetTotalGirls(), duelThreatTier, varehimDt);
                 return;
             }
 
-            // Nuit Eternelle (uniquement paisible sur la carte normale), Tutoriel etapes 0..3, ou duel de Boss : aucun predateur classique
+            // Nuit Eternelle (uniquement paisible sur la carte normale) ou duel de Boss : aucun predateur classique
             bool isNgPlus = IsNgPlusMapActive();
             bool peacefulEternal = IsPeacefulEternalNightActive();
-            if (peacefulEternal || IsTutorialSafePhase() || _bossActive)
+            if (peacefulEternal || _bossActive)
             {
                 _hunterHeat = 0f;
                 bool keepVarehim = _teddyVarehimTestEnabled && !_bossActive && HasActiveVarehim();
@@ -245,6 +246,13 @@ namespace CrimsonCampus
                 if (_holyWaterZones.Count > 0) ClearHolyWaterZones();
                 UpdateSolarSpotlights(dt, 0);
                 if (_projectiles.Count > 0 && peacefulEternal) ClearProjectiles();
+                return;
+            }
+
+            // Pendant le tutoriel : presence progressive d'ennemis doux (1 Loup-Garou lent au depart, puis +1 Chasseur apres le Dash)
+            if (IsTutorialEnemiesMode())
+            {
+                UpdateTutorialEnemies(dt, varehimDt);
                 return;
             }
 
@@ -376,6 +384,70 @@ namespace CrimsonCampus
             UpdateHolyWaterZones(dt);
             UpdateSolarSpotlights(dt, threatTier);
             UpdateActiveEnemies(dt, followersCount, threatTier, varehimDt);
+        }
+
+        private void UpdateTutorialEnemies(float dt, float varehimDt = -1f)
+        {
+            _hunterHeat = 0f;
+            if (_holyWaterZones.Count > 0) ClearHolyWaterZones();
+            UpdateSolarSpotlights(dt, 0);
+
+            if (_postSacrificeSpawnGraceTimer > 0f)
+                _postSacrificeSpawnGraceTimer = Mathf.Max(0f, _postSacrificeSpawnGraceTimer - dt);
+
+            CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
+            int activeCoreHunters = CountActiveCoreHunters();
+            int activeTotal = activeHunters + activeWolves;
+            int followersCount = GetTotalGirls();
+
+            int step = _state != null ? Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1) : 0;
+            int maxTotal = GetTutorialMaxEnemies();
+            bool canSpawnNow = !_drawerOpen && !IsPlayerClimbingOrDropping() && !IsAscensionAnimActive();
+
+            // Loup-Garou d'initiation : apparait des le debut du tutoriel (des que le joueur bouge ou apres 3.2s),
+            // et laisse un court repit apres l'Ascension (etape 7) pour ouvrir le Grimoire sereinement
+            bool wolfReady = step == 0
+                ? (_tutorialMoveAccum >= 0.45f || _tutorialStepElapsed >= 3.2f)
+                : (step == 7 ? _tutorialStepElapsed >= 3.5f : true);
+
+            if (canSpawnNow && activeWolves == 0 && wolfReady)
+            {
+                _tutorialWolfSpawnTimer -= dt;
+                if (_tutorialWolfSpawnTimer <= 0f)
+                {
+                    SpawnEnemy(EnemyKind.Werewolf);
+                    activeWolves++;
+                    activeTotal++;
+                    _tutorialWolfSpawnTimer = 2.8f;
+                }
+            }
+            else if (activeWolves > 0)
+            {
+                _tutorialWolfSpawnTimer = 2.8f;
+            }
+
+            // Une fois le Bat Dash debloque (etapes 4..6), un Chasseur simple peut rejoindre la traque (max 2 ennemis)
+            bool hunterAllowed = step >= 4 && step <= 6 && _postSacrificeSpawnGraceTimer <= 0f;
+            if (canSpawnNow && hunterAllowed && activeCoreHunters == 0 && activeTotal < maxTotal)
+            {
+                float rate = followersCount >= 2 ? 1.45f : 1.0f;
+                _tutorialHunterSpawnTimer -= dt * rate;
+                if (_tutorialHunterSpawnTimer <= 0f)
+                {
+                    SpawnEnemy(EnemyKind.Hunter);
+                    _tutorialHunterSpawnTimer = 8.5f;
+                }
+            }
+            else if (activeCoreHunters > 0)
+            {
+                _tutorialHunterSpawnTimer = 8.5f;
+            }
+            else if (step < 4)
+            {
+                _tutorialHunterSpawnTimer = 5.0f;
+            }
+
+            UpdateActiveEnemies(dt, followersCount, 0, varehimDt);
         }
     }
 }

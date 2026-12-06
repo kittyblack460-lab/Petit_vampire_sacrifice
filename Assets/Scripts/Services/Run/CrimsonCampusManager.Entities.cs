@@ -108,6 +108,7 @@ namespace CrimsonCampus
             public float AfterimageTimer;
             public bool PerfectDodgedThisDash;
             public bool IsRaidUnit;
+            public bool PendingRaidRetreat;
             public bool IsRetreating;
             public Vector2 RetreatDir;
             public float RetreatTimer;
@@ -118,6 +119,18 @@ namespace CrimsonCampus
             public Vector2 LastProgressPos;
             public float StuckTimer;
             public float NavForceTimer;
+            public int VisualPowerTier;
+            public int PatternCycle;
+            public int ActivePatternId;
+            public int PendingBurstShots;
+            public float PendingBurstTimer;
+            public Vector2 PendingBurstDir;
+            public float TelegraphDuration;
+            public bool TelegraphLocked;
+            public int AlphaChainLeft;
+            public float AliveTime;
+            public SpriteRenderer AimLineSr;
+            public SpriteRenderer PowerCrestSr;
         }
 
         private class HolyWaterZoneEntity
@@ -132,6 +145,27 @@ namespace CrimsonCampus
             public float ActiveLeft;
             public float ActiveTotal;
             public bool IsActive;
+            public bool PerfectDodged;
+        }
+
+        private enum EnemyAttackHazardKind { WolfClawArc, AlphaHowlWave, DelayedBossWave }
+
+        private class EnemyAttackHazard
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public Vector2 Pos;
+            public Vector2 Dir;
+            public float Radius;
+            public float MaxRadius;
+            public float HalfAngleDeg;
+            public float Elapsed;
+            public float Duration;
+            public float DelayLeft;
+            public EnemyAttackHazardKind Kind;
+            public EnemyKind SourceKind;
+            public bool Dodged;
+            public bool Triggered;
         }
 
         private class SolarSpotlightEntity

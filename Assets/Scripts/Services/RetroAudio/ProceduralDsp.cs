@@ -403,6 +403,126 @@ namespace CrimsonCampus
             SmoothFadeEnds(data, sr, fadeInSec, fadeOutSec);
         }
 
+        // Filtre passe-haut 1-pole en place pour nettoyer les sous-graves et l'encombrement bas.
+        public static void ApplyHighPass(float[] data, int sr, float cutoffHz)
+        {
+            if (data == null || data.Length == 0 || cutoffHz <= 10f) return;
+            int safeSr = sr > 1000 ? sr : SampleRate;
+            var hp = new OnePoleHighPass();
+            for (int i = 0; i < data.Length; i++)
+            {
+                float v = data[i];
+                if (float.IsNaN(v) || float.IsInfinity(v))
+                    v = 0f;
+                data[i] = hp.Process(v, cutoffHz, safeSr);
+            }
+        }
+
+        // Normalisation RMS active avec suppression DC, passe-haut optionnel, soft-clip progressif
+        // sur les cretes au-dessus de maxPeak et fondu sans clic aux bornes.
+        public static void NormalizeLoudness(
+            float[] data,
+            int sr,
+            float targetRmsDb = -14.5f,
+            float maxPeak = 0.90f,
+            float highPassHz = 0f,
+            float fadeInSec = 0.002f,
+            float fadeOutSec = 0.018f)
+        {
+            if (data == null || data.Length == 0) return;
+            int n = data.Length;
+            int safeSr = sr > 1000 ? sr : SampleRate;
+
+            // 1. Nettoyage NaN/Inf + suppression offset DC
+            double sum = 0.0;
+            for (int i = 0; i < n; i++)
+            {
+                float v = data[i];
+                if (float.IsNaN(v) || float.IsInfinity(v))
+                {
+                    v = 0f;
+                    data[i] = 0f;
+                }
+                sum += v;
+            }
+            float mean = (float)(sum / n);
+            for (int i = 0; i < n; i++)
+                data[i] -= mean;
+
+            // 2. Passe-haut optionnel pour nettoyer la boue sub-basse
+            if (highPassHz > 15f)
+                ApplyHighPass(data, safeSr, highPassHz);
+
+            // 3. Mesure du pic et de la RMS active (ignore les queues de reverb tres faibles)
+            float peak = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float a = Mathf.Abs(data[i]);
+                if (a > peak) peak = a;
+            }
+
+            if (peak <= 1e-6f)
+            {
+                SmoothFadeEnds(data, safeSr, fadeInSec, fadeOutSec);
+                return;
+            }
+
+            float activeThreshold = 0.012f * peak;
+            double activeSqSum = 0.0;
+            int activeCount = 0;
+            double fullSqSum = 0.0;
+
+            for (int i = 0; i < n; i++)
+            {
+                float v = data[i];
+                double sq = (double)v * v;
+                fullSqSum += sq;
+                if (Mathf.Abs(v) > activeThreshold)
+                {
+                    activeSqSum += sq;
+                    activeCount++;
+                }
+            }
+
+            float rms = activeCount > 0
+                ? Mathf.Sqrt((float)(activeSqSum / activeCount))
+                : Mathf.Sqrt((float)(fullSqSum / n));
+            if (rms <= 1e-6f)
+                rms = Mathf.Sqrt((float)(fullSqSum / n));
+            if (rms <= 1e-6f)
+                rms = peak * 0.70710678f;
+
+            // 4. Gain lineaire vers targetRmsDb (plafonne pour ne jamais amplifier le silence)
+            float clampedTargetDb = Mathf.Clamp(targetRmsDb, -30f, -6f);
+            float targetRmsLinear = Mathf.Pow(10f, clampedTargetDb / 20f);
+            float gain = Mathf.Clamp(targetRmsLinear / rms, 0.01f, 12f);
+
+            // 5. Application du gain + soft-clip doux par tanh uniquement si les cretes depassent maxPeak
+            float clampedMaxPeak = Mathf.Clamp(maxPeak, 0.10f, 0.96f);
+            bool needsSoftClip = (peak * gain) > clampedMaxPeak;
+            float knee = clampedMaxPeak * 0.78f;
+            float headroom = Mathf.Max(0.001f, clampedMaxPeak - knee);
+
+            for (int i = 0; i < n; i++)
+            {
+                float scaled = data[i] * gain;
+                if (needsSoftClip)
+                {
+                    float absScaled = Mathf.Abs(scaled);
+                    if (absScaled > knee)
+                    {
+                        float excess = (absScaled - knee) / headroom;
+                        float shaped = knee + headroom * TanhApprox(excess);
+                        scaled = scaled >= 0f ? shaped : -shaped;
+                    }
+                }
+                data[i] = Mathf.Clamp(scaled, -clampedMaxPeak, clampedMaxPeak);
+            }
+
+            // 6. Fondus doux aux extremites (zero clic garanti)
+            SmoothFadeEnds(data, safeSr, fadeInSec, fadeOutSec);
+        }
+
         public static AudioClip CreateClip(string name, float[] data, int sr = SampleRate)
         {
             if (data == null || data.Length == 0)

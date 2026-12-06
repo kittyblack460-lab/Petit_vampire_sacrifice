@@ -114,6 +114,7 @@ namespace CrimsonCampus
             });
 
             _audio.Play("sacrifice_start");
+            TriggerHapticSacrificeStart();
         }
 
         private void UpdateSacrificeAnimations(float dt)

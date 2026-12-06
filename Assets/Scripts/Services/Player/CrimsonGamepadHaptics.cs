@@ -12,10 +12,12 @@ namespace CrimsonCampus
     internal static partial class CrimsonGamepadHaptics
     {
         public static bool Enabled { get; set; } = true;
-        public static bool IsSupported => _macSupported;
+        public static bool IsSupported => _macSupported || _winSupported || _webglSupported;
         public static float CurrentOutputIntensity { get; private set; }
 
         private static bool _macSupported;
+        private static bool _winSupported;
+        private static bool _webglSupported;
         private static float _continuousIntensity;
         private static float _continuousSharpness = 0.2f;
 
@@ -23,6 +25,7 @@ namespace CrimsonCampus
         private static float _pulseSharpness = 0.5f;
         private static float _pulseDuration;
         private static float _pulseTimeLeft;
+        private static bool _pulseJustTriggered;
         private static bool _forceImmediatePush;
 
         private static float _smoothedIntensity;
@@ -32,8 +35,9 @@ namespace CrimsonCampus
         private static float _nextSendTime;
         private static float _silentSince = -1f;
 
-        private const float SendIntervalSec = 0.045f; // ~22 Hz max sur Bluetooth
+        private const float SendIntervalSec = 0.040f; // ~25 Hz max sur Bluetooth / USB
         private const float IdleStopDelaySec = 0.28f;
+        private const float PulsePlateauRatio = 0.62f;
 
         public static void BindMacController(IntPtr controllerPtr)
         {
@@ -50,24 +54,52 @@ namespace CrimsonCampus
 #endif
         }
 
+        public static void RefreshPlatformSupport(bool controllerConnected)
+        {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            _winSupported = WindowsXInputHapticsBridge.RefreshConnected(controllerConnected);
+            if (!_winSupported && _lastSentIntensity > 0f)
+            {
+                CurrentOutputIntensity = 0f;
+                _smoothedIntensity = 0f;
+                _lastSentIntensity = 0f;
+            }
+#else
+            _winSupported = false;
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _webglSupported = WebGLGamepadHapticsBridge.RefreshSupported(controllerConnected);
+            if (!_webglSupported && _lastSentIntensity > 0f)
+            {
+                CurrentOutputIntensity = 0f;
+                _smoothedIntensity = 0f;
+                _lastSentIntensity = 0f;
+            }
+#else
+            _webglSupported = false;
+#endif
+        }
+
         public static void SetContinuous(float intensity, float sharpness)
         {
             _continuousIntensity = Mathf.Clamp01(intensity);
             _continuousSharpness = Mathf.Clamp01(sharpness);
         }
 
-        public static void TriggerPulse(float intensity, float sharpness, float duration)
+        public static void TriggerPulse(float intensity, float sharpness, float duration, bool forceOverride = false)
         {
             if (!Enabled || duration <= 0.005f || intensity <= 0.01f) return;
 
             float clampedInt = Mathf.Clamp01(intensity);
             float currentPulse = GetCurrentPulseIntensity();
-            if (clampedInt >= currentPulse * 0.85f)
+            if (forceOverride || clampedInt >= currentPulse * 0.80f)
             {
                 _pulsePeakIntensity = clampedInt;
                 _pulseSharpness = Mathf.Clamp01(sharpness);
-                _pulseDuration = Mathf.Clamp(duration, 0.03f, 0.65f);
+                _pulseDuration = Mathf.Clamp(duration, 0.035f, 0.90f);
                 _pulseTimeLeft = _pulseDuration;
+                _pulseJustTriggered = true;
                 _forceImmediatePush = true;
             }
         }
@@ -77,6 +109,7 @@ namespace CrimsonCampus
             _continuousIntensity = 0f;
             _pulsePeakIntensity = 0f;
             _pulseTimeLeft = 0f;
+            _pulseJustTriggered = false;
             _smoothedIntensity = 0f;
             CurrentOutputIntensity = 0f;
             _lastSentIntensity = 0f;
@@ -84,6 +117,12 @@ namespace CrimsonCampus
             _forceImmediatePush = false;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
             MacCoreHapticsBridge.StopPlayback();
+#endif
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            WindowsXInputHapticsBridge.StopPlayback();
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLGamepadHapticsBridge.StopPlayback();
 #endif
         }
 
@@ -93,16 +132,31 @@ namespace CrimsonCampus
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
             MacCoreHapticsBridge.Shutdown();
 #endif
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            WindowsXInputHapticsBridge.Shutdown();
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLGamepadHapticsBridge.Shutdown();
+#endif
             _macSupported = false;
+            _winSupported = false;
+            _webglSupported = false;
         }
 
         public static void Tick(float unscaledDt)
         {
             float dt = Mathf.Clamp(unscaledDt, 0f, 0.1f);
-            if (_pulseTimeLeft > 0f)
+            if (_pulseJustTriggered)
+            {
+                // Conserve 100% du pic sur la frame de declenchement (essentiel pour les mini impulsions sur moteurs ERM Xbox)
+                _pulseJustTriggered = false;
+            }
+            else if (_pulseTimeLeft > 0f)
+            {
                 _pulseTimeLeft = Mathf.Max(0f, _pulseTimeLeft - dt);
+            }
 
-            if (!Enabled || !_macSupported)
+            if (!Enabled || !IsSupported)
             {
                 if (_lastSentIntensity > 0f || CurrentOutputIntensity > 0f)
                     StopAll();
@@ -127,17 +181,17 @@ namespace CrimsonCampus
                 targetSharp = _continuousSharpness;
             }
 
-            // Lissage reactif a la montee (surtout sur impulsion) et doux a la descente
+            // Lissage reactif a la montee (instantane sur impulsion) et doux a la descente
             if (_forceImmediatePush || targetInt > _smoothedIntensity)
             {
-                float rate = _forceImmediatePush ? 1f : Mathf.Min(1f, dt * 16f);
+                float rate = _forceImmediatePush ? 1f : Mathf.Min(1f, dt * 18f);
                 _smoothedIntensity = Mathf.Lerp(_smoothedIntensity, targetInt, rate);
             }
             else
             {
-                _smoothedIntensity = Mathf.Lerp(_smoothedIntensity, targetInt, Mathf.Min(1f, dt * 10f));
+                _smoothedIntensity = Mathf.Lerp(_smoothedIntensity, targetInt, Mathf.Min(1f, dt * 12f));
             }
-            _smoothedSharpness = Mathf.Lerp(_smoothedSharpness, targetSharp, _forceImmediatePush ? 1f : Mathf.Min(1f, dt * 14f));
+            _smoothedSharpness = Mathf.Lerp(_smoothedSharpness, targetSharp, _forceImmediatePush ? 1f : Mathf.Min(1f, dt * 16f));
 
             if (_smoothedIntensity < 0.012f && targetInt < 0.012f)
                 _smoothedIntensity = 0f;
@@ -157,6 +211,12 @@ namespace CrimsonCampus
                     _silentSince = -1f;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
                     MacCoreHapticsBridge.StopPlayback();
+#endif
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                    WindowsXInputHapticsBridge.StopPlayback();
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    WebGLGamepadHapticsBridge.StopPlayback();
 #endif
                 }
                 _forceImmediatePush = false;
@@ -179,9 +239,15 @@ namespace CrimsonCampus
         private static float GetCurrentPulseIntensity()
         {
             if (_pulseTimeLeft <= 0f || _pulseDuration <= 0.001f) return 0f;
-            float norm = Mathf.Clamp01(_pulseTimeLeft / _pulseDuration);
-            // Decroissance quadratique douce pour une sensation nette sans coupure brusque
-            return _pulsePeakIntensity * norm * norm;
+            float elapsed = Mathf.Clamp(_pulseDuration - _pulseTimeLeft, 0f, _pulseDuration);
+            float progress = elapsed / _pulseDuration;
+            // Maintien plein plateau pendant 62% de la duree (permet aux moteurs ERM Xbox/PS4 de monter en regime
+            // et donne un ressenti franc sur DualSense) puis decroissance douce sur les 38% restants.
+            if (progress <= PulsePlateauRatio)
+                return _pulsePeakIntensity;
+
+            float tail = Mathf.Clamp01((1f - progress) / (1f - PulsePlateauRatio));
+            return _pulsePeakIntensity * tail * tail;
         }
 
         private static void PushOutput(float intensity, float sharpness, float now)
@@ -190,7 +256,16 @@ namespace CrimsonCampus
             _lastSentSharpness = sharpness;
             _nextSendTime = now + SendIntervalSec;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-            MacCoreHapticsBridge.ApplyContinuous(intensity, sharpness);
+            if (_macSupported)
+                MacCoreHapticsBridge.ApplyContinuous(intensity, sharpness);
+#endif
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if (_winSupported)
+                WindowsXInputHapticsBridge.ApplyContinuous(intensity, sharpness);
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (_webglSupported)
+                WebGLGamepadHapticsBridge.ApplyContinuous(intensity, sharpness);
 #endif
         }
     }

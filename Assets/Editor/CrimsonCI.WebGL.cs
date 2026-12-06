@@ -11,6 +11,7 @@ public static partial class CrimsonCI
     public static void BuildWebGL()
     {
         ConfigureMacPlayerSettings();
+        ConfigureHdrDisplayPlayerSettings(false);
 
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
         {
@@ -25,12 +26,14 @@ public static partial class CrimsonCI
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         PlayerSettings.WebGL.decompressionFallback = false;
         PlayerSettings.WebGL.threadsSupport = false;
-        PlayerSettings.WebGL.wasm2023 = false;
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+#if UNITY_6000_0_OR_NEWER
+        PlayerSettings.WebGL.wasm2023 = false;
         PlayerSettings.WebGL.powerPreference = WebGLPowerPreference.HighPerformance;
         PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
         PlayerSettings.WebGL.initialMemorySize = 64;
         PlayerSettings.WebGL.maximumMemorySize = 512;
+#endif
         PlayerSettings.WebGL.template = "PROJECT:Win8Portable";
         PlayerSettings.runInBackground = true;
 

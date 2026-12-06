@@ -126,7 +126,7 @@ namespace CrimsonCampus
             }
 
             TriggerShake(0.28f, 0.34f);
-            _audio?.Play("alpha_howl");
+            _audio?.PlayAt("varehim_altar_seal", WorldConfig.AltarPos);
             SpawnBurst(WorldConfig.AltarPos + Vector2.up * 0.6f, 12, GameCatalog.Hex("#d946ef"));
             SpawnFloatLabel(
                 WorldConfig.AltarPos + Vector2.up * 2.4f,
@@ -146,7 +146,7 @@ namespace CrimsonCampus
             if (_varehimAltarBlockToastCd > 0f) return;
             _varehimAltarBlockToastCd = 1.4f;
             int secs = Mathf.CeilToInt(_varehimAltarLockLeft);
-            _audio?.Play("click");
+            _audio?.Play("altar_sealed_deny");
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.7f,
                 CrimsonLoc.Pick(

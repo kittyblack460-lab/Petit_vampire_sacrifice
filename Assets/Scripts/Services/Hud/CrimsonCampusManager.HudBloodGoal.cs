@@ -117,12 +117,12 @@ namespace CrimsonCampus
         {
             float shopW = GetDrawerWidth();
             float drawerEase = EaseOutCubic(_drawerAnimT);
-            float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, drawerEase);
+            float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, drawerEase);
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
 
             float minX = GetTopLeftHudRect().xMax + 14f;
-            float toolsLeft = UiW - 154f;
-            float drawerLeft = Mathf.Min(UiW - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
+            float toolsLeft = HudRight - 154f;
+            float drawerLeft = Mathf.Min(HudRight - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
             float maxRight = Mathf.Lerp(toolsLeft, drawerLeft, drawerEase) - 12f;
 
             float availW = Mathf.Max(220f, maxRight - minX);
@@ -132,7 +132,7 @@ namespace CrimsonCampus
             if (minX + w <= maxRight)
                 x = Mathf.Clamp(x, minX, maxRight - w);
             else
-                x = Mathf.Max(14f, maxRight - w);
+                x = Mathf.Max(HudLeft + 14f, maxRight - w);
 
             return new Rect(x, 14f + introSlide, w, h);
         }

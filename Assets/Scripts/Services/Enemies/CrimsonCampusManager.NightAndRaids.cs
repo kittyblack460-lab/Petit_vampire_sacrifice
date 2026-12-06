@@ -164,7 +164,7 @@ namespace CrimsonCampus
                 spawned++;
             }
 
-            _audio?.Play("hunter_alert");
+            _audio?.Play("raid_horn");
             TelemetryOnRaidStarted(_currentNightPhase, spawned);
             TriggerShake(0.24f, 0.28f);
             _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.26f);
@@ -196,15 +196,22 @@ namespace CrimsonCampus
 
         private void EndInquisitionRaid()
         {
+            const float keepAttackingDistSq = 5.5f * 5.5f;
             for (int i = 0; i < _enemies.Count; i++)
             {
-                if (_enemies[i].IsRaidUnit && _enemies[i].Kind != EnemyKind.Varehim)
-                    StartEnemyRetreat(_enemies[i], false);
+                EnemyEntity e = _enemies[i];
+                if (e == null || !e.IsRaidUnit || e.Kind == EnemyKind.Varehim || e.IsRetreating) continue;
+                // Ne jamais annuler une attaque/bond de raid deja engage pres du joueur
+                if (e.LungeActive > 0f || e.TelegraphTimer > 0f || (e.Pos - _playerPos).sqrMagnitude < keepAttackingDistSq)
+                    e.PendingRaidRetreat = true;
+                else
+                    StartEnemyRetreat(e, false);
             }
 
             if (!_isDead)
             {
                 TelemetryOnRaidSurvived();
+                _audio?.Play("raid_survived");
                 double bonus = Math.Round(Math.Max(45.0, 60.0 * GetBloodMultiplier()));
                 _state.blood += bonus;
                 _state.runBlood += bonus;

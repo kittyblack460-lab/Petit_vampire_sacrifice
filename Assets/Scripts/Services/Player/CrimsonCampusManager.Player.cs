@@ -104,8 +104,10 @@ namespace CrimsonCampus
 
             _dashDir = dir.normalized;
             _facingAngle = Mathf.Atan2(_dashDir.y, _dashDir.x);
-            _dashTimer = batDashDuration;
-            _dashInvulnTimer = batDashDuration + 0.10f + CrimsonBalance.CalcDashInvulnBonus(_state);
+            // Invulnerabilite strictement limitee a la forme Chauve-Souris : aucune invulnerabilite fantome apres le dash
+            float dashDur = batDashDuration + CrimsonBalance.CalcDashInvulnBonus(_state);
+            _dashTimer = dashDur;
+            _dashInvulnTimer = dashDur;
             _dashCharges = Math.Max(0, _dashCharges - 1);
             if (_dashCooldown <= 0f)
                 _dashCooldown = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
@@ -217,6 +219,7 @@ namespace CrimsonCampus
                 // Fin du dash : petite explosion de chauves-souris & onde de sortie
                 if (_dashTimer <= 0f)
                 {
+                    _dashInvulnTimer = 0f;
                     _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, false);
                     for (int i = 0; i < 4; i++)
                         SpawnParticle(_playerPos + Vector2.up * 0.5f, UnityEngine.Random.insideUnitCircle * 2.2f, 0.45f, Color.white, ParticleKind.MiniBat, 0.8f);
@@ -338,8 +341,12 @@ namespace CrimsonCampus
             _auraSr.transform.localScale = new Vector3(r * invX, r * invY, 1f);
             if (IsPlayerInvisible())
             {
-                float etherShimmer = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.4f);
-                _auraSr.color = new Color(0.80f, 0.84f, 1.0f, 0.34f + 0.14f * etherShimmer);
+                float etherShimmer = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.4f);
+                _auraSr.color = new Color(0.76f, 0.95f, 0.96f, 0.32f + 0.14f * etherShimmer);
+            }
+            else if (IsSlowMoSuperActive())
+            {
+                _auraSr.color = new Color(1.0f, 0.86f, 0.45f, 0.85f);
             }
             else
             {
@@ -393,11 +400,9 @@ namespace CrimsonCampus
                 frame,
                 isIdle
             );
-            // Apparition etheree nacree/lavande en Invisibilite, post-dash, ou affaibli apres fuite dans un arbre
+            // Apparition etheree clair de lune/opale en Invisibilite, ou affaibli apres fuite dans un arbre
             if (IsPlayerInvisible())
                 _playerSr.color = GetEtherealInvisPlayerTint();
-            else if (_dashInvulnTimer > 0f)
-                _playerSr.color = new Color(1f, 0.85f, 0.95f, 0.78f);
             else if (IsPlayerTreeWeakened())
             {
                 float w = GetTreeWeaknessLevel();
@@ -408,14 +413,25 @@ namespace CrimsonCampus
                 _playerSr.color = Color.white;
         }
 
-        private static Color GetEtherealInvisPlayerTint()
+        private Color GetEtherealInvisPlayerTint()
         {
             float t = Time.unscaledTime;
             float shimmer = 0.5f + 0.5f * Mathf.Sin(t * 3.4f);
             float breath = 0.5f + 0.5f * Mathf.Sin(t * 5.2f);
-            Color pearl = new Color(0.88f, 0.93f, 1.0f, 1f);
-            Color lavender = new Color(0.74f, 0.68f, 1.0f, 1f);
-            Color c = Color.Lerp(lavender, pearl, shimmer);
+            Color moonSilver = new Color(0.89f, 0.94f, 0.99f, 1f);
+            Color opalTeal = new Color(0.60f, 0.96f, 0.89f, 1f);
+            Color c = Color.Lerp(opalTeal, moonSilver, shimmer);
+
+            if (IsInvisWarningPhase())
+            {
+                float warnProgress = 1f - Mathf.Clamp01(_invisTimeLeft / 1.4f);
+                float fastFlicker = 0.5f + 0.5f * Mathf.Sin(t * (16f + warnProgress * 14f));
+                c = Color.Lerp(c, new Color(0.97f, 0.99f, 1f, 1f), 0.25f + 0.45f * fastFlicker * (0.5f + 0.5f * warnProgress));
+                float baseAlpha = Mathf.Lerp(0.38f, 0.85f, fastFlicker);
+                c.a = Mathf.Lerp(baseAlpha, 1.0f, warnProgress * 0.65f);
+                return c;
+            }
+
             c.a = 0.28f + 0.16f * breath;
             return c;
         }

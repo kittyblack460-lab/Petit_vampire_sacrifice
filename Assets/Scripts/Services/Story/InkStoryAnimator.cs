@@ -47,7 +47,22 @@ namespace CrimsonCampus
             ComputeFolioLayout(uiW, uiH, out Rect stage, out Rect innerRect, out Rect artRect, out Rect textZone, out float scale);
             EnsureStyles(scale, displayFont, bodyBoldFont, bodyFont);
 
-            // 1. Fullscreen antique parchment folio base (100% edge-to-edge, no dark letterbox bars)
+            // 0. Sur ecran ultrawide (> 16:9), fond bureau cuir sombre / noir pur OLED autour du folio centre
+            if (stage.x > 1f)
+            {
+                GUI.color = CrimsonDisplayProfile.GetBackdropColor(DeskLeather);
+                GUI.DrawTexture(new Rect(0f, 0f, uiW, uiH), whiteTex);
+
+                // Ombre portee douce du folio sur le bureau
+                GUI.color = new Color(0f, 0f, 0f, 0.52f);
+                GUI.DrawTexture(new Rect(stage.x - 10f * scale, stage.y, 10f * scale, stage.height), whiteTex);
+                GUI.DrawTexture(new Rect(stage.xMax, stage.y, 10f * scale, stage.height), whiteTex);
+                GUI.color = new Color(AntiqueGold.r, AntiqueGold.g, AntiqueGold.b, 0.34f);
+                GUI.DrawTexture(new Rect(stage.x - 1.5f, stage.y, 1.5f, stage.height), whiteTex);
+                GUI.DrawTexture(new Rect(stage.xMax, stage.y, 1.5f, stage.height), whiteTex);
+            }
+
+            // 1. Antique parchment folio base
             GUI.color = ParchmentBase;
             GUI.DrawTexture(stage, whiteTex);
 
@@ -703,8 +718,20 @@ namespace CrimsonCampus
                 return;
             }
 
-            stage = new Rect(0f, 0f, uiW, uiH);
-            scale = Mathf.Clamp(uiH / 700f, 0.54f, 1.45f);
+            // Contraint le folio parchemin a un ratio max ~16:9 (1.85:1) sur ecrans ultrawide (21:9 / 32:9)
+            // afin que les illustrations aquarelles ne soient jamais etirees ni rognees.
+            const float maxFolioAspect = 1.85f;
+            float aspect = uiW / uiH;
+            if (aspect > maxFolioAspect)
+            {
+                float folioW = uiH * maxFolioAspect;
+                stage = new Rect((uiW - folioW) * 0.5f, 0f, folioW, uiH);
+            }
+            else
+            {
+                stage = new Rect(0f, 0f, uiW, uiH);
+            }
+            scale = Mathf.Clamp(stage.height / 700f, 0.54f, 1.45f);
 
             float framePad = Mathf.Round(12f * scale);
             innerRect = new Rect(

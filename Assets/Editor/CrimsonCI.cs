@@ -8,6 +8,15 @@ using UnityEngine.SceneManagement;
 
 public static partial class CrimsonCI
 {
+    static CrimsonCampus.CrimsonCampusManager FindActiveManager()
+    {
+#if UNITY_2023_1_OR_NEWER
+        return UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+#else
+        return UnityEngine.Object.FindObjectOfType<CrimsonCampus.CrimsonCampusManager>();
+#endif
+    }
+
     static string Arg(string name, string def)
     {
         var a = Environment.GetCommandLineArgs();
@@ -109,6 +118,33 @@ public static partial class CrimsonCI
         }
     }
 
+    static void ConfigureHdrDisplayPlayerSettings(bool enableHdr)
+    {
+        if (enableHdr)
+        {
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+#if UNITY_2022_2_OR_NEWER
+            PlayerSettings.allowHDRDisplaySupport = true;
+            PlayerSettings.useHDRDisplay = true;
+            var setGamutsMethod = typeof(PlayerSettings).GetMethod(
+                "SetColorGamuts",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (setGamutsMethod != null)
+            {
+                setGamutsMethod.Invoke(null, new object[] { new[] { ColorGamut.DisplayP3, ColorGamut.sRGB } });
+            }
+#endif
+        }
+        else
+        {
+            PlayerSettings.colorSpace = ColorSpace.Gamma;
+#if UNITY_2022_2_OR_NEWER
+            PlayerSettings.useHDRDisplay = false;
+            PlayerSettings.allowHDRDisplaySupport = false;
+#endif
+        }
+    }
+
     static void ConfigureMacPlayerSettings()
     {
         PlayerSettings.companyName = "CrimsonCampus";
@@ -123,6 +159,7 @@ public static partial class CrimsonCI
         PlayerSettings.SplashScreen.show = false;
         PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.031f, 0.008f, 0.020f, 1f);
+        ConfigureHdrDisplayPlayerSettings(true);
         ConfigureAppIcon();
         ConfigureGamepadInputManager();
     }
@@ -206,7 +243,7 @@ public static partial class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_tree_demo_init", false))
@@ -280,7 +317,7 @@ public static partial class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_sp_demo_init", false))
@@ -353,7 +390,7 @@ public static partial class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_asc_demo_init", false))
@@ -428,13 +465,19 @@ public static partial class CrimsonCI
         };
         EditorApplication.update += () =>
         {
-            if (!EditorApplication.isPlaying) return;
+            if (!SessionState.GetBool("cc_smoke", false) || !EditorApplication.isPlaying) return;
             float now = (float)EditorApplication.timeSinceStartup;
             if (SessionState.GetFloat("cc_end", -1f) < 0f) SessionState.SetFloat("cc_end", now + 8f);
             if (now < SessionState.GetFloat("cc_end", 0f)) return;
             bool failed = SessionState.GetBool("cc_failed", false);
             SessionState.SetBool("cc_smoke", false);
-            File.WriteAllText(Path.Combine(Arg("-buildOutput", "."), "report.json"),
+            string outDir = Arg("-buildOutput", ".");
+            Directory.CreateDirectory(outDir);
+            bool audioOk = CrimsonAudioAudit.RunAudit(outDir, out string audioSummary);
+            if (audioOk) Debug.Log(audioSummary);
+            else Debug.LogError(audioSummary);
+            if (!audioOk) failed = true;
+            File.WriteAllText(Path.Combine(outDir, "report.json"),
                 "{\"passed\":" + (failed ? "false" : "true") + "}");
             EditorApplication.Exit(failed ? 1 : 0);
         };
@@ -465,6 +508,13 @@ public static partial class CrimsonCI
     public static void BuildLinux()
     {
         ConfigureMacPlayerSettings();
+        // Priorise Vulkan (requis pour Gamescope HDR WSI sur Steam Deck OLED) avec repli OpenGLCore
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[]
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
+            UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore
+        });
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64))
         {
             Debug.LogError("CrimsonCI: Module 'Linux Build Support (Mono)' manquant dans Unity Hub sur le Mac mini.");
@@ -504,10 +554,18 @@ public static partial class CrimsonCI
         EditorApplication.Exit(rc);
     }
 
-    // Build Windows x86_64 (compatible Steam Deck via Proton) (.zip) dans -buildOutput.
+    // Build Windows x86_64 (compatible Steam Deck via Proton & Windows 11 HDR10) (.zip) dans -buildOutput.
     public static void BuildWindows()
     {
         ConfigureMacPlayerSettings();
+        // Direct3D 12 + Vulkan prioritaires pour HDR10 natif Windows 11 et Proton DXVK_HDR=1 sur Steam Deck OLED
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[]
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Direct3D12,
+            UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
+            UnityEngine.Rendering.GraphicsDeviceType.Direct3D11
+        });
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
         {
             Debug.LogError("CrimsonCI: Module 'Windows Build Support (Mono)' manquant dans Unity Hub sur le Mac mini.");
@@ -569,7 +627,7 @@ public static partial class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_aura_showcase_init", false))
@@ -640,7 +698,7 @@ public static partial class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_gameover_demo_init", false))
@@ -722,7 +780,7 @@ public static partial class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_morgana_demo_init", false))
@@ -794,6 +852,15 @@ public static partial class CrimsonCI
         string outDir = Arg("-buildOutput", "Builds/MonsterShowcase");
         Directory.CreateDirectory(outDir);
         MonsterShowcaseRecorder.Export(outDir);
+        EditorApplication.Exit(0);
+    }
+
+    // Exporte les 20 planches PNG d'audit Avant/Apres 8-bit dans -buildOutput.
+    public static void ExportTop20Audit()
+    {
+        string outDir = Arg("-buildOutput", "Builds/Top20Audit");
+        Directory.CreateDirectory(outDir);
+        Top20AuditRecorder.ExportAll(outDir);
         EditorApplication.Exit(0);
     }
 }

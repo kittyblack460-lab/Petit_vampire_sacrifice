@@ -4,8 +4,91 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
+        // Etat transitoire des patterns Phase II (nettoye sur fin de boss, mort, gel ou etourdissement)
+        private GameObject _bossPatternsOwnerGo;
+        private int _bossPatternsLastFrame = -10;
+        private bool _bossValenPendingSniper;
+        private int _bossValenBurstLeft;
+        private float _bossValenBurstTimer;
+        private float _bossDelayedWaveTimer;
+        private Vector2 _bossDelayedWavePos;
+        private float _bossDelayedWaveRadius;
+        private float _bossDawnWave2Timer;
+        private float _bossDawnWave2Angle;
+        private int _bossDawnWave2Count;
+        private float _bossDawnWave2Speed;
+
+        private void ResetBossPhase2PatternState()
+        {
+            _bossValenPendingSniper = false;
+            _bossValenBurstLeft = 0;
+            _bossValenBurstTimer = 0f;
+            _bossDelayedWaveTimer = 0f;
+            _bossDelayedWavePos = Vector2.zero;
+            _bossDelayedWaveRadius = 0f;
+            _bossDawnWave2Timer = 0f;
+            _bossDawnWave2Angle = 0f;
+            _bossDawnWave2Count = 0;
+            _bossDawnWave2Speed = 0f;
+        }
+
+        private void UpdateBossPhase2DelayedPatterns(float bossDt)
+        {
+            if (!_bossPhase2 || !_bossActive || _bossDef == null || _isDead)
+                return;
+
+            // Boss 0 (Valen) : tirs sniper predictifs echelonnes restants (0.22s d'intervalle)
+            if (_bossValenBurstLeft > 0)
+            {
+                _bossValenBurstTimer -= bossDt;
+                if (_bossValenBurstTimer <= 0f)
+                {
+                    _bossValenBurstLeft--;
+                    _bossValenBurstTimer = 0.22f;
+                    FireValenPredictiveSniperShot(_bossWorldPos + Vector2.up * 0.55f);
+                }
+            }
+
+            // Boss 1 (Fenrir) : seconde onde concentrique decalee 0.30s apres le bond final
+            if (_bossDelayedWaveTimer > 0f)
+            {
+                _bossDelayedWaveTimer -= bossDt;
+                if (_bossDelayedWaveTimer <= 0f)
+                {
+                    float radius = _bossDelayedWaveRadius > 0.1f ? _bossDelayedWaveRadius : 7.0f;
+                    SpawnBossShockwave(_bossDelayedWavePos, radius, _bossDef.ProjectileColor);
+                    _audio?.PlayAt("alpha_howl", _bossDelayedWavePos, 0.95f);
+                }
+            }
+
+            // Boss 4 (Avatar de l'Aube) : seconde vague radiale de lances decalee de 15 degres (0.32s)
+            if (_bossDawnWave2Timer > 0f)
+            {
+                _bossDawnWave2Timer -= bossDt;
+                if (_bossDawnWave2Timer <= 0f)
+                {
+                    Vector2 dawnOrigin = _bossWorldPos + Vector2.up * 0.55f;
+                    int count = _bossDawnWave2Count > 0 ? _bossDawnWave2Count : 12;
+                    float spd = _bossDawnWave2Speed > 0.1f ? _bossDawnWave2Speed : 13.0f;
+                    FireBossRadialVolley(dawnOrigin, count, spd, true, _bossDef.AuraColor, 0f, _bossDawnWave2Angle);
+                    _bossAttackPoseTimer = 0.25f;
+                    _audio?.PlayAt("boss_dawn_lances", _bossWorldPos, 0.92f);
+                }
+            }
+        }
+
         private void UpdateBossAI(float bossDt)
         {
+            if (_bossGo != _bossPatternsOwnerGo || !_bossPhase2 || Time.frameCount - _bossPatternsLastFrame > 1)
+            {
+                ResetBossPhase2PatternState();
+                _bossPatternsOwnerGo = _bossGo;
+            }
+            _bossPatternsLastFrame = Time.frameCount;
+
+            UpdateBossPhase2DelayedPatterns(bossDt);
+            if (!_bossActive || _bossDef == null || _isDead) return;
+
             UpdateEnemyNavFlowField();
 
             Vector2 toPlayer = _playerPos - _bossWorldPos;
@@ -43,9 +126,17 @@ namespace CrimsonCampus
                 if (_bossLungeTimer <= 0f)
                 {
                     // Impact de fin de bond
+                    bool willChainLeap = _bossLungeChainLeft > 0 && HasClearLineOfSight(_bossWorldPos, _playerPos, 0.60f);
                     if (_bossSealIndex == 1)
                     {
-                        SpawnBossShockwave(_bossWorldPos, _bossPhase2 ? 6.2f : 5.0f, _bossDef.AuraColor);
+                        float waveRadius = _bossPhase2 ? 6.2f : 5.0f;
+                        SpawnBossShockwave(_bossWorldPos, waveRadius, _bossDef.AuraColor);
+                        if (_bossPhase2 && !willChainLeap)
+                        {
+                            _bossDelayedWavePos = _bossWorldPos;
+                            _bossDelayedWaveRadius = waveRadius + 1.15f;
+                            _bossDelayedWaveTimer = 0.30f;
+                        }
                     }
                     else if (_bossSealIndex == 3)
                     {
@@ -56,13 +147,14 @@ namespace CrimsonCampus
                         FireBossRadialVolley(_bossWorldPos + Vector2.up * 0.5f, _bossPhase2 ? 10 : 6, 11.5f, true, _bossDef.ProjectileColor);
                     }
 
-                    if (_bossLungeChainLeft > 0 && HasClearLineOfSight(_bossWorldPos, _playerPos, 0.60f))
+                    if (willChainLeap)
                     {
                         _bossLungeChainLeft--;
                         _bossLungeDir = dir;
                         _bossPendingAction = BossPendingAction.Lunge;
                         _bossTelegraphTimer = _bossPhase2 ? 0.36f : 0.45f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.6f, _bossLungeDir, false);
+                        _audio?.PlayAt("alpha_telegraph", _bossWorldPos, _bossSealIndex == 1 ? 1.10f : 0.98f);
                     }
                     else
                     {
@@ -122,7 +214,13 @@ namespace CrimsonCampus
                         Vector2 vDir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
                         SpawnBossProjectile(_bossWorldPos + Vector2.up * 0.55f, vDir, orbSpd, 2.5f, false, true, _bossDef.ProjectileColor);
                     }
-                    _bossSpiralAngle += 0.42f;
+                    float angleStep = (_bossPhase2 && _bossSpiralShotsLeft <= 6) ? -0.42f : 0.42f;
+                    _bossSpiralAngle += angleStep;
+                    if (_bossPhase2 && _bossSpiralShotsLeft == 6)
+                    {
+                        SpawnBurst(_bossWorldPos + Vector2.up * 0.6f, 6, _bossDef.AuraColor);
+                        _audio?.PlayAt("boss_seraphina_orb", _bossWorldPos, 0.92f);
+                    }
 
                     if (_bossSpiralShotsLeft <= 0)
                         _bossPatternTimer = _bossPhase2 ? 1.45f : 2.1f;
@@ -167,10 +265,34 @@ namespace CrimsonCampus
 
             switch (_bossSealIndex)
             {
-                case 0: // Chasseur-Chef Valen : eventail 3/5 carreaux d'argent + salve en croix
-                    _bossPendingAction = (cycle % 2 == 0) ? BossPendingAction.ValenFan : BossPendingAction.ValenCrossVolley;
-                    _bossTelegraphTimer = _bossPhase2 ? 0.40f : 0.52f;
+                case 0: // Chasseur-Chef Valen : eventail 3/5 carreaux d'argent + salve en croix (+ sniper triple en P2)
+                    if (_bossPhase2)
+                    {
+                        int valenSub = cycle % 3;
+                        if (valenSub == 0)
+                        {
+                            _bossPendingAction = BossPendingAction.ValenFan;
+                            _bossValenPendingSniper = false;
+                        }
+                        else if (valenSub == 1)
+                        {
+                            _bossPendingAction = BossPendingAction.ValenCrossVolley;
+                            _bossValenPendingSniper = false;
+                        }
+                        else
+                        {
+                            _bossPendingAction = BossPendingAction.ValenFan;
+                            _bossValenPendingSniper = true;
+                        }
+                    }
+                    else
+                    {
+                        _bossPendingAction = (cycle % 2 == 0) ? BossPendingAction.ValenFan : BossPendingAction.ValenCrossVolley;
+                        _bossValenPendingSniper = false;
+                    }
+                    _bossTelegraphTimer = _bossPhase2 ? (_bossValenPendingSniper ? 0.48f : 0.40f) : 0.52f;
                     _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.65f, _bossLungeDir, true);
+                    _audio?.PlayAt("inquisitor_aim", _bossWorldPos, 1.08f);
                     break;
 
                 case 1: // Fenrir : chaine de bonds telegraphies (2 en P1, 3 en P2) + onde de choc
@@ -178,6 +300,7 @@ namespace CrimsonCampus
                     _bossPendingAction = BossPendingAction.Lunge;
                     _bossTelegraphTimer = _bossPhase2 ? 0.38f : 0.48f;
                     _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.6f, _bossLungeDir, false);
+                    _audio?.PlayAt("alpha_telegraph", _bossWorldPos, 1.10f);
                     break;
 
                 case 2: // Inquisitrice Seraphina : spirale d'orbes sacres + teleportation a l'Autel en P2
@@ -186,13 +309,14 @@ namespace CrimsonCampus
                         _bossPendingAction = BossPendingAction.SeraphinaTeleport;
                         _bossTelegraphTimer = 0.52f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.7f, _bossLungeDir, true);
+                        _audio?.PlayAt("exorcist_cast", _bossWorldPos, 1.05f);
                     }
                     else
                     {
                         _bossSpiralShotsLeft = _bossPhase2 ? 12 : 9;
                         _bossSpiralTickTimer = 0f;
                         _bossSpiralAngle = Mathf.Atan2(dirToPlayer.y, dirToPlayer.x);
-                        _audio?.Play("hunter_alert");
+                        _audio?.PlayAt("boss_seraphina_orb", _bossWorldPos);
                     }
                     break;
 
@@ -202,6 +326,7 @@ namespace CrimsonCampus
                         _bossPendingAction = BossPendingAction.SolariusPillars;
                         _bossTelegraphTimer = _bossPhase2 ? 0.36f : 0.46f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.7f, _bossLungeDir, true);
+                        _audio?.PlayAt("solar_ray_ignite", _bossWorldPos, 0.90f);
                     }
                     else
                     {
@@ -209,6 +334,7 @@ namespace CrimsonCampus
                         _bossPendingAction = BossPendingAction.Lunge;
                         _bossTelegraphTimer = _bossPhase2 ? 0.38f : 0.48f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.6f, _bossLungeDir, false);
+                        _audio?.PlayAt("alpha_telegraph", _bossWorldPos, 0.95f);
                     }
                     break;
 
@@ -219,12 +345,14 @@ namespace CrimsonCampus
                         _bossPendingAction = BossPendingAction.SolariusPillars;
                         _bossTelegraphTimer = _bossPhase2 ? 0.34f : 0.44f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.7f, _bossLungeDir, true);
+                        _audio?.PlayAt("solar_ray_ignite", _bossWorldPos, 0.95f);
                     }
                     else if (sub == 1)
                     {
                         _bossPendingAction = BossPendingAction.DawnLances;
                         _bossTelegraphTimer = _bossPhase2 ? 0.38f : 0.48f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.7f, _bossLungeDir, true);
+                        _audio?.PlayAt("exorcist_cast", _bossWorldPos, 1.08f);
                     }
                     else
                     {
@@ -232,6 +360,7 @@ namespace CrimsonCampus
                         _bossPendingAction = BossPendingAction.Lunge;
                         _bossTelegraphTimer = _bossPhase2 ? 0.36f : 0.46f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.6f, _bossLungeDir, false);
+                        _audio?.PlayAt("alpha_telegraph", _bossWorldPos, 1.0f);
                     }
                     break;
             }
@@ -248,22 +377,34 @@ namespace CrimsonCampus
             switch (act)
             {
                 case BossPendingAction.ValenFan:
-                    FireValenFan(origin, _bossLungeDir, _bossPhase2 ? 5 : 3);
-                    _audio?.Play("hunter_alert");
-                    _bossPatternTimer = _bossPhase2 ? 1.55f : 2.15f;
+                    if (_bossValenPendingSniper)
+                    {
+                        _bossValenPendingSniper = false;
+                        FireValenPredictiveSniperShot(origin);
+                        _bossValenBurstLeft = 2;
+                        _bossValenBurstTimer = 0.22f;
+                        _bossPatternTimer = 1.90f;
+                    }
+                    else
+                    {
+                        FireValenFan(origin, _bossLungeDir, _bossPhase2 ? 5 : 3);
+                        _audio?.PlayAt("boss_valen_volley", _bossWorldPos);
+                        _bossPatternTimer = _bossPhase2 ? 1.55f : 2.15f;
+                    }
                     break;
 
                 case BossPendingAction.ValenCrossVolley:
+                    _bossValenPendingSniper = false;
                     FireValenFan(origin, _bossLungeDir, _bossPhase2 ? 5 : 3);
                     FireValenCrossVolley(origin, _bossPhase2);
-                    _audio?.Play("hunter_alert");
+                    _audio?.PlayAt("boss_valen_volley", _bossWorldPos);
                     _bossPatternTimer = _bossPhase2 ? 1.70f : 2.35f;
                     break;
 
                 case BossPendingAction.Lunge:
                     _bossLungeTimer = _bossPhase2 ? 0.54f : 0.62f;
                     _bossAfterimageTimer = 0f;
-                    _audio?.Play(_bossSealIndex == 1 ? "alpha_howl" : "boss_spawn");
+                    _audio?.PlayAt(_bossSealIndex == 1 ? "wolf_lunge" : "solar_ray_ignite", _bossWorldPos, 1.12f);
                     break;
 
                 case BossPendingAction.SeraphinaTeleport:
@@ -272,16 +413,31 @@ namespace CrimsonCampus
                     break;
 
                 case BossPendingAction.SolariusPillars:
-                    SpawnSolarPillarWave(_bossPhase2 ? 5 : 3);
-                    _audio?.Play("boss_spawn");
+                    if (_bossPhase2 && _bossSealIndex == 3)
+                        SpawnSolarPillarBarrageLine(5);
+                    else
+                        SpawnSolarPillarWave(_bossPhase2 ? 5 : 3);
+                    _audio?.PlayAt("boss_solarius_pillar", _bossWorldPos);
                     _bossPatternTimer = _bossPhase2 ? 1.85f : 2.45f;
                     break;
 
                 case BossPendingAction.DawnLances:
-                    FireBossRadialVolley(origin, _bossPhase2 ? 12 : 8, _bossPhase2 ? 13.0f : 11.2f, true, _bossDef.ProjectileColor);
-                    _audio?.Play("hunter_alert");
+                {
+                    int lanceCount = _bossPhase2 ? 12 : 8;
+                    float lanceSpd = _bossPhase2 ? 13.0f : 11.2f;
+                    float baseAng = Mathf.Atan2(_playerPos.y - origin.y, _playerPos.x - origin.x);
+                    FireBossRadialVolley(origin, lanceCount, lanceSpd, true, _bossDef.ProjectileColor, 0f, baseAng);
+                    if (_bossPhase2)
+                    {
+                        _bossDawnWave2Timer = 0.32f;
+                        _bossDawnWave2Angle = baseAng + 15f * Mathf.Deg2Rad;
+                        _bossDawnWave2Count = lanceCount;
+                        _bossDawnWave2Speed = lanceSpd;
+                    }
+                    _audio?.PlayAt("boss_dawn_lances", _bossWorldPos);
                     _bossPatternTimer = _bossPhase2 ? 1.45f : 2.05f;
                     break;
+                }
 
                 default:
                     _bossPatternTimer = 1.6f;
@@ -316,9 +472,104 @@ namespace CrimsonCampus
             }
         }
 
-        private void FireBossRadialVolley(Vector2 origin, int count, float speed, bool useSolarBeam, Color tint)
+        private void FireValenPredictiveSniperShot(Vector2 origin)
         {
-            float baseAng = Mathf.Atan2(_playerPos.y - origin.y, _playerPos.x - origin.x);
+            const float sniperSpd = 17.0f;
+            Vector2 toPlayer = _playerPos - origin;
+            float dist = toPlayer.magnitude;
+            float leadTime = Mathf.Clamp(dist / sniperSpd, 0.08f, 0.34f);
+            Vector2 leadOffset = Vector2.ClampMagnitude(_playerVelocity * leadTime, 3.2f);
+            Vector2 aimTarget = _playerPos + leadOffset;
+            Vector2 aimVec = aimTarget - origin;
+            Vector2 aimDir = aimVec.sqrMagnitude > 0.001f ? aimVec.normalized : (dist > 0.01f ? toPlayer / dist : Vector2.right);
+
+            _bossLungeDir = aimDir;
+            _bossAttackPoseTimer = 0.24f;
+            SpawnBossProjectile(origin, aimDir, sniperSpd, 2.3f, false, false, GameCatalog.Hex("#fde047"));
+            SpawnBurst(origin + aimDir * 0.45f, 4, _bossDef.ProjectileColor);
+            _audio?.PlayAt("boss_valen_volley", _bossWorldPos, 1.15f);
+        }
+
+        private void SpawnSolarPillarBarrageLine(int count)
+        {
+            Vector2 forward;
+            float leadDist;
+            if (_playerVelocity.sqrMagnitude > 0.25f)
+            {
+                forward = _playerVelocity.normalized;
+                leadDist = Mathf.Clamp(_playerVelocity.magnitude * 0.48f, 2.2f, 4.4f);
+            }
+            else
+            {
+                Vector2 awayFromBoss = _playerPos - _bossWorldPos;
+                forward = awayFromBoss.sqrMagnitude > 0.01f ? awayFromBoss.normalized : Vector2.right;
+                leadDist = 1.4f;
+            }
+
+            Vector2 lineCenter = _playerPos + forward * leadDist;
+            Vector2 perp = new Vector2(-forward.y, forward.x);
+            const float spacing = 3.25f;
+            float half = (count - 1) * 0.5f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float lateral = (i - half) * spacing;
+                Vector2 cand = lineCenter + perp * lateral;
+                Vector2 pos = cand;
+
+                if (IsPointBlocked(cand.x, cand.y, 0.6f))
+                {
+                    Vector2 altBack = cand - forward * 1.6f;
+                    Vector2 altFwd = cand + forward * 1.6f;
+                    Vector2 altIn = _playerPos + perp * (lateral * 0.55f);
+                    if (!IsPointBlocked(altBack.x, altBack.y, 0.6f))
+                        pos = altBack;
+                    else if (!IsPointBlocked(altFwd.x, altFwd.y, 0.6f))
+                        pos = altFwd;
+                    else if (!IsPointBlocked(altIn.x, altIn.y, 0.6f))
+                        pos = altIn;
+                    else
+                        pos = _playerPos;
+                }
+
+                SpawnSolarPillarAt(pos);
+            }
+        }
+
+        private void SpawnSolarPillarAt(Vector2 pos)
+        {
+            pos.x = Mathf.Clamp(pos.x, WorldConfig.BorderPad + 1.0f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.0f);
+            pos.y = Mathf.Clamp(pos.y, WorldConfig.BorderPad + 1.0f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.0f);
+
+            GameObject go = new GameObject("BossSolarPillar");
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            go.transform.localScale = Vector3.one * 1.4f;
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = BossMysterySpriteAtlas.GetSolarPillarTelegraphSprite();
+            sr.color = new Color(1f, 0.78f, 0.30f, 0.78f);
+            sr.sortingOrder = -9940;
+
+            _bossHazards.Add(new BossHazard
+            {
+                Kind = BossHazardKind.SolarPillar,
+                Go = go,
+                Sr = sr,
+                Pos = pos,
+                Elapsed = 0f,
+                WarningDuration = 1.15f,
+                ActiveDuration = 0.42f,
+                MaxRadius = 2.15f,
+                BurstTriggered = false,
+                HitPlayer = false
+            });
+        }
+
+        private void FireBossRadialVolley(Vector2 origin, int count, float speed, bool useSolarBeam, Color tint, float angleOffsetRad = 0f, float? explicitBaseAngleRad = null)
+        {
+            float baseAng = explicitBaseAngleRad.HasValue
+                ? explicitBaseAngleRad.Value
+                : Mathf.Atan2(_playerPos.y - origin.y, _playerPos.x - origin.x);
+            baseAng += angleOffsetRad;
             for (int i = 0; i < count; i++)
             {
                 float ang = baseAng + i * ((Mathf.PI * 2f) / count);
@@ -347,7 +598,7 @@ namespace CrimsonCampus
 
             SpawnParticle(_bossWorldPos + Vector2.up * 0.5f, Vector2.zero, 0.55f, _bossDef.AuraColor, ParticleKind.PerfectDodgeRing, 1.4f);
             SpawnBurst(_bossWorldPos + Vector2.up * 0.8f, 12, _bossDef.ProjectileColor);
-            _audio?.Play("moon");
+            _audio?.PlayAt("boss_seraphina_teleport", _bossWorldPos);
             FireBossRadialVolley(_bossWorldPos + Vector2.up * 0.55f, _bossPhase2 ? 12 : 8, 9.6f, false, _bossDef.ProjectileColor);
         }
 

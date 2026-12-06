@@ -40,6 +40,7 @@ namespace CrimsonCampus
         public void RegisterFlickerLight(SpriteRenderer sr, float baseAlpha, float baseScale, float speed = 4.5f, float amp = 0.14f)
         {
             if (sr == null) return;
+            CrimsonHdrMaterials.ApplyGlow(sr);
             Vector3 curScale = sr.transform.localScale;
             float aspectX = Mathf.Abs(curScale.x) > 0.001f && Mathf.Abs(curScale.y) > 0.001f
                 ? curScale.x / curScale.y

@@ -42,6 +42,7 @@ namespace CrimsonCampus
 
             Color resolvedTint = new Color(tint.r, tint.g, tint.b, 1f);
             SpriteRenderer sr = _ctx.AcquireTransientRenderer("SoulWisp", VfxSpriteAtlas.GetSoulWispSprite(), 5720);
+            CrimsonHdrMaterials.ApplyMagicPulse(sr);
             sr.transform.position = new Vector3(startPos.x, startPos.y, 0f);
             sr.color = resolvedTint;
 

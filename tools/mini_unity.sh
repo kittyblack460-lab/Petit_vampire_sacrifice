@@ -41,13 +41,21 @@ case "$MODE" in
   gameover_demo) METHOD="CrimsonCI.RecordGameOverDemo"; Q="" ;;
   morgana_demo) METHOD="CrimsonCI.RecordMorganaDemo"; Q="" ;;
   monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
+  audit_capture) METHOD="CrimsonCI.ExportTop20Audit"; Q="-quit" ;;
   build)   METHOD="CrimsonCI.BuildMac"; Q="-quit" ;;
   build_linux|steamdeck) METHOD="CrimsonCI.BuildLinux"; Q="-quit" ;;
   build_windows|proton)  METHOD="CrimsonCI.BuildWindows"; Q="-quit" ;;
+  build_win8_exe|build_win8|win8_exe)
+    METHOD="CrimsonCI.BuildWindows8Portable"; Q="-quit"
+    # Selectionner automatiquement Unity 2021.3 LTS (compatible Windows 7 SP1 / 8 / 8.1 natif)
+    WIN8_UNITY=$($SSH 'setopt NULL_GLOB 2>/dev/null || true; for u in "$HOME"/Unity/Unity-2021.3*/Unity.app/Contents/MacOS/Unity /Applications/Unity/Hub/Editor/2021.3*/Unity.app/Contents/MacOS/Unity /Applications/Unity/Unity-2021.3*/Unity.app/Contents/MacOS/Unity; do [ -x "$u" ] || continue; d="$(dirname "$(dirname "$(dirname "$(dirname "$u")")")")"; if [ -d "$d/PlaybackEngines/WindowsStandaloneSupport" ]; then echo "$u"; break; fi; done')
+    if [ -z "$WIN8_UNITY" ]; then echo "Unity 2021.3 LTS + WindowsStandaloneSupport introuvable sur le Mac mini"; exit 6; fi
+    UNITY="$WIN8_UNITY"
+    ;;
   build_win8_portable|build_webgl|win8)
     METHOD="CrimsonCI.BuildWebGL"; Q="-quit"
     # Selectionner automatiquement l'editeur Unity equipe du module WebGLSupport sur le Mac mini
-    WEBGL_UNITY=$($SSH 'for u in "'"$UNITY"'" /Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity /Applications/Unity/*/Unity.app/Contents/MacOS/Unity; do [ -x "$u" ] || continue; d="$(dirname "$(dirname "$(dirname "$(dirname "$u")")")")"; if [ -d "$d/PlaybackEngines/WebGLSupport" ]; then echo "$u"; break; fi; done')
+    WEBGL_UNITY=$($SSH 'setopt NULL_GLOB 2>/dev/null || true; for u in "'"$UNITY"'" /Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity /Applications/Unity/*/Unity.app/Contents/MacOS/Unity; do [ -x "$u" ] || continue; d="$(dirname "$(dirname "$(dirname "$(dirname "$u")")")")"; if [ -d "$d/PlaybackEngines/WebGLSupport" ]; then echo "$u"; break; fi; done')
     if [ -n "$WEBGL_UNITY" ]; then UNITY="$WEBGL_UNITY"; fi
     ;;
   *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows|build_win8_portable)"; exit 5 ;;

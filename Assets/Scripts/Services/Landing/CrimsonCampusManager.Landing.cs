@@ -346,11 +346,17 @@ namespace CrimsonCampus
             Rect stage = LandingArtCatalog.ComputeStageRect(UiW, UiH);
             Color prevColor = GUI.color;
 
-            // 1. Dark letterbox fill behind stage (for non-16:9 / 16:10 / ultrawide)
+            // 1. Fond Ultrawide & OLED : noir pur sur OLED ou ciel nocturne gothique subtil sur les ailes 21:9 / 32:9
             if (_whiteTex != null)
             {
-                GUI.color = LandingArtCatalog.LetterboxColor;
+                Color baseBg = CrimsonDisplayProfile.GetBackdropColor(LandingArtCatalog.LetterboxColor);
+                GUI.color = baseBg;
                 GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
+
+                if (stage.x > 2f && !CrimsonDisplayProfile.IsOledProfileActive)
+                {
+                    DrawLandingUltrawideFlanks(stage);
+                }
             }
 
             // 2. Clean gothic nocturnal campus backdrop across stage
@@ -582,6 +588,50 @@ namespace CrimsonCampus
 
             GUI.color = freshSaved ? GameCatalog.Hex("#bbf7d0") : GameCatalog.Hex("#f5dfe4");
             GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y, badgeRect.width - 16f, badgeRect.height), summary, _keyStyle);
+            GUI.color = prev;
+        }
+
+        private void DrawLandingUltrawideFlanks(Rect stage)
+        {
+            if (_whiteTex == null || stage.x <= 2f) return;
+            Color prev = GUI.color;
+            float leftW = stage.x;
+            float rightX = stage.xMax;
+            float rightW = Mathf.Max(0f, UiW - rightX);
+
+            // Leger halo cramoisi-nuit prolongeant l'atmosphere du ciel autour du cadre de pierre
+            Color topTint = new Color(0.11f, 0.03f, 0.09f, 0.55f);
+            Color botTint = new Color(0.05f, 0.01f, 0.04f, 0.72f);
+            GUI.color = topTint;
+            GUI.DrawTexture(new Rect(0f, 0f, leftW, UiH * 0.52f), _whiteTex);
+            GUI.DrawTexture(new Rect(rightX, 0f, rightW, UiH * 0.52f), _whiteTex);
+            GUI.color = botTint;
+            GUI.DrawTexture(new Rect(0f, UiH * 0.52f, leftW, UiH * 0.48f), _whiteTex);
+            GUI.DrawTexture(new Rect(rightX, UiH * 0.52f, rightW, UiH * 0.48f), _whiteTex);
+
+            // Liseret dore/cramoisi discret a la jonction du cadre en pierre
+            GUI.color = new Color(0.65f, 0.14f, 0.24f, 0.32f);
+            GUI.DrawTexture(new Rect(leftW - 2f, stage.y, 2f, stage.height), _whiteTex);
+            GUI.DrawTexture(new Rect(rightX, stage.y, 2f, stage.height), _whiteTex);
+
+            // Etoiles nocturnes subtiles dans les ailes ultrawide
+            for (int i = 0; i < 24; i++)
+            {
+                bool onLeft = (i % 2) == 0;
+                float flankW = onLeft ? leftW : rightW;
+                if (flankW < 18f) continue;
+                float u = ((i * 0.371f) % 0.84f) + 0.08f;
+                float v = ((i * 0.613f) % 0.66f) + 0.06f;
+                float sx = onLeft ? (u * flankW) : (rightX + u * flankW);
+                float sy = v * UiH;
+                float tw = 0.25f + 0.55f * (0.5f + 0.5f * Mathf.Sin(_landingTime * (1.8f + (i % 4) * 0.6f) + i * 2.1f));
+                float sz = (i % 3 == 0) ? 2.5f : 1.5f;
+                GUI.color = (i % 5 == 0)
+                    ? new Color(0.95f, 0.42f, 0.52f, tw * 0.65f)
+                    : new Color(0.96f, 0.90f, 0.94f, tw * 0.55f);
+                GUI.DrawTexture(new Rect(sx, sy, sz, sz), _whiteTex);
+            }
+
             GUI.color = prev;
         }
     }

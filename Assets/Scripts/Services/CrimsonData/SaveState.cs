@@ -207,6 +207,7 @@ namespace CrimsonCampus
                 hasSavedPlayerPos = false;
                 savedHunterHeat = 0f;
             }
+            bloodShieldsLeft = 0;
         }
     }
 }

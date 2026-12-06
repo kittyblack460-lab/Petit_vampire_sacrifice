@@ -28,8 +28,39 @@ namespace CrimsonCampus
         private static extern void PortableSave_Delete();
 #endif
 
+        private static bool IsPortableWindowsMode()
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            try
+            {
+                string exeDir = Path.GetDirectoryName(Application.dataPath);
+                if (!string.IsNullOrEmpty(exeDir))
+                {
+                    if (File.Exists(Path.Combine(exeDir, "portable.txt")))
+                        return true;
+                }
+            }
+            catch { }
+#endif
+            return false;
+        }
+
         private static string GetCloudSaveFilePath()
         {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            try
+            {
+                string exeDir = Path.GetDirectoryName(Application.dataPath);
+                if (!string.IsNullOrEmpty(exeDir))
+                {
+                    string marker = Path.Combine(exeDir, "portable.txt");
+                    string portableDir = Path.Combine(exeDir, "SaveData");
+                    if (File.Exists(marker) || Directory.Exists(portableDir))
+                        return Path.Combine(portableDir, CloudSaveFileName);
+                }
+            }
+            catch { }
+#endif
             return Path.Combine(Application.persistentDataPath, CloudSaveFileName);
         }
 
@@ -119,9 +150,10 @@ namespace CrimsonCampus
         private void LoadGame()
         {
             bool migrated = false;
+            bool portableWin = IsPortableWindowsMode();
             SaveState prefsState = null;
 
-            if (PlayerPrefs.HasKey(WorldConfig.SaveKey))
+            if (!portableWin && PlayerPrefs.HasKey(WorldConfig.SaveKey))
             {
                 try
                 {
@@ -130,7 +162,7 @@ namespace CrimsonCampus
                 }
                 catch { prefsState = null; }
             }
-            else if (PlayerPrefs.HasKey(WorldConfig.LegacySaveKeyV3))
+            else if (!portableWin && PlayerPrefs.HasKey(WorldConfig.LegacySaveKeyV3))
             {
                 try
                 {
@@ -145,7 +177,7 @@ namespace CrimsonCampus
                 }
                 catch { prefsState = null; }
             }
-            else if (PlayerPrefs.HasKey(WorldConfig.LegacySaveKeyV2))
+            else if (!portableWin && PlayerPrefs.HasKey(WorldConfig.LegacySaveKeyV2))
             {
                 try
                 {
@@ -253,8 +285,11 @@ namespace CrimsonCampus
             _state.saveRevision++;
             _state.savedAtUnixSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             string json = JsonUtility.ToJson(_state);
-            PlayerPrefs.SetString(WorldConfig.SaveKey, json);
-            PlayerPrefs.Save();
+            if (!IsPortableWindowsMode())
+            {
+                PlayerPrefs.SetString(WorldConfig.SaveKey, json);
+                PlayerPrefs.Save();
+            }
             WriteSaveFileAtomic(json);
 
             _saveAccum = 0f;

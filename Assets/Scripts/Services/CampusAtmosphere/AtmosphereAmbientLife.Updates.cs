@@ -16,8 +16,10 @@ namespace CrimsonCampus
 
         internal void UpdateFireflies(float dt, Vector2 cameraPos)
         {
+            int vfxLvl = CrimsonVfxSettings.VfxLevel;
             Color moodTint = Color.Lerp(FireflyNormalTint, FireflyMoonTint, _ctx.BloodMoonBlend * 0.62f);
             float time = _ctx.Time;
+            float highBoost = vfxLvl >= CrimsonVfxSettings.LevelHigh ? 1.12f : 1f;
 
             for (int i = _fireflies.Count - 1; i >= 0; i--)
             {
@@ -27,6 +29,10 @@ namespace CrimsonCampus
                     _fireflies.RemoveAt(i);
                     continue;
                 }
+
+                bool visible = CrimsonVfxSettings.AllowAmbientEmitterTick(i);
+                if (ff.Sr.enabled != visible) ff.Sr.enabled = visible;
+                if (!visible) continue;
 
                 if (ff.IsAmbientWanderer)
                 {
@@ -55,7 +61,7 @@ namespace CrimsonCampus
                 float harmonicWave = 0.5f + 0.5f * Mathf.Sin(time * ff.TwinkleSpeed * 0.41f + ff.Phase * 2.3f);
                 float twinkle = Mathf.Clamp01(Mathf.Pow(primaryWave, 1.75f) * 0.72f + harmonicWave * 0.28f);
 
-                float alpha = Mathf.Lerp(0.24f, 0.98f, twinkle);
+                float alpha = Mathf.Clamp01(Mathf.Lerp(0.24f, 0.98f, twinkle) * highBoost);
                 float scale = ff.BaseScale * Mathf.Lerp(0.68f, 1.20f, twinkle);
                 ff.Sr.transform.localScale = Vector3.one * scale;
                 ff.Sr.color = new Color(moodTint.r, moodTint.g, moodTint.b, alpha);
@@ -67,9 +73,11 @@ namespace CrimsonCampus
             const float wrapHalfW = 24f;
             const float wrapHalfH = 15f;
 
+            int vfxLvl = CrimsonVfxSettings.VfxLevel;
             Color mistColor = Color.Lerp(MistNightViolet, MistMoonCrimson, _ctx.BloodMoonBlend * 0.80f);
             float time = _ctx.Time;
             float speedBoost = 1f + _ctx.BloodMoonBlend * 0.38f;
+            float alphaMult = vfxLvl >= CrimsonVfxSettings.LevelHigh ? 1.18f : (vfxLvl == CrimsonVfxSettings.LevelLow ? 0.65f : 1f);
 
             for (int i = _mistWisps.Count - 1; i >= 0; i--)
             {
@@ -79,6 +87,10 @@ namespace CrimsonCampus
                     _mistWisps.RemoveAt(i);
                     continue;
                 }
+
+                bool visible = CrimsonVfxSettings.AllowAmbientEmitterTick(i);
+                if (m.Sr.enabled != visible) m.Sr.enabled = visible;
+                if (!visible) continue;
 
                 float gust = 1f + Mathf.Sin(time * 0.35f + m.Phase) * 0.22f;
                 m.Pos.x += m.SpeedX * speedBoost * gust * dt;
@@ -102,48 +114,54 @@ namespace CrimsonCampus
                 float edgeX = 1f - Mathf.Clamp01((Mathf.Abs(m.Pos.x - cameraPos.x) - (wrapHalfW - 5.5f)) / 5.5f);
                 float edgeY = 1f - Mathf.Clamp01((Mathf.Abs(m.Pos.y - cameraPos.y) - (wrapHalfH - 4.5f)) / 4.5f);
                 float pulse = 0.88f + 0.12f * Mathf.Sin(time * 0.7f + m.Phase);
-                float alpha = m.BaseAlpha * (1f + _ctx.BloodMoonBlend * 0.36f) * edgeX * edgeY * pulse;
+                float alpha = Mathf.Clamp01(m.BaseAlpha * (1f + _ctx.BloodMoonBlend * 0.36f) * edgeX * edgeY * pulse * alphaMult);
                 m.Sr.color = new Color(mistColor.r, mistColor.g, mistColor.b, alpha);
             }
         }
 
         internal void UpdateSakuraSystem(float dt, Vector2 cameraPos)
         {
+            int vfxLvl = CrimsonVfxSettings.VfxLevel;
+            int maxPetals = vfxLvl <= CrimsonVfxSettings.LevelOff ? 0
+                : (vfxLvl == CrimsonVfxSettings.LevelLow ? Mathf.Max(4, MaxSakuraPetals / 2) : MaxSakuraPetals);
             float time = _ctx.Time;
             // Shared campus-wide gentle wind gust wave
             float campusGust = 0.32f + 0.48f * Mathf.Sin(time * 0.58f) + 0.22f * Mathf.Sin(time * 1.37f);
 
             // Spawn from cherry trees near camera
-            for (int i = 0; i < _cherryTreePoints.Count; i++)
+            if (maxPetals > 0)
             {
-                EmitterPoint ep = _cherryTreePoints[i];
-                ep.Timer -= dt;
-                if (ep.Timer > 0f) continue;
+                for (int i = 0; i < _cherryTreePoints.Count; i++)
+                {
+                    EmitterPoint ep = _cherryTreePoints[i];
+                    ep.Timer -= dt;
+                    if (ep.Timer > 0f) continue;
 
-                ep.Timer = Random.Range(0.40f, 0.88f);
-                if (_sakuraPetals.Count >= MaxSakuraPetals) continue;
-                if ((ep.Pos - cameraPos).sqrMagnitude > 28f * 28f) continue;
+                    ep.Timer = Random.Range(0.40f, 0.88f) * (vfxLvl == CrimsonVfxSettings.LevelLow ? 1.65f : (vfxLvl >= CrimsonVfxSettings.LevelHigh ? 0.80f : 1f));
+                    if (_sakuraPetals.Count >= maxPetals) continue;
+                    if ((ep.Pos - cameraPos).sqrMagnitude > 28f * 28f) continue;
 
-                Sprite sp = VfxSpriteAtlas.GetSakuraPetalSprite(Random.Range(0, 3));
-                SpriteRenderer sr = _ctx.AcquireAmbientRenderer("SakuraPetal", sp, 4200);
-                Vector2 spawnPos = ep.Pos + new Vector2(Random.Range(-1.35f, 1.35f), Random.Range(0.95f, 2.35f));
-                sr.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
+                    Sprite sp = VfxSpriteAtlas.GetSakuraPetalSprite(Random.Range(0, 3));
+                    SpriteRenderer sr = _ctx.AcquireAmbientRenderer("SakuraPetal", sp, 4200);
+                    Vector2 spawnPos = ep.Pos + new Vector2(Random.Range(-1.35f, 1.35f), Random.Range(0.95f, 2.35f));
+                    sr.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
 
-                float life = Random.Range(3.2f, 5.4f);
-                AmbientParticle p = AcquireAmbientParticle();
-                p.Sr = sr;
-                p.Pos = spawnPos;
-                p.Vel = new Vector2(Random.Range(0.45f, 1.20f), Random.Range(-0.88f, -0.42f));
-                p.Life = life;
-                p.MaxLife = life;
-                p.Phase = Random.Range(0f, Mathf.PI * 2f);
-                p.SwayAmp = Random.Range(0.48f, 1.12f);
-                p.SwayFreq = Random.Range(1.7f, 3.2f);
-                p.RotSpeed = Random.Range(-105f, 105f);
-                p.TumbleSpeed = Random.Range(3.2f, 6.2f);
-                p.BaseScale = Random.Range(0.72f, 1.10f);
-                p.BaseColor = Color.Lerp(Color.white, PetalMoonTint, _ctx.BloodMoonBlend * 0.52f);
-                _sakuraPetals.Add(p);
+                    float life = Random.Range(3.2f, 5.4f);
+                    AmbientParticle p = AcquireAmbientParticle();
+                    p.Sr = sr;
+                    p.Pos = spawnPos;
+                    p.Vel = new Vector2(Random.Range(0.45f, 1.20f), Random.Range(-0.88f, -0.42f));
+                    p.Life = life;
+                    p.MaxLife = life;
+                    p.Phase = Random.Range(0f, Mathf.PI * 2f);
+                    p.SwayAmp = Random.Range(0.48f, 1.12f);
+                    p.SwayFreq = Random.Range(1.7f, 3.2f);
+                    p.RotSpeed = Random.Range(-105f, 105f);
+                    p.TumbleSpeed = Random.Range(3.2f, 6.2f);
+                    p.BaseScale = Random.Range(0.72f, 1.10f);
+                    p.BaseColor = Color.Lerp(Color.white, PetalMoonTint, _ctx.BloodMoonBlend * 0.52f);
+                    _sakuraPetals.Add(p);
+                }
             }
 
             // Update active drifting sakura petals
@@ -151,7 +169,7 @@ namespace CrimsonCampus
             {
                 AmbientParticle p = _sakuraPetals[i];
                 p.Life -= dt;
-                if (p.Life <= 0f || p.Sr == null)
+                if (maxPetals == 0 || p.Life <= 0f || p.Sr == null)
                 {
                     _ctx.ReleaseAmbientRenderer(p.Sr);
                     RecycleAmbientParticle(p);
@@ -184,39 +202,46 @@ namespace CrimsonCampus
 
         internal void UpdateBrazierEmbers(float dt, Vector2 cameraPos)
         {
+            int vfxLvl = CrimsonVfxSettings.VfxLevel;
+            int maxEmbers = vfxLvl <= CrimsonVfxSettings.LevelOff ? 0
+                : (vfxLvl == CrimsonVfxSettings.LevelLow ? Mathf.Max(4, MaxBrazierEmbers / 2) : MaxBrazierEmbers);
             float time = _ctx.Time;
 
             // Spawn from braziers near camera
-            for (int i = 0; i < _brazierPoints.Count; i++)
+            if (maxEmbers > 0)
             {
-                EmitterPoint ep = _brazierPoints[i];
-                ep.Timer -= dt;
-                if (ep.Timer > 0f) continue;
+                for (int i = 0; i < _brazierPoints.Count; i++)
+                {
+                    EmitterPoint ep = _brazierPoints[i];
+                    ep.Timer -= dt;
+                    if (ep.Timer > 0f) continue;
 
-                ep.Timer = Random.Range(0.20f, 0.50f) * Mathf.Lerp(1f, 0.75f, _ctx.BloodMoonBlend);
-                if (_brazierEmbers.Count >= MaxBrazierEmbers) continue;
-                if ((ep.Pos - cameraPos).sqrMagnitude > 26f * 26f) continue;
+                    ep.Timer = Random.Range(0.20f, 0.50f) * Mathf.Lerp(1f, 0.75f, _ctx.BloodMoonBlend)
+                        * (vfxLvl == CrimsonVfxSettings.LevelLow ? 1.65f : (vfxLvl >= CrimsonVfxSettings.LevelHigh ? 0.80f : 1f));
+                    if (_brazierEmbers.Count >= maxEmbers) continue;
+                    if ((ep.Pos - cameraPos).sqrMagnitude > 26f * 26f) continue;
 
-                int order = Mathf.RoundToInt(-ep.Pos.y * 100f) + 90;
-                SpriteRenderer sr = _ctx.AcquireAmbientRenderer("BrazierEmber", VfxSpriteAtlas.GetEmberSprite(), order);
-                Vector2 spawnPos = ep.Pos + new Vector2(Random.Range(-0.24f, 0.24f), Random.Range(0.24f, 0.56f));
-                sr.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
+                    int order = Mathf.RoundToInt(-ep.Pos.y * 100f) + 90;
+                    SpriteRenderer sr = _ctx.AcquireAmbientRenderer("BrazierEmber", VfxSpriteAtlas.GetEmberSprite(), order);
+                    Vector2 spawnPos = ep.Pos + new Vector2(Random.Range(-0.24f, 0.24f), Random.Range(0.24f, 0.56f));
+                    sr.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
 
-                float life = Random.Range(0.95f, 1.70f);
-                AmbientParticle p = AcquireAmbientParticle();
-                p.Sr = sr;
-                p.Pos = spawnPos;
-                p.Vel = new Vector2(Random.Range(-0.28f, 0.28f), Random.Range(1.05f, 1.95f));
-                p.Life = life;
-                p.MaxLife = life;
-                p.Phase = Random.Range(0f, Mathf.PI * 2f);
-                p.SwayAmp = Random.Range(0.38f, 0.82f);
-                p.SwayFreq = Random.Range(3.2f, 5.8f);
-                p.RotSpeed = 0f;
-                p.TumbleSpeed = Random.Range(11f, 18f);
-                p.BaseScale = Random.Range(0.55f, 0.96f);
-                p.BaseColor = EmberHotCore;
-                _brazierEmbers.Add(p);
+                    float life = Random.Range(0.95f, 1.70f);
+                    AmbientParticle p = AcquireAmbientParticle();
+                    p.Sr = sr;
+                    p.Pos = spawnPos;
+                    p.Vel = new Vector2(Random.Range(-0.28f, 0.28f), Random.Range(1.05f, 1.95f));
+                    p.Life = life;
+                    p.MaxLife = life;
+                    p.Phase = Random.Range(0f, Mathf.PI * 2f);
+                    p.SwayAmp = Random.Range(0.38f, 0.82f);
+                    p.SwayFreq = Random.Range(3.2f, 5.8f);
+                    p.RotSpeed = 0f;
+                    p.TumbleSpeed = Random.Range(11f, 18f);
+                    p.BaseScale = Random.Range(0.55f, 0.96f);
+                    p.BaseColor = EmberHotCore;
+                    _brazierEmbers.Add(p);
+                }
             }
 
             // Update active rising brazier embers with helical curl + 3-stage heat gradient
@@ -224,7 +249,7 @@ namespace CrimsonCampus
             {
                 AmbientParticle p = _brazierEmbers[i];
                 p.Life -= dt;
-                if (p.Life <= 0f || p.Sr == null)
+                if (maxEmbers == 0 || p.Life <= 0f || p.Sr == null)
                 {
                     _ctx.ReleaseAmbientRenderer(p.Sr);
                     RecycleAmbientParticle(p);

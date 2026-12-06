@@ -197,6 +197,7 @@ namespace CrimsonCampus
             {
                 _deathImpactDone = true;
                 TriggerShake(0.24f, 0.28f);
+                TriggerHapticDeathGroundImpact();
                 _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.42f);
                 _audio?.Play("sacrifice_start");
             }

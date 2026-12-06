@@ -29,8 +29,9 @@ namespace CrimsonCampus
 
         private void SpawnHudBloodBurst(Rect screenRect, int count)
         {
-            if (_hudBloodDrops.Count > 90) return;
-            for (int i = 0; i < count; i++)
+            int scaled = CrimsonVfxSettings.ScaleCount(count, 1);
+            if (scaled <= 0 || _hudBloodDrops.Count > 90) return;
+            for (int i = 0; i < scaled; i++)
             {
                 bool onEdgeX = UnityEngine.Random.value < 0.65f;
                 float px = onEdgeX
@@ -56,7 +57,8 @@ namespace CrimsonCampus
 
         private void SpawnHudBloodDrip(Rect screenRect)
         {
-            if (_hudBloodDrops.Count > 90) return;
+            if (!CrimsonVfxSettings.DecorativeFxEnabled || _hudBloodDrops.Count > 90) return;
+            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && UnityEngine.Random.value < 0.5f) return;
             float px = UnityEngine.Random.Range(screenRect.xMin + 5f, screenRect.xMax - 5f);
             float py = screenRect.yMax - 2f;
             float life = UnityEngine.Random.Range(0.55f, 1.05f);

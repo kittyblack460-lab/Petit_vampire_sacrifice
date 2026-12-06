@@ -67,9 +67,10 @@ namespace CrimsonCampus
                 return;
 
             float drawerEase = EaseOutCubic(_drawerAnimT);
-            float drawerLeftX = UiW - (GetDrawerWidth() + 10f) * drawerEase;
-            float visibleRight = _drawerAnimT > 0.005f ? drawerLeftX : UiW;
-            Rect safeBounds = new Rect(16f, 16f, Mathf.Max(120f, visibleRight - 32f), Mathf.Max(120f, UiH - 32f));
+            Rect hudSafe = GetHudSafeRect();
+            float drawerLeftX = hudSafe.xMax - (GetDrawerWidth() + 10f) * drawerEase;
+            float visibleRight = _drawerAnimT > 0.005f ? drawerLeftX : hudSafe.xMax;
+            Rect safeBounds = new Rect(hudSafe.xMin + 16f, 16f, Mathf.Max(120f, visibleRight - hudSafe.xMin - 32f), Mathf.Max(120f, UiH - 32f));
 
             Vector2 playerUi = WorldToUiPoint(_playerPos);
             Vector2 origin = new Vector2(

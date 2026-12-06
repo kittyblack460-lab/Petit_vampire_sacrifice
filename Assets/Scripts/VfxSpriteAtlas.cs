@@ -162,5 +162,45 @@ namespace CrimsonCampus
         {
             return VfxHazardSprites.GetSolarSpotlightBeamSprite();
         }
+
+        public static Sprite GetAimLineSprite()
+        {
+            return VfxHazardSprites.GetAimLineSprite();
+        }
+
+        public static Sprite GetClawSlashArcSprite()
+        {
+            return VfxHazardSprites.GetClawSlashArcSprite();
+        }
+
+        public static Sprite GetBossPowerCrestSprite()
+        {
+            return VfxHazardSprites.GetBossPowerCrestSprite();
+        }
+
+        public static Sprite GetEtherWispSprite(int variant)
+        {
+            return VfxSuperPowerSprites.GetEtherWispSprite(variant);
+        }
+
+        public static Sprite GetFrostFlakeSprite(int variant)
+        {
+            return VfxSuperPowerSprites.GetFrostFlakeSprite(variant);
+        }
+
+        public static Sprite GetIceShardSprite(int variant)
+        {
+            return VfxSuperPowerSprites.GetIceShardSprite(variant);
+        }
+
+        public static Sprite GetChronoSparkSprite()
+        {
+            return VfxSuperPowerSprites.GetChronoSparkSprite();
+        }
+
+        public static Sprite GetConfusionMarkSprite()
+        {
+            return VfxSuperPowerSprites.GetConfusionMarkSprite();
+        }
     }
 }
