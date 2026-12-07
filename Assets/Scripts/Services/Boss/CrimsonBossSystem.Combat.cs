@@ -301,6 +301,12 @@ namespace CrimsonCampus
                 return;
             }
 
+            if (IsGodModeActive())
+            {
+                TriggerGodModeBlockFx(hitPos);
+                return;
+            }
+
             // Mort face au Boss : sang de La Lune Eternelle 100% intact
             string bossName = _bossDef != null ? T(_bossDef.Name) : CrimsonLoc.Pick("Le Gardien du Sceau", "The Seal Guardian", "El Guardian del Sello");
             Vector2 bossPos = _bossWorldPos;

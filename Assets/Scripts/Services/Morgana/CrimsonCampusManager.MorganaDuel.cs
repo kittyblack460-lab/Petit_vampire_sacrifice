@@ -20,6 +20,7 @@ namespace CrimsonCampus
             _drawerOpen = false;
             _showConfirmModal = false;
             _showMapSelectorModal = false;
+            _showWardrobeModal = false;
 
             // Nettoie les dangers precedents pour un duel final propre et lisible
             ClearEnemies();
@@ -413,6 +414,10 @@ namespace CrimsonCampus
                     {
                         TriggerPerfectDodge(hitPos, null);
                     }
+                    else if (IsGodModeActive())
+                    {
+                        TriggerGodModeBlockFx(hitPos);
+                    }
                     else
                     {
                         TriggerDeath(EnemyKind.Exorcist, "morgana_orb", "Morgana", hitPos);
@@ -474,6 +479,10 @@ namespace CrimsonCampus
                         if (_dashInvulnTimer > 0f)
                         {
                             TriggerPerfectDodge(c.Pos, null);
+                        }
+                        else if (IsGodModeActive())
+                        {
+                            TriggerGodModeBlockFx(c.Pos);
                         }
                         else if (!IsPlayerInAltarSanctuary())
                         {

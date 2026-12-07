@@ -204,6 +204,10 @@ namespace CrimsonCampus
                             TriggerPerfectDodge(_playerPos + Vector2.up * 0.5f, null);
                         }
                     }
+                    else if (IsGodModeActive())
+                    {
+                        TriggerGodModeBlockFx(_playerPos + Vector2.up * 0.4f);
+                    }
                     else
                     {
                         playerInsideActive = true;
@@ -460,7 +464,7 @@ namespace CrimsonCampus
                     "ALERTA: Focos solares activados (Biblioteca / Observatorio)!"));
             }
 
-            if (_state != null && _state.daylightWalkUnlocked)
+            if ((_state != null && _state.daylightWalkUnlocked) || IsGodModeActive())
                 hitBeam = false;
 
             _inSolarBeam = hitBeam;

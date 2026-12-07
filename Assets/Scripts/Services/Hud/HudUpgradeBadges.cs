@@ -354,6 +354,13 @@ namespace CrimsonCampus
                         new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("+4 Filles max", "+4 Max Girls", "+4 Chicas max"))
                     };
                     break;
+                case "meta_cliques":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Spawn, CrimsonLoc.Pick("Groupes 5-10", "Groups 5-10", "Grupos 5-10")),
+                        new UpgradeStatBadge(UpgradeStatKind.Pack, CrimsonLoc.Pick("Frequence +", "Frequency +", "Frecuencia +"))
+                    };
+                    break;
                 case "meta_reflex":
                     res = new[]
                     {

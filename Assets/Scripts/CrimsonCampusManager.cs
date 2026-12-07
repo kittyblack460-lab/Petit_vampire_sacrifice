@@ -192,6 +192,7 @@ namespace CrimsonCampus
 
             for (int i = 0; i < 14; i++) SpawnRoamingGirl();
             ResetTeddyVarehimRunState(true);
+            ResetGirlCliquesState();
 
             _hunterCheckTimer = hunterCheckInterval;
             _werewolfCheckTimer = werewolfCheckInterval;
@@ -255,7 +256,7 @@ namespace CrimsonCampus
 
         private bool IsMenuSlowMotionActive()
         {
-            return (_paused || _drawerOpen || _showConfirmModal || _showMapSelectorModal) && !_isDead && !_showVictoryOverlay && !IsVictorySequenceActive();
+            return (_paused || _drawerOpen || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal) && !_isDead && !_showVictoryOverlay && !IsVictorySequenceActive();
         }
 
         private void UpdateMenuTimeScale()
@@ -343,6 +344,8 @@ namespace CrimsonCampus
 
             if (_paused || wasPaused)
             {
+                _wardrobeClosedThisFrame = false;
+                _mapSelectorClosedThisFrame = false;
                 _playerVelocity = Vector2.zero;
                 _prevPlayerPosForVel = _playerPos;
                 if (_paused && _playerGo != null && _cam != null && _state != null)
@@ -466,6 +469,31 @@ namespace CrimsonCampus
                 _prevPlayerPosForVel = _playerPos;
                 return;
             }
+
+            if (_showWardrobeModal)
+            {
+                HandleWardrobeModalInput();
+                UpdateMenuTimeScale();
+                ResetGrimoireHoldState();
+                _altarMoonOfferHolding = false;
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
+                UpdateRoamingGirls(slowDt);
+                UpdateParticlesAndLabels(slowDt);
+                UpdateCamera(slowDt);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                return;
+            }
+            if (_wardrobeClosedThisFrame)
+            {
+                _wardrobeClosedThisFrame = false;
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                return;
+            }
+
+            TickWardrobeUnlockNotification();
 
             if (!_state.eternalNightAchieved)
                 _state.totalPlayTimeSec += dt;
@@ -674,7 +702,7 @@ namespace CrimsonCampus
             }
 
             bool wasEnabled = GUI.enabled;
-            if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _isDead) GUI.enabled = false;
+            if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal || _isDead) GUI.enabled = false;
             Color prevHudTint = GUI.color;
             float oledHudBright = CrimsonDisplayProfile.EffectiveHudBrightnessScale;
             if (oledHudBright < 0.995f)
@@ -736,13 +764,15 @@ namespace CrimsonCampus
             if (!_isDead)
             {
                 bool prevPillEnabled = GUI.enabled;
-                if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal) GUI.enabled = false;
+                if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal) GUI.enabled = false;
                 DrawSurvivalTimerPill();
                 DrawMapQuickSwitcherPill();
                 DrawNgPlusVarehimCountdownPill();
+                DrawGodModeBadgePill();
                 GUI.enabled = prevPillEnabled;
             }
             if (_showMapSelectorModal) DrawMapSelectorModal();
+            if (_showWardrobeModal) DrawWardrobeModal();
             if (_showVictoryOverlay || _sealBreakBannerTimer > 0f) DrawEternalVictoryOverlay();
             if (_isDead) DrawDeathOverlay();
             if (_paused && !_isDead) DrawPauseMenu();

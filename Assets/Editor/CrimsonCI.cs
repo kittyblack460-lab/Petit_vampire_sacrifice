@@ -876,5 +876,14 @@ public static partial class CrimsonCI
         Top20AuditRecorder.ExportAll(outDir);
         EditorApplication.Exit(0);
     }
+
+    // Exporte les 3 planches PNG de previsualisation de l'Armoire du Chateau.
+    public static void ExportWardrobePreview()
+    {
+        string outDir = Arg("-buildOutput", "Builds/WardrobePreview");
+        Directory.CreateDirectory(outDir);
+        WardrobePreviewExporter.Export(outDir);
+        EditorApplication.Exit(0);
+    }
 }
 #endif

@@ -201,6 +201,8 @@ namespace CrimsonCampus
 
             _state.roses -= cost;
             CrimsonBalance.SetMetaLevel(_state, def.Id, lvl + 1);
+            if (def.Id == "meta_cliques")
+                OnGirlCliqueRelicPurchased(lvl + 1);
 
             _audio.Play("meta_buy");
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#f2cc72"));
@@ -225,6 +227,11 @@ namespace CrimsonCampus
         private void PerformAscension(bool atAltar)
         {
             if (IsAscensionAnimActive()) return;
+            if (IsAscensionBlockedByVarehim())
+            {
+                NotifyAscensionBlockedByVarehim();
+                return;
+            }
             int gain = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, atAltar, false), GetTutorialGuaranteedAscensionRoses());
             if (gain < 1) return;
 

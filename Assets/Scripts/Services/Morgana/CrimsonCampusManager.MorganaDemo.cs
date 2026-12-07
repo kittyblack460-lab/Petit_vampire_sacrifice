@@ -37,6 +37,7 @@ namespace CrimsonCampus
             _showVictoryOverlay = false;
             _showConfirmModal = false;
             _showMapSelectorModal = false;
+            _showWardrobeModal = false;
             Time.timeScale = 1f;
 
             if (_state != null)

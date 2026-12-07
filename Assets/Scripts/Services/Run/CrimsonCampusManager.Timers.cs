@@ -78,6 +78,7 @@ namespace CrimsonCampus
 
             if (_altarRepelFxCooldown > 0f)
                 _altarRepelFxCooldown = Mathf.Max(0f, _altarRepelFxCooldown - dt);
+            TickGodModeTimers(dt);
 
             _altarRingSr.transform.Rotate(0f, 0f, dt * 14f);
             AltarVisualService.TickSanctuaryAura(
@@ -94,7 +95,7 @@ namespace CrimsonCampus
         private void UpdateAltarAscensionVisual(bool force)
         {
             if (_altarRingSr == null || _state == null) return;
-            bool canAscend = CrimsonBalance.CalcRunPrestigePoints(_state, true, false) >= 1;
+            bool canAscend = CrimsonBalance.CalcRunPrestigePoints(_state, true, false) >= 1 && !IsAscensionBlockedByVarehim();
             if (!force && canAscend == _altarShowingAscension) return;
             _altarShowingAscension = canAscend;
             _altarRingSr.sprite = canAscend

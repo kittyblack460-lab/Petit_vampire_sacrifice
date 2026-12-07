@@ -26,7 +26,10 @@ namespace CrimsonCampus
             in VampireSpritePalette p,
             bool hasKingCrown = false,
             bool hasRoyalCape = false,
-            bool hasGoldenGothic = false)
+            bool hasGoldenGothic = false,
+            string outfitId = "classic",
+            string hairStyleId = "classic",
+            string accessoryId = "none")
         {
             Color skinMid = p.SkinMid;
             Color skinShade = p.SkinShade;
@@ -68,8 +71,9 @@ namespace CrimsonCampus
                 // 2. Cape back layer (behind legs/torso)
                 if (hasCape)
                 {
-                    DrawVampireCapeFrontBack(tex, bob, capeSway, isBack, capeOuterDark, capeOuterMid, capeOuterHi, capeInDark, capeInMid, capeInHi, goldMid);
-                    if (hasRoyalCape || hasGoldenGothic)
+                    bool monochromeBowSuit = outfitId == "cloister_sovereign" || outfitId == "black_rose_lord";
+                    DrawVampireCapeFrontBack(tex, bob, capeSway, isBack, capeOuterDark, capeOuterMid, capeOuterHi, capeInDark, capeInMid, capeInHi, monochromeBowSuit ? coatHi : goldMid);
+                    if ((hasRoyalCape || hasGoldenGothic) && !monochromeBowSuit)
                         VampireSpriteCrown.DrawRoyalCapeTrimFrontBack(tex, bob, capeSway, isBack, in p);
                 }
 
@@ -268,12 +272,18 @@ namespace CrimsonCampus
                     }
 
                     // Front Hair
-                    DrawVampireHairFront(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec);
+                    DrawVampireHairFront(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec, hairStyleId);
                 }
                 else
                 {
                     // Back Hair
-                    DrawVampireHairBack(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec);
+                    DrawVampireHairBack(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec, hairStyleId);
+                }
+
+                // Wardrobe custom outfit details (Campus, Crimson Noble, Ivory, Amethyst, Cloister, Black Rose)
+                if (!hasGoldenGothic)
+                {
+                    VampireSpriteOutfitAccents.DrawFrontBack(tex, bob, isBack, outfitId, in p);
                 }
 
                 // Golden Gothic Suit ornate filigree & pauldrons (dark gothic vampire royalty)
@@ -293,6 +303,9 @@ namespace CrimsonCampus
                 {
                     VampireSpriteCrown.DrawCrownFrontBack(tex, bob, isBack, in p);
                 }
+
+                // Wardrobe accessories (Bat Necklace, Gothic Glasses, Gothic Hats)
+                VampireSpriteAccessories.DrawFrontBack(tex, bob, isBack, accessoryId, in p);
         }
     }
 }

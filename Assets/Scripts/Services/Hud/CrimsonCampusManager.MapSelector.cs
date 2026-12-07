@@ -119,7 +119,7 @@ namespace CrimsonCampus
 
             MapVariantDefinition active = GetActiveMap();
             Rect r = GetMapQuickSwitcherRect();
-            float hov = TrackHudHover("hud_map_switcher", r, !_paused && !_showMapSelectorModal);
+            float hov = TrackHudHover("hud_map_switcher", r, !_paused && !_showMapSelectorModal && !_showWardrobeModal);
 
             Color prev = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 0.90f + hov * 0.10f);

@@ -27,6 +27,7 @@ namespace CrimsonCampus
                 }
             }
             EnsureTeddyBearGirlOnMap(dt);
+            UpdateGirlCliques(dt);
         }
 
         private void SpawnRoamingGirl(GirlArchetype forcedType = null)
@@ -204,15 +205,46 @@ namespace CrimsonCampus
                     }
                     else
                     {
+                        bool cliqueCohesive = false;
+                        if (g.HasCliqueAnchor)
+                        {
+                            g.CliqueCohesionLeft -= dt;
+                            if (g.CliqueCohesionLeft <= 0f)
+                            {
+                                g.HasCliqueAnchor = false;
+                                g.CliqueCohesionLeft = 0f;
+                            }
+                            else
+                            {
+                                cliqueCohesive = true;
+                            }
+                        }
+
                         g.WanderTimer -= dt;
                         if (g.WanderTimer <= 0f)
                         {
-                            g.WanderTimer = UnityEngine.Random.Range(1.2f, 3.4f);
-                            if (UnityEngine.Random.value < 0.35f) g.Vel = Vector2.zero;
+                            g.WanderTimer = cliqueCohesive
+                                ? UnityEngine.Random.Range(1.0f, 2.6f)
+                                : UnityEngine.Random.Range(1.2f, 3.4f);
+
+                            Vector2 toAnchor = cliqueCohesive ? (g.CliqueAnchor - g.Pos) : Vector2.zero;
+                            float distAnchor = cliqueCohesive ? toAnchor.magnitude : 0f;
+                            if (cliqueCohesive && distAnchor > CliqueCohesionRadius)
+                            {
+                                Vector2 backDir = RotateVec2(toAnchor / distAnchor, UnityEngine.Random.Range(-28f, 28f)).normalized;
+                                g.Vel = backDir * 1.6f;
+                            }
+                            else if (UnityEngine.Random.value < (cliqueCohesive ? 0.50f : 0.35f))
+                            {
+                                g.Vel = Vector2.zero;
+                            }
                             else
                             {
                                 float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                                g.Vel = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 1.7f;
+                                Vector2 dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                                if (cliqueCohesive && distAnchor > CliqueCohesionRadius * 0.65f)
+                                    dir = (dir * 0.45f + (toAnchor / Mathf.Max(0.001f, distAnchor)) * 0.55f).normalized;
+                                g.Vel = dir * (cliqueCohesive ? 1.35f : 1.7f);
                             }
                         }
 

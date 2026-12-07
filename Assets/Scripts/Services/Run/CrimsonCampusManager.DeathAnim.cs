@@ -24,6 +24,8 @@ namespace CrimsonCampus
 
         // Apparence du vampire figee au moment du coup mortel (avant reinitialisation des ameliorations)
         private bool _deathSnapHair, _deathSnapEyes, _deathSnapFangs, _deathSnapCape, _deathSnapRose, _deathSnapWings;
+        private bool _deathSnapKingRegalia;
+        private VampireAppearance _deathSnapAppearance;
 
         // Elements visuels world-space : fond sombre immersif, halo cramoisi au sol, mare de sang grandissante
         private GameObject _deathWorldVeilGo;
@@ -84,6 +86,8 @@ namespace CrimsonCampus
             _deathSnapCape = hasUpg && _state.upgrades.Contains("cape");
             _deathSnapRose = hasUpg && _state.upgrades.Contains("rose");
             _deathSnapWings = hasUpg && _state.upgrades.Contains("wings");
+            _deathSnapKingRegalia = _state != null && _state.vampireKingUnlocked;
+            _deathSnapAppearance = WardrobeCatalog.BuildAppearance(_state);
 
             _deathElapsed = 0f;
             _deathOriginPos = _playerPos;
@@ -323,10 +327,13 @@ namespace CrimsonCampus
             }
             _playerSr.color = tint;
 
+            bool hasGoldenGothic = _deathSnapAppearance.OutfitId == "golden_gothic";
+            bool showKingCrown = _deathSnapKingRegalia && _deathSnapAppearance.ShowCrown;
             _playerSr.sprite = PixelSpriteFactory.GetVampireDeathSprite(
                 pose, frame,
                 _deathSnapHair, _deathSnapEyes, _deathSnapFangs,
-                _deathSnapCape, _deathSnapRose, _deathSnapWings);
+                _deathSnapCape, _deathSnapRose, _deathSnapWings,
+                showKingCrown, _deathSnapKingRegalia, hasGoldenGothic, _deathSnapAppearance);
 
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y + liftY, 0f);
             _playerGo.transform.rotation = Quaternion.Euler(0f, 0f, tiltDeg);
@@ -343,6 +350,7 @@ namespace CrimsonCampus
             _showVictoryOverlay = false;
             _showConfirmModal = false;
             _showMapSelectorModal = false;
+            _showWardrobeModal = false;
             Time.timeScale = 1f;
 
             _playerPos = WorldConfig.AltarPos + new Vector2(0f, -0.35f);

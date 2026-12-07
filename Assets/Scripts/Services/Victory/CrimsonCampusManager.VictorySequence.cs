@@ -101,6 +101,7 @@ namespace CrimsonCampus
             _drawerAnimT = 0f;
             _showConfirmModal = false;
             _showMapSelectorModal = false;
+            _showWardrobeModal = false;
             _showVictoryOverlay = false;
             _pointerTarget = null;
             _altarMoonOfferHolding = false;
@@ -334,15 +335,28 @@ namespace CrimsonCampus
             float hover = Mathf.Sin((t - liftStart) * 3.4f) * 0.14f;
             _victoryPlayerLiftY = Mathf.Lerp(0f, 1.55f, liftEase) + hover * liftEase;
 
+            VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+            bool goldenGothic = isSolar
+                ? (t >= 4.15f || appearance.OutfitId == "golden_gothic")
+                : (appearance.OutfitId == "golden_gothic");
+            if (isSolar && t >= 4.15f)
+            {
+                appearance = new VampireAppearance(
+                    "golden_gothic",
+                    appearance.HairStyleId,
+                    appearance.HairColorId,
+                    appearance.ShowCrown,
+                    appearance.AccessoryId);
+            }
+
             bool showCape = isSolar
                 || (_state != null && _state.upgrades.Contains("cape"))
+                || (_state != null && _state.vampireKingUnlocked)
+                || goldenGothic
                 || t >= 4.95f;
             bool showCrown = isSolar
-                ? (_state != null && _state.vampireKingUnlocked)
+                ? (_state != null && _state.vampireKingUnlocked && appearance.ShowCrown)
                 : t >= 6.08f;
-            bool goldenGothic = isSolar
-                ? t >= 4.15f
-                : (_state != null && _state.goldenGothicSuitUnlocked);
 
             int animFrame = Mathf.FloorToInt(t * 6.5f) % 4;
             _playerSr.flipX = false;
@@ -353,7 +367,8 @@ namespace CrimsonCampus
                 showCape,
                 showCrown,
                 goldenGothic,
-                animFrame);
+                animFrame,
+                appearance);
 
             float popScale = 1.08f;
             if (isCoronation && t >= 6.08f && t < 6.55f)

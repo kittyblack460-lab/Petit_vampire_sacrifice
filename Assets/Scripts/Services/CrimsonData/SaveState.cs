@@ -117,6 +117,14 @@ namespace CrimsonCampus
         public int morganaTauntStage;
         public bool morganaFinalDuelPending;
 
+        // --- Armoire du Chateau (personnalisation permanente : tenue, accessoire, coiffure, couleur de cheveux) ---
+        public string wardrobeOutfitId = "";
+        public string wardrobeAccessoryId = "";
+        public string wardrobeHairStyleId = "classic";
+        public string wardrobeHairColorId = "midnight";
+        public bool wardrobeShowCrown = true;
+        public int wardrobeSeenUnlockCount = -1;
+
         public void EnsureValid()
         {
             int girlTypeCount = GameCatalog.GirlTypes != null ? GameCatalog.GirlTypes.Length : 10;
@@ -226,6 +234,43 @@ namespace CrimsonCampus
                 savedHunterHeat = 0f;
             }
             bloodShieldsLeft = 0;
+
+            // Migration retro-compatible de l'Armoire du Chateau
+            if (string.IsNullOrEmpty(wardrobeOutfitId))
+            {
+                wardrobeOutfitId = goldenGothicSuitUnlocked ? "golden_gothic" : WardrobeCatalog.DefaultOutfitId;
+            }
+            WardrobeOutfitDef resolvedOutfit = WardrobeCatalog.FindOutfit(wardrobeOutfitId);
+            if (!WardrobeCatalog.IsOutfitUnlocked(this, resolvedOutfit))
+                wardrobeOutfitId = WardrobeCatalog.DefaultOutfitId;
+            else
+                wardrobeOutfitId = resolvedOutfit.Id;
+
+            if (string.IsNullOrEmpty(wardrobeAccessoryId))
+                wardrobeAccessoryId = (vampireKingUnlocked && wardrobeShowCrown) ? "royal_crown" : WardrobeCatalog.DefaultAccessoryId;
+            WardrobeAccessoryDef resolvedAcc = WardrobeCatalog.FindAccessory(wardrobeAccessoryId);
+            if (!WardrobeCatalog.IsAccessoryUnlocked(this, resolvedAcc))
+                wardrobeAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+            else
+                wardrobeAccessoryId = resolvedAcc.Id;
+
+            WardrobeHairStyleDef resolvedHair = WardrobeCatalog.FindHairStyle(wardrobeHairStyleId);
+            if (!WardrobeCatalog.IsHairStyleUnlocked(this, resolvedHair))
+                wardrobeHairStyleId = WardrobeCatalog.DefaultHairStyleId;
+            else
+                wardrobeHairStyleId = resolvedHair.Id;
+
+            WardrobeHairColorDef resolvedColor = WardrobeCatalog.FindHairColor(wardrobeHairColorId);
+            if (!WardrobeCatalog.IsHairColorUnlocked(this, resolvedColor))
+                wardrobeHairColorId = WardrobeCatalog.DefaultHairColorId;
+            else
+                wardrobeHairColorId = resolvedColor.Id;
+
+            int unlockedNow = WardrobeCatalog.CountUnlockedTotal(this);
+            if (wardrobeSeenUnlockCount < 0)
+                wardrobeSeenUnlockCount = unlockedNow;
+            else if (wardrobeSeenUnlockCount > unlockedNow)
+                wardrobeSeenUnlockCount = unlockedNow;
         }
     }
 }

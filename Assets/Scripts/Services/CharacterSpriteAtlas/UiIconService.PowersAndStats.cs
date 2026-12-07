@@ -571,6 +571,50 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 6, 8, Color.white);
                     return true;
                 }
+                case "cliques":
+                {
+                    // 3 stylized student silhouettes side by side in rose/crimson gradient + golden sparkle
+                    Color sideDark = PixelDraw.Hex("#881337");
+                    Color sideMid = PixelDraw.Hex("#be185d");
+                    Color sideHi = PixelDraw.Hex("#f472b6");
+                    Color centerDark = PixelDraw.Hex("#9f1239");
+                    Color centerMid = PixelDraw.Hex("#fb7185");
+                    Color centerHi = PixelDraw.Hex("#fda4af");
+                    Color skin = PixelDraw.Hex("#fde2d2");
+                    Color gold = PixelDraw.Hex("#fde047");
+
+                    // Left silhouette (slightly behind)
+                    PixelDraw.FillRect(tex, 2, 7, 3, 3, sideMid);
+                    PixelDraw.SetPx(tex, 3, 9, sideHi);
+                    PixelDraw.SetPx(tex, 3, 7, skin);
+                    PixelDraw.FillRect(tex, 2, 3, 3, 4, sideMid);
+                    PixelDraw.FillRect(tex, 1, 2, 4, 2, sideDark);
+
+                    // Right silhouette (slightly behind)
+                    PixelDraw.FillRect(tex, 11, 7, 3, 3, sideMid);
+                    PixelDraw.SetPx(tex, 12, 9, sideHi);
+                    PixelDraw.SetPx(tex, 12, 7, skin);
+                    PixelDraw.FillRect(tex, 11, 3, 3, 4, sideMid);
+                    PixelDraw.FillRect(tex, 11, 2, 4, 2, sideDark);
+
+                    // Center leader silhouette (front & bright)
+                    PixelDraw.FillRect(tex, 6, 9, 4, 3, centerMid);
+                    PixelDraw.FillRect(tex, 7, 11, 2, 1, centerHi);
+                    PixelDraw.FillRect(tex, 7, 8, 2, 2, skin);
+                    PixelDraw.FillRect(tex, 6, 4, 4, 4, centerMid);
+                    PixelDraw.FillRect(tex, 5, 2, 6, 3, centerDark);
+                    PixelDraw.FillRect(tex, 7, 5, 2, 2, centerHi);
+                    PixelDraw.SetPx(tex, 7, 6, Color.white);
+
+                    // Golden sparkle crest above the group
+                    PixelDraw.FillRect(tex, 7, 13, 2, 2, gold);
+                    PixelDraw.SetPx(tex, 6, 13, gold);
+                    PixelDraw.SetPx(tex, 9, 13, gold);
+                    PixelDraw.SetPx(tex, 7, 13, Color.white);
+                    PixelDraw.SetPx(tex, 3, 12, gold);
+                    PixelDraw.SetPx(tex, 12, 12, gold);
+                    return true;
+                }
                 default:
                     return false;
             }

@@ -269,6 +269,7 @@ namespace CrimsonCampus
             _drawerAnimT = 0f;
             _showConfirmModal = false;
             _showMapSelectorModal = false;
+            _showWardrobeModal = false;
             _pointerTarget = null;
             _playerVelocity = Vector2.zero;
             _prevPlayerPosForVel = _playerPos;

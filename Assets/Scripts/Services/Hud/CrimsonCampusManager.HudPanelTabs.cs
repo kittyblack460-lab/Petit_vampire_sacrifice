@@ -82,7 +82,8 @@ namespace CrimsonCampus
         {
             if (_state == null) return 0;
             int count = CountAffordableMetaUpgrades();
-            if (Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, IsPlayerAtAltar(), false), GetTutorialGuaranteedAscensionRoses()) >= 1)
+            if (!IsAscensionBlockedByVarehim()
+                && Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, IsPlayerAtAltar(), false), GetTutorialGuaranteedAscensionRoses()) >= 1)
                 count++;
             return count;
         }
@@ -242,7 +243,7 @@ namespace CrimsonCampus
         {
             bool atAltar = IsPlayerAtAltar();
             int gainHere = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, atAltar, false), GetTutorialGuaranteedAscensionRoses());
-            bool canAscend = gainHere >= 1;
+            bool canAscend = gainHere >= 1 && !IsAscensionBlockedByVarehim();
             int metaCnt = CountAffordableMetaUpgrades();
 
             if (IsPactsSubTabUnlocked())
@@ -277,7 +278,6 @@ namespace CrimsonCampus
         {
             int gainAltar = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, true, false), GetTutorialGuaranteedAscensionRoses());
             double nextTarget = CrimsonBalance.CalcNextRoseBloodTarget(_state);
-            int effLifetimeRoses = Math.Max(_state.lifetimeRoses, _state.roses);
             double rosePct = (CrimsonBalance.CalcRoseBloodMult(_state) - 1.0) * 100.0;
 
             GUILayout.BeginVertical(_cardBuyStyle);
@@ -287,10 +287,13 @@ namespace CrimsonCampus
             GUILayout.Label($"{T("ASCENSION")} #{_state.semesters + 1}", _titleStyle);
             GUILayout.EndHorizontal();
 
-            GUILayout.Label(CrimsonLoc.Pick(
-                $"Roses : {_state.roses}  (A vie : {effLifetimeRoses}  |  +{rosePct:0}% Sang)",
-                $"Roses: {_state.roses}  (Lifetime: {effLifetimeRoses}  |  +{rosePct:0}% Blood)",
-                $"Rosas: {_state.roses}  (Totales: {effLifetimeRoses}  |  +{rosePct:0}% Sangre)"), _boldStyle);
+            GUILayout.Label(CrimsonLoc.Pick6(
+                $"Roses : {_state.roses}  (+{rosePct:0}% Sang)",
+                $"Roses: {_state.roses}  (+{rosePct:0}% Blood)",
+                $"Rosas: {_state.roses}  (+{rosePct:0}% Sangre)",
+                $"Rosen: {_state.roses}  (+{rosePct:0}% Blut)",
+                $"Rose: {_state.roses}  (+{rosePct:0}% Sangue)",
+                $"Rosas: {_state.roses}  (+{rosePct:0}% Sangue)"), _boldStyle);
             int altarPct = 10 + 15 * CrimsonBalance.GetMetaLevel(_state, "meta_testament");
             string altarHint = atAltar
                 ? CrimsonLoc.Pick($"BONUS AUTEL +{altarPct}% ACTIF", $"ALTAR +{altarPct}% BONUS ACTIVE", $"BONO ALTAR +{altarPct}% ACTIVO")
@@ -314,8 +317,23 @@ namespace CrimsonCampus
             GUI.color = prev;
 
             GUILayout.Space(8);
-            bool firstSelfSac = _state.semesters == 0 && gainHere >= 1;
-            if (firstSelfSac)
+            bool varehimBlocked = IsAscensionBlockedByVarehim();
+            bool canAscendNow = gainHere >= 1 && !varehimBlocked;
+            bool firstSelfSac = _state.semesters == 0 && canAscendNow;
+            int varehimSecs = varehimBlocked ? Mathf.Max(1, Mathf.CeilToInt(GetVarehimAscensionBlockTimeLeft())) : 0;
+            if (varehimBlocked)
+            {
+                Color prevVar = GUI.color;
+                float vp = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 8f);
+                GUI.color = Color.Lerp(GameCatalog.Hex("#f472b6"), Color.white, 0.28f * vp);
+                GUILayout.Label(CrimsonLoc.Pick(
+                    $"Varehim est la : impossible de faire une Ascension tant qu'il n'est pas parti ({varehimSecs}s) !",
+                    $"Varehim is here: Ascension blocked until he leaves ({varehimSecs}s)!",
+                    $"Varehim esta aqui: Ascension bloqueada hasta que se vaya ({varehimSecs}s)!"), _boldStyle);
+                GUI.color = prevVar;
+                GUILayout.Space(4);
+            }
+            else if (firstSelfSac)
             {
                 Color prevFirst = GUI.color;
                 float fp = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f);
@@ -329,7 +347,14 @@ namespace CrimsonCampus
             }
             string roseWord = FormatRoseWord(gainHere).ToUpperInvariant();
             string ascendLabel;
-            if (firstSelfSac)
+            if (varehimBlocked)
+            {
+                ascendLabel = CrimsonLoc.Pick(
+                    $"ASCENSION BLOQUEE - VAREHIM ({varehimSecs}s)",
+                    $"ASCENSION BLOCKED - VAREHIM ({varehimSecs}s)",
+                    $"ASCENSION BLOQUEADA - VAREHIM ({varehimSecs}s)");
+            }
+            else if (firstSelfSac)
             {
                 ascendLabel = atAltar
                     ? CrimsonLoc.Pick($"SE SACRIFIER - AUTEL (+{gainHere} {roseWord})", $"ALTAR SELF-SACRIFICE (+{gainHere} {roseWord})", $"SACRIFICIO ALTAR (+{gainHere} {roseWord})")
@@ -342,21 +367,26 @@ namespace CrimsonCampus
                     : $"{T("ASCENSION")} (+{gainHere})";
             }
             GUILayout.BeginHorizontal();
-            GUILayout.Box(PixelSpriteFactory.GetUiIcon("ascend"), GUIStyle.none, GUILayout.Width(26), GUILayout.Height(26));
+            GUILayout.Box(PixelSpriteFactory.GetUiIcon(varehimBlocked ? "varehim" : "ascend"), GUIStyle.none, GUILayout.Width(26), GUILayout.Height(26));
             Color prevBtnCol = GUI.color;
-            if (firstSelfSac)
+            if (varehimBlocked)
+            {
+                GUI.color = new Color(0.95f, 0.62f, 0.88f, 0.90f);
+            }
+            else if (firstSelfSac)
             {
                 float bp = 0.84f + 0.16f * Mathf.Sin(Time.unscaledTime * 7f);
                 GUI.color = new Color(1f, bp, 0.68f + 0.32f * bp, 1f);
             }
-            if (DrawGrimoireActionButton("btn_ascend", ascendLabel, _btnGoldStyle, gainHere >= 1, GUILayout.Height(34)))
+            GUIStyle ascendBtnStyle = varehimBlocked ? _btnDarkStyle : _btnGoldStyle;
+            if (DrawGrimoireActionButton("btn_ascend", ascendLabel, ascendBtnStyle, canAscendNow, GUILayout.Height(34)))
             {
                 string body = atAltar
                     ? CrimsonLoc.Pick($"Ascension Autel (+10%) : +{gainHere} Rose(s) ?\nRun reinitialisee, Reliques conservees.", $"Altar Ascension (+10%): +{gainHere} Rose(s)?\nRun reset, Relics kept.", $"Ascension Altar (+10%): +{gainHere} Rosa(s)?\nPartida reiniciada, Reliquias conservadas.")
                     : CrimsonLoc.Pick($"Ascension : +{gainHere} Rose(s) ?\n(+10% sur l'Autel)", $"Ascension: +{gainHere} Rose(s)?\n(+10% at Altar)", $"Ascension: +{gainHere} Rosa(s)?\n(+10% en el Altar)");
                 OpenConfirm(T("ASCENSION"), body, () => PerformAscension(atAltar));
             }
-            if (gainHere >= 1 && IsTutorialHighlightAscendButton())
+            if (canAscendNow && IsTutorialHighlightAscendButton())
                 DrawTutorialInlineButtonHighlight(GUILayoutUtility.GetLastRect(), GameCatalog.Hex("#fde047"));
             GUI.color = prevBtnCol;
             GUILayout.EndHorizontal();

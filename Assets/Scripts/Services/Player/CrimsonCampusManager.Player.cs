@@ -394,7 +394,9 @@ namespace CrimsonCampus
                 ? (Mathf.FloorToInt(Time.time * 2.2f) % 2)
                 : (Mathf.FloorToInt(_playerWalkTimer) % 4);
             bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
-            bool hasGoldenGothic = _state != null && _state.goldenGothicSuitUnlocked;
+            VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+            bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
+            bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
             _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
                 _state.upgrades.Contains("hair"),
                 _state.upgrades.Contains("eyes"),
@@ -405,9 +407,10 @@ namespace CrimsonCampus
                 _playerDir,
                 frame,
                 isIdle,
+                showKingCrown,
                 hasKingRegalia,
-                hasKingRegalia,
-                hasGoldenGothic
+                hasGoldenGothic,
+                appearance
             );
             // Apparition etheree clair de lune/opale en Invisibilite, ou affaibli apres fuite dans un arbre
             if (IsPlayerInvisible())

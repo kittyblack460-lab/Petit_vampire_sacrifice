@@ -25,7 +25,10 @@ namespace CrimsonCampus
             in VampireSpritePalette p,
             bool hasKingCrown = false,
             bool hasRoyalCape = false,
-            bool hasGoldenGothic = false)
+            bool hasGoldenGothic = false,
+            string outfitId = "classic",
+            string hairStyleId = "classic",
+            string accessoryId = "none")
         {
             Color skinMid = p.SkinMid;
             Color skinShade = p.SkinShade;
@@ -168,15 +171,22 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 22, 24 + bob, PixelDraw.Hex("#ef1d42"));
                 }
 
-                // Side Hair (swept back)
-                DrawVampireHairSide(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec);
+                // Side Hair (swept back or custom wardrobe style)
+                DrawVampireHairSide(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec, hairStyleId);
 
                 // Royal Cape gilded hem on side profile
-                if (hasRoyalCape || hasGoldenGothic)
+                bool monochromeBowSuit = outfitId == "cloister_sovereign" || outfitId == "black_rose_lord";
+                if ((hasRoyalCape || hasGoldenGothic) && !monochromeBowSuit)
                 {
                     int billow = isIdle ? (f == 1 ? 1 : 0) : (f == 1 ? 2 : (f == 3 ? 0 : 1));
                     PixelDraw.FillRect(tex, 7 - billow, 9 + bob, 10 + billow, 1, goldMid);
                     PixelDraw.SetPx(tex, 10 - billow, 9 + bob, goldHi);
+                }
+
+                // Wardrobe custom outfit details
+                if (!hasGoldenGothic)
+                {
+                    VampireSpriteOutfitAccents.DrawSide(tex, bob, outfitId, in p);
                 }
 
                 // Golden Gothic Suit ornate filigree
@@ -190,6 +200,9 @@ namespace CrimsonCampus
                 {
                     VampireSpriteCrown.DrawCrownSide(tex, bob, in p);
                 }
+
+                // Wardrobe accessories (Bat Necklace, Gothic Glasses, Gothic Hats)
+                VampireSpriteAccessories.DrawSide(tex, bob, accessoryId, in p);
         }
     }
 }

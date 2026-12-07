@@ -57,7 +57,7 @@ namespace CrimsonCampus
         public static double CalcRoseBloodMult(SaveState s)
         {
             if (s == null) return 1.0;
-            int eff = Math.Max(0, Math.Max(s.lifetimeRoses, s.roses));
+            int eff = Math.Max(0, s.roses);
             if (eff <= 50) return 1.0 + 0.04 * eff;
             return 3.0 + 0.22 * Math.Sqrt(eff - 50.0);
         }

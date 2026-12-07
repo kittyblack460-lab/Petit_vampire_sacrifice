@@ -13,7 +13,7 @@ namespace CrimsonCampus
             {
                 Id = "meta_blood", Name = "Sang Noble", Branch = "Economie",
                 Description = "x1.25 Sang & Sang Passif / niv. (mult.)",
-                BaseCost = 2, CostMult = 1.85, MaxLevel = 10, IconKey = "blood"
+                BaseCost = 2, CostMult = 1.85, MaxLevel = 13, IconKey = "blood"
             },
             new MetaUpgradeDef
             {
@@ -31,13 +31,19 @@ namespace CrimsonCampus
             {
                 Id = "meta_court", Name = "Cour Royale", Branch = "Servants",
                 Description = "+15% Combo Meute | +3 Etudiantes max / niv.",
-                BaseCost = 4, CostMult = 1.95, MaxLevel = 5, IconKey = "crown"
+                BaseCost = 4, CostMult = 1.95, MaxLevel = 8, IconKey = "crown"
             },
             new MetaUpgradeDef
             {
                 Id = "meta_bloom", Name = "Parfum de Rose", Branch = "Servants",
                 Description = "+25% vitesse apparition | +4 Etudiantes max | Afflux / niv.",
-                BaseCost = 3, CostMult = 1.90, MaxLevel = 5, IconKey = "rose"
+                BaseCost = 3, CostMult = 1.90, MaxLevel = 7, IconKey = "rose"
+            },
+            new MetaUpgradeDef
+            {
+                Id = "meta_cliques", Name = "Cercles du Campus", Branch = "Servants",
+                Description = "Groupes de 5-10 filles d'un meme type | Frequence + / niv.",
+                BaseCost = 3, CostMult = 1.95, MaxLevel = 6, IconKey = "cliques"
             },
             new MetaUpgradeDef
             {
@@ -73,7 +79,7 @@ namespace CrimsonCampus
             {
                 Id = "meta_adrenaline", Name = "Soif d'Adrenaline", Branch = "Risque",
                 Description = "+25% Bonus Sang & Roses (Traque) / niv.",
-                BaseCost = 4, CostMult = 1.95, MaxLevel = 5, IconKey = "adrenaline"
+                BaseCost = 4, CostMult = 1.95, MaxLevel = 6, IconKey = "adrenaline"
             },
             new MetaUpgradeDef
             {
