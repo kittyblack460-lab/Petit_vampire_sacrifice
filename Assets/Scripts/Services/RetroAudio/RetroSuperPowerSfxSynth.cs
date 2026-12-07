@@ -3,10 +3,10 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     // Synthese procedurale des SFX de super-pouvoirs:
-    // - Temps ralenti: tic-tac d'horloge gothique (bois + mecanisme metallique + resonance de pendule)
-    // - Gel glacial: souffle de givre + claquement cristallin + craquement grave / eclatement de glacons en cascade
-    // - Invisibilite: voile grave descendant (sub-bass sombre + souffle spectral sourd)
-    public static class RetroSuperPowerSfxSynth
+    // - Temps ralenti: tic-tac d'horloge gothique + transitions d'entree/sortie (voir .Transitions.cs)
+    // - Gel glacial: souffle de givre + claquement cristallin + craquements/brise/eclatement
+    // - Invisibilite: voile grave descendant + sortie astrale + murmures spectraux
+    public static partial class RetroSuperPowerSfxSynth
     {
         // =====================================================================
         // TEMPS RALENTI: HORLOGE GOTHIQUE (TIC / TAC)

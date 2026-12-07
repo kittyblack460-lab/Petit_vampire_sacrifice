@@ -136,40 +136,35 @@ namespace CrimsonCampus
 
             float survivalTime = Mathf.Max(0f, _state.runSurvivalTimeSec);
             EnemyKind[] squad;
-            if (highRankTier >= 2)
+            if (highRankTier >= 2 || raidPhase >= 2 || survivalTime >= 360f)
             {
-                // Rang 6+ (Chasse Infernale) : escouade renforcee de 4 unites
-                squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound, EnemyKind.Exorcist, EnemyKind.WerewolfAlpha };
-            }
-            else if (raidPhase >= 3 || highRankTier == 1 || (raidPhase >= 2 && (survivalTime >= 720f || fastDawn)))
-            {
-                // Phase 2+ / Rang 5 : escouade de 3 unites
-                squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound, EnemyKind.Exorcist };
-            }
-            else if (survivalTime >= 360f)
-            {
-                // Phase 1-2 (6:00-12:00) : escouade de 2 unites avec Exorciste
-                squad = new[] { EnemyKind.HunterElite, EnemyKind.Exorcist };
+                // Escouade equilibree : au maximum 1 Chasseur, 1 Exorciste, 1 Loup Alpha + Loups
+                squad = new[] { EnemyKind.HunterElite, EnemyKind.Exorcist, EnemyKind.WerewolfAlpha, EnemyKind.Werewolf };
             }
             else
             {
-                // Phase 1 (5:00-6:00, avant introduction Exorciste) : escouade de 2 unites
-                squad = new[] { EnemyKind.HunterElite, EnemyKind.PackHound };
+                squad = new[] { EnemyKind.HunterElite, EnemyKind.Werewolf, EnemyKind.Werewolf };
             }
 
-            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, true, GetTotalGirls());
+            int maxTotal = CrimsonBalance.CalcMaxTotalEnemies(_state, true, GetTotalGirls(), IsNgPlusMapActive());
             int spawned = 0;
             float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             for (int i = 0; i < squad.Length; i++)
             {
                 if (CountActiveNonRetreatingEnemies() >= maxTotal) break;
+                EnemyKind k = squad[i];
+                if (!IsUnderStrictRosterCap(k))
+                {
+                    // Si le slot unique (Pretre/Chasseur/Chef Loup) est deja pris, complete avec un Loup-Garou
+                    k = EnemyKind.Werewolf;
+                }
                 float ang = baseAngle + (i * Mathf.PI * 2f / squad.Length);
                 Vector2 pos = FindEncirclementSpawnPos(center, ang, 14.5f);
-                SpawnEnemyAt(squad[i], pos, CrimsonNightPactBalance.InquisitionRaidDurationSec + 0.5f, true, true);
+                SpawnEnemyAt(k, pos, CrimsonNightPactBalance.InquisitionRaidDurationSec + 0.5f, true, true);
                 spawned++;
             }
 
-            _audio?.Play("hunter_alert");
+            _audio?.Play("raid_horn");
             TelemetryOnRaidStarted(_currentNightPhase, spawned);
             TriggerShake(0.24f, 0.28f);
             _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.26f);
@@ -201,15 +196,22 @@ namespace CrimsonCampus
 
         private void EndInquisitionRaid()
         {
+            const float keepAttackingDistSq = 5.5f * 5.5f;
             for (int i = 0; i < _enemies.Count; i++)
             {
-                if (_enemies[i].IsRaidUnit && _enemies[i].Kind != EnemyKind.Varehim)
-                    StartEnemyRetreat(_enemies[i], false);
+                EnemyEntity e = _enemies[i];
+                if (e == null || !e.IsRaidUnit || e.Kind == EnemyKind.Varehim || e.IsRetreating) continue;
+                // Ne jamais annuler une attaque/bond de raid deja engage pres du joueur
+                if (e.LungeActive > 0f || e.TelegraphTimer > 0f || (e.Pos - _playerPos).sqrMagnitude < keepAttackingDistSq)
+                    e.PendingRaidRetreat = true;
+                else
+                    StartEnemyRetreat(e, false);
             }
 
             if (!_isDead)
             {
                 TelemetryOnRaidSurvived();
+                _audio?.Play("raid_survived");
                 double bonus = Math.Round(Math.Max(45.0, 60.0 * GetBloodMultiplier()));
                 _state.blood += bonus;
                 _state.runBlood += bonus;
@@ -230,7 +232,7 @@ namespace CrimsonCampus
 
         private void DrawInquisitionRaidBanner(float cx, float y)
         {
-            if (!IsInquisitionRaidActive() || _bossActive || _state.eternalNightAchieved) return;
+            if (!IsInquisitionRaidActive() || _bossActive || IsPeacefulEternalNightActive()) return;
 
             float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 8.5f);
             float w = 274f;

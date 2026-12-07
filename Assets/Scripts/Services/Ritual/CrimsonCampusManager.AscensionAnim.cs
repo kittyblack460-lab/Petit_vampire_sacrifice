@@ -93,6 +93,7 @@ namespace CrimsonCampus
             _pointerTarget = null;
             _playerMoving = false;
             _dashTimer = 0f;
+            _dashInvulnTimer = 0f;
             Time.timeScale = 1f;
 
             _ascAtAltar = atAltar;
@@ -416,6 +417,7 @@ namespace CrimsonCampus
                     if (_ascShadowSr != null) _ascShadowSr.enabled = false;
 
                     TriggerShake(0.34f, 0.38f);
+                    TriggerHapticSacrifice(6);
                     _crimsonFlashAlpha = 0.50f;
                     _audio?.Play("sacrifice_boom");
                     _fx?.SpawnSacrificeClimax(_ascOriginPos, 8, _ascAtAltar);

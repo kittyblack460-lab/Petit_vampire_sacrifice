@@ -112,6 +112,8 @@ namespace CrimsonCampus
             private static IntPtr _selSetIsMuted;
 
             private static IntPtr _localityDefault;
+            private static IntPtr _localityHandles;
+            private static IntPtr _localityAll;
             private static IntPtr _evtTypeContinuous;
             private static IntPtr _evtParamIntensity;
             private static IntPtr _evtParamSharpness;
@@ -152,6 +154,8 @@ namespace CrimsonCampus
                         return;
 
                     _localityDefault = ReadExportedObjCString(gcHandle, "GCHapticsLocalityDefault");
+                    _localityHandles = ReadExportedObjCString(gcHandle, "GCHapticsLocalityHandles");
+                    _localityAll = ReadExportedObjCString(gcHandle, "GCHapticsLocalityAll");
                     _evtTypeContinuous = ReadExportedObjCString(chHandle, "CHHapticEventTypeHapticContinuous");
                     _evtParamIntensity = ReadExportedObjCString(chHandle, "CHHapticEventParameterIDHapticIntensity");
                     _evtParamSharpness = ReadExportedObjCString(chHandle, "CHHapticEventParameterIDHapticSharpness");
@@ -289,6 +293,10 @@ namespace CrimsonCampus
                     }
 
                     IntPtr eng = MsgIntPtrIntPtr(haptics, _selCreateEngineWithLocality, _localityDefault);
+                    if (eng == IntPtr.Zero && _localityHandles != IntPtr.Zero)
+                        eng = MsgIntPtrIntPtr(haptics, _selCreateEngineWithLocality, _localityHandles);
+                    if (eng == IntPtr.Zero && _localityAll != IntPtr.Zero)
+                        eng = MsgIntPtrIntPtr(haptics, _selCreateEngineWithLocality, _localityAll);
                     if (eng == IntPtr.Zero)
                     {
                         _nextRetryTime = Time.unscaledTime + 1.0f;

@@ -222,7 +222,7 @@ namespace CrimsonCampus
             GUILayout.Space(4);
         }
 
-        private void DrawUpgradeStatBadges(UpgradeStatBadge[] badges, float rightBtnWidth = 88f)
+        private void DrawUpgradeStatBadges(UpgradeStatBadge[] badges, float rightBtnWidth = 88f, bool muted = false)
         {
             if (badges == null || badges.Length == 0) return;
             EnsureStatBadgeStyles();
@@ -261,7 +261,7 @@ namespace CrimsonCampus
                 float y = area.y + 1f;
 
                 Color shadowCol = GameCatalog.Hex("#09040e");
-                shadowCol.a = 0.90f;
+                shadowCol.a = muted ? 0.55f : 0.90f;
                 Color silverTint = GameCatalog.Hex("#9ca3af");
 
                 for (int i = 0; i < badges.Length; i++)
@@ -279,11 +279,15 @@ namespace CrimsonCampus
 
                     Rect pillR = new Rect(x, y, pillW, pillH);
 
-                    GUI.color = new Color(0.08f, 0.05f, 0.09f, 0.96f);
+                    GUI.color = muted
+                        ? new Color(0.10f, 0.10f, 0.115f, 0.88f)
+                        : new Color(0.08f, 0.05f, 0.09f, 0.96f);
                     GUI.DrawTexture(pillR, _whiteTex);
 
-                    Color borderCol = Color.Lerp(accent, silverTint, 0.25f);
-                    borderCol.a = 0.80f;
+                    Color borderCol = muted
+                        ? new Color(0.30f, 0.29f, 0.33f, 0.58f)
+                        : Color.Lerp(accent, silverTint, 0.25f);
+                    if (!muted) borderCol.a = 0.80f;
                     GUI.color = borderCol;
                     GUI.DrawTexture(new Rect(pillR.x, pillR.y, pillR.width, 1f), _whiteTex);
                     GUI.DrawTexture(new Rect(pillR.x, pillR.yMax - 1f, pillR.width, 1f), _whiteTex);
@@ -293,7 +297,7 @@ namespace CrimsonCampus
                     Texture2D ic = PixelSpriteFactory.GetUiIcon(GetStatIconKey(b.Kind));
                     if (ic != null)
                     {
-                        GUI.color = Color.white;
+                        GUI.color = muted ? new Color(0.46f, 0.45f, 0.49f, 0.54f) : Color.white;
                         GUI.DrawTexture(new Rect(pillR.x + padL, pillR.y + (pillH - iconSize) * 0.5f, iconSize, iconSize), ic);
                     }
 
@@ -301,7 +305,9 @@ namespace CrimsonCampus
                     GUI.color = shadowCol;
                     GUI.Label(new Rect(txtR.x + 1f, txtR.y + 1f, txtR.width, txtR.height), b.Value, _statBadgeStyle);
 
-                    GUI.color = Color.Lerp(accent, Color.white, 0.18f);
+                    GUI.color = muted
+                        ? new Color(0.58f, 0.56f, 0.61f, 0.85f)
+                        : Color.Lerp(accent, Color.white, 0.18f);
                     GUI.Label(txtR, b.Value, _statBadgeStyle);
 
                     x += pillW + gapX;

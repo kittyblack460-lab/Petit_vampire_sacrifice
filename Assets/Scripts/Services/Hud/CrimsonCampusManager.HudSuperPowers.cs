@@ -138,7 +138,7 @@ namespace CrimsonCampus
 
             float horizW = SuperSlotSize + SuperSlotToListGap + listW;
             float drawerEase = EaseOutCubic(_drawerAnimT);
-            float availRight = UiW - GetDrawerWidth() * drawerEase - 14f;
+            float availRight = HudRight - GetDrawerWidth() * drawerEase - 14f;
 
             // 1. Position preferee : a droite du dock principal (slot [X] + mini-liste a droite)
             float rightX = dock.xMax + 14f;
@@ -163,8 +163,8 @@ namespace CrimsonCampus
             }
 
             // 3. Repli centre au-dessus du dock (ecran etroit ou Grimoire ouvert)
-            float maxLeft = Mathf.Max(14f, availRight - horizW);
-            float fallbackX = Mathf.Clamp(dock.center.x - horizW * 0.5f, 14f, maxLeft);
+            float maxLeft = Mathf.Max(HudLeft + 14f, availRight - horizW);
+            float fallbackX = Mathf.Clamp(dock.center.x - horizW * 0.5f, HudLeft + 14f, maxLeft);
             float extraLift = 10f;
             if (ShouldShowUpgradeIncentive())
                 extraLift = (_state.moonTimeLeft > 0f || IsAltarBottomPillVisible()) ? 84f : 64f;

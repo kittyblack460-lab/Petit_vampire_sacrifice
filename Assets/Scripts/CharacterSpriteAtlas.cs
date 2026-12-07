@@ -17,9 +17,14 @@ namespace CrimsonCampus
             bool hasWings,
             int dir,
             int frame,
-            bool isIdle = false)
+            bool isIdle = false,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false)
         {
-            return VampireSpriteService.GetVampireSprite(hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle);
+            return VampireSpriteService.GetVampireSprite(
+                hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle,
+                hasKingCrown, hasRoyalCape, hasGoldenGothic);
         }
 
         public static Sprite GetBatDashSprite(int frame)
@@ -70,14 +75,14 @@ namespace CrimsonCampus
             return GirlSpriteService.GetGirlSprite(type, isFollowing, dir, frame, variant);
         }
 
-        public static Sprite GetHunterSprite(int frame, bool isAiming = false)
+        public static Sprite GetHunterSprite(int frame, bool isAiming = false, int powerTier = 0)
         {
-            return HunterSpriteService.GetHunterSprite(frame, isAiming);
+            return HunterSpriteService.GetHunterSprite(frame, isAiming, powerTier);
         }
 
-        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false)
+        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false, int powerTier = 0)
         {
-            return WerewolfSpriteService.GetWerewolfSprite(frame, isLunging);
+            return WerewolfSpriteService.GetWerewolfSprite(frame, isLunging, powerTier);
         }
 
         public static Sprite GetPackHoundSprite(int frame, bool isSprinting = false)
@@ -85,9 +90,9 @@ namespace CrimsonCampus
             return SpecialEnemySpriteService.GetPackHoundSprite(frame, isSprinting);
         }
 
-        public static Sprite GetExorcistSprite(int frame, bool isCasting = false)
+        public static Sprite GetExorcistSprite(int frame, bool isCasting = false, int powerTier = 0)
         {
-            return SpecialEnemySpriteService.GetExorcistSprite(frame, isCasting);
+            return SpecialEnemySpriteService.GetExorcistSprite(frame, isCasting, powerTier);
         }
 
         public static Sprite GetTeddyBearSprite(bool isDark)

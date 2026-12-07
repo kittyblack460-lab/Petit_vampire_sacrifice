@@ -12,13 +12,32 @@ namespace CrimsonCampus
         private const string PrefSfxVolume = "cc_sfx_vol";
         private const string PrefMusicVolume = "cc_music_vol";
         private const string PrefMusic = "cc_music";
+        private const string PrefEnemyAlertBoost = "cc_enemy_alert_boost";
         private const string PrefHaptics = "cc_haptics";
         private const string PrefLang = "cc_lang";
         private const string PrefResW = "cc_resw";
         private const string PrefResH = "cc_resh";
         private const string PrefFull = "cc_full";
+        private const string PrefDisplayMode = "cc_display_mode"; // 0 = Borderless, 1 = Fullscreen, 2 = Windowed
 
-        private static readonly string[] LanguageNames = { "Francais", "English", "Espanol" };
+        private static readonly Vector2Int[] StandardResolutions =
+        {
+            new Vector2Int(1024, 768),
+            new Vector2Int(1280, 720),
+            new Vector2Int(1280, 800),
+            new Vector2Int(1366, 768),
+            new Vector2Int(1440, 900),
+            new Vector2Int(1600, 900),
+            new Vector2Int(1920, 1080),
+            new Vector2Int(1920, 1200),
+            new Vector2Int(2560, 1080),
+            new Vector2Int(2560, 1440),
+            new Vector2Int(2560, 1600),
+            new Vector2Int(3440, 1440),
+            new Vector2Int(3840, 1600),
+            new Vector2Int(3840, 2160),
+            new Vector2Int(5120, 1440)
+        };
 
         private enum PausePage
         {
@@ -30,7 +49,7 @@ namespace CrimsonCampus
         private bool _paused;
         private PausePage _pausePage = PausePage.Main;
         private int _pauseHelpTab;    // 0 = Commandes, 1 = Guide rapide
-        private int _pauseOptionsTab; // 0 = Audio & Jeu, 1 = Affichage
+        private int _pauseOptionsTab; // 0 = Audio, 1 = Affichage & VFX, 2 = Langue & Jeu
         private int _pauseFocusIdx;
         private float _pausePadRepeatV;
         private float _pausePadRepeatH;
@@ -40,10 +59,20 @@ namespace CrimsonCampus
         private float _masterVolume = 1f;
         private float _sfxVolume = 1f;
         private float _musicVolume = 1f;
+        private float _lastNonZeroMasterVol = 1f;
+        private float _lastNonZeroSfxVol = 1f;
+        private float _lastNonZeroMusicVol = 1f;
+        private float _lastAudioPreviewTime = -10f;
+        private bool _enemyAlertBoostEnabled;
+        private float _enemyAlertBoost = 1f;
         private bool _hapticsEnabled = true;
-        private int _language;                  // 0 = FR, 1 = EN, 2 = ES
+
+        private float GetEnemyAlertBoostMultiplier() => _enemyAlertBoostEnabled ? 1.25f : 1.0f;
+        private int _language;                  // 0=FR, 1=EN, 2=ES, 3=DE, 4=IT, 5=PT
+        private int _displayMode;               // 0=Borderless, 1=Fullscreen, 2=Windowed
         private bool _fullscreen = true;
         private readonly List<Vector2Int> _resolutions = new List<Vector2Int>();
+        private Vector2Int _nativeResolution = new Vector2Int(1920, 1080);
         private int _resIndex;
 
         // Traductions centralisees dans CrimsonLoc
@@ -58,51 +87,183 @@ namespace CrimsonCampus
             _sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefSfxVolume, 1f));
             float defaultMusicVol = PlayerPrefs.GetInt(PrefMusic, 1) == 1 ? 1f : 0f;
             _musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMusicVolume, defaultMusicVol));
+            _lastNonZeroMasterVol = _masterVolume > 0.05f ? _masterVolume : 1f;
+            _lastNonZeroSfxVol = _sfxVolume > 0.05f ? _sfxVolume : 1f;
+            _lastNonZeroMusicVol = _musicVolume > 0.05f ? _musicVolume : 1f;
+
+            _enemyAlertBoostEnabled = PlayerPrefs.GetInt(PrefEnemyAlertBoost, 0) == 1;
+            _enemyAlertBoost = GetEnemyAlertBoostMultiplier();
             _hapticsEnabled = PlayerPrefs.GetInt(PrefHaptics, 1) == 1;
             CrimsonGamepad.HapticsEnabled = _hapticsEnabled;
+            CrimsonVfxSettings.Initialize();
             InitTeddyVarehimFlag();
-            _language = Mathf.Clamp(PlayerPrefs.GetInt(PrefLang, 0), 0, LanguageNames.Length - 1);
+
+            _language = CrimsonLoc.Language;
             CrimsonLoc.SetLanguage(_language);
-            _fullscreen = PlayerPrefs.GetInt(PrefFull, (Screen.fullScreen || CrimsonSteamDeck.IsSteamDeck) ? 1 : 0) == 1;
-            AudioListener.volume = _masterVolume;
+
+            int defaultDisplayMode = (Screen.fullScreen || CrimsonSteamDeck.IsSteamDeck) ? 0 : 2;
+            if (PlayerPrefs.HasKey(PrefDisplayMode))
+                _displayMode = Mathf.Clamp(PlayerPrefs.GetInt(PrefDisplayMode, defaultDisplayMode), 0, 2);
+            else
+                _displayMode = PlayerPrefs.GetInt(PrefFull, defaultDisplayMode == 0 ? 1 : 0) == 1 ? 0 : 2;
+            _fullscreen = _displayMode != 2;
+
+            // Volume maitre gere uniformement par RetroAudioManager (evite la double attenuation et garantit la compatibilite WebGL)
+            AudioListener.volume = 1f;
+            if (_audio != null)
+            {
+                _audio.MasterVolume = _masterVolume;
+                _audio.SfxVolume = _sfxVolume;
+                _audio.MusicVolume = _musicVolume;
+                _audio.EnemyAlertBoost = _enemyAlertBoost;
+            }
 
             BuildResolutionList();
             int w = PlayerPrefs.GetInt(PrefResW, Screen.width);
             int h = PlayerPrefs.GetInt(PrefResH, Screen.height);
             _resIndex = FindResolution(w, h);
-            if (PlayerPrefs.HasKey(PrefResW) && !CrimsonSteamDeck.IsGamescope) ApplyResolution();
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            if ((PlayerPrefs.HasKey(PrefResW) || PlayerPrefs.HasKey(PrefDisplayMode)) && !CrimsonSteamDeck.IsGamescope)
+                ApplyResolution();
+#endif
         }
 
         private void BuildResolutionList()
         {
             _resolutions.Clear();
+            int maxW = Mathf.Max(Screen.width, Screen.currentResolution.width);
+            int maxH = Mathf.Max(Screen.height, Screen.currentResolution.height);
+            try
+            {
+                if (Display.main != null && Display.main.systemWidth >= 800 && Display.main.systemHeight >= 480)
+                {
+                    maxW = Mathf.Max(maxW, Display.main.systemWidth);
+                    maxH = Mathf.Max(maxH, Display.main.systemHeight);
+                }
+            }
+            catch { }
+
             foreach (Resolution r in Screen.resolutions)
             {
                 if (r.width < 800 || r.height < 480) continue;
+                maxW = Mathf.Max(maxW, r.width);
+                maxH = Mathf.Max(maxH, r.height);
                 Vector2Int v = new Vector2Int(r.width, r.height);
                 if (!_resolutions.Contains(v)) _resolutions.Add(v);
             }
+
+            _nativeResolution = new Vector2Int(Mathf.Max(800, maxW), Mathf.Max(480, maxH));
+
+            // Ajoute les resolutions standards compatibles avec la taille de l'ecran
+            for (int i = 0; i < StandardResolutions.Length; i++)
+            {
+                Vector2Int preset = StandardResolutions[i];
+                if (preset.x <= _nativeResolution.x && preset.y <= _nativeResolution.y && !_resolutions.Contains(preset))
+                    _resolutions.Add(preset);
+            }
+
             Vector2Int cur = new Vector2Int(Screen.width, Screen.height);
-            if (!_resolutions.Contains(cur)) _resolutions.Add(cur);
+            if (cur.x >= 640 && cur.y >= 400 && !_resolutions.Contains(cur)) _resolutions.Add(cur);
+            if (_resolutions.Count == 0) _resolutions.Add(new Vector2Int(1280, 720));
+
             _resolutions.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+        }
+
+        private string FormatResolutionLabel(Vector2Int r)
+        {
+            string ratio = GetAspectRatioTag(r.x, r.y);
+            bool isNative = (r.x == _nativeResolution.x && r.y == _nativeResolution.y);
+            if (isNative)
+                return $"{r.x} x {r.y} ({ratio} - {T("Natif")})";
+            return $"{r.x} x {r.y} ({ratio})";
+        }
+
+        private static string GetAspectRatioTag(int w, int h)
+        {
+            if (h <= 0) return "16:9";
+            float r = (float)w / h;
+            if (Mathf.Abs(r - (16f / 9f)) < 0.04f) return "16:9";
+            if (Mathf.Abs(r - (16f / 10f)) < 0.04f) return "16:10";
+            if (Mathf.Abs(r - (4f / 3f)) < 0.04f) return "4:3";
+            if (Mathf.Abs(r - (21f / 9f)) < 0.08f) return "21:9";
+            if (Mathf.Abs(r - (32f / 9f)) < 0.10f) return "32:9";
+            if (Mathf.Abs(r - (32f / 10f)) < 0.08f) return "32:10";
+            if (Mathf.Abs(r - (3f / 2f)) < 0.04f) return "3:2";
+            int g = Gcd(w, h);
+            return g > 0 ? $"{w / g}:{h / g}" : "16:9";
+        }
+
+        private static int Gcd(int a, int b)
+        {
+            a = Mathf.Abs(a);
+            b = Mathf.Abs(b);
+            while (b != 0)
+            {
+                int t = a % b;
+                a = b;
+                b = t;
+            }
+            return a;
+        }
+
+        private string GetDisplayModeLabel()
+        {
+            switch (_displayMode)
+            {
+                case 1: return T("Plein ecran");
+                case 2: return T("Fenetre");
+                default: return T("Plein ecran fenetre");
+            }
         }
 
         private int FindResolution(int w, int h)
         {
             for (int i = 0; i < _resolutions.Count; i++)
                 if (_resolutions[i].x == w && _resolutions[i].y == h) return i;
-            return Mathf.Max(0, _resolutions.Count - 1);
+            int bestIdx = Mathf.Max(0, _resolutions.Count - 1);
+            int bestDiff = int.MaxValue;
+            for (int i = 0; i < _resolutions.Count; i++)
+            {
+                int diff = Mathf.Abs(_resolutions[i].x - w) + Mathf.Abs(_resolutions[i].y - h);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
         }
 
         private void ApplyResolution()
         {
-            if (_resolutions.Count == 0) return;
-            Vector2Int r = _resolutions[Mathf.Clamp(_resIndex, 0, _resolutions.Count - 1)];
-            Screen.SetResolution(r.x, r.y, _fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
-            PlayerPrefs.SetInt(PrefResW, r.x);
-            PlayerPrefs.SetInt(PrefResH, r.y);
+            _displayMode = Mathf.Clamp(_displayMode, 0, 2);
+            _fullscreen = _displayMode != 2;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Screen.fullScreen = _fullscreen;
+            PlayerPrefs.SetInt(PrefDisplayMode, _displayMode);
             PlayerPrefs.SetInt(PrefFull, _fullscreen ? 1 : 0);
             PlayerPrefs.Save();
+            return;
+#else
+            if (_resolutions.Count == 0) return;
+            Vector2Int r = _resolutions[Mathf.Clamp(_resIndex, 0, _resolutions.Count - 1)];
+            FullScreenMode mode;
+            if (_displayMode == 2)
+                mode = FullScreenMode.Windowed;
+            else if (_displayMode == 1)
+                mode = (Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor)
+                    ? FullScreenMode.MaximizedWindow
+                    : FullScreenMode.ExclusiveFullScreen;
+            else
+                mode = FullScreenMode.FullScreenWindow;
+
+            Screen.SetResolution(r.x, r.y, mode);
+            PlayerPrefs.SetInt(PrefResW, r.x);
+            PlayerPrefs.SetInt(PrefResH, r.y);
+            PlayerPrefs.SetInt(PrefDisplayMode, _displayMode);
+            PlayerPrefs.SetInt(PrefFull, _fullscreen ? 1 : 0);
+            PlayerPrefs.Save();
+#endif
         }
 
         private void SetPaused(bool p)
@@ -111,6 +272,7 @@ namespace CrimsonCampus
             _pausePage = PausePage.Main;
             _pauseHelpTab = 0;
             _pauseOptionsTab = 0;
+            _pauseHdrCalibrationOpen = false;
             _pauseFocusIdx = 0;
             _pausePadRepeatV = 0f;
             _pausePadRepeatH = 0f;
@@ -118,20 +280,103 @@ namespace CrimsonCampus
             else PlayerPrefs.Save();
         }
 
+        private void EnsureGlobalSoundUnmuted()
+        {
+            if (_state != null && !_state.soundOn)
+            {
+                _state.soundOn = true;
+                if (_audio != null) _audio.SoundEnabled = true;
+            }
+        }
+
+        private void PlayAudioPreviewChime()
+        {
+            float now = Time.unscaledTime;
+            if (now - _lastAudioPreviewTime < 0.14f) return;
+            _lastAudioPreviewTime = now;
+            _audio?.Play("mystery_chime");
+        }
+
+        private void SetMasterVolumeSetting(float v, bool playPreview)
+        {
+            _masterVolume = Mathf.Clamp01(v);
+            if (_masterVolume > 0.05f) _lastNonZeroMasterVol = _masterVolume;
+            if (_masterVolume > 0.001f) EnsureGlobalSoundUnmuted();
+            if (_audio != null) _audio.MasterVolume = _masterVolume;
+            PlayerPrefs.SetFloat(PrefVolume, _masterVolume);
+            if (playPreview && _masterVolume > 0.001f && _sfxVolume > 0.001f) PlayAudioPreviewChime();
+        }
+
         private void SetSfxVolumeSetting(float v, bool playPreview)
         {
             _sfxVolume = Mathf.Clamp01(v);
+            if (_sfxVolume > 0.05f) _lastNonZeroSfxVol = _sfxVolume;
+            if (_sfxVolume > 0.001f) EnsureGlobalSoundUnmuted();
             if (_audio != null) _audio.SfxVolume = _sfxVolume;
             PlayerPrefs.SetFloat(PrefSfxVolume, _sfxVolume);
-            if (playPreview && _sfxVolume > 0.001f) _audio?.Play("mystery_chime");
+            if (playPreview && _sfxVolume > 0.001f && _masterVolume > 0.001f) PlayAudioPreviewChime();
         }
 
         private void SetMusicVolumeSetting(float v)
         {
             _musicVolume = Mathf.Clamp01(v);
+            if (_musicVolume > 0.05f) _lastNonZeroMusicVol = _musicVolume;
+            if (_musicVolume > 0.001f) EnsureGlobalSoundUnmuted();
             if (_audio != null) _audio.MusicVolume = _musicVolume;
             PlayerPrefs.SetFloat(PrefMusicVolume, _musicVolume);
             PlayerPrefs.SetInt(PrefMusic, _musicVolume > 0.001f ? 1 : 0);
+        }
+
+        private void ToggleMasterMute()
+        {
+            if (_masterVolume > 0.001f) SetMasterVolumeSetting(0f, false);
+            else SetMasterVolumeSetting(Mathf.Clamp(_lastNonZeroMasterVol, 0.2f, 1f), true);
+        }
+
+        private void ToggleSfxMute()
+        {
+            if (_sfxVolume > 0.001f) SetSfxVolumeSetting(0f, false);
+            else SetSfxVolumeSetting(Mathf.Clamp(_lastNonZeroSfxVol, 0.2f, 1f), true);
+        }
+
+        private void ToggleMusicMute()
+        {
+            if (_musicVolume > 0.001f) SetMusicVolumeSetting(0f);
+            else SetMusicVolumeSetting(Mathf.Clamp(_lastNonZeroMusicVol, 0.2f, 1f));
+        }
+
+        private void ResetAudioSettingsToDefault()
+        {
+            EnsureGlobalSoundUnmuted();
+            SetMasterVolumeSetting(1f, false);
+            SetSfxVolumeSetting(1f, false);
+            SetMusicVolumeSetting(1f);
+            _enemyAlertBoostEnabled = false;
+            _enemyAlertBoost = GetEnemyAlertBoostMultiplier();
+            if (_audio != null) _audio.EnemyAlertBoost = _enemyAlertBoost;
+            PlayerPrefs.SetInt(PrefEnemyAlertBoost, 0);
+            PlayerPrefs.Save();
+            PlayAudioPreviewChime();
+            ShowToast(T("Audio reinitialise a 100%."));
+        }
+
+        private void ToggleEnemyAlertBoostSetting(bool playPreview)
+        {
+            _enemyAlertBoostEnabled = !_enemyAlertBoostEnabled;
+            _enemyAlertBoost = GetEnemyAlertBoostMultiplier();
+            if (_audio != null) _audio.EnemyAlertBoost = _enemyAlertBoost;
+            PlayerPrefs.SetInt(PrefEnemyAlertBoost, _enemyAlertBoostEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+            if (playPreview && _sfxVolume > 0.001f)
+                _audio?.Play("inquisitor_aim");
+        }
+
+        private void SetLanguageSetting(int langIdx)
+        {
+            int count = CrimsonLoc.LanguageNames.Length;
+            _language = ((langIdx % count) + count) % count;
+            CrimsonLoc.SetLanguage(_language);
+            _audio?.Play("mystery_chime");
         }
 
         private void ToggleHapticsSetting()
@@ -152,9 +397,13 @@ namespace CrimsonCampus
         {
             switch (_pausePage)
             {
-                case PausePage.Main: return 6;
+                case PausePage.Main: return 8;
                 case PausePage.Help: return (_pauseHelpTab == 1 && CanReplayVictoryInPause()) ? 3 : 2;
-                case PausePage.Options: return _pauseOptionsTab == 0 ? 8 : 5;
+                case PausePage.Options:
+                    if (_pauseOptionsTab == 0) return 7;
+                    if (_pauseOptionsTab == 1) return 7;
+                    if (_pauseOptionsTab == 2) return GetPauseHdrTabItemCount();
+                    return 4;
                 default: return 1;
             }
         }
@@ -170,7 +419,8 @@ namespace CrimsonCampus
             }
             else if (_pausePage == PausePage.Options)
             {
-                _pauseOptionsTab = (_pauseOptionsTab + delta + 2) % 2;
+                _pauseHdrCalibrationOpen = false;
+                _pauseOptionsTab = (_pauseOptionsTab + delta + 4) % 4;
                 _pauseFocusIdx = 0;
                 _audio?.Play("click");
             }
@@ -202,8 +452,16 @@ namespace CrimsonCampus
 
             if (escOrBack)
             {
+                if (_pausePage == PausePage.Options && _pauseOptionsTab == 2 && _pauseHdrCalibrationOpen)
+                {
+                    _pauseHdrCalibrationOpen = false;
+                    _pauseFocusIdx = 8;
+                    _audio?.Play("click");
+                    return;
+                }
                 if (_pausePage != PausePage.Main)
                 {
+                    _pauseHdrCalibrationOpen = false;
                     _pausePage = PausePage.Main;
                     _pauseFocusIdx = 0;
                 }
@@ -312,9 +570,8 @@ namespace CrimsonCampus
             {
                 if (idx == 0)
                 {
-                    _masterVolume = Mathf.Clamp01(Mathf.Round((_masterVolume + dir * 0.1f) * 10f) / 10f);
-                    AudioListener.volume = _masterVolume;
-                    PlayerPrefs.SetFloat(PrefVolume, _masterVolume);
+                    float nextMaster = Mathf.Clamp01(Mathf.Round((_masterVolume + dir * 0.1f) * 10f) / 10f);
+                    SetMasterVolumeSetting(nextMaster, true);
                 }
                 else if (idx == 1)
                 {
@@ -328,39 +585,66 @@ namespace CrimsonCampus
                 }
                 else if (idx == 3)
                 {
-                    ToggleHapticsSetting();
+                    ToggleEnemyAlertBoostSetting(true);
                 }
                 else if (idx == 4)
                 {
-                    _language = (_language + dir + LanguageNames.Length) % LanguageNames.Length;
-                    CrimsonLoc.SetLanguage(_language);
-                }
-                else if (idx == 5)
-                {
-                    ToggleTeddyVarehimTestFlag();
+                    ToggleHapticsSetting();
                 }
             }
-            else
+            else if (_pauseOptionsTab == 1)
             {
                 if (idx == 0 && _resolutions.Count > 0)
                 {
                     _resIndex = (_resIndex + dir + _resolutions.Count) % _resolutions.Count;
                     ApplyResolution();
+                    _audio?.Play("mystery_chime");
                 }
                 else if (idx == 1)
                 {
-                    _fullscreen = !_fullscreen;
+                    _displayMode = (_displayMode + dir + 3) % 3;
                     ApplyResolution();
+                    _audio?.Play("mystery_chime");
                 }
                 else if (idx == 2)
                 {
-                    int count = CrimsonSteamDeck.UiScaleMultipliers.Length;
-                    CrimsonSteamDeck.SetUiScaleMode((CrimsonSteamDeck.UiScaleMode + dir + count) % count);
+                    int nextVfx = (CrimsonVfxSettings.VfxLevel + dir + CrimsonVfxSettings.LevelCount) % CrimsonVfxSettings.LevelCount;
+                    CrimsonVfxSettings.SetVfxLevel(nextVfx);
+                    PlayerPrefs.Save();
+                    _audio?.Play("mystery_chime");
                 }
                 else if (idx == 3)
                 {
+                    CrimsonVfxSettings.SetScreenShakeEnabled(!CrimsonVfxSettings.ScreenShakeEnabled);
+                    PlayerPrefs.Save();
+                    _audio?.Play("mystery_chime");
+                }
+                else if (idx == 4)
+                {
+                    int count = CrimsonSteamDeck.UiScaleMultipliers.Length;
+                    CrimsonSteamDeck.SetUiScaleMode((CrimsonSteamDeck.UiScaleMode + dir + count) % count);
+                    _audio?.Play("mystery_chime");
+                }
+                else if (idx == 5)
+                {
                     int count = CrimsonSteamDeck.FpsCapValues.Length;
                     CrimsonSteamDeck.SetFpsCapMode((CrimsonSteamDeck.FpsCapMode + dir + count) % count);
+                    _audio?.Play("mystery_chime");
+                }
+            }
+            else if (_pauseOptionsTab == 2)
+            {
+                AdjustPauseHdrOptionByStep(idx, dir);
+            }
+            else
+            {
+                if (idx == 0)
+                {
+                    SetLanguageSetting(_language + dir);
+                }
+                else if (idx == 1)
+                {
+                    ToggleTeddyVarehimTestFlag();
                 }
             }
         }
@@ -372,11 +656,13 @@ namespace CrimsonCampus
                 switch (_pauseFocusIdx)
                 {
                     case 0: SetPaused(false); break;
-                    case 1: SetPaused(false); OpenMapSelectorModal(); break;
-                    case 2: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
-                    case 3: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
-                    case 4: TriggerRestartRunFromPause(); break;
-                    case 5: TriggerQuitConfirm(); break;
+                    case 1: TriggerSaveFromPause(); break;
+                    case 2: SetPaused(false); OpenMapSelectorModal(); break;
+                    case 3: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
+                    case 4: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
+                    case 5: TriggerRestartRunFromPause(); break;
+                    case 6: TriggerSaveAndReturnToMenuConfirm(); break;
+                    case 7: TriggerQuitConfirm(); break;
                 }
             }
             else if (_pausePage == PausePage.Help)
@@ -391,7 +677,7 @@ namespace CrimsonCampus
                     else
                     {
                         _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 1;
+                        _pauseFocusIdx = 3;
                     }
                 }
                 else
@@ -408,7 +694,7 @@ namespace CrimsonCampus
                     else
                     {
                         _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 1;
+                        _pauseFocusIdx = 3;
                     }
                 }
             }
@@ -416,16 +702,28 @@ namespace CrimsonCampus
             {
                 if (_pauseOptionsTab == 0)
                 {
-                    if (_pauseFocusIdx == 1) SetSfxVolumeSetting(_sfxVolume > 0.001f ? 0f : 1f, true);
-                    else if (_pauseFocusIdx == 2) SetMusicVolumeSetting(_musicVolume > 0.001f ? 0f : 1f);
-                    else if (_pauseFocusIdx == 3 || _pauseFocusIdx == 4 || _pauseFocusIdx == 5) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 6) TriggerEraseConfirm();
-                    else if (_pauseFocusIdx == 7) { _pausePage = PausePage.Main; _pauseFocusIdx = 2; }
+                    if (_pauseFocusIdx == 0) ToggleMasterMute();
+                    else if (_pauseFocusIdx == 1) ToggleSfxMute();
+                    else if (_pauseFocusIdx == 2) ToggleMusicMute();
+                    else if (_pauseFocusIdx == 3) ToggleEnemyAlertBoostSetting(true);
+                    else if (_pauseFocusIdx == 4) ToggleHapticsSetting();
+                    else if (_pauseFocusIdx == 5) ResetAudioSettingsToDefault();
+                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
+                }
+                else if (_pauseOptionsTab == 1)
+                {
+                    if (_pauseFocusIdx >= 0 && _pauseFocusIdx <= 5) AdjustOptionByStep(_pauseFocusIdx, 1);
+                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
+                }
+                else if (_pauseOptionsTab == 2)
+                {
+                    ActivateFocusedPauseHdrItem();
                 }
                 else
                 {
-                    if (_pauseFocusIdx >= 0 && _pauseFocusIdx <= 3) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 4) { _pausePage = PausePage.Main; _pauseFocusIdx = 2; }
+                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1) AdjustOptionByStep(_pauseFocusIdx, 1);
+                    else if (_pauseFocusIdx == 2) TriggerEraseConfirm();
+                    else if (_pauseFocusIdx == 3) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
                 }
             }
         }
@@ -464,16 +762,114 @@ namespace CrimsonCampus
                 });
         }
 
+        private void TriggerSaveFromPause()
+        {
+            if (!CanSaveCurrentAliveRun()) return;
+            SaveAliveRunManually();
+            TriggerHapticOptionConfirm();
+        }
+
+        private void TriggerSaveAndReturnToMenuConfirm()
+        {
+            if (!CanSaveCurrentAliveRun()) return;
+            SetPaused(false);
+            OpenConfirm(
+                CrimsonLoc.Pick(
+                    "Sauvegarder et quitter la partie ?",
+                    "Save and return to menu?",
+                    "Guardar y volver al menu?"),
+                CrimsonLoc.Pick(
+                    "Ta partie en cours sera sauvegardee. Tu pourras la reprendre plus tard avec CONTINUER.",
+                    "Your current run will be saved. You can resume it later via CONTINUE.",
+                    "Tu partida actual se guardara. Podras retomarla mas tarde desde CONTINUAR."),
+                SaveAliveRunAndReturnToLanding);
+        }
+
+        private void QuitGameImmediatelyWithSave()
+        {
+            if (CanSaveCurrentAliveRun())
+                CaptureAliveRunSnapshotToState();
+            if (_state != null)
+                SaveGame(false);
+            PlayerPrefs.Save();
+            CrimsonGamepad.ShutdownHaptics();
+            CrimsonGamepad.ShutdownLight();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!_onLandingScreen && !_isDead)
+                SaveAliveRunAndReturnToLanding();
+#else
+            Application.Quit();
+#endif
+        }
+
+        private bool HandleSystemQuitAndWindowShortcuts()
+        {
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            bool cmdHeld = Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+
+            // Cmd+Q (macOS) ou Alt+F4 (Windows/Linux) : sauvegarde et ferme immediatement depuis n'importe quel ecran
+            if ((cmdHeld && Input.GetKeyDown(KeyCode.Q)) || (altHeld && Input.GetKeyDown(KeyCode.F4)))
+            {
+                QuitGameImmediatelyWithSave();
+                return true;
+            }
+
+            // Cmd+F (macOS), F11 ou Alt+Entree : bascule instantanement entre Fenetre et Plein ecran
+            if ((cmdHeld && Input.GetKeyDown(KeyCode.F))
+                || Input.GetKeyDown(KeyCode.F11)
+                || (altHeld && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))))
+            {
+                _displayMode = _displayMode == 2 ? 0 : 2;
+                ApplyResolution();
+                _audio?.Play("click");
+            }
+#endif
+            return false;
+        }
+
         private void TriggerQuitConfirm()
         {
+            bool savingLiveRun = CanSaveCurrentAliveRun();
             SetPaused(false);
+            if (savingLiveRun)
+            {
+                OpenConfirm(
+                    CrimsonLoc.Pick(
+                        "Sauvegarder et quitter le jeu ?",
+                        "Save and quit game?",
+                        "Guardar y salir del juego?"),
+                    CrimsonLoc.Pick(
+                        "Ta partie en cours sera sauvegardee. Tu la retrouveras en cliquant sur CONTINUER.",
+                        "Your current run will be saved. Click CONTINUE next time to pick up where you left off.",
+                        "Tu partida actual se guardara. Podras retomarla al pulsar CONTINUAR."),
+                    () =>
+                    {
+                        CaptureAliveRunSnapshotToState();
+                        SaveGame(false);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                        SaveAliveRunAndReturnToLanding();
+#else
+                        Application.Quit();
+#endif
+                    });
+                return;
+            }
+
             OpenConfirm(
                 T("Quitter le jeu ?"),
                 T("Ta progression est sauvegardee automatiquement."),
                 () =>
                 {
                     SaveGame(false);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    ShowToast(CrimsonLoc.Pick(
+                        "Sauvegarde OK ! Fermez l'onglet et la fenetre noire pour quitter.",
+                        "Saved! Close this tab and the console window to exit.",
+                        "Guardado! Cierra la pestana y la ventana consola para salir."));
+#else
                     Application.Quit();
+#endif
                 });
         }
 

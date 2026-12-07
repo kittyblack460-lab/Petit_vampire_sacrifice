@@ -12,7 +12,7 @@ namespace CrimsonCampus
     public class RetroMusicPlayer
     {
         private const int TierCount = 3;
-        private const float BaseVolume = 0.25f;
+        private const float BaseVolume = 0.235f;
         private const float GameOverBaseVolume = 0.30f;
         private const float MenuDimMultiplier = 0.56f;
         private const float BarFadeInDuration = 0.08f;
@@ -27,6 +27,11 @@ namespace CrimsonCampus
         private readonly AudioSource _gameOverSource;
         private Task<float[]> _gameOverSynthTask;
         private AudioClip _gameOverClip;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private int _webglSynthStage;
+        private float _webglNextSynthTime;
+#endif
 
         private bool _disposed;
         private float _fadeFactor;
@@ -54,12 +59,18 @@ namespace CrimsonCampus
 
             _gameOverSource = CreateMusicSource(host, 175);
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // WebGL est mono-thread (Task.Run non supporte) : synthese progressive sur le thread principal
+            _webglSynthStage = 0;
+            _webglNextSynthTime = Time.unscaledTime + 0.15f;
+#else
             // Synthese hors thread principal : palier 0 (96 BPM) d'abord pour un demarrage instantane,
             // puis paliers 112 BPM, 128 BPM et Requiem en parallele juste apres.
             _tierTasks[0] = Task.Run(() => RetroMusicSynth.SynthesizeV3WaltzPcm(0));
             _tierTasks[1] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(1));
             _tierTasks[2] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(2));
             _gameOverSynthTask = _tierTasks[0].ContinueWith(_ => RetroGameOverMusicSynth.SynthesizeGameOverRequiemPcm());
+#endif
         }
 
         private static AudioSource CreateMusicSource(GameObject host, int priority)
@@ -225,7 +236,11 @@ namespace CrimsonCampus
 
             _fadeFactor = Mathf.MoveTowards(_fadeFactor, 1f, safeDt * 0.85f);
             _menuDimBlend = Mathf.MoveTowards(_menuDimBlend, menuDimmed ? 1f : 0f, safeDt * 2.6f);
-            _duck = Mathf.MoveTowards(_duck, 0f, safeDt * 0.55f);
+            if (_duck > 0f)
+            {
+                _duck *= Mathf.Exp(-safeDt * 2.1f);
+                if (_duck < 0.002f) _duck = 0f;
+            }
 
             float menuMult = Mathf.Lerp(1f, MenuDimMultiplier, _menuDimBlend);
             float duckMult = 1f - _duck * 0.52f;
@@ -325,6 +340,36 @@ namespace CrimsonCampus
         private void TryFinalizeAllClips()
         {
             string[] names = { "crimson_waltz_96", "crimson_waltz_112", "crimson_waltz_128" };
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (_webglSynthStage < 4 && Time.unscaledTime >= _webglNextSynthTime)
+            {
+                try
+                {
+                    if (_webglSynthStage < TierCount)
+                    {
+                        int t = _webglSynthStage;
+                        if (_tierClips[t] == null)
+                        {
+                            float[] pcm = RetroMusicSynth.SynthesizeV3WaltzPcm(t);
+                            int expectedFrames = RetroMusicScore.GetTierLoopFrames(t);
+                            _tierClips[t] = BuildLoopClipFromPcm(pcm, names[t], expectedFrames, RetroMusicScore.SampleRate, _tierSources[t]);
+                        }
+                    }
+                    else if (_gameOverClip == null)
+                    {
+                        float[] pcm = RetroGameOverMusicSynth.SynthesizeGameOverRequiemPcm();
+                        _gameOverClip = BuildLoopClipFromPcm(pcm, "crimson_gameover_requiem", RetroGameOverMusicSynth.LoopFrames, RetroGameOverMusicSynth.SampleRate, _gameOverSource);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning("RetroMusicPlayer (WebGL): echec synthese stage " + _webglSynthStage + ": " + ex.Message);
+                }
+                _webglSynthStage++;
+                _webglNextSynthTime = Time.unscaledTime + (_webglSynthStage == 1 ? 1.2f : 1.5f);
+            }
+            return;
+#else
             for (int t = 0; t < TierCount; t++)
             {
                 if (_tierClips[t] != null || _tierTasks[t] == null || !_tierTasks[t].IsCompleted) continue;
@@ -340,6 +385,7 @@ namespace CrimsonCampus
                 _gameOverSynthTask = null;
                 _gameOverClip = BuildLoopClip(done, "crimson_gameover_requiem", RetroGameOverMusicSynth.LoopFrames, RetroGameOverMusicSynth.SampleRate, _gameOverSource);
             }
+#endif
         }
 
         private static AudioClip BuildLoopClip(Task<float[]> done, string clipName, int frames, int sampleRate, AudioSource targetSource)
@@ -351,7 +397,11 @@ namespace CrimsonCampus
                 return null;
             }
 
-            float[] pcm = done.Result;
+            return BuildLoopClipFromPcm(done.Result, clipName, frames, sampleRate, targetSource);
+        }
+
+        private static AudioClip BuildLoopClipFromPcm(float[] pcm, string clipName, int frames, int sampleRate, AudioSource targetSource)
+        {
             if (pcm == null || pcm.Length != frames * 2) return null;
 
             try

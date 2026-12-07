@@ -11,11 +11,15 @@ Ce guide résume tout ce qui a été préparé pour rendre le jeu **Steam Deck R
   - Mapping natif corrigé et séparé pour **SteamOS (Linux)**, **Proton (Windows XInput)** et **macOS** : stick gauche, croix directionnelle, `A/B/X/Y`, `LB/RB`, gâchettes `LT/RT`, `VIEW (Select)` et `MENU (Start)` sans aucun conflit entre gâchettes et D-Pad.
   - Navigation manette complète sur **tous les écrans** : écran titre, choix de partie, Pause, Options, Commandes, Codex, Grimoire, modales de confirmation et **sélection des Pactes sur l'écran de mort** (`LB/RB` pour choisir, `Y` pour activer/désactiver).
   - Le survol souris ne parasite plus le focus manette dans les menus.
-- **Écran 1280×800 (16:10) & lisibilité portable** :
+- **Écran 1280×800 (16:10), Steam Deck OLED HDR & lisibilité portable** :
+  - Détection automatique **Steam Deck OLED (Galileo / 90 Hz / HDR 1000 nits)** vs **Steam Deck LCD (Jupiter / 60 Hz)**.
+  - En mode **Steam Deck OLED** : profil **OLED (Noir Pur)** activé automatiquement (vrai noir `#000000`, micro-dithering anti-banding, confort HUD nocturne anti-marquage) + sortie **HDR10 / P3** prête via Vulkan Gamescope (`ENABLE_HDR_WSI=1`) ou Proton (`DXVK_HDR=1`).
+  - Budget GPU du Bloom automatiquement allégé sur Steam Deck (2 passes Kawase rapides) pour tenir **90 FPS** sur OLED ou **40 / 60 FPS** sans chauffer.
   - Plein écran fenêtré natif (`1280×800` par défaut), sans déformation de l'écran titre ni du HUD.
-  - Option **Échelle UI** dans `Pause → Options` (`Auto`, `100%`, `110%`, `120%`), avec léger agrandissement automatique (`+8 %`) en mode `Auto` sur l'écran 7 pouces du Steam Deck.
+  - Option **Échelle UI** dans `Pause → Options → Affichage` (`Auto`, `100%`, `110%`, `120%`), avec léger agrandissement automatique (`+8 %`) en mode `Auto` sur l'écran 7 pouces du Steam Deck.
+  - Mire de calibrage HDR & Noirs OLED intégrée dans `Pause → Options → Affichage`, 100 % pilotable à la manette.
 - **Autonomie batterie & mise en veille** :
-  - Option **Limite FPS** dans `Pause → Options` (`Auto`, `90 FPS`, `60 FPS`, `45 FPS`, `30 FPS`) — le mode `Auto` suit la fréquence configurée dans Gamescope (40/60/90 Hz).
+  - Option **Limite FPS** dans `Pause → Options → Affichage` (`Auto`, `90 FPS`, `60 FPS`, `45 FPS`, `40 FPS`, `30 FPS`) — le mode `Auto` suit la fréquence configurée dans Gamescope (40/45/60/90 Hz).
   - **Pause + sauvegarde automatiques** quand tu appuies sur le bouton `STEAM`, le bouton `...` ou que tu mets la console en veille.
 - **Sauvegardes prêtes pour Steam Cloud (Auto-Cloud)** :
   - Chaque sauvegarde est écrite à la fois dans `PlayerPrefs` et dans un fichier JSON atomique `crimson_save.json`.

@@ -105,6 +105,8 @@ namespace CrimsonCampus
             // 1. Reaction de TOUS les ennemis apres 2 secondes : ils abandonnent et quittent le campus
             int retreatedEnemies = 0;
             bool hadWolf = false;
+            bool hadHound = false;
+            Vector2 reactionPos = treePos;
             for (int i = 0; i < _enemies.Count; i++)
             {
                 EnemyEntity e = _enemies[i];
@@ -126,6 +128,8 @@ namespace CrimsonCampus
 
                 bool isWolf = e.Kind == EnemyKind.Werewolf || e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.WerewolfBoss;
                 if (isWolf) hadWolf = true;
+                if (e.Kind == EnemyKind.PackHound) hadHound = true;
+                reactionPos = e.Pos;
                 string giveUpLabel = isWolf
                     ? CrimsonLoc.Pick("GRR... ABANDON !", "GRR... GAVE UP!", "GRR... SE VAN!")
                     : CrimsonLoc.Pick("ABANDON !", "GAVE UP!", "SE RETIRA!");
@@ -213,7 +217,7 @@ namespace CrimsonCampus
             {
                 TriggerShake(0.22f, 0.24f);
                 _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.28f);
-                _audio?.Play(hadWolf ? "wolf_howl" : "threat_up");
+                _audio?.PlayAt(hadWolf ? "wolf_howl" : (hadHound ? "hound_bark" : "threat_up"), reactionPos);
                 ShowToast(CrimsonLoc.Pick(
                     $"Les ennemis partent, mais tes {scatteredCount} filles fuient en panique !",
                     $"Enemies left, but your {scatteredCount} girls fled in panic!",
@@ -221,7 +225,7 @@ namespace CrimsonCampus
             }
             else if (retreatedEnemies > 0)
             {
-                _audio?.Play(hadWolf ? "wolf_howl" : "pulse");
+                _audio?.PlayAt(hadWolf ? "wolf_howl" : (hadHound ? "hound_bark" : "threat_up"), reactionPos, 0.85f);
                 ShowToast(CrimsonLoc.Pick(
                     "Les ennemis abandonnent et s'en vont !",
                     "The enemies gave up and left!",

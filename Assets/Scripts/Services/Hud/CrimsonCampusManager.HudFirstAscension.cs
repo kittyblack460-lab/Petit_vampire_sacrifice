@@ -118,7 +118,7 @@ namespace CrimsonCampus
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
             float cardSlide = (1f - EaseOutCubic(Mathf.Clamp01(_firstAscensionCardAnimT))) * -270f;
             float topY = 98f;
-            return new Rect(14f + cardSlide, topY + introSlide, 256f, 56f);
+            return new Rect(HudLeft + 14f + cardSlide, topY + introSlide, 256f, 56f);
         }
 
         private void OpenFirstAscensionPanel()

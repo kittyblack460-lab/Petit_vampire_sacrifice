@@ -73,6 +73,7 @@ namespace CrimsonCampus
 
             Sprite sp = VfxSpriteAtlas.GetShockwaveRingSprite(key, col, texSize);
             SpriteRenderer sr = _ctx.AcquireTransientRenderer("RingFx", sp, sortingOrder);
+            CrimsonHdrMaterials.ApplyMagicPulse(sr);
             sr.transform.position = new Vector3(pos.x, pos.y, 0f);
             sr.transform.localScale = Vector3.one * startR;
             sr.color = Color.white;

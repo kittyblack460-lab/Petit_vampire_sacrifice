@@ -17,9 +17,14 @@ namespace CrimsonCampus
             bool hasWings,
             int dir,
             int frame,
-            bool isIdle = false)
+            bool isIdle = false,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false)
         {
-            return VampireSpriteRenderer.GetVampireSprite(hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle);
+            return VampireSpriteRenderer.GetVampireSprite(
+                hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle,
+                hasKingCrown, hasRoyalCape, hasGoldenGothic);
         }
     }
 }

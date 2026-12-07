@@ -6,8 +6,17 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public static class CrimsonCI
+public static partial class CrimsonCI
 {
+    static CrimsonCampus.CrimsonCampusManager FindActiveManager()
+    {
+#if UNITY_2023_1_OR_NEWER
+        return UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+#else
+        return UnityEngine.Object.FindObjectOfType<CrimsonCampus.CrimsonCampusManager>();
+#endif
+    }
+
     static string Arg(string name, string def)
     {
         var a = Environment.GetCommandLineArgs();
@@ -109,6 +118,40 @@ public static class CrimsonCI
         }
     }
 
+    static void ConfigureHdrDisplayPlayerSettings(bool enableHdr)
+    {
+        if (enableHdr)
+        {
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+#if UNITY_2022_2_OR_NEWER
+            PlayerSettings.allowHDRDisplaySupport = true;
+            PlayerSettings.useHDRDisplay = true;
+            var setGamutsMethod = typeof(PlayerSettings).GetMethod(
+                "SetColorGamuts",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (setGamutsMethod != null)
+            {
+                setGamutsMethod.Invoke(null, new object[] { new[] { ColorGamut.DisplayP3, ColorGamut.sRGB } });
+            }
+#endif
+        }
+        else
+        {
+            PlayerSettings.colorSpace = ColorSpace.Gamma;
+#if UNITY_2022_2_OR_NEWER
+            PlayerSettings.useHDRDisplay = false;
+            PlayerSettings.allowHDRDisplaySupport = false;
+            var setGamutsMethod = typeof(PlayerSettings).GetMethod(
+                "SetColorGamuts",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (setGamutsMethod != null)
+            {
+                setGamutsMethod.Invoke(null, new object[] { new[] { ColorGamut.sRGB } });
+            }
+#endif
+        }
+    }
+
     static void ConfigureMacPlayerSettings()
     {
         PlayerSettings.companyName = "CrimsonCampus";
@@ -123,6 +166,7 @@ public static class CrimsonCI
         PlayerSettings.SplashScreen.show = false;
         PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.031f, 0.008f, 0.020f, 1f);
+        ConfigureHdrDisplayPlayerSettings(false);
         ConfigureAppIcon();
         ConfigureGamepadInputManager();
     }
@@ -206,7 +250,7 @@ public static class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_tree_demo_init", false))
@@ -280,7 +324,7 @@ public static class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_sp_demo_init", false))
@@ -353,7 +397,7 @@ public static class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_asc_demo_init", false))
@@ -428,13 +472,19 @@ public static class CrimsonCI
         };
         EditorApplication.update += () =>
         {
-            if (!EditorApplication.isPlaying) return;
+            if (!SessionState.GetBool("cc_smoke", false) || !EditorApplication.isPlaying) return;
             float now = (float)EditorApplication.timeSinceStartup;
             if (SessionState.GetFloat("cc_end", -1f) < 0f) SessionState.SetFloat("cc_end", now + 8f);
             if (now < SessionState.GetFloat("cc_end", 0f)) return;
             bool failed = SessionState.GetBool("cc_failed", false);
             SessionState.SetBool("cc_smoke", false);
-            File.WriteAllText(Path.Combine(Arg("-buildOutput", "."), "report.json"),
+            string outDir = Arg("-buildOutput", ".");
+            Directory.CreateDirectory(outDir);
+            bool audioOk = CrimsonAudioAudit.RunAudit(outDir, out string audioSummary);
+            if (audioOk) Debug.Log(audioSummary);
+            else Debug.LogError(audioSummary);
+            if (!audioOk) failed = true;
+            File.WriteAllText(Path.Combine(outDir, "report.json"),
                 "{\"passed\":" + (failed ? "false" : "true") + "}");
             EditorApplication.Exit(failed ? 1 : 0);
         };
@@ -444,6 +494,12 @@ public static class CrimsonCI
     public static void BuildMac()
     {
         ConfigureMacPlayerSettings();
+        // Sur macOS, demarre en fenetre redimensionnable (avec bouton rouge fermer et barre de menu accessible)
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultIsNativeResolution = false;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 800;
+        Debug.Log($"CrimsonCI.BuildMac: colorSpace={PlayerSettings.colorSpace}, fullScreenMode={PlayerSettings.fullScreenMode}");
         string outDir = Arg("-buildOutput", "Builds");
         string app = Path.Combine(outDir, "Vampire Ascension.app");
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -465,6 +521,13 @@ public static class CrimsonCI
     public static void BuildLinux()
     {
         ConfigureMacPlayerSettings();
+        // Priorise Vulkan (requis pour Gamescope HDR WSI sur Steam Deck OLED) avec repli OpenGLCore
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[]
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
+            UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore
+        });
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64))
         {
             Debug.LogError("CrimsonCI: Module 'Linux Build Support (Mono)' manquant dans Unity Hub sur le Mac mini.");
@@ -504,10 +567,18 @@ public static class CrimsonCI
         EditorApplication.Exit(rc);
     }
 
-    // Build Windows x86_64 (compatible Steam Deck via Proton) (.zip) dans -buildOutput.
+    // Build Windows x86_64 (compatible Steam Deck via Proton & Windows 11 HDR10) (.zip) dans -buildOutput.
     public static void BuildWindows()
     {
         ConfigureMacPlayerSettings();
+        // Direct3D 12 + Vulkan prioritaires pour HDR10 natif Windows 11 et Proton DXVK_HDR=1 sur Steam Deck OLED
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[]
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Direct3D12,
+            UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
+            UnityEngine.Rendering.GraphicsDeviceType.Direct3D11
+        });
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
         {
             Debug.LogError("CrimsonCI: Module 'Windows Build Support (Mono)' manquant dans Unity Hub sur le Mac mini.");
@@ -569,7 +640,7 @@ public static class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_aura_showcase_init", false))
@@ -640,7 +711,7 @@ public static class CrimsonCI
         EditorApplication.update += () =>
         {
             if (!EditorApplication.isPlaying) return;
-            var mgr = UnityEngine.Object.FindFirstObjectByType<CrimsonCampus.CrimsonCampusManager>();
+            var mgr = FindActiveManager();
             if (mgr == null) return;
 
             if (!SessionState.GetBool("cc_gameover_demo_init", false))
@@ -696,12 +767,113 @@ public static class CrimsonCI
         };
     }
 
+    // Enregistre une sequence RGBA de la demo du Duel Final contre Morgana dans -buildOutput.
+    public static void RecordMorganaDemo()
+    {
+        ConfigureMacPlayerSettings();
+        ScenePath();
+        SessionState.SetBool("cc_morgana_demo", true);
+        SessionState.SetBool("cc_morgana_demo_init", false);
+        SessionState.SetInt("cc_morgana_demo_frame", 0);
+        EditorApplication.isPlaying = true;
+    }
+
+    [InitializeOnLoadMethod]
+    static void HookMorganaDemo()
+    {
+        if (!SessionState.GetBool("cc_morgana_demo", false)) return;
+        const int width = 640;
+        const int height = 400;
+        const float fps = 12f;
+        const int totalFrames = 104; // ~8.6s at 12fps
+        RenderTexture rt = null;
+        Texture2D tex = null;
+        MorganaDuelDemoOverlay overlay = null;
+
+        EditorApplication.update += () =>
+        {
+            if (!EditorApplication.isPlaying) return;
+            var mgr = FindActiveManager();
+            if (mgr == null) return;
+
+            if (!SessionState.GetBool("cc_morgana_demo_init", false))
+            {
+                SessionState.SetBool("cc_morgana_demo_init", true);
+                mgr.SetupMorganaDuelDemo();
+                overlay = new MorganaDuelDemoOverlay();
+            }
+
+            int frameIdx = SessionState.GetInt("cc_morgana_demo_frame", 0);
+            if (frameIdx >= totalFrames)
+            {
+                SessionState.SetBool("cc_morgana_demo", false);
+                overlay?.Dispose();
+                if (rt != null) rt.Release();
+                EditorApplication.Exit(0);
+                return;
+            }
+
+            float subDt = 1f / (fps * 2f);
+            float t0 = frameIdx / fps;
+            mgr.AdvanceMorganaDuelDemo(subDt, t0);
+            mgr.AdvanceMorganaDuelDemo(subDt, t0 + subDt);
+
+            Camera cam = mgr.GetDemoCamera();
+            if (cam != null)
+            {
+                if (rt == null) rt = new RenderTexture(width, height, 24);
+                if (tex == null) tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+
+                cam.aspect = width / (float)height;
+                cam.cullingMask &= ~(1 << 31);
+
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = prevTarget;
+
+                mgr.GetMorganaDemoHudState(
+                    out int shieldsLeft,
+                    out int shieldsMax,
+                    out int phase,
+                    out bool defeated,
+                    out float hitFlash,
+                    out string quote,
+                    out string sub,
+                    out float quoteAlpha,
+                    out int animFrame);
+                overlay?.UpdateAndRender(rt, (frameIdx + 1) / fps, shieldsLeft, shieldsMax, phase, defeated, hitFlash, quote, sub, quoteAlpha, mgr.GetMorganaDemoPortraitSprite(animFrame));
+
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prevActive;
+
+                string framesDir = Path.Combine(Arg("-buildOutput", "."), "frames");
+                Directory.CreateDirectory(framesDir);
+                File.WriteAllBytes(Path.Combine(framesDir, $"frame_{frameIdx:D3}.rgba"), tex.GetRawTextureData());
+            }
+
+            SessionState.SetInt("cc_morgana_demo_frame", frameIdx + 1);
+        };
+    }
+
     // Exporte les frames PNG pixel-perfect de tous les monstres (ennemis + boss) dans -buildOutput.
     public static void ExportMonsterSprites()
     {
         string outDir = Arg("-buildOutput", "Builds/MonsterShowcase");
         Directory.CreateDirectory(outDir);
         MonsterShowcaseRecorder.Export(outDir);
+        EditorApplication.Exit(0);
+    }
+
+    // Exporte les 20 planches PNG d'audit Avant/Apres 8-bit dans -buildOutput.
+    public static void ExportTop20Audit()
+    {
+        string outDir = Arg("-buildOutput", "Builds/Top20Audit");
+        Directory.CreateDirectory(outDir);
+        Top20AuditRecorder.ExportAll(outDir);
         EditorApplication.Exit(0);
     }
 }

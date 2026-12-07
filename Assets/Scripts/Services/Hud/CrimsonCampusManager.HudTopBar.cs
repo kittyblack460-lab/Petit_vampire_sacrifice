@@ -18,7 +18,7 @@ namespace CrimsonCampus
             if (girls >= 2) w += 66f;
 
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            Rect r = new Rect(14f, 14f + introSlide, w, 46f);
+            Rect r = new Rect(HudLeft + 14f, 14f + introSlide, w, 46f);
             float plaqueHov = TrackHudHover("hud_stats_plaque", r, true);
             GUI.Box(r, GUIContent.none, _panelStyle);
             if (plaqueHov > 0.01f) DrawBloodyHoverOverlay(r, plaqueHov * 0.55f, false);
@@ -75,8 +75,8 @@ namespace CrimsonCampus
             float introOff = (1f - EaseOutCubic(_hudIntroT)) * 130f;
             float drawerEase = EaseOutCubic(_drawerAnimT);
             float shopW = GetDrawerWidth();
-            float closedX = UiW - 14f + introOff - w;
-            float openX = Mathf.Max(14f, (UiW - shopW - 10f) - w - 10f);
+            float closedX = HudRight - 14f + introOff - w;
+            float openX = Mathf.Max(HudLeft + 14f, (HudRight - shopW - 10f) - w - 10f);
             float x = Mathf.Lerp(closedX, openX, drawerEase);
             float y = Mathf.Lerp(68f, 14f, drawerEase);
             return new Rect(x, y, w, h);
@@ -92,7 +92,7 @@ namespace CrimsonCampus
             {
                 float introOff = (1f - EaseOutCubic(_hudIntroT)) * 130f;
                 float slideOff = (1f - toolsVis) * 145f;
-                float right = UiW - 14f + introOff + slideOff;
+                float right = HudRight - 14f + introOff + slideOff;
 
                 GUI.color = new Color(1f, 1f, 1f, toolsVis);
 
@@ -314,7 +314,7 @@ namespace CrimsonCampus
             if (!varehimActive && !varehimAltarLocked && !showNormalPredators && !raidActive) return;
 
             float shopW = GetDrawerWidth();
-            float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
+            float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
             float nextBannerY = GetTopCenterBelowTimerY();
 
             if (varehimAltarLocked)

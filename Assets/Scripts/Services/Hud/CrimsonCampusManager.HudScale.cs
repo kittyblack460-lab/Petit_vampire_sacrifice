@@ -21,9 +21,50 @@ namespace CrimsonCampus
         private float UiW => Screen.width / GetUiScale();
         private float UiH => Screen.height / GetUiScale();
 
+        /// <summary>
+        /// Zone sure horizontale du HUD pour ecrans Ultrawide (21:9, 32:9, 32:10).
+        /// Sur ecrans standards (16:9 / 16:10 / 4:3), renvoie l'integralite (0..UiW).
+        /// Les fonds, voiles sombres et effets atmospheriques continuent de couvrir 0..UiW bord a bord.
+        /// </summary>
+        private Rect GetHudSafeRect()
+        {
+            float uiW = UiW;
+            float uiH = Mathf.Max(1f, UiH);
+            float aspect = uiW / uiH;
+
+            float maxAspect;
+            switch (CrimsonDisplayProfile.UltrawideHud)
+            {
+                case UltrawideHudMode.Safe16x9:
+                    maxAspect = 16f / 9f;
+                    break;
+                case UltrawideHudMode.Wide21x9:
+                    maxAspect = 21f / 9f;
+                    break;
+                case UltrawideHudMode.FullWidth:
+                    return new Rect(0f, 0f, uiW, uiH);
+                default:
+                    // Auto : plein bord jusqu'au 21:9, recentre confortablement (19.5:9) sur super-ultrawide (32:9)
+                    maxAspect = aspect >= 2.85f ? (19.5f / 9f) : (21f / 9f);
+                    break;
+            }
+
+            if (aspect <= maxAspect + 0.02f)
+                return new Rect(0f, 0f, uiW, uiH);
+
+            float safeW = Mathf.Clamp(uiH * maxAspect, 920f, uiW);
+            float padX = (uiW - safeW) * 0.5f;
+            return new Rect(padX, 0f, safeW, uiH);
+        }
+
+        private float HudLeft => GetHudSafeRect().xMin;
+        private float HudRight => GetHudSafeRect().xMax;
+        private float HudSafeW => GetHudSafeRect().width;
+        private float HudCenterX => GetHudSafeRect().center.x;
+
         private float GetDrawerWidth()
         {
-            return Mathf.Min(368f, UiW * 0.33f);
+            return Mathf.Min(388f, HudSafeW * 0.33f);
         }
 
         private Vector2 WorldToUiPoint(Vector3 worldPos)

@@ -170,17 +170,22 @@ namespace CrimsonCampus
             _whiteTex.Apply();
 
             InitSteamDeckPlatform();
+            CrimsonDisplayProfile.Initialize();
             InitSettings();
             CrimsonGamepad.Initialize();
             LoadGame();
             _audio.SoundEnabled = _state.soundOn;
+            _audio.MasterVolume = _masterVolume;
             _audio.SfxVolume = _sfxVolume;
             _audio.MusicVolume = _musicVolume;
+            _audio.EnemyAlertBoost = _enemyAlertBoost;
+            _audio.SetListenerPosition(_playerPos);
             _audio.MusicSuppressed = true;
 
             SetupCamera();
             BuildCampusWorld();
             BuildPlayer();
+            _audio.SetListenerPosition(_playerPos);
             _prevPlayerPosForVel = _playerPos;
             _playerVelocity = Vector2.zero;
             RebuildFollowersFromSave();
@@ -191,7 +196,10 @@ namespace CrimsonCampus
             _hunterCheckTimer = hunterCheckInterval;
             _werewolfCheckTimer = werewolfCheckInterval;
             _specialEnemyCheckTimer = 8f;
-            _hunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
+            float baseHunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
+            _hunterHeat = (_state.runInProgressAlive && _state.savedHunterHeat > baseHunterHeat)
+                ? Mathf.Clamp(_state.savedHunterHeat, 0f, 100f)
+                : baseHunterHeat;
             _passiveBloodAccum = 0.0;
             _passiveBloodTickTimer = 0f;
             _lastThreatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
@@ -199,6 +207,7 @@ namespace CrimsonCampus
             ResetNightAndRaidsState();
             InitSolarSpotlights();
             InitNgPlusForActiveMap();
+            InitCompanions();
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
@@ -214,6 +223,7 @@ namespace CrimsonCampus
             InitMissions();
             InitBossSystem();
             InitCampusMerchants();
+            InitMorganaAntagonist();
             InitProgressiveUnlocks();
             InitLandingScreen();
             InitSplashScreen();
@@ -228,12 +238,14 @@ namespace CrimsonCampus
         {
             Time.timeScale = 1f;
             CrimsonGamepad.StopHaptics();
+            CrimsonGamepad.ClearLightFlash();
         }
 
         private void OnDestroy()
         {
             Time.timeScale = 1f;
             CrimsonGamepad.ShutdownHaptics();
+            CrimsonGamepad.ShutdownLight();
         }
 
         private void LateUpdate()
@@ -268,14 +280,22 @@ namespace CrimsonCampus
         // =====================================================================
         private void Update()
         {
+            if (HandleSystemQuitAndWindowShortcuts())
+                return;
+            CrimsonDisplayProfile.Tick();
             CrimsonGamepad.Poll();
             UpdateInputDeviceDetection();
             UpdateHudAnimations(Time.unscaledDeltaTime);
+            if (_pauseSaveFeedbackTimer > 0f)
+                _pauseSaveFeedbackTimer = Mathf.Max(0f, _pauseSaveFeedbackTimer - Mathf.Min(0.06f, Time.unscaledDeltaTime));
 
             if (_audio != null)
             {
+                _audio.MasterVolume = _masterVolume;
                 _audio.SfxVolume = _sfxVolume;
                 _audio.MusicVolume = _musicVolume;
+                _audio.EnemyAlertBoost = _enemyAlertBoost;
+                _audio.SetListenerPosition(_playerPos);
                 _audio.MusicSuppressed = _onSplashScreen;
                 _audio.MenuDimmed = IsMenuSlowMotionActive() || _onStoryScreen;
                 _audio.GameOverMusicActive = _isDead;
@@ -367,7 +387,7 @@ namespace CrimsonCampus
 
             if (_isDead)
             {
-                _audio?.SetSuperPowerAudioState(false, false);
+                _audio?.SetSuperPowerAudioState(false, false, false);
                 ResetGrimoireHoldState();
                 _altarMoonOfferHolding = false;
                 _playerVelocity = Vector2.zero;
@@ -383,7 +403,7 @@ namespace CrimsonCampus
 
             if (IsVictorySequenceActive())
             {
-                _audio?.SetSuperPowerAudioState(false, false);
+                _audio?.SetSuperPowerAudioState(false, false, false);
                 ResetGrimoireHoldState();
                 _altarMoonOfferHolding = false;
                 float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
@@ -470,11 +490,13 @@ namespace CrimsonCampus
                 UpdateSpawning(slowDt);
                 UpdateRoamingGirls(slowDt);
                 UpdateFollowersFormation(slowDt);
+                UpdateCompanions(slowDt);
                 UpdateSacrificeAnimations(slowDt);
                 UpdateThreatsAndEnemies(slowDt);
                 UpdateNgPlusSystems(slowDt, slowDt);
                 UpdateBossSystem(slowDt);
                 UpdateCampusMerchants(slowDt);
+                UpdateMorganaAntagonist(slowDt, slowDt);
                 UpdateEternalMoon(slowDt);
                 UpdateBloodGoal(slowDt);
                 UpdateMissions(slowDt);
@@ -495,6 +517,7 @@ namespace CrimsonCampus
             UpdateTreeClimb(dt);
             UpdateTreeWeakness(dt);
             UpdatePlayerMovement(dt);
+            _audio?.SetListenerPosition(_playerPos);
             _playerVelocity = dt > 0.0001f ? (_playerPos - _prevPlayerPosForVel) / dt : Vector2.zero;
             _prevPlayerPosForVel = _playerPos;
             UpdateSuperPowers(dt);
@@ -502,11 +525,13 @@ namespace CrimsonCampus
             UpdateSpawning(worldDt);
             UpdateRoamingGirls(worldDt);
             UpdateFollowersFormation(worldDt);
+            UpdateCompanions(dt);
             UpdateSacrificeAnimations(dt);
             UpdateThreatsAndEnemies(worldDt, dt);
             UpdateNgPlusSystems(worldDt, dt);
             UpdateBossSystem(worldDt);
             UpdateCampusMerchants(worldDt);
+            UpdateMorganaAntagonist(worldDt, dt);
             UpdateEternalMoon(dt);
             UpdateBloodGoal(dt);
             UpdateMissions(dt);
@@ -626,7 +651,11 @@ namespace CrimsonCampus
                 IsSlowMoSuperActive(),
                 IsFreezeSuperActive(),
                 _slowMoClockPulse,
-                GetVictoryMoonAwakenIntensity());
+                GetVictoryMoonAwakenIntensity(),
+                _invisTimeLeft,
+                _slowMoTimeLeft,
+                _freezeTimeLeft,
+                GetVictoryDaylightIntensity());
             DrawFollowerBloodScreenFx();
 
             // 2. Mise a l'echelle responsive du HUD pour ecrans Retina / HiDPI / 1080p / 720p
@@ -646,6 +675,10 @@ namespace CrimsonCampus
 
             bool wasEnabled = GUI.enabled;
             if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _isDead) GUI.enabled = false;
+            Color prevHudTint = GUI.color;
+            float oledHudBright = CrimsonDisplayProfile.EffectiveHudBrightnessScale;
+            if (oledHudBright < 0.995f)
+                GUI.color = new Color(oledHudBright, oledHudBright, oledHudBright, 1f);
 
             ResetTutorialFrameRects();
             if (!_isDead)
@@ -661,7 +694,9 @@ namespace CrimsonCampus
                 DrawFirstAscensionReadyBanner();
                 DrawMinimalTopRightTools();
                 if (_bossActive) DrawBossHealthBar();
+                else if (IsMorganaDuelActive()) DrawMorganaDuelBar();
                 else DrawMinimalThreatPill();
+                DrawMorganaHud();
                 DrawMinimalBottomDock();
                 BeginSuperPowerHoverFrame();
                 DrawSuperPowersDock();
@@ -670,7 +705,7 @@ namespace CrimsonCampus
                 if (_drawerAnimT > 0.005f)
                 {
                     float shopW = GetDrawerWidth();
-                    float slideX = Mathf.Lerp(UiW + 16f, UiW - shopW - 10f, EaseOutCubic(_drawerAnimT));
+                    float slideX = Mathf.Lerp(HudRight + 16f, HudRight - shopW - 10f, EaseOutCubic(_drawerAnimT));
                     DrawRightPanel(slideX, 10f, shopW, UiH - 20f);
                 }
 
@@ -679,15 +714,15 @@ namespace CrimsonCampus
 
                 DrawEnemyEdgeIndicators();
 
-                // Toasts discrets animes (glissement depuis la gauche + fondu)
+                // Toasts discrets animes (glissement depuis la gauche de la zone sure + fondu)
                 for (int i = 0; i < _toasts.Count; i++)
                 {
                     float age = 2.6f - _toasts[i].time;
                     float slideIn = EaseOutCubic(Mathf.Clamp01(age * 4.5f));
                     float fadeOut = Mathf.Clamp01(_toasts[i].time * 1.4f);
-                    float tx = Mathf.Lerp(-260f, 14f, slideIn);
+                    float tx = Mathf.Lerp(HudLeft - 260f, HudLeft + 14f, slideIn);
                     GUI.color = new Color(1f, 1f, 1f, slideIn * fadeOut * 0.92f);
-                    Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, UiW * 0.36f), 30f);
+                    Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, HudSafeW * 0.36f), 30f);
                     GUI.Box(tr, _toasts[i].msg, _cardStyle);
                     // Liseret sanglant anime sur le bord gauche du toast
                     GUI.color = new Color(0.92f, 0.10f, 0.24f, slideIn * fadeOut * 0.9f);
@@ -696,6 +731,7 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
+            GUI.color = prevHudTint;
             GUI.enabled = wasEnabled;
             if (!_isDead)
             {
@@ -706,11 +742,11 @@ namespace CrimsonCampus
                 DrawNgPlusVarehimCountdownPill();
                 GUI.enabled = prevPillEnabled;
             }
-            if (_showConfirmModal) DrawConfirmModal();
             if (_showMapSelectorModal) DrawMapSelectorModal();
             if (_showVictoryOverlay || _sealBreakBannerTimer > 0f) DrawEternalVictoryOverlay();
             if (_isDead) DrawDeathOverlay();
             if (_paused && !_isDead) DrawPauseMenu();
+            if (_showConfirmModal) DrawConfirmModal();
 
             // Gouttes et eclaboussures de sang animees du HUD (hoover + clics + gains)
             DrawHudBloodParticles();

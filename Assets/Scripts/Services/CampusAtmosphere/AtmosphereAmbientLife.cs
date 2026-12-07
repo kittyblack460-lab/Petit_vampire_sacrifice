@@ -61,6 +61,7 @@ namespace CrimsonCampus
             for (int i = 0; i < 2; i++)
             {
                 SpriteRenderer sr = _ctx.CreateAmbientRenderer("LampFirefly", VfxSpriteAtlas.GetFireflySprite(), order);
+                CrimsonHdrMaterials.ApplyGlow(sr);
                 float dir = i == 0 ? 1f : -1f;
                 LampFirefly ff = new LampFirefly
                 {

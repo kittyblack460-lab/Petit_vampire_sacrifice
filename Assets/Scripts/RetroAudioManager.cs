@@ -18,10 +18,12 @@ namespace CrimsonCampus
 
         private bool _invisAudioActive;
         private bool _slowMoAudioActive;
+        private bool _freezeAudioActive;
         private float _musicIntensity;
         private float _musicPitch = 1f;
         private float _ambiencePitch = 1f;
         private float _sfxPitch = 1f;
+        private Vector2 _listenerPos;
 
         private AudioLowPassFilter _lowPassFilter;
         private float _lowPassCutoff = NormalLowPassHz;
@@ -29,14 +31,20 @@ namespace CrimsonCampus
 
         private AudioReverbFilter _reverbFilter;
         private float _reverbBlend;
+        private float _reverbStyleBlend; // 0 = spectral (Invisibilite), 1 = cristallin (Gel Glacial)
         private bool _reverbUnavailable;
 
         public bool SoundEnabled = true;
+        public float MasterVolume = 1f;
         public float SfxVolume = 1f;
         public float MusicVolume = 1f;
+        public float EnemyAlertBoost = 1f;
         public bool MusicSuppressed = false;
         public bool MenuDimmed = false;
         public bool GameOverMusicActive = false;
+
+        internal RetroSfxBank DebugBank => _bank;
+        internal RetroSfxPlayer DebugPlayer => _player;
 
         private void Awake()
         {
@@ -49,10 +57,11 @@ namespace CrimsonCampus
             _player.SetMusic(_music);
         }
 
-        public void SetSuperPowerAudioState(bool invisActive, bool slowMoActive)
+        public void SetSuperPowerAudioState(bool invisActive, bool slowMoActive, bool freezeActive = false)
         {
             _invisAudioActive = invisActive;
             _slowMoAudioActive = slowMoActive;
+            _freezeAudioActive = freezeActive;
         }
 
         public void SetMusicIntensity(float intensity)
@@ -60,20 +69,30 @@ namespace CrimsonCampus
             _musicIntensity = Mathf.Clamp01(intensity);
         }
 
+        public void SetListenerPosition(Vector2 worldPos)
+        {
+            _listenerPos = worldPos;
+        }
+
         private void Update()
         {
             float udt = Time.unscaledDeltaTime;
             float safeUdt = Mathf.Clamp(udt, 0f, 0.1f);
-            float sfxVol = Mathf.Clamp01(SfxVolume);
-            float musicVol = Mathf.Clamp01(MusicVolume);
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
+            float musicVol = Mathf.Clamp01(MusicVolume) * masterVol;
 
             UpdateDynamicAndSuperPowerAudio(safeUdt);
 
+            bool effectiveSound = SoundEnabled && masterVol > 0.001f;
             _player?.SetVolume(sfxVol);
-            _player?.SyncSoundEnabled(SoundEnabled && sfxVol > 0.001f);
-            _music?.Tick(udt, SoundEnabled, musicVol, MusicSuppressed, MenuDimmed, GameOverMusicActive);
+            _player?.SetEnemyAlertBoost(EnemyAlertBoost);
+            _player?.SetMenuDimmed(MenuDimmed);
+            _player?.SyncSoundEnabled(effectiveSound && sfxVol > 0.001f);
+            _player?.Tick(safeUdt);
+            _music?.Tick(udt, effectiveSound, musicVol, MusicSuppressed, MenuDimmed, GameOverMusicActive);
             bool musicPlaying = _music != null && _music.IsActivelyPlaying;
-            _ambience?.Tick(udt, SoundEnabled, musicPlaying, sfxVol);
+            _ambience?.Tick(udt, effectiveSound, musicPlaying, sfxVol, MenuDimmed);
         }
 
         private void UpdateDynamicAndSuperPowerAudio(float dt)
@@ -96,6 +115,12 @@ namespace CrimsonCampus
                 targetAmbPitch = 0.75f;
                 targetSfxPitch = 0.68f;
             }
+            else if (_freezeAudioActive)
+            {
+                targetMusicPitch = 0.96f;
+                targetAmbPitch = 1.08f;
+                targetSfxPitch = 1.04f;
+            }
 
             _musicPitch = SmoothPitch(_musicPitch, targetMusicPitch, dt);
             _ambiencePitch = SmoothPitch(_ambiencePitch, targetAmbPitch, dt);
@@ -114,8 +139,9 @@ namespace CrimsonCampus
         {
             if (_reverbUnavailable) return;
 
-            float target = _invisAudioActive ? 1f : 0f;
-            if (_reverbFilter == null && !_invisAudioActive)
+            bool anyReverbActive = _invisAudioActive || _freezeAudioActive;
+            float target = anyReverbActive ? 1f : 0f;
+            if (_reverbFilter == null && !anyReverbActive)
                 return;
 
             try
@@ -146,6 +172,15 @@ namespace CrimsonCampus
                     _reverbFilter.enabled = false;
                 }
 
+                if (anyReverbActive)
+                {
+                    float targetStyle = _invisAudioActive ? 0f : 1f;
+                    if (_reverbBlend <= 0.02f)
+                        _reverbStyleBlend = targetStyle;
+                    else
+                        _reverbStyleBlend = Mathf.MoveTowards(_reverbStyleBlend, targetStyle, dt * 5.0f);
+                }
+
                 float speed = target > _reverbBlend ? 4.2f : 3.0f;
                 _reverbBlend = Mathf.MoveTowards(_reverbBlend, target, dt * speed);
 
@@ -154,10 +189,19 @@ namespace CrimsonCampus
                     _reverbFilter.enabled = shouldEnable;
                 if (shouldEnable)
                 {
-                    // Fondu vers une reverb spectrale etheree qui enveloppe les sons graves
-                    _reverbFilter.reverbLevel = Mathf.Lerp(-4200f, 350f, _reverbBlend);
-                    _reverbFilter.reflectionsLevel = Mathf.Lerp(-3600f, -350f, _reverbBlend);
-                    _reverbFilter.dryLevel = Mathf.Lerp(0f, -260f, _reverbBlend);
+                    // 0 = reverb spectrale sombre longue (Invisibilite), 1 = reverb cristalline froide (Gel Glacial)
+                    float s = _reverbStyleBlend;
+                    _reverbFilter.decayTime = Mathf.Lerp(3.1f, 1.85f, s);
+                    _reverbFilter.roomHF = Mathf.Lerp(-600f, -120f, s);
+                    _reverbFilter.decayHFRatio = Mathf.Lerp(0.65f, 0.95f, s);
+
+                    float targetReverbLevel = Mathf.Lerp(350f, 120f, s);
+                    float targetReflectionsLevel = Mathf.Lerp(-350f, -250f, s);
+                    float targetDryLevel = Mathf.Lerp(-260f, -120f, s);
+
+                    _reverbFilter.reverbLevel = Mathf.Lerp(-4200f, targetReverbLevel, _reverbBlend);
+                    _reverbFilter.reflectionsLevel = Mathf.Lerp(-3600f, targetReflectionsLevel, _reverbBlend);
+                    _reverbFilter.dryLevel = Mathf.Lerp(0f, targetDryLevel, _reverbBlend);
                 }
             }
             catch (Exception)
@@ -171,6 +215,7 @@ namespace CrimsonCampus
         {
             if (_lowPassUnavailable) return;
 
+            // Invisibilite filtre a 1600 Hz; Gel Glacial conserve NormalLowPassHz pour garder les aigus cristallins
             float targetCutoff = _invisAudioActive ? InvisLowPassHz : NormalLowPassHz;
             if (_lowPassFilter == null && !_invisAudioActive)
                 return;
@@ -256,10 +301,27 @@ namespace CrimsonCampus
 
         public void Play(string key)
         {
+            Play(key, 1f);
+        }
+
+        public void Play(string key, float volumeScale)
+        {
             if (_player == null) return;
-            float sfxVol = Mathf.Clamp01(SfxVolume);
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
             _player.SetVolume(sfxVol);
-            _player.Play(key, SoundEnabled && sfxVol > 0.001f);
+            _player.SetEnemyAlertBoost(EnemyAlertBoost);
+            _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale);
+        }
+
+        public void PlayAt(string key, Vector2 worldPos, float volumeScale = 1f)
+        {
+            if (_player == null) return;
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
+            _player.SetVolume(sfxVol);
+            _player.SetEnemyAlertBoost(EnemyAlertBoost);
+            _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale, true, worldPos, _listenerPos);
         }
     }
 }

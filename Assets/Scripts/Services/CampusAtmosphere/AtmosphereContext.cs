@@ -23,6 +23,16 @@ namespace CrimsonCampus
 
         private readonly Stack<SpriteRenderer> _transientPool = new Stack<SpriteRenderer>();
         private readonly Stack<SpriteRenderer> _ambientPool = new Stack<SpriteRenderer>();
+        private Material _defaultSpriteMaterial;
+
+        private void ResetMaterialToDefault(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            if (_defaultSpriteMaterial == null)
+                _defaultSpriteMaterial = sr.sharedMaterial;
+            else if (sr.sharedMaterial != _defaultSpriteMaterial)
+                sr.sharedMaterial = _defaultSpriteMaterial;
+        }
 
         internal void EnsureContainers(Transform worldRoot = null)
         {
@@ -74,11 +84,14 @@ namespace CrimsonCampus
 
             if (sr == null)
             {
-                return CreateAmbientRenderer(objName, sprite, sortingOrder);
+                sr = CreateAmbientRenderer(objName, sprite, sortingOrder);
+                ResetMaterialToDefault(sr);
+                return sr;
             }
 
             sr.gameObject.SetActive(true);
             sr.enabled = true;
+            ResetMaterialToDefault(sr);
             sr.sprite = sprite;
             sr.sortingOrder = sortingOrder;
             sr.flipX = false;
@@ -125,6 +138,7 @@ namespace CrimsonCampus
             }
 
             sr.enabled = true;
+            ResetMaterialToDefault(sr);
             sr.sprite = sprite;
             sr.sortingOrder = sortingOrder;
             sr.flipX = false;

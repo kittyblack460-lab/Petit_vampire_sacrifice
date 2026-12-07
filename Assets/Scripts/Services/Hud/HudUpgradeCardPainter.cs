@@ -19,6 +19,10 @@ namespace CrimsonCampus
         private GUIStyle _ucBlackBtnStyle;
         private GUIStyle _ucSelectedCardStyle;
         private GUIStyle _ucSelectedBtnStyle;
+        private GUIStyle _ucDisabledCardStyle;
+        private GUIStyle _ucDisabledBtnStyle;
+        private GUIStyle _ucDisabledSelectedCardStyle;
+        private GUIStyle _ucDisabledSelectedBtnStyle;
 
         private static Texture2D MakeSolidBorderedTex(Color fill, Color border)
         {
@@ -175,6 +179,65 @@ namespace CrimsonCampus
             _ucSelectedBtnStyle.hover.textColor = Color.white;
             _ucSelectedBtnStyle.active.textColor = Color.white;
             ApplyGothicFont(_ucSelectedBtnStyle, _gothicDisplayFont, FontStyle.Bold);
+
+            // Cartes non achetables (pas assez de Sang / Roses) : gris ardoise desature
+            Texture2D disCardTex = MakeSolidBorderedTex(
+                new Color(0.082f, 0.082f, 0.090f, 1.0f),
+                new Color(0.20f, 0.20f, 0.22f, 1.0f));
+            _ucDisabledCardStyle = new GUIStyle(GUI.skin.box);
+            _ucDisabledCardStyle.normal.background = disCardTex;
+            _ucDisabledCardStyle.border = new RectOffset(1, 1, 1, 1);
+            _ucDisabledCardStyle.padding = new RectOffset(10, 10, 6, 6);
+            _ucDisabledCardStyle.normal.textColor = GameCatalog.Hex("#78747d");
+            _ucDisabledCardStyle.fontSize = 12;
+            ApplyGothicFont(_ucDisabledCardStyle, _gothicBodyFont, FontStyle.Normal);
+
+            Texture2D disBtnTex = MakeSolidBorderedTex(
+                new Color(0.105f, 0.105f, 0.115f, 1.0f),
+                new Color(0.23f, 0.23f, 0.26f, 1.0f));
+            _ucDisabledBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _ucDisabledBtnStyle.normal.background = disBtnTex;
+            _ucDisabledBtnStyle.hover.background = disBtnTex;
+            _ucDisabledBtnStyle.active.background = disBtnTex;
+            _ucDisabledBtnStyle.border = new RectOffset(1, 1, 1, 1);
+            _ucDisabledBtnStyle.normal.textColor = GameCatalog.Hex("#78747d");
+            _ucDisabledBtnStyle.hover.textColor = GameCatalog.Hex("#8c8892");
+            _ucDisabledBtnStyle.active.textColor = GameCatalog.Hex("#8c8892");
+            ApplyGothicFont(_ucDisabledBtnStyle, _gothicDisplayFont, FontStyle.Bold);
+
+            // Carte non achetable survolee / selectionnee : gris neutre un peu plus clair (pas de rouge vif)
+            Color disSelFill = new Color(0.132f, 0.130f, 0.145f, 1.0f);
+            Texture2D disSelCardTex = MakeSolidBorderedTex(
+                disSelFill,
+                new Color(0.35f, 0.34f, 0.39f, 1.0f));
+            _ucDisabledSelectedCardStyle = new GUIStyle(GUI.skin.box);
+            _ucDisabledSelectedCardStyle.normal.background = disSelCardTex;
+            _ucDisabledSelectedCardStyle.border = new RectOffset(1, 1, 1, 1);
+            _ucDisabledSelectedCardStyle.padding = new RectOffset(10, 10, 6, 6);
+            _ucDisabledSelectedCardStyle.normal.textColor = GameCatalog.Hex("#96919c");
+            _ucDisabledSelectedCardStyle.fontSize = 12;
+            ApplyGothicFont(_ucDisabledSelectedCardStyle, _gothicBodyFont, FontStyle.Normal);
+
+            Texture2D disSelBtnTex = MakeSolidBorderedTex(
+                new Color(0.148f, 0.146f, 0.162f, 1.0f),
+                new Color(0.34f, 0.33f, 0.38f, 1.0f));
+            _ucDisabledSelectedBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _ucDisabledSelectedBtnStyle.normal.background = disSelBtnTex;
+            _ucDisabledSelectedBtnStyle.hover.background = disSelBtnTex;
+            _ucDisabledSelectedBtnStyle.active.background = disSelBtnTex;
+            _ucDisabledSelectedBtnStyle.border = new RectOffset(1, 1, 1, 1);
+            _ucDisabledSelectedBtnStyle.normal.textColor = GameCatalog.Hex("#96919c");
+            _ucDisabledSelectedBtnStyle.hover.textColor = GameCatalog.Hex("#a5a0ac");
+            _ucDisabledSelectedBtnStyle.active.textColor = GameCatalog.Hex("#a5a0ac");
+            ApplyGothicFont(_ucDisabledSelectedBtnStyle, _gothicDisplayFont, FontStyle.Bold);
         }
 
         private bool DrawUnifiedUpgradeCard(UpgradeCardSpec spec)
@@ -317,10 +380,15 @@ namespace CrimsonCampus
             int actionIdx = _grimoireFrameActionCursor;
             string hoverKey = "card_" + spec.Id;
             bool isSelected = IsGrimoireCardSelected(actionIdx, hoverKey, out bool isFocused);
+            bool cantAfford = !spec.CanBuy;
             if (spec.CanBuy && _firstAffordableActionIdx < 0)
                 _firstAffordableActionIdx = actionIdx;
 
-            GUILayout.BeginVertical(isSelected ? _ucSelectedCardStyle : _ucBlackCardStyle);
+            GUIStyle cardStyle = cantAfford
+                ? (isSelected ? _ucDisabledSelectedCardStyle : _ucDisabledCardStyle)
+                : (isSelected ? _ucSelectedCardStyle : _ucBlackCardStyle);
+
+            GUILayout.BeginVertical(cardStyle);
             GUILayout.BeginHorizontal();
             GUILayout.Space(5f);
 
@@ -331,7 +399,9 @@ namespace CrimsonCampus
                 if (ic != null)
                 {
                     Color oldC = GUI.color;
-                    GUI.color = (spec.CanBuy || isSelected) ? Color.white : new Color(0.72f, 0.68f, 0.75f, 0.88f);
+                    GUI.color = spec.CanBuy
+                        ? Color.white
+                        : (isSelected ? new Color(0.54f, 0.53f, 0.57f, 0.64f) : new Color(0.42f, 0.41f, 0.45f, 0.50f));
                     GUI.DrawTexture(new Rect(iconR.x, iconR.y + 3f, 28f, 28f), ic);
                     GUI.color = oldC;
                 }
@@ -344,7 +414,9 @@ namespace CrimsonCampus
             Rect hdrR = GUILayoutUtility.GetRect(86f, 19f, GUILayout.ExpandWidth(true));
             if (isRepaint)
             {
-                Color titleCol = (spec.CanBuy || isSelected) ? GameCatalog.Hex("#fff7f4") : GameCatalog.Hex("#a89fa6");
+                Color titleCol = spec.CanBuy
+                    ? GameCatalog.Hex("#fff7f4")
+                    : (isSelected ? GameCatalog.Hex("#96919c") : GameCatalog.Hex("#74707a"));
                 if (!string.IsNullOrEmpty(spec.LevelBadge))
                 {
                     float badgeW = _ucLevelStyle.CalcSize(new GUIContent(spec.LevelBadge)).x + 6f;
@@ -353,20 +425,20 @@ namespace CrimsonCampus
                         spec.Title ?? "",
                         _cardTitleStyle,
                         titleCol,
-                        0.88f);
+                        cantAfford ? 0.55f : 0.88f);
                     Color badgeCol = spec.CanBuy
                         ? GameCatalog.Hex("#ded3d8")
-                        : GameCatalog.Hex("#8c828a");
+                        : GameCatalog.Hex("#605c66");
                     DrawShadowedLabel(
                         new Rect(hdrR.xMax - badgeW, hdrR.y + 1f, badgeW, hdrR.height),
                         spec.LevelBadge,
                         _ucLevelStyle,
                         badgeCol,
-                        0.85f);
+                        cantAfford ? 0.55f : 0.85f);
                 }
                 else
                 {
-                    DrawShadowedLabel(hdrR, spec.Title ?? "", _cardTitleStyle, titleCol, 0.88f);
+                    DrawShadowedLabel(hdrR, spec.Title ?? "", _cardTitleStyle, titleCol, cantAfford ? 0.55f : 0.88f);
                 }
             }
 
@@ -374,16 +446,18 @@ namespace CrimsonCampus
             {
                 Color barCol = spec.CanBuy
                     ? spec.RoleColor
-                    : new Color(spec.RoleColor.r, spec.RoleColor.g, spec.RoleColor.b, 0.55f);
+                    : Color.Lerp(new Color(0.38f, 0.38f, 0.41f, 0.52f), new Color(spec.RoleColor.r, spec.RoleColor.g, spec.RoleColor.b, 0.52f), 0.14f);
                 DrawUpgradeLevelBar(spec.Level, spec.MaxLevel, barCol);
             }
 
-            DrawUpgradeStatBadges(spec.Badges, 88f);
+            DrawUpgradeStatBadges(spec.Badges, 88f, cantAfford);
 
             if (!string.IsNullOrEmpty(spec.Tagline))
             {
                 Color prevTag = GUI.color;
-                GUI.color = (spec.CanBuy || isSelected) ? GameCatalog.Hex("#e6dce0") : GameCatalog.Hex("#9c919a");
+                GUI.color = spec.CanBuy
+                    ? GameCatalog.Hex("#e6dce0")
+                    : (isSelected ? GameCatalog.Hex("#827d88") : GameCatalog.Hex("#66626b"));
                 GUILayout.Label(spec.Tagline, _cardSubStyle);
                 GUI.color = prevTag;
             }
@@ -391,7 +465,9 @@ namespace CrimsonCampus
             GUILayout.EndVertical();
 
             GUILayout.Space(4f);
-            GUIStyle btnStyle = isSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle;
+            GUIStyle btnStyle = cantAfford
+                ? (isSelected ? _ucDisabledSelectedBtnStyle : _ucDisabledBtnStyle)
+                : (isSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle);
             bool useBloodFx = spec.CanBuy && !spec.IsGoldStyle && !spec.DisableBloodFx;
             bool clicked = DrawGrimoireActionButton(
                 "buy_" + spec.Id,
@@ -414,9 +490,18 @@ namespace CrimsonCampus
             Rect cardR = GUILayoutUtility.GetLastRect();
             if (isRepaint && cardR.height > 4f)
             {
+                if (cantAfford)
+                {
+                    Color prevVeil = GUI.color;
+                    GUI.color = isSelected
+                        ? new Color(0.18f, 0.18f, 0.20f, 0.20f)
+                        : new Color(0.16f, 0.16f, 0.18f, 0.36f);
+                    GUI.DrawTexture(new Rect(cardR.x + 1f, cardR.y + 1f, cardR.width - 2f, cardR.height - 2f), _whiteTex);
+                    GUI.color = prevVeil;
+                }
                 if (isSelected)
                 {
-                    DrawGrimoireCardFocusHighlight(cardR);
+                    DrawGrimoireCardFocusHighlight(cardR, cantAfford);
                 }
                 if (spec.CanBuy && IsTutorialHighlightUpgradeCard(spec.Id, spec.CanBuy))
                     DrawTutorialInlineHighlight(cardR, btnR);
@@ -452,42 +537,44 @@ namespace CrimsonCampus
 
             if (curIc != null)
             {
-                GUI.color = spec.CanBuy ? Color.white : new Color(0.80f, 0.76f, 0.84f, 0.84f);
+                GUI.color = spec.CanBuy
+                    ? Color.white
+                    : (isFocused ? new Color(0.52f, 0.51f, 0.55f, 0.64f) : new Color(0.42f, 0.41f, 0.45f, 0.52f));
                 GUI.DrawTexture(new Rect(rx, topY + 2f, 14f, 14f), curIc);
             }
 
             float textW = Mathf.Max(18f, rowW - iconW - gap + 2f);
             Color priceCol = spec.CanBuy
                 ? GameCatalog.Hex("#fff6f2")
-                : GameCatalog.Hex("#d4cbd0");
+                : (isFocused ? GameCatalog.Hex("#9c96a2") : GameCatalog.Hex("#7d7882"));
             DrawShadowedLabel(
                 new Rect(rx + iconW + gap, topY, textW, 18f),
                 priceTxt,
                 _priceBtnStyle,
                 priceCol,
-                0.90f);
+                spec.CanBuy ? 0.90f : 0.55f);
 
             // Bottom row: explicit currency label (Sang / Roses)
             Color curLabelCol = spec.CanBuy
                 ? GameCatalog.Hex("#f2d4da")
-                : GameCatalog.Hex("#b8aeb6");
+                : (isFocused ? GameCatalog.Hex("#7c7782") : GameCatalog.Hex("#635f68"));
             DrawShadowedLabel(
                 new Rect(btnR.x + 2f, btnR.y + 21f, btnR.width - 4f, 14f),
                 spec.CurrencyLabel ?? "",
                 _ucBtnCurrencyStyle,
                 curLabelCol,
-                0.85f);
+                spec.CanBuy ? 0.85f : 0.55f);
 
             // State 2: 2.5px cost progress gauge along bottom edge inside the button
             if (!spec.CanBuy)
             {
                 float prog = Mathf.Clamp01(spec.CostProgress01);
                 Rect trackR = new Rect(btnR.x + 5f, btnR.yMax - 4.5f, btnR.width - 10f, 2.5f);
-                GUI.color = new Color(0.05f, 0.02f, 0.07f, 0.92f);
+                GUI.color = new Color(0.06f, 0.06f, 0.07f, 0.92f);
                 GUI.DrawTexture(trackR, _whiteTex);
                 if (prog > 0.005f)
                 {
-                    GUI.color = isFocused ? GameCatalog.Hex("#8a1c30") : GameCatalog.Hex("#6b6070");
+                    GUI.color = isFocused ? GameCatalog.Hex("#787380") : GameCatalog.Hex("#5c5864");
                     GUI.DrawTexture(new Rect(trackR.x, trackR.y, trackR.width * prog, trackR.height), _whiteTex);
                 }
             }

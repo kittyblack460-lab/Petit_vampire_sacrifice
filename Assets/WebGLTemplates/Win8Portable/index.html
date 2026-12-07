@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>{{{ PRODUCT_NAME }}} - Portable</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080205;
+      color: #f0dfd0;
+      font-family: Georgia, "Times New Roman", serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #unity-container {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #080205;
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #080205;
+      outline: none;
+    }
+    #loading-overlay {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #220612 0%, #080205 72%);
+      z-index: 20;
+      padding: 24px;
+      text-align: center;
+    }
+    .title {
+      font-size: 32px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #f3c87b;
+      text-shadow: 0 2px 14px rgba(190, 20, 48, 0.75);
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      color: #c59aa6;
+      margin-bottom: 26px;
+      text-transform: uppercase;
+    }
+    .bar-frame {
+      width: 340px;
+      max-width: 82vw;
+      height: 16px;
+      border: 2px solid #8c283e;
+      background: #14050b;
+      padding: 2px;
+      box-shadow: 0 0 18px rgba(170, 20, 50, 0.35);
+    }
+    #bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #7e1129 0%, #c92440 65%, #f3c87b 100%);
+      transition: width 0.12s linear;
+    }
+    #status-text {
+      margin-top: 12px;
+      font-size: 14px;
+      color: #dfc3c8;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    #error-box {
+      display: none;
+      margin-top: 18px;
+      max-width: 560px;
+      padding: 14px 18px;
+      border: 1px solid #b8324c;
+      background: rgba(48, 8, 18, 0.92);
+      color: #ffd7dc;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: left;
+    }
+    #toolbar {
+      position: fixed;
+      bottom: 8px;
+      left: 10px;
+      z-index: 15;
+      display: flex;
+      gap: 6px;
+      opacity: 0.68;
+      transition: opacity 0.2s ease;
+    }
+    #toolbar:hover { opacity: 1; }
+    .tb-btn {
+      background: rgba(20, 6, 12, 0.85);
+      color: #f3c87b;
+      border: 1px solid #7d293c;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      cursor: pointer;
+    }
+    .tb-btn:hover {
+      background: #4a0f1f;
+      border-color: #f3c87b;
+    }
+  </style>
+</head>
+<body>
+  <div id="unity-container">
+    <canvas id="unity-canvas" tabindex="0"></canvas>
+  </div>
+
+  <div id="toolbar">
+    <button id="btn-fullscreen" class="tb-btn" type="button">Fullscreen</button>
+  </div>
+
+  <div id="loading-overlay">
+    <div class="title">{{{ PRODUCT_NAME }}}</div>
+    <div class="subtitle">Windows 8 Portable Offline Edition</div>
+    <div class="bar-frame"><div id="bar-fill"></div></div>
+    <div id="status-text">Initializing...</div>
+    <div id="error-box"></div>
+  </div>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById("unity-canvas");
+      var overlay = document.getElementById("loading-overlay");
+      var barFill = document.getElementById("bar-fill");
+      var statusText = document.getElementById("status-text");
+      var errorBox = document.getElementById("error-box");
+      var btnFullscreen = document.getElementById("btn-fullscreen");
+      var unityInstance = null;
+
+      function showError(html) {
+        errorBox.innerHTML = html;
+        errorBox.style.display = "block";
+        statusText.textContent = "Cannot start";
+      }
+
+      if (window.location.protocol === "file:") {
+        showError(
+          "<strong>Please start the game with Play_VampireAscension.bat</strong><br>" +
+          "Browsers block offline WebAssembly games opened directly from file://.<br>" +
+          "Go up one folder and double-click <strong>Play_VampireAscension.bat</strong> to play offline."
+        );
+        return;
+      }
+
+      function hasWebGL2() {
+        try {
+          var testCanvas = document.createElement("canvas");
+          return !!(window.WebGL2RenderingContext && testCanvas.getContext("webgl2"));
+        } catch (e) {
+          return false;
+        }
+      }
+
+      if (!hasWebGL2()) {
+        showError(
+          "<strong>WebGL 2.0 is required.</strong><br>" +
+          "Please update your graphics driver or open this game in Firefox 115 ESR, Chrome 109+, Edge 109+, or Supermium."
+        );
+        return;
+      }
+
+      // Prevent arrow keys and spacebar from scrolling the browser window
+      window.addEventListener("keydown", function (e) {
+        var code = e.keyCode || e.which;
+        if (code === 32 || code === 37 || code === 38 || code === 39 || code === 40) {
+          e.preventDefault();
+        }
+      }, false);
+
+      btnFullscreen.addEventListener("click", function () {
+        if (unityInstance) {
+          unityInstance.SetFullscreen(1);
+        } else if (canvas.requestFullscreen) {
+          canvas.requestFullscreen();
+        } else if (canvas.webkitRequestFullscreen) {
+          canvas.webkitRequestFullscreen();
+        } else if (canvas.mozRequestFullScreen) {
+          canvas.mozRequestFullScreen();
+        }
+        canvas.focus();
+      });
+
+      function onFullscreenChange() {
+        var fs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+        btnFullscreen.style.display = fs ? "none" : "inline-block";
+      }
+      document.addEventListener("fullscreenchange", onFullscreenChange);
+      document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+      document.addEventListener("mozfullscreenchange", onFullscreenChange);
+
+      function startUnity() {
+        statusText.textContent = "Loading engine...";
+        var buildUrl = "Build";
+        var loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
+        var config = {
+          dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+          frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+          codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "{{{ COMPANY_NAME }}}",
+          productName: "{{{ PRODUCT_NAME }}}",
+          productVersion: "{{{ PRODUCT_VERSION }}}",
+          matchWebGLToCanvasSize: true,
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+        };
+
+        var script = document.createElement("script");
+        script.src = loaderUrl;
+        script.onload = function () {
+          createUnityInstance(canvas, config, function (progress) {
+            var pct = Math.round(progress * 100);
+            barFill.style.width = pct + "%";
+            statusText.textContent = "Loading... " + pct + "%";
+          }).then(function (instance) {
+            unityInstance = instance;
+            overlay.style.display = "none";
+            canvas.focus();
+          }).catch(function (err) {
+            showError("<strong>Failed to launch game:</strong><br>" + String(err));
+          });
+        };
+        script.onerror = function () {
+          showError("<strong>Could not load game files.</strong><br>Make sure the entire zip was extracted before launching Play_VampireAscension.bat.");
+        };
+        document.body.appendChild(script);
+      }
+
+      // Flush pending portable save via sendBeacon on tab close (Firefox 115 ESR safe)
+      function flushPortableSaveOnExit() {
+        try {
+          if (window.__ccPortableSaveDirty && window.__ccPortableSave && typeof navigator.sendBeacon === "function") {
+            var blob = new Blob([window.__ccPortableSave], { type: "application/json; charset=utf-8" });
+            navigator.sendBeacon("/__portable_save", blob);
+            window.__ccPortableSaveDirty = false;
+          }
+        } catch (e) {}
+      }
+      window.addEventListener("pagehide", flushPortableSaveOnExit, false);
+      window.addEventListener("beforeunload", flushPortableSaveOnExit, false);
+
+      // Preload portable save file from the local Windows 8 portable server (SaveData/crimson_save.json)
+      window.__ccPortableSave = "";
+      window.__ccPortableSaveDirty = false;
+      if (typeof fetch === "function") {
+        statusText.textContent = "Loading portable save...";
+        fetch("/__portable_save", { cache: "no-store" })
+          .then(function (res) { return res.ok ? res.text() : ""; })
+          .then(function (txt) {
+            if (txt) {
+              txt = txt.replace(/^\uFEFF/, "").trim();
+              if (txt.charAt(0) === "{" && txt.charAt(txt.length - 1) === "}") {
+                window.__ccPortableSave = txt;
+              }
+            }
+          })
+          .catch(function () {})
+          .then(startUnity);
+      } else {
+        startUnity();
+      }
+    })();
+  </script>
+</body>
+</html>

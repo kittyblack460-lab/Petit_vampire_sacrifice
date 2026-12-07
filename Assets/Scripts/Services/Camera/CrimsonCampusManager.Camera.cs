@@ -8,6 +8,7 @@ namespace CrimsonCampus
     {
         private void TriggerShake(float duration, float intensity)
         {
+            if (!CrimsonVfxSettings.ScreenShakeEnabled) return;
             _shakeTimer = Mathf.Max(_shakeTimer, duration);
             _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
         }
@@ -31,6 +32,20 @@ namespace CrimsonCampus
             float drawerEase = EaseOutCubic(_drawerCamBlend);
             bool drawerTransition = _drawerCamBlend > 0.001f || _drawerOpen;
 
+            // Mode Camera Ultrawide : Cadre 16:9 (pillarbox) ou Etendu (Equilibre / Total)
+            float screenAspect = Screen.width / Mathf.Max(1f, (float)Screen.height);
+            if (CrimsonDisplayProfile.UltrawideCamera == UltrawideCameraMode.Framed16x9 && screenAspect > (16f / 9f) + 0.02f)
+            {
+                float targetFrac = (16f / 9f) / screenAspect;
+                Rect targetRect = new Rect((1f - targetFrac) * 0.5f, 0f, targetFrac, 1f);
+                if (Mathf.Abs(_cam.rect.x - targetRect.x) > 0.0005f || Mathf.Abs(_cam.rect.width - targetRect.width) > 0.0005f)
+                    _cam.rect = targetRect;
+            }
+            else if (_cam.rect.x != 0f || _cam.rect.y != 0f || _cam.rect.width != 1f || _cam.rect.height != 1f)
+            {
+                _cam.rect = new Rect(0f, 0f, 1f, 1f);
+            }
+
             if (_baseCamOrthoSize > 0.1f)
             {
                 float spd = GetPlayerSpeed();
@@ -39,8 +54,25 @@ namespace CrimsonCampus
                 float ascZoom = GetAscensionCameraZoomFactor();
                 float deathZoom = GetDeathCameraZoomFactor();
                 float victoryZoom = GetVictoryCameraZoomFactor();
-                float targetOrtho = _baseCamOrthoSize * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom;
-                float orthoLerp = (drawerTransition || IsAscensionAnimActive() || _isDead || IsVictorySequenceActive()) ? Mathf.Min(1f, udt * 8.5f) : Mathf.Min(1f, dt * 3f);
+                float superZoom = GetSuperPowerCameraZoomFactor();
+
+                // En mode Etendu Equilibre, compense legerement le zoom vertical sur 21:9 -> 32:9
+                // pour preserver la lisibilite des sprites et limiter la vue hors clotures
+                float uwZoomFactor = 1f;
+                if (CrimsonDisplayProfile.UltrawideCamera == UltrawideCameraMode.Balanced && _cam.aspect > 2.15f)
+                {
+                    float uwT = Mathf.Clamp01((_cam.aspect - 2.15f) / 1.40f);
+                    uwZoomFactor = Mathf.Lerp(1f, 0.86f, uwT);
+                }
+
+                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom;
+                float orthoLerp;
+                if (drawerTransition || IsAscensionAnimActive() || _isDead || IsVictorySequenceActive())
+                    orthoLerp = Mathf.Min(1f, udt * 8.5f);
+                else if (IsSlowMoSuperActive() || Mathf.Abs(superZoom - 1f) > 0.002f)
+                    orthoLerp = Mathf.Min(1f, udt * 6.5f);
+                else
+                    orthoLerp = Mathf.Min(1f, dt * 3f);
                 _cam.orthographicSize = Mathf.Lerp(_cam.orthographicSize, targetOrtho, orthoLerp);
             }
 
@@ -49,11 +81,32 @@ namespace CrimsonCampus
             float drawerFrac = Mathf.Clamp01((GetDrawerWidth() + 10f) / Mathf.Max(1f, UiW));
             float worldShiftX = halfW * drawerFrac * drawerEase;
 
-            Vector2 focusPos = _isDead ? GetDeathCameraFocusPos(halfH) : GetTutorialCameraFocusPos(_playerPos);
-            float maxTx = Mathf.Max(halfW, WorldConfig.WorldW - halfW + worldShiftX * 2f);
-            float maxTy = Mathf.Max(halfH, WorldConfig.WorldH - halfH);
-            float tx = Mathf.Clamp(focusPos.x + worldShiftX, halfW, maxTx);
-            float ty = Mathf.Clamp(focusPos.y, halfH, maxTy);
+            Vector2 focusPos = _isDead
+                ? GetDeathCameraFocusPos(halfH)
+                : (IsVictorySequenceActive() && _victoryStage.IsActive
+                    ? _victoryStage.FocusWorldPos
+                    : GetTutorialCameraFocusPos(_playerPos));
+            float tx;
+            if (halfW * 2f >= WorldConfig.WorldW)
+            {
+                tx = WorldConfig.WorldW * 0.5f + worldShiftX * 0.5f;
+            }
+            else
+            {
+                float maxTx = Mathf.Max(halfW, WorldConfig.WorldW - halfW + worldShiftX * 2f);
+                tx = Mathf.Clamp(focusPos.x + worldShiftX, halfW, maxTx);
+            }
+
+            float ty;
+            if (halfH * 2f >= WorldConfig.WorldH)
+            {
+                ty = WorldConfig.WorldH * 0.5f;
+            }
+            else
+            {
+                float maxTy = Mathf.Max(halfH, WorldConfig.WorldH - halfH);
+                ty = Mathf.Clamp(focusPos.y, halfH, maxTy);
+            }
 
             Vector3 cur = _cam.transform.position;
             float posLerp = (drawerTransition || _isDead)
@@ -70,7 +123,7 @@ namespace CrimsonCampus
                 next.y += off.y;
             }
 
-            Vector2 victoryQuake = GetVictoryCameraQuakeOffset();
+            Vector2 victoryQuake = CrimsonVfxSettings.ScreenShakeEnabled ? GetVictoryCameraQuakeOffset() : Vector2.zero;
             if (victoryQuake.sqrMagnitude > 0.000001f)
             {
                 next.x += victoryQuake.x;

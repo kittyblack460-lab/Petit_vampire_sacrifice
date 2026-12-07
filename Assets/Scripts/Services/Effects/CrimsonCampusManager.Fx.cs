@@ -63,7 +63,8 @@ namespace CrimsonCampus
 
         private void SpawnBurst(Vector2 pos, int count, Color color)
         {
-            for (int i = 0; i < count; i++)
+            int scaled = CrimsonVfxSettings.ScaleCount(count, 1);
+            for (int i = 0; i < scaled; i++)
             {
                 float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
                 float spd = UnityEngine.Random.Range(1.2f, 3.0f);
@@ -123,6 +124,13 @@ namespace CrimsonCampus
 
         private void SpawnParticle(Vector2 pos, Vector2 vel, float life, Color color, ParticleKind kind, float scale)
         {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled &&
+                kind != ParticleKind.PerfectDodgeRing &&
+                kind != ParticleKind.AscensionBeam)
+            {
+                return;
+            }
+
             // Keep active list bounded so intense swarms stay rock-solid at 60fps
             if (_particles.Count >= MaxPooledFxParticles)
             {

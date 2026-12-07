@@ -220,10 +220,11 @@ namespace CrimsonCampus
         // =====================================================================
         // 2. EXORCIST / EXORCISTE DE ZONE (44x54, ppu=28, pivot=(0.5, 0.08))
         // =====================================================================
-        public static Sprite GetExorcistSprite(int frame, bool isCasting = false)
+        public static Sprite GetExorcistSprite(int frame, bool isCasting = false, int powerTier = 0)
         {
             int f = WrapIndex(frame, 4);
-            string key = $"exorcist_{f}_{isCasting}";
+            int tier = Mathf.Clamp(powerTier, 0, 2);
+            string key = $"exorcist_{f}_{isCasting}_t{tier}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
 
             Texture2D tex = PixelDraw.CreateBlank(44, 54);
@@ -256,12 +257,21 @@ namespace CrimsonCampus
             PixelArtShapes.DrawDrapedFold(tex, 29 + hemShift / 2, hemY + 1, 22 + bob, p.RobeDeep, p.RobeHi);
             PixelDraw.FillRect(tex, 11 + hemShift, hemY + 1, 22, 1, p.GoldMid);
             PixelDraw.FillRect(tex, 11 + hemShift, hemY, 22, 1, p.RobeDeep);
+            if (tier >= 2)
+            {
+                // Luminous gold robe hem trim for Tier 2 Exorcist
+                Color lumGold = PixelDraw.Hex("#fbbf24");
+                PixelDraw.FillRect(tex, 11 + hemShift, hemY, 22, 2, lumGold);
+                PixelDraw.FillRect(tex, 12 + hemShift, hemY + 1, 20, 1, p.GoldHi);
+                PixelDraw.SetPx(tex, 15 + hemShift, hemY + 1, Color.white);
+                PixelDraw.SetPx(tex, 28 + hemShift, hemY + 1, Color.white);
+            }
 
             // Upper cassock & broad cathedral mantle (mozzetta)
             PixelArtShapes.FillShadedTrapezoid(tex, 22 + bob, 14f, 29f, 33 + bob, 12f, 31f, p.RobeDark, p.RobeMid, p.RobeHi);
             PixelArtShapes.FillShadedTrapezoid(tex, 27 + bob, 10f, 33f, 33 + bob, 13f, 30f, p.RobeDeep, p.RobeMid, p.RobeSpec);
             PixelDraw.FillRect(tex, 11, 27 + bob, 22, 1, p.CrimsonMid);
-            PixelDraw.FillRect(tex, 12, 28 + bob, 20, 1, p.GoldMid);
+            PixelDraw.FillRect(tex, 12, 28 + bob, 20, 1, tier >= 2 ? PixelDraw.Hex("#fbbf24") : p.GoldMid);
             PixelArtShapes.DrawDrapedFold(tex, 14, 28 + bob, 32 + bob, p.RobeDark, p.RobeSpec);
             PixelArtShapes.DrawDrapedFold(tex, 29, 28 + bob, 32 + bob, p.RobeDeep, p.RobeHi);
 
@@ -281,9 +291,27 @@ namespace CrimsonCampus
             PixelDraw.SetPx(tex, 26, crossY - 1, p.GoldDark);
             PixelDraw.SetPx(tex, 21, crossY + 1, Color.white);
             PixelDraw.SetPx(tex, 22, crossY + 1, p.HolyBright);
+            if (tier >= 1)
+            {
+                // Radiant cyan-white central cross for Tier 1+ Exorcist
+                Color crossIce = PixelDraw.Hex("#e0f2fe");
+                Color crossSky = PixelDraw.Hex("#7dd3fc");
+                PixelDraw.FillRect(tex, 18, crossY, 8, 1, crossSky);
+                PixelDraw.FillRect(tex, 18, crossY + 1, 8, 1, crossIce);
+                PixelDraw.FillRect(tex, 21, crossY - 2, 2, 7, crossIce);
+                PixelDraw.FillRect(tex, 21, crossY, 2, 2, Color.white);
+            }
 
             // 4. Sculpted pointed cathedral cowl/hood & piercing holy cyan eyes
             int headY = 33 + bob;
+            if (tier >= 2)
+            {
+                // Sacred cyan-gold halo arc drawn behind hood (alpha < 0.75 so outline hugs hood, not light)
+                Color haloGold = PixelDraw.Hex("#fde047");
+                Color haloCyan = PixelDraw.Hex("#38bdf8");
+                PixelArtShapes.DrawArc(tex, 21.5f, headY + 9.2f, 11.4f, 8.8f, -15f, 195f, PixelDraw.Alpha(haloCyan, 0.70f), 1.35f, true);
+                PixelArtShapes.DrawArc(tex, 21.5f, headY + 9.2f, 9.8f, 7.6f, -10f, 190f, PixelDraw.Alpha(haloGold, 0.74f), 0.95f, true);
+            }
             PixelArtShapes.FillShadedTrapezoid(tex, headY, 13f, 30f, headY + 9, 14f, 29f, p.RobeDeep, p.RobeMid, p.RobeSpec);
             PixelArtShapes.FillShadedTrapezoid(tex, headY + 9, 14f, 29f, headY + 14, 18f, 25f, p.RobeDark, p.RobeHi, p.RobeSpec);
             int hoodLean = f == 1 ? 1 : (f == 3 ? -1 : 0);
@@ -293,6 +321,22 @@ namespace CrimsonCampus
             PixelArtShapes.FillShadedEllipse(tex, 21.8f, headY + 5.2f, 5.4f, 5.0f, p.HoodShadow, p.HoodShadow, p.RobeVoid);
             PixelDraw.DrawLine(tex, 16, headY + 2, 16, headY + 9, p.RobeSpec, 1);
             PixelDraw.DrawLine(tex, 27, headY + 2, 27, headY + 9, p.RobeDeep, 1);
+            if (tier >= 1)
+            {
+                // Luminous sky-blue hood embroidery along cowl rim & peak seams
+                Color embCyan = PixelDraw.Hex("#38bdf8");
+                Color embSky = PixelDraw.Hex("#7dd3fc");
+                PixelDraw.DrawLine(tex, 15, headY + 2, 15, headY + 9, embCyan, 1);
+                PixelDraw.DrawLine(tex, 28, headY + 2, 28, headY + 9, embCyan, 1);
+                PixelDraw.SetPx(tex, 16, headY + 4, embSky);
+                PixelDraw.SetPx(tex, 16, headY + 7, embSky);
+                PixelDraw.SetPx(tex, 27, headY + 4, embSky);
+                PixelDraw.SetPx(tex, 27, headY + 7, embSky);
+                PixelDraw.DrawLine(tex, 15, headY + 9, 20 + hoodLean, headY + 15, embCyan, 1);
+                PixelDraw.DrawLine(tex, 28, headY + 9, 23 + hoodLean, headY + 15, embCyan, 1);
+                PixelDraw.SetPx(tex, 18, headY + 12, embSky);
+                PixelDraw.SetPx(tex, 25, headY + 12, embSky);
+            }
 
             int eyeY = headY + 5;
             bool flareEyes = isCasting && (f == 0 || f == 2);
@@ -302,6 +346,15 @@ namespace CrimsonCampus
             PixelDraw.FillRect(tex, 23, eyeY, 2, 2, p.HolyCyan);
             PixelDraw.SetPx(tex, 19, eyeY + 1, flareEyes ? Color.white : p.HolyBright);
             PixelDraw.SetPx(tex, 24, eyeY + 1, flareEyes ? Color.white : p.HolyBright);
+            if (tier >= 2)
+            {
+                // Radiant white-cyan eyes for Tier 2 Exorcist
+                Color radiantEye = PixelDraw.Hex("#f0f9ff");
+                PixelDraw.FillRect(tex, 19, eyeY, 2, 2, radiantEye);
+                PixelDraw.FillRect(tex, 23, eyeY, 2, 2, radiantEye);
+                PixelDraw.SetPx(tex, 19, eyeY + 1, Color.white);
+                PixelDraw.SetPx(tex, 24, eyeY + 1, Color.white);
+            }
 
             // 5. Left arm holding clasped gilded grimoire/scripture with crimson bookmark ribbon
             int bookLift = isCasting && (f == 1 || f == 2) ? 2 : (f == 3 && !isCasting ? 1 : 0);
@@ -324,7 +377,7 @@ namespace CrimsonCampus
             PixelDraw.AddPixelOutline(tex, OutlineCol, 6);
 
             // 7. Post-outline holy glow, arcane halo ring, splash arc & sacred runes
-            DrawExorcistPostOutlineVfx(tex, p, f, bob, isCasting, eyeY, phialX, phialY);
+            DrawExorcistPostOutlineVfx(tex, p, f, bob, isCasting, eyeY, phialX, phialY, tier);
 
             Sprite sp = PixelDraw.ToSprite(tex, 28f, new Vector2(0.5f, 0.08f));
             SpriteCache[key] = sp;
@@ -409,8 +462,27 @@ namespace CrimsonCampus
         }
 
         private static void DrawExorcistPostOutlineVfx(
-            Texture2D tex, in ExorcistPal p, int f, int bob, bool isCasting, int eyeY, int phialX, int phialY)
+            Texture2D tex, in ExorcistPal p, int f, int bob, bool isCasting, int eyeY, int phialX, int phialY, int tier)
         {
+            if (tier >= 1)
+            {
+                // Subtle radiant cross gleam for Tier 1+ Exorcist
+                PixelDraw.AddRadialGlow(tex, 21.5f, 26f + bob, 4.2f, PixelDraw.Alpha(PixelDraw.Hex("#7dd3fc"), 0.34f), 1.8f);
+            }
+            if (tier >= 2)
+            {
+                // Radiant white-cyan eye glow & halo crest sparkles for Tier 2 Exorcist
+                Color haloGold = PixelDraw.Hex("#fde047");
+                Color haloCyan = PixelDraw.Hex("#38bdf8");
+                PixelDraw.AddRadialGlow(tex, 19.5f, eyeY + 0.5f, 2.8f, PixelDraw.Alpha(PixelDraw.Hex("#f0f9ff"), 0.50f), 1.7f);
+                PixelDraw.AddRadialGlow(tex, 24.5f, eyeY + 0.5f, 2.8f, PixelDraw.Alpha(PixelDraw.Hex("#f0f9ff"), 0.50f), 1.7f);
+                int haloTopY = Mathf.Min(52, 50 + bob);
+                PixelArtShapes.DrawSparkle(tex, 11, 44 + bob, 1, Color.white, haloGold);
+                PixelArtShapes.DrawSparkle(tex, 32, 44 + bob, 1, Color.white, haloGold);
+                PixelDraw.BlendPx(tex, 21, haloTopY, PixelDraw.Alpha(haloGold, 0.90f));
+                PixelDraw.BlendPx(tex, 22, haloTopY, PixelDraw.Alpha(haloCyan, 0.85f));
+            }
+
             if (!isCasting)
             {
                 float pulseR = (f == 1 || f == 2) ? 4.8f : 3.6f;

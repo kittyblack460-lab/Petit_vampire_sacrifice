@@ -29,6 +29,7 @@ namespace CrimsonCampus
 
         private static void ApplyVisual(SpriteRenderer sr, float timer, float dt, bool charging)
         {
+            CrimsonHdrMaterials.ApplyMagicPulse(sr);
             float prog = Mathf.Clamp01(timer / ChargeTime);
             // Smooth ease-out expansion with subtle heartbeat pulse as climax nears
             float eased = 1f - (1f - prog) * (1f - prog);

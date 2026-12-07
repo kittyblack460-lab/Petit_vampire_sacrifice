@@ -232,6 +232,8 @@ namespace CrimsonCampus
             if (_state == null) return;
 
             _state.eternalNightAchieved = true;
+            _state.gameCompletedOnce = true;
+            _state.vampireKingUnlocked = true;
             _state.victoryModalDismissed = false;
             _showVictoryOverlay = false;
             _hunterHeat = 0f;
@@ -241,7 +243,7 @@ namespace CrimsonCampus
             NotifyMissionEvent(MissionEventType.BossDefeated, 1);
             SaveGame(false);
 
-            StartVictoryInGameSequence();
+            StartVictoryInGameSequence(VictoryEndingKind.MorganaKingCoronation);
         }
 
         private static string FormatPlayTime(float totalSec)
@@ -565,17 +567,53 @@ namespace CrimsonCampus
                 topY += 8f;
             }
 
-            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 34f), CrimsonLoc.Pick("OBJECTIF 10T DE SANG ATTEINT !", "10T BLOOD GOAL REACHED!", "OBJETIVO 10T DE SANGRE ALCANZADO!"), _moonVictoryTitleStyle);
+            string vTitle;
+            string vSub;
+            string vReward;
+            switch (_lastCompletedVictoryEnding)
+            {
+                case VictoryEndingKind.CloisterBloodFountains:
+                    vTitle = CrimsonLoc.Pick("SORTILEGE DES FONTAINES BRISE !", "FOUNTAIN CURSE SHATTERED!", "HECHIZO DE LAS FUENTES ROTO!");
+                    vSub = CrimsonLoc.Pick("COMPAGNON DEBLOQUE : NIGHTMARE", "COMPANION UNLOCKED: NIGHTMARE", "COMPANERO DESBLOQUEADO: NIGHTMARE");
+                    vReward = CrimsonLoc.Pick(
+                        "Nightmare (chat noir aux yeux rouges) vous suit partout et donne +5% de Sang !",
+                        "Nightmare (black cat with red eyes) follows you everywhere and grants +5% Blood!",
+                        "Nightmare (gato negro de ojos rojos) te acompana en todos los mapas y da +5% de Sangre!");
+                    break;
+                case VictoryEndingKind.AlleysBlackRoses:
+                    vTitle = CrimsonLoc.Pick("SORTILEGE DES PIQUES BRISE !", "SPIKE CURSE SHATTERED!", "HECHIZO DE LOS PICOS ROTO!");
+                    vSub = CrimsonLoc.Pick("ESCORTE DE CHAUVES-SOURIS DEBLOQUEE", "BAT ENTOURAGE UNLOCKED", "SEQUITO DE MURCIELAGOS DESBLOQUEADO");
+                    vReward = CrimsonLoc.Pick(
+                        "Des roses noires fleurissent partout — 3 chauves-souris vous entourent (+3% Vitesse) !",
+                        "Black roses bloom across the floor — 3 royal bats orbit you (+3% Speed)!",
+                        "Brotan rosas negras del piso — 3 murcielagos te rodean (+3% Velocidad)!");
+                    break;
+                case VictoryEndingKind.BallroomSolarAscension:
+                    vTitle = CrimsonLoc.Pick("SOUVERAIN DU JOUR ET DE LA NUIT !", "LORD OF DAY AND NIGHT!", "SOBERANO DEL DIA Y LA NOCHE!");
+                    vSub = CrimsonLoc.Pick("FINAL ULTIME — COSTUME DORE GOTHIQUE", "GRAND FINALE — GOLDEN GOTHIC SUIT", "FINAL DEFINITIVO — TRAJE DORADO GOTICO");
+                    vReward = CrimsonLoc.Pick(
+                        "Vous avez absorbe le soleil ! Costume Dore Gothique debloque — vous pouvez marcher de jour !",
+                        "You absorbed the sun! Golden Gothic Suit unlocked — you can walk even in broad daylight!",
+                        "Absorbiste el sol! Traje Dorado Gotico desbloqueado — ahora puedes salir incluso de dia!");
+                    break;
+                default:
+                    vTitle = CrimsonLoc.Pick("LE ROI DES VAMPIRES !", "THE VAMPIRE KING!", "EL REY DE LOS VAMPIROS!");
+                    vSub = CrimsonLoc.Pick("COURONNE & CAPE ROYALE DEBLOQUEES", "ROYAL CROWN & CAPE UNLOCKED", "CORONA Y CAPA REAL DESBLOQUEADAS");
+                    vReward = CrimsonLoc.Pick(
+                        "Morgana est vaincue ! Brise ses 3 derniers sortileges dans les 3 cartes extra !",
+                        "Morgana is vanquished! Shatter her 3 lingering curses across the 3 extra maps!",
+                        "Morgana ha caido! Rompe sus 3 ultimos hechizos en los 3 mapas extra!");
+                    break;
+            }
+
+            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 34f), vTitle, _moonVictoryTitleStyle);
             topY += 32f;
-            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 24f), T("NUIT ETERNELLE"), _moonVictorySubStyle);
+            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 24f), vSub, _moonVictorySubStyle);
             topY += 28f;
 
             GUI.Label(
                 new Rect(r.x + 24f, topY, w - 48f, 34f),
-                CrimsonLoc.Pick(
-                    "10T de Sang accumules ! Campus sans danger | x2 Sang | +25% Vitesse.",
-                    "10T Blood gathered! Safe campus | x2 Blood | +25% Speed.",
-                    "10T de Sangre reunidos! Campus sin peligro | x2 Sangre | +25% Velocidad."),
+                vReward,
                 _centerBoldStyle);
             topY += 38f;
 
@@ -609,10 +647,11 @@ namespace CrimsonCampus
             float btnGap = 12f;
             float halfW = (innerW - btnGap) * 0.5f;
 
-            if (DrawBloodyButton("victory_ngplus", new Rect(r.x + 22f, row1Y, halfW, 38f), CrimsonLoc.Pick("POST-GAME : NEW GAME+ (3 CARTES)", "POST-GAME: NEW GAME+ (3 MAPS)", "POST-GAME: NEW GAME+ (3 MAPAS)"), _btnGoldStyle))
+            if (DrawBloodyButton("victory_ngplus", new Rect(r.x + 22f, row1Y, halfW, 38f), CrimsonLoc.Pick("POST-GAME : 3 CARTES EXTRA", "POST-GAME: 3 EXTRA MAPS", "POST-GAME: 3 MAPAS EXTRA"), _btnGoldStyle))
             {
                 _showVictoryOverlay = false;
                 _state.victoryModalDismissed = true;
+                _state.gameCompletedOnce = true;
                 SaveGame(false);
                 OpenMapSelectorModal();
             }
@@ -621,13 +660,16 @@ namespace CrimsonCampus
             {
                 _showVictoryOverlay = false;
                 _state.victoryModalDismissed = true;
+                _state.ngPlusActive = false;
+                InitNgPlusForActiveMap();
                 SaveGame(false);
                 ShowToast(CrimsonLoc.Pick("NUIT ETERNELLE ACTIVE", "ETERNAL NIGHT ACTIVE", "NOCHE ETERNA ACTIVA"));
             }
 
-            if (DrawBloodyButton("victory_replay_cinematic", new Rect(r.x + 22f, row2Y, halfW, 36f), CrimsonLoc.Pick("REVOIR LA CINEMATIQUE", "REPLAY CINEMATIC", "VER CINEMATICA"), _btnPurpleStyle))
+            if (DrawBloodyButton("victory_replay_cinematic", new Rect(r.x + 22f, row2Y, halfW, 36f), CrimsonLoc.Pick("REVOIR L'ANIMATION FINALE", "REPLAY ENDING ANIMATION", "VER ANIMACION FINAL"), _btnPurpleStyle))
             {
-                OpenVictoryStoryCinematic(returnToPause: false, returnToVictoryOverlay: true, isReplay: true);
+                _showVictoryOverlay = false;
+                StartVictoryInGameSequence(_lastCompletedVictoryEnding);
             }
 
             if (DrawBloodyButton("victory_newgame", new Rect(r.x + 22f + halfW + btnGap, row2Y, halfW, 36f), CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA"), _btnRedStyle))

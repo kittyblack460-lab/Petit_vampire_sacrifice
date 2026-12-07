@@ -16,6 +16,7 @@ namespace CrimsonCampus
             _deathPadRepeatH = 0f;
             _pointerTarget = null;
             _dashTimer = 0f;
+            _dashInvulnTimer = 0f;
             _crimsonFlashAlpha = 0.78f;
             TriggerShake(0.45f, 0.55f);
             TriggerHapticDeath();
@@ -23,7 +24,21 @@ namespace CrimsonCampus
             StartDeathFallSequence(killerPos);
 
             _deathTitle = "GAME OVER";
-            if (deathSource == "holy_fountain")
+            if (deathSource == "morgana_orb")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un orbe lunaire de Morgana vous a pulverise ! Esquivez ses salves au Bat Dash et sacrifiez a l'Autel !",
+                    "Morgana's lunar orb shattered you! Bat Dash through her volleys and sacrifice at the Altar!",
+                    "Un orbe lunar de Morgana te destruyo! Esquiva sus rafagas con Bat Dash y sacrifica en el Altar!");
+            }
+            else if (deathSource == "morgana_curse")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Un cercle maudit de Morgana vous a consume ! Sortez du cercle ou traversez au Bat Dash !",
+                    "Morgana's curse circle consumed you! Step out of the warning ring or Bat Dash across!",
+                    "Un circulo maldito de Morgana te consumio! Sal del aviso o cruza con Bat Dash!");
+            }
+            else if (deathSource == "holy_fountain")
             {
                 _deathReason = CrimsonLoc.Pick(
                     "Une Fontaine d'Eau Benite vous a purifie ! Esquivez les jets ou passez au Bat Dash !",
@@ -64,6 +79,20 @@ namespace CrimsonCampus
                     "Un Rayon de Soleil vous a reduit en cendres ! Esquivez au signal dore ou traversez au Bat Dash !",
                     "A Solar Ray burned you to ashes! Dodge on the golden telegraph or Bat Dash through it!",
                     "Un Rayo de Sol te redujo a cenizas! Esquiva con el aviso dorado o cruza con Bat Dash!");
+            }
+            else if (deathSource == "wolf_claw")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Dechiquete par un Coup de Griffe de Loup-Garou ! Esquivez ses bonds et griffes au Bat Dash !",
+                    "Ripped apart by a Werewolf Claw Slash! Dodge its leaps and claw arcs with Bat Dash!",
+                    "Desgarrado por un Zarpazo de Hombre Lobo! Esquiva sus saltos y garras con Bat Dash!");
+            }
+            else if (deathSource == "alpha_howl_wave")
+            {
+                _deathReason = CrimsonLoc.Pick(
+                    "Pulverise par le Hurlement de Meute de l'Alpha ! Traversez son onde de choc au Bat Dash !",
+                    "Shattered by the Alpha's Pack Howl Shockwave! Bat Dash through the shockwave ring!",
+                    "Destrozado por el Aullido de Manada del Alfa! Cruza su onda de choque con Bat Dash!");
             }
             else if (deathSource == "werewolf_boss_shockwave" || killer == EnemyKind.WerewolfBoss)
             {
@@ -128,9 +157,14 @@ namespace CrimsonCampus
             _state.activeBloodPacts = 0;
             _state.pendingBloodPacts = 0;
             _state.eternalNightAchieved = false;
+            _state.morganaTauntStage = 0;
+            _state.morganaFinalDuelPending = false;
+            ClearMorganaDuelHazards();
             _state.varehimSurvivedCount = 0;
             _state.totalRuns++;
             _state.runInProgressAlive = false;
+            _state.hasSavedPlayerPos = false;
+            _state.savedHunterHeat = 0f;
             _state.EnsureValid();
 
             SaveGame(false);
@@ -182,8 +216,15 @@ namespace CrimsonCampus
             _state.runPerfectDodges = 0;
             _state.runSurvivalTimeSec = 0f;
             _state.runInProgressAlive = false;
+            _state.hasSavedPlayerPos = false;
+            _state.savedPlayerPosX = 0f;
+            _state.savedPlayerPosY = 0f;
+            _state.savedPlayerDir = 0;
+            _state.savedHunterHeat = 0f;
             _state.activeBloodPacts = _state.pendingBloodPacts;
             _state.bloodShieldsLeft = 0;
+            _state.morganaTauntStage = 0;
+            _state.morganaFinalDuelPending = false;
             _state.EnsureValid();
 
             ClearList(_followers);
@@ -193,6 +234,7 @@ namespace CrimsonCampus
             ClearHolyWaterZones();
             ClearProjectiles();
             ClearBossEntities();
+            ResetMorganaAntagonistState();
             ClearRitualsAndParticles();
             CancelAscensionAnim();
             CleanupDeathVisuals();
@@ -207,6 +249,9 @@ namespace CrimsonCampus
             _packWarningShownForCycle = false;
 
             _playerPos = WorldConfig.PlayerStartPos;
+            _prevPlayerPosForVel = _playerPos;
+            _playerVelocity = Vector2.zero;
+            SyncCompanionVisuals(snapToPlayer: true);
             _pointerTarget = null;
             _altarTimer = 0f;
             _pulseCooldown = 0f;
@@ -227,6 +272,7 @@ namespace CrimsonCampus
             _deathLostRoses = 0;
             _deathLostRelics = 0;
             CrimsonGamepad.StopHaptics();
+            CrimsonGamepad.ClearLightFlash();
 
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
@@ -237,6 +283,7 @@ namespace CrimsonCampus
 
             int initialGirls = Math.Min(GetMaxRoamingGirls(), 14 + CrimsonBalance.GetMetaLevel(_state, "meta_bloom") * 2);
             for (int i = 0; i < initialGirls; i++) SpawnRoamingGirl();
+            ReconcileTutorialAfterReset();
             ResetTeddyVarehimRunState(true);
             RefreshPlayerSprite();
             ResetRunTelemetry();
@@ -264,6 +311,7 @@ namespace CrimsonCampus
             InitMissions();
             InitBossSystem();
             InitCampusMerchants();
+            InitMorganaAntagonist();
             InitProgressiveUnlocks();
         }
 
@@ -277,6 +325,7 @@ namespace CrimsonCampus
         {
             foreach (EnemyEntity e in _enemies) if (e.Go != null) Destroy(e.Go);
             _enemies.Clear();
+            ClearEnemyAttackEffects();
         }
 
         private void ClearProjectiles()
@@ -365,19 +414,19 @@ namespace CrimsonCampus
             if (girls >= 2) w += 66f;
 
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(14f, 14f + introSlide, w, 46f);
+            return new Rect(HudLeft + 14f, 14f + introSlide, w, 46f);
         }
 
         private Rect GetRankMiniBarRect()
         {
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(14f, 66f + introSlide, 116f, 26f);
+            return new Rect(HudLeft + 14f, 66f + introSlide, 116f, 26f);
         }
 
         private Rect GetEternalMoonMiniBarRect()
         {
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(14f, 96f + introSlide, 188f, 26f);
+            return new Rect(HudLeft + 14f, 96f + introSlide, 188f, 26f);
         }
 
         private Rect GetBottomDockRect()
@@ -385,7 +434,7 @@ namespace CrimsonCampus
             float dockW = 168f;
             float dockH = 84f;
             float shopW = GetDrawerWidth();
-            float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
+            float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * 98f;
             return new Rect(cx - dockW * 0.5f, UiH - dockH - 14f + introSlide, dockW, dockH);
         }
@@ -399,7 +448,8 @@ namespace CrimsonCampus
             if (_drawerAnimT > 0.05f)
             {
                 float shopW = GetDrawerWidth();
-                if (m.x >= UiW - shopW * _drawerAnimT - 14f) return true;
+                float drawerSlideX = Mathf.Lerp(HudRight + 16f, HudRight - shopW - 10f, EaseOutCubic(_drawerAnimT));
+                if (m.x >= drawerSlideX - 4f && m.x <= drawerSlideX + shopW + 4f) return true;
             }
             if (GetTopLeftHudRect().Contains(m)) return true;
             if (GetRankMiniBarRect().Contains(m)) return true;
@@ -414,7 +464,7 @@ namespace CrimsonCampus
             if (tutoRect.width > 1f && tutoRect.Contains(m)) return true;
             if (ShouldShowUpgradeIncentive() && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
             if (GetMinimapRect().Contains(m)) return true;
-            if (_drawerAnimT < 0.5f && new Rect(UiW - 154f, 12f, 144f, 54f).Contains(m)) return true;
+            if (_drawerAnimT < 0.5f && new Rect(HudRight - 154f, 12f, 144f, 54f).Contains(m)) return true;
             return false;
         }
     }

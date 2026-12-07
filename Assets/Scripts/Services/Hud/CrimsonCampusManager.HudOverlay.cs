@@ -11,8 +11,9 @@ namespace CrimsonCampus
         // =====================================================================
         private void DrawFollowerBloodScreenFx()
         {
-            if (_isDead || _followerRedIntensity <= 0.005f) return;
+            if (_isDead || _followerRedIntensity <= 0.005f || !CrimsonVfxSettings.DecorativeFxEnabled) return;
 
+            float ovScale = CrimsonVfxSettings.OverlayIntensity;
             float pulseFreq = Mathf.Lerp(2.4f, 6.8f, _followerRedIntensity);
             float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.time * pulseFreq), 2f);
 
@@ -20,18 +21,21 @@ namespace CrimsonCampus
             if (_followerRedIntensity > 0.12f)
             {
                 float washT = Mathf.Clamp01((_followerRedIntensity - 0.12f) / 0.88f);
-                float washAlpha = washT * followerRedWashMaxAlpha * (0.82f + 0.28f * beat);
+                float washAlpha = washT * followerRedWashMaxAlpha * (0.82f + 0.28f * beat) * ovScale;
                 GUI.color = new Color(0.62f, 0.02f, 0.08f, washAlpha);
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _whiteTex);
             }
 
-            // Vignette de sang veineux tres ouverte sur le centre pour garder les ennemis pleinement visibles
-            float vigAlpha = Mathf.Clamp01(_followerRedIntensity * followerRedVignetteMaxAlpha * (0.78f + 0.28f * beat));
+            // Vignette de sang veineux tres ouverte sur le centre (compensee en Ultrawide + espace Lineaire)
+            float linearScale = QualitySettings.activeColorSpace == ColorSpace.Linear ? 0.88f : 1.0f;
+            float vigAlpha = Mathf.Clamp01(_followerRedIntensity * followerRedVignetteMaxAlpha * (0.78f + 0.28f * beat) * ovScale * linearScale);
             if (_bloodVignetteTex != null)
             {
+                float aspect = Screen.width / Mathf.Max(1f, (float)Screen.height);
+                float uwExtraX = aspect > 1.95f ? Mathf.Clamp01((aspect - 1.95f) / 1.8f) * 0.08f : 0f;
                 // Expansion positive vers l'exterieur (en % de l'ecran) : agrandit encore le rayon clair
                 float expandFrac = Mathf.Lerp(0.18f, 0.08f, _followerRedIntensity) - beat * 0.012f * _followerRedIntensity;
-                float padX = Screen.width * expandFrac;
+                float padX = Screen.width * (expandFrac + uwExtraX);
                 float padY = Screen.height * expandFrac;
                 Rect vr = new Rect(-padX, -padY, Screen.width + padX * 2f, Screen.height + padY * 2f);
                 GUI.color = new Color(1f, 0.92f, 0.94f, vigAlpha);

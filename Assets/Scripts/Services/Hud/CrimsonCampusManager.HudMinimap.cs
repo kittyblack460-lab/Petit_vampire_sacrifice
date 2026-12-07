@@ -212,6 +212,7 @@ namespace CrimsonCampus
             DrawNgPlusMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
 
             DrawBossMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
+            DrawMorganaMinimapMarker(ix, iy, ih, sx, sy, alphaMult);
             DrawMerchantMinimapMarkers(ix, iy, ih, sx, sy, alphaMult);
 
             // Brouillard de guerre + anneau de portee radar (tant que Vision Nocturne < Niv.4)
@@ -306,6 +307,8 @@ namespace CrimsonCampus
 
         private void DrawConfirmModal()
         {
+            bool prevEn = GUI.enabled;
+            GUI.enabled = true;
             GUI.color = new Color(0.03f, 0f, 0.02f, 0.78f);
             GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _whiteTex);
             GUI.color = Color.white;
@@ -333,6 +336,7 @@ namespace CrimsonCampus
                 _pointerTarget = null;
                 _modalAction?.Invoke();
             }
+            GUI.enabled = prevEn;
         }
     }
 }

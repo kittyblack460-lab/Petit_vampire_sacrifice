@@ -12,6 +12,7 @@ namespace CrimsonCampus
             _state.girlCounts[g.Type.Index]++;
             _state.lifetimeGirls++;
             _audio.Play("woo");
+            TriggerHapticGirlObtained();
             NotifyTutorialCharmed();
             NotifyMissionEvent(MissionEventType.GirlCharmed, 1.0);
             NotifyGirlCharmedForTreeWeakness(g);
@@ -163,7 +164,7 @@ namespace CrimsonCampus
                 int c = type.Index < _state.girlCounts.Length ? _state.girlCounts[type.Index] : 0;
                 for (int i = 0; i < c && added < maxVis; i++)
                 {
-                    Vector2 slot = GetBlockSlotTarget(added, total);
+                    Vector2 slot = FindSafeWalkablePos(GetBlockSlotTarget(added, total), 0.45f);
                     int diverseVar = GirlDiversity.PickDiverseVariant(added + type.Index * 3);
                     _followers.Add(CreateGirlEntity(type, slot, true, diverseVar));
                     added++;

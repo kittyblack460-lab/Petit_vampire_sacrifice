@@ -114,12 +114,14 @@ namespace CrimsonCampus
     {
         private const float BaseVolume = 0.068f;
         private const float MaxTensionBoost = 0.032f;
+        private const float MenuDimMultiplier = 0.55f;
 
         private readonly AudioSource _source;
         private float _fadeFactor;
         private float _tension;
         private float _duck;
         private float _musicAtten;
+        private float _menuDimBlend;
         private float _breathPhase;
         private float _pitchMultiplier = 1f;
 
@@ -151,7 +153,7 @@ namespace CrimsonCampus
             _pitchMultiplier = Mathf.Clamp(pitchMultiplier, 0.45f, 1.5f);
         }
 
-        public void Tick(float dt, bool soundEnabled, bool musicActive = false, float sfxVolume = 1f)
+        public void Tick(float dt, bool soundEnabled, bool musicActive = false, float sfxVolume = 1f, bool menuDimmed = false)
         {
             if (_source == null || _source.clip == null) return;
 
@@ -162,6 +164,7 @@ namespace CrimsonCampus
                 _tension = 0f;
                 _duck = 0f;
                 _musicAtten = 0f;
+                _menuDimBlend = 0f;
                 _source.volume = 0f;
                 if (_source.isPlaying)
                     _source.Pause();
@@ -178,13 +181,19 @@ namespace CrimsonCampus
 
             _fadeFactor = Mathf.MoveTowards(_fadeFactor, 1f, safeDt * 0.75f);
             _tension = Mathf.MoveTowards(_tension, 0f, safeDt * 0.14f);
-            _duck = Mathf.MoveTowards(_duck, 0f, safeDt * 0.55f);
+            if (_duck > 0f)
+            {
+                _duck *= Mathf.Exp(-safeDt * 2.2f);
+                if (_duck < 0.002f) _duck = 0f;
+            }
             _musicAtten = Mathf.MoveTowards(_musicAtten, musicActive ? 1f : 0f, safeDt * 1.4f);
+            _menuDimBlend = Mathf.MoveTowards(_menuDimBlend, menuDimmed ? 1f : 0f, safeDt * 2.6f);
 
             float breath = 1f + 0.16f * Mathf.Sin(_breathPhase);
             float duckMult = 1f - _duck * 0.62f;
             float musicMult = Mathf.Lerp(1f, 0.18f, _musicAtten);
-            float targetVol = (BaseVolume * breath + _tension * MaxTensionBoost) * duckMult * musicMult * clampedSfx * _fadeFactor;
+            float menuMult = Mathf.Lerp(1f, MenuDimMultiplier, _menuDimBlend);
+            float targetVol = (BaseVolume * breath + _tension * MaxTensionBoost) * duckMult * musicMult * menuMult * clampedSfx * _fadeFactor;
 
             _source.volume = Mathf.Clamp(targetVol, 0f, 0.14f);
             float basePitch = 1f + _tension * 0.035f + 0.008f * Mathf.Sin(_breathPhase * 0.5f);

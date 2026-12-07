@@ -43,6 +43,7 @@ namespace CrimsonCampus
         private float _landingPadRepeatV;
         private float _landingTime;
         private float _landingFadeInTimer;
+        private float _landingSaveBannerTimer;
         private bool _landingMouseHoverLocked;
         private Vector2 _landingLastHoverMousePos;
         private GUIStyle _landingBtnLabelStyle;
@@ -71,7 +72,7 @@ namespace CrimsonCampus
             return _state != null
                 && !_isDead
                 && _state.runInProgressAlive
-                && (_state.runSurvivalTimeSec >= 0.5f || _state.runBlood > 0.0 || GetTotalGirls() > 0);
+                && (_state.hasSavedPlayerPos || _state.runSurvivalTimeSec >= 0.5f || _state.runBlood > 0.0 || GetTotalGirls() > 0);
         }
 
         private static LandingAction[] GetLandingActions(bool hasSave)
@@ -138,6 +139,8 @@ namespace CrimsonCampus
             _landingTime += step;
             if (_landingFadeInTimer > 0f)
                 _landingFadeInTimer = Mathf.Max(0f, _landingFadeInTimer - step);
+            if (_landingSaveBannerTimer > 0f)
+                _landingSaveBannerTimer = Mathf.Max(0f, _landingSaveBannerTimer - step);
 
             _landingAmbient?.Update(step);
             _landingTitle?.Update(step);
@@ -165,6 +168,13 @@ namespace CrimsonCampus
             // Prevent confirm-modal close input from bleeding into landing menu actions
             if (_showConfirmModal || _modalClosedThisFrame)
                 return;
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                _audio?.Play("buy");
+                TriggerQuitConfirm();
+                return;
+            }
 
             SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
 
@@ -247,15 +257,61 @@ namespace CrimsonCampus
             }
         }
 
+        private void SaveAliveRunAndReturnToLanding()
+        {
+            if (_isDead) return;
+            CaptureAliveRunSnapshotToState();
+            SaveGame(false);
+
+            _paused = false;
+            _pausePage = PausePage.Main;
+            _drawerOpen = false;
+            _drawerAnimT = 0f;
+            _showConfirmModal = false;
+            _showMapSelectorModal = false;
+            _pointerTarget = null;
+            _playerVelocity = Vector2.zero;
+            _prevPlayerPosForVel = _playerPos;
+            _altarMoonOfferHolding = false;
+            ResetGrimoireHoldState();
+            CrimsonGamepad.StopHaptics();
+            _audio?.SetSuperPowerAudioState(false, false);
+
+            _onLandingScreen = true;
+            _landingClosedThisFrame = false;
+            _landingSettingsOpen = false;
+            _landingFadeInTimer = LandingFadeInDuration;
+            _landingSaveBannerTimer = 5.0f;
+            _landingLastHadSave = HasExistingSave();
+            _landingFocusIdx = 0;
+            _landingPadRepeatV = 0f;
+            _landingTitle?.Reset();
+            Time.timeScale = 1f;
+            _audio?.Play("mystery_chime");
+        }
+
         private void ContinueFromLanding()
         {
-            if (!CanContinueInProgressRun())
+            bool resumingAliveRun = CanContinueInProgressRun();
+            if (!resumingAliveRun)
             {
                 // Previous run ended (death or ascension): begin next run keeping permanent meta-progression
                 ResetRunKeepMeta();
                 SaveGame(false);
             }
+            else
+            {
+                // Short spawn grace when resuming so no enemy ambushes on frame 1
+                _postSacrificeSpawnGraceTimer = Mathf.Max(_postSacrificeSpawnGraceTimer, 3.0f);
+            }
             CloseLandingAndEnterGame();
+            if (resumingAliveRun)
+            {
+                ShowToast(CrimsonLoc.Pick(
+                    "Partie reprise !",
+                    "Run resumed!",
+                    "Partida reanudada!"));
+            }
         }
 
         private void TriggerNewGameFromLanding()
@@ -297,11 +353,17 @@ namespace CrimsonCampus
             Rect stage = LandingArtCatalog.ComputeStageRect(UiW, UiH);
             Color prevColor = GUI.color;
 
-            // 1. Dark letterbox fill behind stage (for non-16:9 / 16:10 / ultrawide)
+            // 1. Fond Ultrawide & OLED : noir pur sur OLED ou ciel nocturne gothique subtil sur les ailes 21:9 / 32:9
             if (_whiteTex != null)
             {
-                GUI.color = LandingArtCatalog.LetterboxColor;
+                Color baseBg = CrimsonDisplayProfile.GetBackdropColor(LandingArtCatalog.LetterboxColor);
+                GUI.color = baseBg;
                 GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
+
+                if (stage.x > 2f && !CrimsonDisplayProfile.IsOledProfileActive)
+                {
+                    DrawLandingUltrawideFlanks(stage);
+                }
             }
 
             // 2. Clean gothic nocturnal campus backdrop across stage
@@ -347,6 +409,12 @@ namespace CrimsonCampus
             {
                 GUI.color = Color.white;
                 GUI.DrawTexture(stage, borderTex, ScaleMode.StretchToFill);
+            }
+
+            // 9a. Compact saved-run badge under title when an alive run can be resumed
+            if (!subModalOpen && CanContinueInProgressRun())
+            {
+                DrawLandingSavedRunBadge(stage);
             }
 
             // 9b. Subtle gamepad hint on title screen (Steam Deck / controller mode)
@@ -491,6 +559,84 @@ namespace CrimsonCampus
                     _landingFocusIdx = i;
                     ActivateLandingAction(actions[i], btnRect);
                 }
+            }
+
+            GUI.color = prev;
+        }
+
+        private void DrawLandingSavedRunBadge(Rect stage)
+        {
+            if (_whiteTex == null || _keyStyle == null || _state == null) return;
+            Color prev = GUI.color;
+
+            Rect badgeRect = LandingArtCatalog.RefToGui(stage, new Rect(68f, 250f, 500f, 30f));
+            bool freshSaved = _landingSaveBannerTimer > 0f;
+            string timeStr = FormatSurvivalTime(_state.runSurvivalTimeSec, false);
+            string bloodStr = GameCatalog.FormatNumber(_state.blood);
+            int girls = GetTotalGirls();
+
+            string prefix = freshSaved
+                ? CrimsonLoc.Pick("PARTIE SAUVEGARDEE", "GAME SAVED", "PARTIDA GUARDADA")
+                : CrimsonLoc.Pick("PARTIE EN COURS", "SAVED RUN", "PARTIDA GUARDADA");
+            string summary = CrimsonLoc.Pick(
+                $"{prefix}  |  {timeStr}  |  {bloodStr} SANG  |  {girls} FIDELES",
+                $"{prefix}  |  {timeStr}  |  {bloodStr} BLOOD  |  {girls} FOLLOWERS",
+                $"{prefix}  |  {timeStr}  |  {bloodStr} SANGRE  |  {girls} FIELES");
+
+            GUI.color = new Color(0.06f, 0.02f, 0.08f, 0.84f);
+            GUI.DrawTexture(badgeRect, _whiteTex);
+
+            Color borderCol = freshSaved ? GameCatalog.Hex("#86efac") : GameCatalog.Hex("#d4a44a");
+            GUI.color = new Color(borderCol.r, borderCol.g, borderCol.b, 0.80f);
+            GUI.DrawTexture(new Rect(badgeRect.x, badgeRect.y, badgeRect.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(badgeRect.x, badgeRect.yMax - 1.5f, badgeRect.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(badgeRect.x, badgeRect.y, 2.5f, badgeRect.height), _whiteTex);
+            GUI.DrawTexture(new Rect(badgeRect.xMax - 2.5f, badgeRect.y, 2.5f, badgeRect.height), _whiteTex);
+
+            GUI.color = freshSaved ? GameCatalog.Hex("#bbf7d0") : GameCatalog.Hex("#f5dfe4");
+            GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y, badgeRect.width - 16f, badgeRect.height), summary, _keyStyle);
+            GUI.color = prev;
+        }
+
+        private void DrawLandingUltrawideFlanks(Rect stage)
+        {
+            if (_whiteTex == null || stage.x <= 2f) return;
+            Color prev = GUI.color;
+            float leftW = stage.x;
+            float rightX = stage.xMax;
+            float rightW = Mathf.Max(0f, UiW - rightX);
+
+            // Leger halo cramoisi-nuit prolongeant l'atmosphere du ciel autour du cadre de pierre
+            Color topTint = new Color(0.11f, 0.03f, 0.09f, 0.55f);
+            Color botTint = new Color(0.05f, 0.01f, 0.04f, 0.72f);
+            GUI.color = topTint;
+            GUI.DrawTexture(new Rect(0f, 0f, leftW, UiH * 0.52f), _whiteTex);
+            GUI.DrawTexture(new Rect(rightX, 0f, rightW, UiH * 0.52f), _whiteTex);
+            GUI.color = botTint;
+            GUI.DrawTexture(new Rect(0f, UiH * 0.52f, leftW, UiH * 0.48f), _whiteTex);
+            GUI.DrawTexture(new Rect(rightX, UiH * 0.52f, rightW, UiH * 0.48f), _whiteTex);
+
+            // Liseret dore/cramoisi discret a la jonction du cadre en pierre
+            GUI.color = new Color(0.65f, 0.14f, 0.24f, 0.32f);
+            GUI.DrawTexture(new Rect(leftW - 2f, stage.y, 2f, stage.height), _whiteTex);
+            GUI.DrawTexture(new Rect(rightX, stage.y, 2f, stage.height), _whiteTex);
+
+            // Etoiles nocturnes subtiles dans les ailes ultrawide
+            for (int i = 0; i < 24; i++)
+            {
+                bool onLeft = (i % 2) == 0;
+                float flankW = onLeft ? leftW : rightW;
+                if (flankW < 18f) continue;
+                float u = ((i * 0.371f) % 0.84f) + 0.08f;
+                float v = ((i * 0.613f) % 0.66f) + 0.06f;
+                float sx = onLeft ? (u * flankW) : (rightX + u * flankW);
+                float sy = v * UiH;
+                float tw = 0.25f + 0.55f * (0.5f + 0.5f * Mathf.Sin(_landingTime * (1.8f + (i % 4) * 0.6f) + i * 2.1f));
+                float sz = (i % 3 == 0) ? 2.5f : 1.5f;
+                GUI.color = (i % 5 == 0)
+                    ? new Color(0.95f, 0.42f, 0.52f, tw * 0.65f)
+                    : new Color(0.96f, 0.90f, 0.94f, tw * 0.55f);
+                GUI.DrawTexture(new Rect(sx, sy, sz, sz), _whiteTex);
             }
 
             GUI.color = prev;

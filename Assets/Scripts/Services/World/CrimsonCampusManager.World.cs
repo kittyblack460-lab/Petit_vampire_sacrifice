@@ -31,8 +31,23 @@ namespace CrimsonCampus
             MapVariantDefinition map = GetActiveMap();
             _cam.orthographic = true;
             _cam.orthographicSize = 9.8f;
-            _cam.backgroundColor = map.CameraBgColor;
+            _cam.allowHDR = false;
+            _cam.allowMSAA = false;
+            _cam.backgroundColor = CrimsonDisplayProfile.GetBackdropColor(map.CameraBgColor);
             _cam.transform.position = new Vector3(map.PlayerStartPos.x, map.PlayerStartPos.y, -10f);
+
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear)
+            {
+                CrimsonHdrPostProcess post = _cam.GetComponent<CrimsonHdrPostProcess>();
+                if (post == null) post = _cam.gameObject.AddComponent<CrimsonHdrPostProcess>();
+                post.enabled = true;
+                post.ConfigureCameraHdr();
+            }
+            else
+            {
+                CrimsonHdrPostProcess existingPost = _cam.GetComponent<CrimsonHdrPostProcess>();
+                if (existingPost != null) existingPost.enabled = false;
+            }
         }
 
         private void SwitchMapVariant(string mapId, bool showToast = true)
@@ -40,9 +55,19 @@ namespace CrimsonCampus
             MapVariantDefinition next = MapVariantCatalog.GetById(mapId);
             if (next == null) return;
 
+            MapVariantDefinition prevMap = _activeMap;
             _activeMap = next;
             if (_state != null)
+            {
                 _state.selectedMapId = next.Id;
+                _state.ngPlusActive = next.IsNgPlus;
+            }
+
+            // Si le joueur bascule sur une carte extra apres avoir deja gagne une carte, demarre un nouveau defi propre (en gardant tous les prix permanents)
+            bool switchingToNewPostGameChallenge = _state != null
+                && _state.eternalNightAchieved
+                && next.IsNgPlus
+                && (prevMap == null || !string.Equals(prevMap.Id, next.Id, StringComparison.OrdinalIgnoreCase));
 
             ResetTreeClimbState();
             _pointerTarget = null;
@@ -59,11 +84,20 @@ namespace CrimsonCampus
             BuildCampusWorld();
             ClearProjectiles();
             ClearHolyWaterZones();
-            InitNgPlusForActiveMap();
+            if (switchingToNewPostGameChallenge)
+            {
+                _state.eternalNightAchieved = false;
+                ResetRunKeepMeta();
+            }
+            else
+            {
+                InitNgPlusForActiveMap();
+                ResetMorganaAntagonistState();
+            }
             UpdateAltarAscensionVisual(true);
 
             if (_cam != null)
-                _cam.backgroundColor = next.CameraBgColor;
+                _cam.backgroundColor = CrimsonDisplayProfile.GetBackdropColor(next.CameraBgColor);
 
             // Relocate player cleanly to the new map's start point
             _playerPos = FindSafeWalkablePos(next.PlayerStartPos, 0.72f);
@@ -71,6 +105,7 @@ namespace CrimsonCampus
             _playerVelocity = Vector2.zero;
             if (_playerGo != null)
                 _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
+            SyncCompanionVisuals(snapToPlayer: true);
 
             if (_cam != null)
                 _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y, -10f);
@@ -154,6 +189,20 @@ namespace CrimsonCampus
             GameObject worldRoot = new GameObject("CampusWorld_" + map.Id);
             _campusWorldRoot = worldRoot;
             _fx.Initialize(worldRoot.transform);
+
+            // Pourtour nocturne etendu (empeche toute bordure abrupte lors d'un zoom arriere en 21:9 / 32:9)
+            GameObject outerBackdrop = new GameObject("OuterVoidBackdrop");
+            outerBackdrop.transform.SetParent(worldRoot.transform);
+            outerBackdrop.transform.position = new Vector3(WorldConfig.WorldW * 0.5f, WorldConfig.WorldH * 0.5f, 0f);
+            SpriteRenderer bgsr = outerBackdrop.AddComponent<SpriteRenderer>();
+            bgsr.sprite = EnvironmentSpriteAtlas.GetGroundTileSprite(map.BaseGroundKind);
+            bgsr.drawMode = SpriteDrawMode.Tiled;
+            bgsr.size = new Vector2(WorldConfig.WorldW + 64f, WorldConfig.WorldH + 44f);
+            Color outerTint = CrimsonDisplayProfile.IsOledProfileActive
+                ? new Color(map.BaseGroundTint.r * 0.22f, map.BaseGroundTint.g * 0.22f, map.BaseGroundTint.b * 0.26f, 1f)
+                : new Color(map.BaseGroundTint.r * 0.36f, map.BaseGroundTint.g * 0.36f, map.BaseGroundTint.b * 0.42f, 1f);
+            bgsr.color = outerTint;
+            bgsr.sortingOrder = -10010;
 
             // Base tiled ground (grass, wet_cobble, dark_soil, etc.)
             GameObject baseGround = new GameObject("BaseGround");
@@ -541,7 +590,15 @@ namespace CrimsonCampus
 
         private void BuildPlayer()
         {
-            _playerPos = FindSafeWalkablePos(GetActiveMap().PlayerStartPos, 0.72f);
+            Vector2 startPos = GetActiveMap().PlayerStartPos;
+            if (_state != null && _state.runInProgressAlive && _state.hasSavedPlayerPos)
+            {
+                startPos = new Vector2(_state.savedPlayerPosX, _state.savedPlayerPosY);
+                _playerDir = Mathf.Clamp(_state.savedPlayerDir, 0, 3);
+            }
+            _playerPos = FindSafeWalkablePos(startPos, 0.72f);
+            if (_cam != null)
+                _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y, -10f);
             _playerGo = new GameObject("VampirePlayer");
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
             _playerSr = _playerGo.AddComponent<SpriteRenderer>();

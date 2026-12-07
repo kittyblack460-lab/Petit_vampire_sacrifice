@@ -351,17 +351,17 @@ namespace CrimsonCampus
             return clicked;
         }
 
-        private void DrawGrimoireCardFocusHighlight(Rect cardR)
+        private void DrawGrimoireCardFocusHighlight(Rect cardR, bool muted = false)
         {
             if (cardR.width <= 4f || cardR.height <= 4f) return;
             Color prev = GUI.color;
 
-            // Bande laterale gauche rouge sombre opaque (sans voile transparent sur le contenu)
-            GUI.color = GameCatalog.Hex("#8c162b");
+            // Bande laterale gauche (rouge sombre opaque, ou gris neutre si pas assez de monnaie)
+            GUI.color = muted ? GameCatalog.Hex("#6c6875") : GameCatalog.Hex("#8c162b");
             GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 2f, 4f, cardR.height - 4f), _whiteTex);
 
-            // Cadre rouge sombre opaque net autour de toute la carte (2px)
-            GUI.color = GameCatalog.Hex("#7d1223");
+            // Cadre opaque net autour de toute la carte (2px)
+            GUI.color = muted ? GameCatalog.Hex("#54505c") : GameCatalog.Hex("#7d1223");
             GUI.DrawTexture(new Rect(cardR.x, cardR.y, cardR.width, 2f), _whiteTex);
             GUI.DrawTexture(new Rect(cardR.x, cardR.yMax - 2f, cardR.width, 2f), _whiteTex);
             GUI.DrawTexture(new Rect(cardR.x, cardR.y, 2f, cardR.height), _whiteTex);

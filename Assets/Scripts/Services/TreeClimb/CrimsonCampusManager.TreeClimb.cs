@@ -213,6 +213,7 @@ namespace CrimsonCampus
             _treeStartPos = _playerPos;
             _pointerTarget = null;
             _dashTimer = 0f;
+            _dashInvulnTimer = 0f;
             _playerMoving = true;
             _playerDir = 1; // Face au tronc
 
@@ -423,7 +424,8 @@ namespace CrimsonCampus
 
                 _fx?.SpawnFootstepDust(_playerPos + Vector2.up * 0.08f, new Color(0.82f, 0.78f, 0.90f, 0.75f));
 
-                _treeDropGraceTimer = 0.35f;
+                // Aucune invulnerabilite silencieuse a l'atterrissage
+                _treeDropGraceTimer = 0f;
                 _treeClimbPhase = TreeClimbPhase.Grounded;
                 _activeClimbTree = null;
                 _treeAnimTimer = 0f;

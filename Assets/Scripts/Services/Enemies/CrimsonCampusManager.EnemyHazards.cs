@@ -41,8 +41,11 @@ namespace CrimsonCampus
             _holyWaterFxCooldown = 0f;
         }
 
-        private void SpawnHolyWaterZone(Vector2 pos, float radius = 2.55f, Vector2? throwOrigin = null)
+        private void SpawnHolyWaterZone(Vector2 pos, float radius = 2.55f, Vector2? throwOrigin = null, float activeDuration = 6.5f, float telegraphDuration = 1.15f)
         {
+            float teleDur = Mathf.Max(0.15f, telegraphDuration);
+            float actDur = Mathf.Max(0.5f, activeDuration);
+
             // Evite de recouvrir le centre exact de l'Autel pour garder un acces tactique en courbe
             Vector2 fromAltar = pos - WorldConfig.AltarPos;
             float distAltar = fromAltar.magnitude;
@@ -90,11 +93,12 @@ namespace CrimsonCampus
                 InnerSr = innerSr,
                 Pos = pos,
                 Radius = radius,
-                TelegraphLeft = 1.05f,
-                TelegraphTotal = 1.05f,
-                ActiveLeft = 6.5f,
-                ActiveTotal = 6.5f,
-                IsActive = false
+                TelegraphLeft = teleDur,
+                TelegraphTotal = teleDur,
+                ActiveLeft = actDur,
+                ActiveTotal = actDur,
+                IsActive = false,
+                PerfectDodged = false
             });
         }
 
@@ -168,6 +172,7 @@ namespace CrimsonCampus
                         }
                         if (z.InnerSr != null) z.InnerSr.enabled = false;
                         SpawnBurst(z.Pos, 6, GameCatalog.Hex("#7dd3fc"));
+                        _audio?.PlayAt("holy_water_throw", z.Pos, 0.78f);
                     }
                     continue;
                 }
@@ -188,10 +193,21 @@ namespace CrimsonCampus
                     z.RingSr.color = new Color(1f, 1f, 1f, fadeOut * shimmer);
                 }
 
-                if (_dashInvulnTimer <= 0f && !IsPlayerInTree() && !HasPostTreeDropInvuln()
+                if (!IsPlayerInTree() && !HasPostTreeDropInvuln()
                     && Vector2.Distance(_playerPos, z.Pos) <= z.Radius * 0.92f)
                 {
-                    playerInsideActive = true;
+                    if (_dashInvulnTimer > 0f)
+                    {
+                        if (!z.PerfectDodged)
+                        {
+                            z.PerfectDodged = true;
+                            TriggerPerfectDodge(_playerPos + Vector2.up * 0.5f, null);
+                        }
+                    }
+                    else
+                    {
+                        playerInsideActive = true;
+                    }
                 }
             }
 
@@ -205,6 +221,7 @@ namespace CrimsonCampus
                 {
                     _holyWaterFxCooldown = 0.55f;
                     SpawnBurst(_playerPos + Vector2.up * 0.4f, 4, GameCatalog.Hex("#7dd3fc"));
+                    _audio?.PlayAt("holy_water_sizzle", _playerPos);
                     SpawnFloatLabel(
                         _playerPos + Vector2.up * 1.55f,
                         CrimsonLoc.Pick("EAU BENITE !", "HOLY WATER!", "AGUA BENDITA!"),
@@ -283,7 +300,7 @@ namespace CrimsonCampus
             {
                 TelemetryOnFollowersDispersed(dispersed);
                 TriggerShake(0.18f, 0.22f);
-                _audio?.Play("wolf_howl");
+                _audio?.PlayAt("hound_scatter", impactPos);
                 SpawnFloatLabel(
                     impactPos + Vector2.up * 1.45f,
                     CrimsonLoc.Pick($"MEUTE DISPERSEE ! -{dispersed}", $"PACK SCATTERED! -{dispersed}", $"MANADA DISPERSA! -{dispersed}"),
@@ -443,6 +460,9 @@ namespace CrimsonCampus
                     "ALERTA: Focos solares activados (Biblioteca / Observatorio)!"));
             }
 
+            if (_state != null && _state.daylightWalkUnlocked)
+                hitBeam = false;
+
             _inSolarBeam = hitBeam;
             if (hitBeam)
             {
@@ -451,6 +471,7 @@ namespace CrimsonCampus
                 {
                     _solarBeamFxCooldown = 1.45f;
                     SpawnBurst(_playerPos + Vector2.up * 0.5f, 5, GameCatalog.Hex("#fde047"));
+                    _audio?.PlayAt("solar_ray_ignite", _playerPos, 0.72f);
                     SpawnFloatLabel(
                         _playerPos + Vector2.up * 1.65f,
                         CrimsonLoc.Pick("PROJECTEUR SOLAIRE ! (+Chasseur)", "SOLAR BEAM! (+Hunter)", "FOCO SOLAR! (+Cazador)"),

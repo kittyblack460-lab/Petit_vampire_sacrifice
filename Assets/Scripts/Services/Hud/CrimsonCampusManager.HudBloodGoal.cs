@@ -104,9 +104,20 @@ namespace CrimsonCampus
                 _lastBloodGoalMilestoneIdx = milestoneIdx;
             }
 
-            if (!_isDead && !_state.eternalNightAchieved && _state.runBlood >= CrimsonBalance.BloodGoalTarget)
+            bool isExtraMap = IsNgPlusMapActive();
+            if (!isExtraMap)
+                CheckMorganaProgressTaunts(targetFrac);
+
+            if (!_isDead && !_state.eternalNightAchieved && !IsVictorySequenceActive() && _state.runBlood >= CrimsonBalance.BloodGoalTarget)
             {
-                TriggerEternalNightVictory();
+                if (isExtraMap)
+                {
+                    TriggerExtraMapSpellBreakVictory();
+                }
+                else if (!IsMorganaDuelActive())
+                {
+                    TryStartMorganaFinalDuel();
+                }
             }
         }
 
@@ -114,12 +125,12 @@ namespace CrimsonCampus
         {
             float shopW = GetDrawerWidth();
             float drawerEase = EaseOutCubic(_drawerAnimT);
-            float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, drawerEase);
+            float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, drawerEase);
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
 
             float minX = GetTopLeftHudRect().xMax + 14f;
-            float toolsLeft = UiW - 154f;
-            float drawerLeft = Mathf.Min(UiW - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
+            float toolsLeft = HudRight - 154f;
+            float drawerLeft = Mathf.Min(HudRight - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
             float maxRight = Mathf.Lerp(toolsLeft, drawerLeft, drawerEase) - 12f;
 
             float availW = Mathf.Max(220f, maxRight - minX);
@@ -129,7 +140,7 @@ namespace CrimsonCampus
             if (minX + w <= maxRight)
                 x = Mathf.Clamp(x, minX, maxRight - w);
             else
-                x = Mathf.Max(14f, maxRight - w);
+                x = Mathf.Max(HudLeft + 14f, maxRight - w);
 
             return new Rect(x, 14f + introSlide, w, h);
         }
@@ -177,11 +188,15 @@ namespace CrimsonCampus
                 : Color.Lerp(GameCatalog.Hex("#f5e6e8"), GameCatalog.Hex("#ff8095"), _bloodGoalPulseT * 0.6f);
             GUI.Label(new Rect(r.x + 30f, r.y + 3f, Mathf.Max(90f, moonR.x - (r.x + 88f)), 17f), leftTxt, _bloodGoalLeftStyle);
 
-            string rightTxt = won
-                ? CrimsonLoc.Pick("10T !", "10T!", "10T!")
-                : $"{Mathf.RoundToInt(frac * 100f)}%";
-            GUI.color = won ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(moonR.x - 56f, r.y + 3f, 48f, 17f), rightTxt, _bloodGoalRightStyle);
+            string rightTxt = IsMorganaDuelActive()
+                ? "MORGANA!"
+                : (won
+                    ? CrimsonLoc.Pick("10T !", "10T!", "10T!")
+                    : $"{Mathf.RoundToInt(frac * 100f)}%");
+            GUI.color = IsMorganaDuelActive()
+                ? GameCatalog.Hex("#d8b4fe")
+                : (won ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72"));
+            GUI.Label(new Rect(moonR.x - 68f, r.y + 3f, 60f, 17f), rightTxt, _bloodGoalRightStyle);
 
             // Source de sang animee a gauche du conduit
             HudBloodDropPainter.DrawAnimatedBlood(

@@ -8,6 +8,7 @@ namespace CrimsonCampus
     {
         private readonly Dictionary<string, AudioClip[]> _variants = new Dictionary<string, AudioClip[]>();
 
+        public IReadOnlyDictionary<string, AudioClip[]> AllVariants => _variants;
         public AudioClip AmbienceClip { get; private set; }
 
         public void Build()
@@ -86,15 +87,118 @@ namespace CrimsonCampus
             // SFX super-pouvoirs (Temps Ralenti, Gel Glacial, Invisibilite)
             Register("clock_tick", RetroSuperPowerSfxSynth.CreateClockTickClip("clock_tick"));
             Register("clock_tock", RetroSuperPowerSfxSynth.CreateClockTockClip("clock_tock"));
+            Register("time_enter",
+                RetroSuperPowerSfxSynth.CreateTimeEnterClip("time_enter_0", 0),
+                RetroSuperPowerSfxSynth.CreateTimeEnterClip("time_enter_1", 1));
+            Register("time_exit",
+                RetroSuperPowerSfxSynth.CreateTimeExitClip("time_exit_0", 0),
+                RetroSuperPowerSfxSynth.CreateTimeExitClip("time_exit_1", 1));
             Register("ice_freeze",
                 RetroSuperPowerSfxSynth.CreateIceFreezeClip("ice_freeze_0", 0),
                 RetroSuperPowerSfxSynth.CreateIceFreezeClip("ice_freeze_1", 1));
+            Register("ice_crack",
+                RetroSuperPowerSfxSynth.CreateIceCrackClip("ice_crack_0", 0),
+                RetroSuperPowerSfxSynth.CreateIceCrackClip("ice_crack_1", 1));
+            Register("ice_wind_gust",
+                RetroSuperPowerSfxSynth.CreateIceWindGustClip("ice_wind_gust_0", 0),
+                RetroSuperPowerSfxSynth.CreateIceWindGustClip("ice_wind_gust_1", 1));
             Register("ice_shatter",
                 RetroSuperPowerSfxSynth.CreateIceShatterClip("ice_shatter_0", 0),
                 RetroSuperPowerSfxSynth.CreateIceShatterClip("ice_shatter_1", 1));
             Register("invis_enter",
                 RetroSuperPowerSfxSynth.CreateInvisEnterClip("invis_enter_0", 0),
                 RetroSuperPowerSfxSynth.CreateInvisEnterClip("invis_enter_1", 1));
+            Register("invis_exit",
+                RetroSuperPowerSfxSynth.CreateInvisExitClip("invis_exit_0", 0),
+                RetroSuperPowerSfxSynth.CreateInvisExitClip("invis_exit_1", 1));
+            Register("invis_whisper",
+                RetroSuperPowerSfxSynth.CreateInvisWhisperClip("invis_whisper_0", 0),
+                RetroSuperPowerSfxSynth.CreateInvisWhisperClip("invis_whisper_1", 1));
+
+            // SFX ennemis bestiaux & Varehim
+            Register("wolf_telegraph",
+                RetroEnemySfxSynth.CreateWolfTelegraphClip("wolf_telegraph_0", 0),
+                RetroEnemySfxSynth.CreateWolfTelegraphClip("wolf_telegraph_1", 1));
+            Register("wolf_lunge",
+                RetroEnemySfxSynth.CreateWolfLungeClip("wolf_lunge_0", 0),
+                RetroEnemySfxSynth.CreateWolfLungeClip("wolf_lunge_1", 1));
+            Register("alpha_telegraph",
+                RetroEnemySfxSynth.CreateAlphaTelegraphClip("alpha_telegraph_0", 0),
+                RetroEnemySfxSynth.CreateAlphaTelegraphClip("alpha_telegraph_1", 1));
+            Register("wolf_boss_shockwave",
+                RetroEnemySfxSynth.CreateWolfBossShockwaveClip("wolf_boss_shockwave_0", 0),
+                RetroEnemySfxSynth.CreateWolfBossShockwaveClip("wolf_boss_shockwave_1", 1));
+            Register("hound_bark",
+                RetroEnemySfxSynth.CreateHoundBarkClip("hound_bark_0", 0),
+                RetroEnemySfxSynth.CreateHoundBarkClip("hound_bark_1", 1),
+                RetroEnemySfxSynth.CreateHoundBarkClip("hound_bark_2", 2));
+            Register("hound_scatter",
+                RetroEnemySfxSynth.CreateHoundScatterClip("hound_scatter_0", 0),
+                RetroEnemySfxSynth.CreateHoundScatterClip("hound_scatter_1", 1));
+            Register("varehim_spawn", RetroEnemySfxSynth.CreateVarehimSpawnClip("varehim_spawn"));
+            Register("varehim_altar_seal", RetroEnemySfxSynth.CreateVarehimAltarSealClip("varehim_altar_seal"));
+
+            // SFX chasseurs, inquisiteurs, exorcistes, projectiles & raids
+            Register("hunter_stalk_cue",
+                RetroEnemySfxSynth.CreateHunterStalkCueClip("hunter_stalk_cue_0", 0),
+                RetroEnemySfxSynth.CreateHunterStalkCueClip("hunter_stalk_cue_1", 1));
+            Register("inquisitor_spawn", RetroEnemySfxSynth.CreateInquisitorSpawnClip("inquisitor_spawn"));
+            Register("inquisitor_aim",
+                RetroEnemySfxSynth.CreateInquisitorAimClip("inquisitor_aim_0", 0),
+                RetroEnemySfxSynth.CreateInquisitorAimClip("inquisitor_aim_1", 1));
+            Register("silver_bolt_fire",
+                RetroEnemySfxSynth.CreateSilverBoltFireClip("silver_bolt_fire_0", 0),
+                RetroEnemySfxSynth.CreateSilverBoltFireClip("silver_bolt_fire_1", 1),
+                RetroEnemySfxSynth.CreateSilverBoltFireClip("silver_bolt_fire_2", 2));
+            Register("wood_projectile_fire",
+                RetroEnemySfxSynth.CreateWoodProjectileFireClip("wood_projectile_fire_0", 0),
+                RetroEnemySfxSynth.CreateWoodProjectileFireClip("wood_projectile_fire_1", 1));
+            Register("exorcist_spawn", RetroEnemySfxSynth.CreateExorcistSpawnClip("exorcist_spawn"));
+            Register("exorcist_cast",
+                RetroEnemySfxSynth.CreateExorcistCastClip("exorcist_cast_0", 0),
+                RetroEnemySfxSynth.CreateExorcistCastClip("exorcist_cast_1", 1));
+            Register("holy_water_throw",
+                RetroEnemySfxSynth.CreateHolyWaterThrowClip("holy_water_throw_0", 0),
+                RetroEnemySfxSynth.CreateHolyWaterThrowClip("holy_water_throw_1", 1));
+            Register("holy_water_sizzle",
+                RetroEnemySfxSynth.CreateHolyWaterSizzleClip("holy_water_sizzle_0", 0),
+                RetroEnemySfxSynth.CreateHolyWaterSizzleClip("holy_water_sizzle_1", 1));
+            Register("raid_horn", RetroEnemySfxSynth.CreateRaidHornClip("raid_horn"));
+            Register("raid_survived", RetroEnemySfxSynth.CreateRaidSurvivedClip("raid_survived"));
+
+            // SFX attaques de boss & dangers de l'arene
+            Register("boss_valen_volley",
+                RetroBossAndHazardSfxSynth.CreateBossValenVolleyClip("boss_valen_volley_0", 0),
+                RetroBossAndHazardSfxSynth.CreateBossValenVolleyClip("boss_valen_volley_1", 1));
+            Register("boss_seraphina_orb",
+                RetroBossAndHazardSfxSynth.CreateBossSeraphinaOrbClip("boss_seraphina_orb_0", 0),
+                RetroBossAndHazardSfxSynth.CreateBossSeraphinaOrbClip("boss_seraphina_orb_1", 1));
+            Register("boss_seraphina_teleport", RetroBossAndHazardSfxSynth.CreateBossSeraphinaTeleportClip("boss_seraphina_teleport"));
+            Register("boss_solarius_pillar",
+                RetroBossAndHazardSfxSynth.CreateBossSolariusPillarClip("boss_solarius_pillar_0", 0),
+                RetroBossAndHazardSfxSynth.CreateBossSolariusPillarClip("boss_solarius_pillar_1", 1));
+            Register("boss_dawn_lances",
+                RetroBossAndHazardSfxSynth.CreateBossDawnLancesClip("boss_dawn_lances_0", 0),
+                RetroBossAndHazardSfxSynth.CreateBossDawnLancesClip("boss_dawn_lances_1", 1));
+            Register("morgana_orb_cast",
+                RetroBossAndHazardSfxSynth.CreateMorganaOrbCastClip("morgana_orb_cast_0", 0),
+                RetroBossAndHazardSfxSynth.CreateMorganaOrbCastClip("morgana_orb_cast_1", 1));
+            Register("morgana_curse_warn", RetroBossAndHazardSfxSynth.CreateMorganaCurseWarnClip("morgana_curse_warn"));
+            Register("morgana_curse_boom",
+                RetroBossAndHazardSfxSynth.CreateMorganaCurseBoomClip("morgana_curse_boom_0", 0),
+                RetroBossAndHazardSfxSynth.CreateMorganaCurseBoomClip("morgana_curse_boom_1", 1));
+            Register("solar_ray_ignite",
+                RetroBossAndHazardSfxSynth.CreateSolarRayIgniteClip("solar_ray_ignite_0", 0),
+                RetroBossAndHazardSfxSynth.CreateSolarRayIgniteClip("solar_ray_ignite_1", 1));
+            Register("wood_spikes_erupt",
+                RetroBossAndHazardSfxSynth.CreateWoodSpikesEruptClip("wood_spikes_erupt_0", 0),
+                RetroBossAndHazardSfxSynth.CreateWoodSpikesEruptClip("wood_spikes_erupt_1", 1));
+            Register("altar_sealed_deny", RetroBossAndHazardSfxSynth.CreateAltarSealedDenyClip("altar_sealed_deny"));
+
+            // SFX UI tactiles
+            Register("click",
+                RetroUiSfxSynth.CreateClickClip("click_0", 0),
+                RetroUiSfxSynth.CreateClickClip("click_1", 1));
 
             // Ambiance nocturne gothique procedurale (boucle 10s sans clic)
             AmbienceClip = RetroAmbienceSynth.CreateNocturnalAmbienceClip("nocturnal_ambience");

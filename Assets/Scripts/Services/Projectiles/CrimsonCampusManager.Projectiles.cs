@@ -54,19 +54,140 @@ namespace CrimsonCampus
                 LifeLeft = life,
                 HitRadius = hitRadius
             });
-            if (playSfx) _audio.Play(kind == ProjectileKind.HolyWaterJet ? "pulse" : "hunter_alert");
+            if (playSfx)
+            {
+                if (kind == ProjectileKind.HolyWaterJet)
+                    _audio?.PlayAt("holy_water_throw", origin);
+                else if (kind == ProjectileKind.WoodenArrow || kind == ProjectileKind.WoodenSpear)
+                    _audio?.PlayAt("wood_projectile_fire", origin);
+                else
+                    _audio?.PlayAt("silver_bolt_fire", origin);
+            }
+        }
+
+        private readonly Dictionary<ProjectileEntity, SpriteRenderer> _frozenProjHalos = new Dictionary<ProjectileEntity, SpriteRenderer>();
+        private float _projChronoTrailAccum;
+
+        private SpriteRenderer GetOrCreateFrozenProjectileHalo(ProjectileEntity p)
+        {
+            if (p == null || p.Go == null) return null;
+            if (_frozenProjHalos.TryGetValue(p, out SpriteRenderer cached) && cached != null)
+                return cached;
+
+            Sprite haloSprite = GetProjectileFrostHaloSprite();
+            if (haloSprite == null) return null;
+
+            Transform existing = p.Go.transform.Find("FrostHalo");
+            SpriteRenderer sr;
+            if (existing != null)
+            {
+                sr = existing.GetComponent<SpriteRenderer>();
+                if (sr == null) sr = existing.gameObject.AddComponent<SpriteRenderer>();
+            }
+            else
+            {
+                GameObject haloGo = new GameObject("FrostHalo");
+                haloGo.transform.SetParent(p.Go.transform, false);
+                haloGo.transform.localPosition = Vector3.zero;
+                haloGo.transform.localScale = Vector3.one;
+                sr = haloGo.AddComponent<SpriteRenderer>();
+            }
+            sr.sprite = haloSprite;
+            sr.sortingOrder = p.Sr != null ? p.Sr.sortingOrder + 1 : 5401;
+            _frozenProjHalos[p] = sr;
+            return sr;
+        }
+
+        private void ClearFrozenProjectileHalos()
+        {
+            if (_frozenProjHalos.Count == 0) return;
+            foreach (KeyValuePair<ProjectileEntity, SpriteRenderer> kv in _frozenProjHalos)
+            {
+                if (kv.Value != null)
+                    kv.Value.enabled = false;
+            }
+            _frozenProjHalos.Clear();
         }
 
         private void UpdateProjectiles(float dt)
         {
             bool frozen = IsFreezeSuperActive();
+            if (!frozen)
+            {
+                ClearFrozenProjectileHalos();
+            }
+            else if (_projectiles.Count == 0 && _frozenProjHalos.Count > 0)
+            {
+                _frozenProjHalos.Clear();
+            }
+
+            bool cracking = frozen && IsFreezeCrackingPhase();
+            float crackT = cracking ? GetFreezeCrackProgress01() : 0f;
+
+            bool slowMo = !frozen && IsSlowMoSuperActive();
+            bool emitProjChrono = false;
+            if (slowMo)
+            {
+                _projChronoTrailAccum += Time.unscaledDeltaTime;
+                if (_projChronoTrailAccum >= 0.20f)
+                {
+                    _projChronoTrailAccum = 0f;
+                    emitProjChrono = true;
+                }
+            }
+            else
+            {
+                _projChronoTrailAccum = 0f;
+            }
+
             Color frostTint = GameCatalog.Hex("#bae6fd");
             for (int i = _projectiles.Count - 1; i >= 0; i--)
             {
                 ProjectileEntity p = _projectiles[i];
                 if (frozen)
                 {
+                    if (p == null || p.Go == null)
+                    {
+                        if (p != null) _frozenProjHalos.Remove(p);
+                        _projectiles.RemoveAt(i);
+                        continue;
+                    }
+                    bool waveReached = IsPositionReachedByFreezeWave(p.Pos);
+                    if (!waveReached)
+                    {
+                        if (_frozenProjHalos.TryGetValue(p, out SpriteRenderer pendingHalo) && pendingHalo != null)
+                            pendingHalo.enabled = false;
+                        continue;
+                    }
+
                     if (p.Sr != null) p.Sr.color = frostTint;
+                    SpriteRenderer haloSr = GetOrCreateFrozenProjectileHalo(p);
+                    if (haloSr != null)
+                    {
+                        haloSr.enabled = true;
+                        if (p.Sr != null) haloSr.sortingOrder = p.Sr.sortingOrder + 1;
+                        haloSr.transform.Rotate(0f, 0f, Time.unscaledDeltaTime * (cracking ? 120f : 42f));
+                        if (cracking)
+                        {
+                            float flash = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (24f + crackT * 16f) + i * 1.9f);
+                            haloSr.color = Color.Lerp(new Color(0.80f, 0.96f, 1f, 0.85f), Color.white, 0.35f + 0.65f * flash * crackT);
+                        }
+                        else
+                        {
+                            float shimmer = 0.72f + 0.22f * Mathf.Sin(Time.unscaledTime * 6.5f + i * 1.4f);
+                            haloSr.color = new Color(0.84f, 0.97f, 1f, shimmer);
+                        }
+                    }
+
+                    if (cracking)
+                    {
+                        float j = Mathf.Sin(Time.unscaledTime * (38f + crackT * 24f) + i * 2.3f) * (0.015f + 0.04f * crackT);
+                        p.Go.transform.position = new Vector3(p.Pos.x + j, p.Pos.y, 0f);
+                    }
+                    else
+                    {
+                        p.Go.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
+                    }
                     continue;
                 }
                 if (p.Sr != null && p.Sr.color != Color.white)
@@ -77,6 +198,7 @@ namespace CrimsonCampus
 
                 if (p.LifeLeft <= 0f || IsPointBlocked(p.Pos.x, p.Pos.y, 0.22f))
                 {
+                    _frozenProjHalos.Remove(p);
                     if (p.Go != null) Destroy(p.Go);
                     _projectiles.RemoveAt(i);
                     continue;
@@ -86,12 +208,16 @@ namespace CrimsonCampus
                 if (IsAltarSanctuaryActive() && Vector2.Distance(p.Pos, WorldConfig.AltarPos) <= WorldConfig.AltarSanctuaryRadius)
                 {
                     TriggerAltarSanctuaryRepelFx(p.Pos, true);
+                    _frozenProjHalos.Remove(p);
                     if (p.Go != null) Destroy(p.Go);
                     _projectiles.RemoveAt(i);
                     continue;
                 }
 
                 p.Go.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
+
+                if (emitProjChrono && p.Sr != null && p.Sr.sprite != null)
+                    _fx?.SpawnChronoGhostTrail(p.Sr.sprite, p.Go.transform.position, p.Sr.flipX, true);
 
                 float baseRad = p.HitRadius > 0.1f ? p.HitRadius : 0.85f;
                 float hitDist = _dashInvulnTimer > 0f ? (baseRad + 0.30f) : baseRad;
@@ -100,6 +226,7 @@ namespace CrimsonCampus
                 {
                     ProjectileKind hitKind = p.Kind;
                     Vector2 hitPos = p.Pos;
+                    _frozenProjHalos.Remove(p);
                     if (p.Go != null) Destroy(p.Go);
                     _projectiles.RemoveAt(i);
 

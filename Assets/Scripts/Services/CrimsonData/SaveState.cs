@@ -30,6 +30,13 @@ namespace CrimsonCampus
         public int runPerfectDodges;
         public float runSurvivalTimeSec;
         public bool runInProgressAlive;
+        public bool hasSavedPlayerPos;
+        public float savedPlayerPosX;
+        public float savedPlayerPosY;
+        public int savedPlayerDir;
+        public float savedHunterHeat;
+        public long savedAtUnixSec;
+        public int saveRevision;
         public int bloodShieldsLeft;
         public int activeBloodPacts;
         public int pendingBloodPacts;
@@ -89,8 +96,26 @@ namespace CrimsonCampus
         // --- Selecteur de variante de carte (test en jeu) ---
         public string selectedMapId = "classic";
 
+        // --- Post-Game / New Game+ (debloque une fois le jeu termine) ---
+        public bool gameCompletedOnce;
+        public bool ngPlusActive;
+
+        // --- Recompenses Royales & Conquetes Post-Game (permanentes) ---
+        public bool vampireKingUnlocked;       // Mapa 1 (Morgana) -> Couronne + Cape Royale
+        public bool mapCloisterCompleted;      // Extra 1 (Cloitre) -> Nightmare (+5% Sang)
+        public bool nightmareUnlocked;
+        public bool mapAlleysCompleted;        // Extra 2 (Ruelles) -> Sequoit 3 Chauves-Souris (+3% Vitesse)
+        public bool batEntourageUnlocked;
+        public bool mapBallroomCompleted;      // Extra 3 (Bal des Ruines) -> Traje Dorado Gotico + Marche au Soleil
+        public bool goldenGothicSuitUnlocked;
+        public bool daylightWalkUnlocked;
+
         // --- Flag de test Ours & Varehim : escalade +10% de duree par survie (conserve en Ascension, reinitialise a la mort) ---
         public int varehimSurvivedCount;
+
+        // --- Antagoniste Morgana : apparitions sarcastiques (0..3) & duel final de rituel ---
+        public int morganaTauntStage;
+        public bool morganaFinalDuelPending;
 
         public void EnsureValid()
         {
@@ -145,6 +170,16 @@ namespace CrimsonCampus
             if (lunarSealsBroken < 0) lunarSealsBroken = 0;
             if (lunarSealsBroken > 5) lunarSealsBroken = 5;
             if (lunarSealsBroken >= 5) eternalNightAchieved = true;
+            if (eternalNightAchieved) gameCompletedOnce = true;
+            if (gameCompletedOnce || eternalNightAchieved) vampireKingUnlocked = true;
+            if (mapCloisterCompleted) nightmareUnlocked = true;
+            if (mapAlleysCompleted) batEntourageUnlocked = true;
+            if (mapBallroomCompleted)
+            {
+                goldenGothicSuitUnlocked = true;
+                daylightWalkUnlocked = true;
+            }
+            if (!gameCompletedOnce) ngPlusActive = false;
             if (currentStoryMissionIndex < 0) currentStoryMissionIndex = 0;
             if (currentStoryMissionIndex > 30) currentStoryMissionIndex = 30;
             if (completedStoryMissions < currentStoryMissionIndex) completedStoryMissions = currentStoryMissionIndex;
@@ -169,6 +204,28 @@ namespace CrimsonCampus
             pendingBloodPacts &= validPactMask;
             if (string.IsNullOrEmpty(selectedMapId)) selectedMapId = "classic";
             if (varehimSurvivedCount < 0) varehimSurvivedCount = 0;
+            morganaTauntStage = Mathf.Clamp(morganaTauntStage, 0, 3);
+            if (eternalNightAchieved) morganaFinalDuelPending = false;
+            if (float.IsNaN(savedPlayerPosX) || float.IsInfinity(savedPlayerPosX) ||
+                float.IsNaN(savedPlayerPosY) || float.IsInfinity(savedPlayerPosY))
+            {
+                hasSavedPlayerPos = false;
+                savedPlayerPosX = 0f;
+                savedPlayerPosY = 0f;
+            }
+            savedPlayerDir = Mathf.Clamp(savedPlayerDir, 0, 3);
+            if (float.IsNaN(savedHunterHeat) || float.IsInfinity(savedHunterHeat) || savedHunterHeat < 0f)
+                savedHunterHeat = 0f;
+            else if (savedHunterHeat > 100f)
+                savedHunterHeat = 100f;
+            if (savedAtUnixSec < 0L) savedAtUnixSec = 0L;
+            if (saveRevision < 0) saveRevision = 0;
+            if (!runInProgressAlive)
+            {
+                hasSavedPlayerPos = false;
+                savedHunterHeat = 0f;
+            }
+            bloodShieldsLeft = 0;
         }
     }
 }

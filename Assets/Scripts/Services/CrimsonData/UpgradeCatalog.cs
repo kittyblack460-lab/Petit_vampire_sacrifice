@@ -131,14 +131,14 @@ namespace CrimsonCampus
                 Id = "super_invis", Name = "Invisibilite",
                 Cost = 4500, RequiredRank = 2,
                 DurationSec = 5.5f, CooldownSec = 90.0f,
-                IconKey = "super_invis", AccentHex = "#818cf8"
+                IconKey = "super_invis", AccentHex = "#5eead4"
             },
             new SuperPowerDef
             {
                 Id = "super_slowmo", Name = "Temps Ralenti",
                 Cost = 22000, RequiredRank = 3,
                 DurationSec = 3.0f, CooldownSec = 90.0f,
-                IconKey = "super_slowmo", AccentHex = "#c084fc"
+                IconKey = "super_slowmo", AccentHex = "#fbbf24"
             },
             new SuperPowerDef
             {

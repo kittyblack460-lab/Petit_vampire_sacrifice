@@ -25,6 +25,8 @@ namespace CrimsonCampus
         private bool _tutorialWasDashing;
         private bool _tutorialSkipChordPrev;
         private bool _tutorialAutoNavigatedStep;
+        private float _tutorialWolfSpawnTimer;
+        private float _tutorialHunterSpawnTimer;
 
         private void InitTutorial()
         {
@@ -36,6 +38,8 @@ namespace CrimsonCampus
             _tutorialWasDashing = false;
             _tutorialSkipChordPrev = false;
             _tutorialAutoNavigatedStep = false;
+            _tutorialWolfSpawnTimer = 0.65f;
+            _tutorialHunterSpawnTimer = 5.0f;
             ResetTutorialCameraGlance();
 
             if (_state != null && !_state.tutorialCompleted)
@@ -75,6 +79,74 @@ namespace CrimsonCampus
         private bool IsTutorialSafePhase()
         {
             return _state != null && !_state.tutorialCompleted;
+        }
+
+        private bool IsTutorialEnemiesMode()
+        {
+            return _state != null && !_state.tutorialCompleted;
+        }
+
+        private int GetTutorialMaxEnemies(int followersCount = -1)
+        {
+            if (_state == null || _state.tutorialCompleted) return 1;
+            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int baseMax = (step >= 4 && step <= 6) ? 2 : 1;
+            int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
+            if (girls > 5 && step >= 1 && step <= 6)
+            {
+                int packBonus = girls >= 9 ? 2 : 1;
+                return Mathf.Min(3, baseMax + packBonus);
+            }
+            return baseMax;
+        }
+
+        private bool CanTutorialWolfLeap()
+        {
+            if (_state == null || _state.tutorialCompleted) return true;
+            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            return step >= 4 && step <= 6;
+        }
+
+        private float GetTutorialWolfSpeedRatio()
+        {
+            if (_state == null || _state.tutorialCompleted) return 0.42f;
+            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            if (step <= 3) return 0.37f;
+            if (step <= 6) return 0.43f;
+            return 0.40f;
+        }
+
+        private float GetTutorialHunterSpeedRatio()
+        {
+            return 0.45f;
+        }
+
+        private void ReconcileTutorialAfterReset()
+        {
+            if (_state == null || _state.tutorialCompleted) return;
+
+            _tutorialStepElapsed = 0f;
+            _tutorialStepAnimT = 0f;
+            _tutorialWasDashing = false;
+            _tutorialAutoNavigatedStep = false;
+            _tutorialWolfSpawnTimer = 0.85f;
+            _tutorialHunterSpawnTimer = 5.5f;
+            _tutorialLastPlayerPos = _playerPos;
+            _tutorialPosInit = true;
+
+            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            if (step == 4 && !IsDashUnlocked())
+            {
+                _state.tutorialStep = 3;
+                if (CanGrantTutorialStarterGift())
+                    EnsureTutorialBloodAtLeast(BatDashUnlockCost);
+            }
+            else if (step == 7 && _state.roses < 1 && !HasAffordableMetaUpgrade())
+            {
+                _state.tutorialStep = 6;
+                if (_state.semesters == 0)
+                    _state.tutorialStarterGiftsGranted = false;
+            }
         }
 
         private bool IsTutorialAscensionStepOrBeyond()
@@ -290,20 +362,30 @@ namespace CrimsonCampus
             int allure = GetAllure();
             float bestDist = float.MaxValue;
             Vector2? best = null;
+            float fallbackDist = float.MaxValue;
+            Vector2? fallback = null;
             for (int i = 0; i < _roamingGirls.Count; i++)
             {
                 GirlEntity g = _roamingGirls[i];
                 if (g == null || g.Type == null) continue;
-                if (g.Type.ReqAllure > allure) continue;
+                // Le tutoriel ne doit jamais cibler l'etudiante a la Rose Blanche (Rose Scellee / Varehim)
+                if (g.IsTeddyBearGirl || g.TeddyIndicatorSr != null) continue;
                 float d = Vector2.Distance(_playerPos, g.Pos);
-                if (d < bestDist)
+                if (g.Type.ReqAllure <= allure)
                 {
-                    bestDist = d;
-                    best = g.Pos;
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = g.Pos;
+                    }
+                }
+                else if (d < fallbackDist)
+                {
+                    fallbackDist = d;
+                    fallback = g.Pos;
                 }
             }
-            if (!best.HasValue) best = _roamingGirls[0].Pos;
-            return best;
+            return best ?? fallback;
         }
 
         private void UpdateTutorialTargetArrow(Vector2? targetOpt, Color baseTint)
@@ -358,6 +440,8 @@ namespace CrimsonCampus
             _tutorialStepAnimT = 0f;
             _tutorialWasDashing = _dashTimer > 0f;
             _tutorialAutoNavigatedStep = false;
+            if (_state.tutorialStep == 4)
+                _tutorialHunterSpawnTimer = 4.8f;
 
             _audio?.Play("woo");
             SaveGame(false);
@@ -481,6 +565,8 @@ namespace CrimsonCampus
             _tutorialStepAnimT = 0f;
             _tutorialWasDashing = _dashTimer > 0f;
             _tutorialAutoNavigatedStep = false;
+            _tutorialWolfSpawnTimer = 0.65f;
+            _tutorialHunterSpawnTimer = 5.0f;
             ResetTutorialCameraGlance();
 
             EnsureTutorialArrow();
