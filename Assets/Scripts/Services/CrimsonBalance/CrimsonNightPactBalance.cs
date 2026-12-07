@@ -115,7 +115,7 @@ namespace CrimsonCampus
             }
         }
 
-        public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f)
+        public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f)
         {
             float refSpeed = CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
             float curve = CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
@@ -123,11 +123,11 @@ namespace CrimsonCampus
             float ramp = Mathf.Clamp01((survivalTimeSec - 45f) / 75f);
             int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
             float powerBonus = Mathf.Min(0.14f + highRankTier * 0.03f, (Math.Max(0, rank - 1) * 0.030f + Math.Max(0, threatTier - 1) * 0.009f)) * ramp;
-            float ratio = 0.68f + 0.39f * curve + overtime + powerBonus;
+            float ratio = 0.68f + 0.39f * curve + overtime + powerBonus + Mathf.Max(0f, packSpeedBonus);
             return refSpeed * ratio;
         }
 
-        public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f)
+        public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f)
         {
             float refSpeed = CrimsonThreatBalance.CalcDampedPlayerRefSpeed(nonMoonPlayerSpeed);
             float curve = CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
@@ -135,7 +135,7 @@ namespace CrimsonCampus
             float ramp = Mathf.Clamp01((survivalTimeSec - 45f) / 75f);
             int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
             float powerBonus = Mathf.Min(0.13f + highRankTier * 0.03f, (Math.Max(0, rank - 1) * 0.028f + Math.Max(0, threatTier - 1) * 0.008f)) * ramp;
-            float ratio = 0.55f + 0.31f * curve + overtime + powerBonus;
+            float ratio = 0.55f + 0.31f * curve + overtime + powerBonus + Mathf.Max(0f, packSpeedBonus);
             return refSpeed * ratio;
         }
     }

@@ -565,7 +565,7 @@ namespace CrimsonCampus
             bool tutorialMode = IsTutorialEnemiesMode();
             int followers = GetTotalGirls();
             int maxTotal = tutorialMode
-                ? GetTutorialMaxEnemies()
+                ? GetTutorialMaxEnemies(followers)
                 : CrimsonBalance.CalcMaxTotalEnemies(_state, IsInquisitionRaidActive(), followers, isNgPlus);
             bool isGuaranteedMinWolf = IsWolfKind(kind) && CountActiveNonRetreatingWolves() == 0;
             if (CountActiveNonRetreatingEnemies() >= maxTotal && !isGuaranteedMinWolf) return;
