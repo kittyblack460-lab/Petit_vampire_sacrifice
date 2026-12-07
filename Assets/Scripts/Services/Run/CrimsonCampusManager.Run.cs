@@ -247,6 +247,7 @@ namespace CrimsonCampus
             _specialEnemyCheckTimer = 8f;
             _postSacrificeSpawnGraceTimer = 0f;
             _packWarningShownForCycle = false;
+            _packCriticalWarningShownForCycle = false;
 
             _playerPos = WorldConfig.PlayerStartPos;
             _prevPlayerPosForVel = _playerPos;

@@ -94,8 +94,7 @@ namespace CrimsonCampus
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
             if (girls > 5 && step >= 1 && step <= 6)
             {
-                int packBonus = girls >= 9 ? 2 : 1;
-                return Mathf.Min(3, baseMax + packBonus);
+                return Mathf.Min(6, baseMax + 1 + (girls - 6) / 4);
             }
             return baseMax;
         }
@@ -107,18 +106,26 @@ namespace CrimsonCampus
             return step >= 4 && step <= 6;
         }
 
-        private float GetTutorialWolfSpeedRatio()
+        private float GetTutorialWolfSpeedRatio(int followersCount = -1)
         {
             if (_state == null || _state.tutorialCompleted) return 0.42f;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            if (step <= 3) return 0.37f;
-            if (step <= 6) return 0.43f;
-            return 0.40f;
+            float baseRatio = step <= 3 ? 0.37f : (step <= 6 ? 0.43f : 0.40f);
+            int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
+            if (girls > 5 && step >= 1 && step <= 6)
+                baseRatio += Mathf.Min(0.17f, (girls - 5) * 0.007f);
+            return baseRatio;
         }
 
-        private float GetTutorialHunterSpeedRatio()
+        private float GetTutorialHunterSpeedRatio(int followersCount = -1)
         {
-            return 0.45f;
+            float baseRatio = 0.45f;
+            if (_state == null || _state.tutorialCompleted) return baseRatio;
+            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
+            if (girls > 5 && step >= 1 && step <= 6)
+                baseRatio += Mathf.Min(0.17f, (girls - 5) * 0.007f);
+            return baseRatio;
         }
 
         private void ReconcileTutorialAfterReset()

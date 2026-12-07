@@ -47,11 +47,15 @@ namespace CrimsonCampus
                         activeWolfLungers++;
                 }
             }
-            int maxSimultaneousWolfLungers = CrimsonBalance.CalcMaxSimultaneousWolfLeaps(survivalTime, rank);
+            int hunterThresh = CrimsonBalance.CalcHunterThreshold(_state);
+            int maxSimultaneousWolfLungers = CrimsonBalance.CalcMaxSimultaneousWolfLeaps(survivalTime, rank, followersCount, hunterThresh);
             bool inMorganaDuel = IsMorganaDuelActive();
+            float packSpeedBonus = (!isTutorialMode && !inMorganaDuel && !IsPeacefulEternalNightActive())
+                ? CrimsonBalance.CalcPackEnemySpeedBonus(followersCount, hunterThresh, survivalTime)
+                : 0f;
             int maxAllowedWolves = inMorganaDuel
                 ? 2
-                : Math.Max(1, CrimsonBalance.CalcMaxWerewolves(threatTier, _state, IsNgPlusMapActive()));
+                : Math.Max(1, CrimsonBalance.CalcMaxWerewolves(threatTier, _state, IsNgPlusMapActive(), followersCount));
             int wolfFlankSlotCounter = 0;
 
             UpdateEnemyNavFlowField();
@@ -333,7 +337,7 @@ namespace CrimsonCampus
                 else if (isHound)
                 {
                     // LIMIER : rapide, contournement large vers la file de fideles et mortel au contact du joueur
-                    float baseHoundSpd = CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTime);
+                    float baseHoundSpd = CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTime, packSpeedBonus);
                     if (e.AttackTimer > 0f)
                     {
                         // Phase de repli circulaire apres avoir disperse des fideles
@@ -390,7 +394,7 @@ namespace CrimsonCampus
                 else if (isExorcist)
                 {
                     // EXORCISTE DE ZONE : maintient mi-distance et alterne Eventail / Cercle Consacre / Chapelet
-                    float baseExoSpd = CrimsonBalance.CalcAdaptiveExorcistSpeed(refPlayerSpd, threatTier, rank, survivalTime);
+                    float baseExoSpd = CrimsonBalance.CalcAdaptiveExorcistSpeed(refPlayerSpd, threatTier, rank, survivalTime, packSpeedBonus);
                     UpdateExorcistPendingBurst(e, dt);
                     if (e.TelegraphTimer > 0f)
                     {
@@ -439,8 +443,8 @@ namespace CrimsonCampus
                 else if (isHunter)
                 {
                     float baseHunterSpd = (isTutorialMode && !isElite)
-                        ? refPlayerSpd * GetTutorialHunterSpeedRatio()
-                        : CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, isElite, threatTier, rank, survivalTime);
+                        ? refPlayerSpd * GetTutorialHunterSpeedRatio(followersCount)
+                        : CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, isElite, threatTier, rank, survivalTime, packSpeedBonus);
                     spd = baseHunterSpd;
 
                     if (isElite)
@@ -503,8 +507,8 @@ namespace CrimsonCampus
                 {
                     // LOUP-GAROU, ALPHA & BOSS LOUP-GAROU (+8% vitesse sous Lune de Sang "Frenesie", sur vitesse joueur hors Lune)
                     float baseWolfSpd = (isTutorialMode && !isAlpha && !isWolfBoss)
-                        ? refPlayerSpd * GetTutorialWolfSpeedRatio()
-                        : CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, isAlpha, threatTier, rank, survivalTime);
+                        ? refPlayerSpd * GetTutorialWolfSpeedRatio(followersCount)
+                        : CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, isAlpha, threatTier, rank, survivalTime, packSpeedBonus);
                     if (isWolfBoss) baseWolfSpd *= 1.06f;
                     if (bloodMoonFrenzy) baseWolfSpd *= 1.08f;
 
@@ -617,13 +621,19 @@ namespace CrimsonCampus
                 float rushMult = isAltarRushing ? 1.18f : 1.0f;
                 float enemySlow = rushMult;
 
-                // Teinte visuelle de frenesie / rush sur l'Autel / Varehim
+                // Teinte visuelle de frenesie / rush sur l'Autel / agitation meute / Varehim
                 if (isVarehim)
                     e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.34f, 0.56f, 1f), 0.32f + 0.30f * Mathf.Sin(Time.time * 16f));
                 else if (isAltarRushing)
                     e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.52f, 0.58f, 1f), 0.55f + 0.35f * Mathf.Sin(Time.time * 18f));
                 else if (isWolf && bloodMoonFrenzy)
                     e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.66f, 0.68f, 1f), 0.38f + 0.25f * Mathf.Sin(Time.time * 9f));
+                else if (packSpeedBonus >= 0.05f)
+                {
+                    float packAgitation = Mathf.Clamp01((packSpeedBonus - 0.05f) / 0.07f);
+                    float tintStrength = Mathf.Lerp(0.16f, 0.36f, packAgitation) + 0.08f * Mathf.Sin(Time.time * 7.5f + i);
+                    e.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.58f, 0.54f, 1f), Mathf.Clamp01(tintStrength));
+                }
                 else
                     e.Sr.color = Color.white;
 

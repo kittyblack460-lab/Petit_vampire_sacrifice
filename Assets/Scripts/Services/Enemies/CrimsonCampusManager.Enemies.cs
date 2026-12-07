@@ -13,6 +13,7 @@ namespace CrimsonCampus
         private int _lastSpawnSector = -1;
         private float _postSacrificeSpawnGraceTimer;
         private bool _packWarningShownForCycle;
+        private bool _packCriticalWarningShownForCycle;
 
         private int CountActiveNonRetreatingEnemies()
         {
@@ -51,6 +52,7 @@ namespace CrimsonCampus
             float minHeat = permHunt ? 35f : 0f;
             _hunterHeat = minHeat;
             _packWarningShownForCycle = false;
+            _packCriticalWarningShownForCycle = false;
             _postSacrificeSpawnGraceTimer = Mathf.Clamp(2.5f + sacrificedCount * 0.25f, 3.0f, 6.0f);
 
             const float minDisperseDistSq = 4.8f * 4.8f;
@@ -271,14 +273,26 @@ namespace CrimsonCampus
             if (followersCount < hunterThresh)
             {
                 _packWarningShownForCycle = false;
+                _packCriticalWarningShownForCycle = false;
             }
-            else if (!_packWarningShownForCycle && packExcess >= 4)
+            else
             {
-                _packWarningShownForCycle = true;
-                ShowToast(CrimsonLoc.Pick(
-                    "Meute nombreuse ! Les ennemis affluent : sacrifie a l'Autel pour calmer la traque !",
-                    "Large pack! Enemies are swarming in: sacrifice at the Altar to calm the hunt!",
-                    "Manada grande! Llegan mas enemigos: sacrifica en el Altar para calmar la caza!"));
+                if (!_packWarningShownForCycle && packExcess >= 4)
+                {
+                    _packWarningShownForCycle = true;
+                    ShowToast(CrimsonLoc.Pick(
+                        "Meute nombreuse ! Les ennemis affluent : sacrifie a l'Autel pour calmer la traque !",
+                        "Large pack! Enemies are swarming in: sacrifice at the Altar to calm the hunt!",
+                        "Manada grande! Llegan mas enemigos: sacrifica en el Altar para calmar la caza!"));
+                }
+                if (!_packCriticalWarningShownForCycle && packExcess >= 10)
+                {
+                    _packCriticalWarningShownForCycle = true;
+                    ShowToast(CrimsonLoc.Pick(
+                        "MEUTE CRITIQUE ! Les predateurs s'agitent et accelerent : fonce sacrifier a l'Autel !",
+                        "CRITICAL PACK! Predators are agitated and speeding up: rush to sacrifice at the Altar!",
+                        "MANADA CRITICA! Los depredadores se agitan y aceleran: corre a sacrificar al Altar!"));
+                }
             }
 
             float heatRate = CrimsonBalance.CalcHunterHeatRate(followersCount, hunterThresh, _state);
@@ -321,11 +335,11 @@ namespace CrimsonCampus
             }
             _lastThreatTier = threatTier;
 
-            // Toujours au minimum un Loup-Garou en chasse (meme lent au debut) ; meute complete apres 45s (ou Traque Permanente)
+            // Toujours au minimum un Loup-Garou en chasse (meme lent au debut) ; meute complete apres 45s (ou des qu'une meute depasse le seuil Chasseur)
             bool bloodMoonFrenzy = _state.moonTimeLeft > 0f;
             bool packScentActive = packExcess >= 3;
-            bool werewolfGracePassed = survivalTime >= 45f || permHunt;
-            int maxWolves = CrimsonBalance.CalcMaxWerewolves(threatTier, _state, isNgPlus);
+            bool werewolfGracePassed = survivalTime >= 45f || permHunt || packExcess >= 1;
+            int maxWolves = CrimsonBalance.CalcMaxWerewolves(threatTier, _state, isNgPlus, followersCount);
             int targetAlphas = Math.Min(1, CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus));
             bool needGuaranteedWolf = activeWolves == 0 && maxWolves >= 1;
             bool canSpawnAdditionalWolf = !spawnPausedAfterSacrifice && werewolfGracePassed && activeWolves < maxWolves && activeTotal < maxTotal;
@@ -334,7 +348,7 @@ namespace CrimsonCampus
                 if (needGuaranteedWolf)
                     _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 1.25f);
 
-                float packRateBoost = packExcess >= 8 ? 1.65f : (packScentActive ? 1.35f : 1.0f);
+                float packRateBoost = packExcess >= 1 ? (1f + Mathf.Min(2.0f, packExcess * 0.10f)) : 1.0f;
                 float powerRateBoost = 1f + powerPressure * 0.045f + highRankTier * 0.14f;
                 float moonRateBoost = bloodMoonFrenzy ? 1.45f : 1.0f;
                 _werewolfCheckTimer -= dt * Mathf.Max(moonRateBoost, packRateBoost) * powerRateBoost;
@@ -342,7 +356,8 @@ namespace CrimsonCampus
                 {
                     float minWolfCd = highRankTier >= 2 ? 0.85f : (highRankTier == 1 ? 0.98f : 1.10f);
                     _werewolfCheckTimer = Mathf.Max(minWolfCd, werewolfCheckInterval * 0.78f - threatTier * 0.26f - rankTier * 0.28f);
-                    float chance = Mathf.Min(0.96f, werewolfSpawnChance + threatTier * 0.05f + rankTier * 0.045f + (bloodMoonFrenzy ? 0.12f : 0f) + (packScentActive ? 0.08f : 0f));
+                    float packChanceBonus = packExcess >= 1 ? Mathf.Min(0.32f, packExcess * 0.02f) : 0f;
+                    float chance = Mathf.Min(0.96f, werewolfSpawnChance + threatTier * 0.05f + rankTier * 0.045f + (bloodMoonFrenzy ? 0.12f : 0f) + packChanceBonus);
                     if (needGuaranteedWolf || (activeTotal < maxTotal && UnityEngine.Random.value < chance))
                     {
                         bool spawnAlpha = activeAlphas < targetAlphas;
@@ -405,6 +420,7 @@ namespace CrimsonCampus
             if (!largePack)
             {
                 _packWarningShownForCycle = false;
+                _packCriticalWarningShownForCycle = false;
             }
             else if (!_packWarningShownForCycle)
             {
@@ -418,11 +434,11 @@ namespace CrimsonCampus
             int maxTotal = GetTutorialMaxEnemies(followersCount);
             bool canSpawnNow = !_drawerOpen && !IsPlayerClimbingOrDropping() && !IsAscensionAnimActive();
 
-            // Loup-Garou d'initiation : 1 loup doux par defaut ; si la meute depasse 5 filles (plafond 3), un 2e loup doux peut rejoindre calmement
+            // Loup-Garou d'initiation : 1 loup doux par defaut ; si la meute depasse 5 filles, des loups supplementaires arrivent progressivement jusqu'a maxTotal - 1
             bool wolfReady = step == 0
                 ? (_tutorialMoveAccum >= 0.45f || _tutorialStepElapsed >= 3.2f)
                 : (step == 7 ? _tutorialStepElapsed >= 3.5f : true);
-            int targetWolves = (largePack && maxTotal >= 3) ? 2 : 1;
+            int targetWolves = largePack ? Math.Max(1, maxTotal - 1) : 1;
             bool needFirstWolf = activeWolves == 0;
             bool canSpawnExtraPackWolf = activeWolves < targetWolves && activeTotal < maxTotal && _postSacrificeSpawnGraceTimer <= 0f;
 
@@ -434,12 +450,14 @@ namespace CrimsonCampus
                     SpawnEnemy(EnemyKind.Werewolf);
                     activeWolves++;
                     activeTotal++;
-                    _tutorialWolfSpawnTimer = activeWolves < targetWolves ? 6.5f : 2.8f;
+                    float extraWolfCd = Mathf.Max(2.8f, 6.5f - Math.Max(0, followersCount - 6) * 0.16f);
+                    _tutorialWolfSpawnTimer = activeWolves < targetWolves ? extraWolfCd : 2.8f;
                 }
             }
             else if (activeWolves >= targetWolves)
             {
-                _tutorialWolfSpawnTimer = targetWolves > 1 ? 6.5f : 2.8f;
+                float extraWolfCd = Mathf.Max(2.8f, 6.5f - Math.Max(0, followersCount - 6) * 0.16f);
+                _tutorialWolfSpawnTimer = targetWolves > 1 ? extraWolfCd : 2.8f;
             }
 
             // Chasseur doux : apres le Bat Dash (etapes 4..6) OU des que le joueur porte plus de 5 filles a la fois (etapes 1..6)

@@ -41,6 +41,7 @@ namespace CrimsonCampus
             _altarTimer = 0f;
             _hunterHeat = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt) ? 35f : 0f;
             _packWarningShownForCycle = false;
+            _packCriticalWarningShownForCycle = false;
             NotifyHudSlotTriggered(2);
 
             foreach (GirlEntity f in _followers)
