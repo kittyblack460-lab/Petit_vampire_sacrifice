@@ -100,6 +100,16 @@ namespace CrimsonCampus
         public bool gameCompletedOnce;
         public bool ngPlusActive;
 
+        // --- Recompenses Royales & Conquetes Post-Game (permanentes) ---
+        public bool vampireKingUnlocked;       // Mapa 1 (Morgana) -> Couronne + Cape Royale
+        public bool mapCloisterCompleted;      // Extra 1 (Cloitre) -> Nightmare (+5% Sang)
+        public bool nightmareUnlocked;
+        public bool mapAlleysCompleted;        // Extra 2 (Ruelles) -> Sequoit 3 Chauves-Souris (+3% Vitesse)
+        public bool batEntourageUnlocked;
+        public bool mapBallroomCompleted;      // Extra 3 (Bal des Ruines) -> Traje Dorado Gotico + Marche au Soleil
+        public bool goldenGothicSuitUnlocked;
+        public bool daylightWalkUnlocked;
+
         // --- Flag de test Ours & Varehim : escalade +10% de duree par survie (conserve en Ascension, reinitialise a la mort) ---
         public int varehimSurvivedCount;
 
@@ -161,6 +171,14 @@ namespace CrimsonCampus
             if (lunarSealsBroken > 5) lunarSealsBroken = 5;
             if (lunarSealsBroken >= 5) eternalNightAchieved = true;
             if (eternalNightAchieved) gameCompletedOnce = true;
+            if (gameCompletedOnce || eternalNightAchieved) vampireKingUnlocked = true;
+            if (mapCloisterCompleted) nightmareUnlocked = true;
+            if (mapAlleysCompleted) batEntourageUnlocked = true;
+            if (mapBallroomCompleted)
+            {
+                goldenGothicSuitUnlocked = true;
+                daylightWalkUnlocked = true;
+            }
             if (!gameCompletedOnce) ngPlusActive = false;
             if (currentStoryMissionIndex < 0) currentStoryMissionIndex = 0;
             if (currentStoryMissionIndex > 30) currentStoryMissionIndex = 30;

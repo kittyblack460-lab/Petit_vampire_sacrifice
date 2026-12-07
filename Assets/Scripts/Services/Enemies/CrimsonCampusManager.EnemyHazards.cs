@@ -460,6 +460,9 @@ namespace CrimsonCampus
                     "ALERTA: Focos solares activados (Biblioteca / Observatorio)!"));
             }
 
+            if (_state != null && _state.daylightWalkUnlocked)
+                hitBeam = false;
+
             _inSolarBeam = hitBeam;
             if (hitBeam)
             {

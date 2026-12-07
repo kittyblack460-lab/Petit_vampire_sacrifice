@@ -23,7 +23,10 @@ namespace CrimsonCampus
             bool hasCape,
             bool hasRose,
             bool hasWings,
-            in VampireSpritePalette p)
+            in VampireSpritePalette p,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false)
         {
             Color skinMid = p.SkinMid;
             Color skinShade = p.SkinShade;
@@ -66,6 +69,8 @@ namespace CrimsonCampus
                 if (hasCape)
                 {
                     DrawVampireCapeFrontBack(tex, bob, capeSway, isBack, capeOuterDark, capeOuterMid, capeOuterHi, capeInDark, capeInMid, capeInHi, goldMid);
+                    if (hasRoyalCape || hasGoldenGothic)
+                        VampireSpriteCrown.DrawRoyalCapeTrimFrontBack(tex, bob, capeSway, isBack, in p);
                 }
 
                 // 3. Legs & tailored boots (y >= 7 so y=6 gets outline)
@@ -271,10 +276,22 @@ namespace CrimsonCampus
                     DrawVampireHairBack(tex, bob, hasHair, hairDark, hairMid, hairHi, hairSpec);
                 }
 
+                // Golden Gothic Suit ornate filigree & pauldrons (dark gothic vampire royalty)
+                if (hasGoldenGothic)
+                {
+                    VampireSpriteCrown.DrawGoldenGothicAccentsFrontBack(tex, bob, isBack, in p);
+                }
+
                 // Back wings drawn cleanly over cape mantle so wings remain bold from behind
                 if (hasWings && isBack)
                 {
                     DrawVampireWingsFront(tex, bob, wingPhase, isIdle);
+                }
+
+                // Vampire King Royal Crown atop hair
+                if (hasKingCrown)
+                {
+                    VampireSpriteCrown.DrawCrownFrontBack(tex, bob, isBack, in p);
                 }
         }
     }

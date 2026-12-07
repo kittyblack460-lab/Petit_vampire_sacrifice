@@ -48,14 +48,15 @@ namespace CrimsonCampus
             }
         }
 
-        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false) => BuildWerewolfSprite(frame, isLunging, false);
-        public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false) => BuildWerewolfSprite(frame, isLunging, true);
-        public static Sprite GetWerewolfLungeSprite(int frame = 0) => GetWerewolfSprite(frame, true);
+        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false, int powerTier = 0) => BuildWerewolfSprite(frame, isLunging, false, powerTier);
+        public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false, int powerTier = 0) => BuildWerewolfSprite(frame, isLunging, true, powerTier);
+        public static Sprite GetWerewolfLungeSprite(int frame = 0, int powerTier = 0) => GetWerewolfSprite(frame, true, powerTier);
 
-        private static Sprite BuildWerewolfSprite(int frame, bool isLunging, bool isAlpha)
+        private static Sprite BuildWerewolfSprite(int frame, bool isLunging, bool isAlpha, int powerTier)
         {
             int f = WrapIndex(frame, 4);
-            string key = isAlpha ? $"werewolf_alpha_v2_{f}_{isLunging}" : $"werewolf_v2_{f}_{isLunging}";
+            int tier = Mathf.Clamp(powerTier, 0, 2);
+            string key = isAlpha ? $"werewolf_alpha_v2_{f}_{isLunging}_t{tier}" : $"werewolf_v2_{f}_{isLunging}_t{tier}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
 
             Texture2D tex = PixelDraw.CreateBlank(TexW, TexH);
@@ -71,14 +72,14 @@ namespace CrimsonCampus
             // 2-6. Layered lycanthrope anatomy: tail -> hind legs -> torso/mane -> forearms -> wolf head
             DrawTail(tex, p, f, bob, isLunging, isAlpha);
             DrawHindLegs(tex, p, f, bob, sway, isLunging, isAlpha);
-            DrawTorsoAndMane(tex, p, f, bob, sway, isLunging, isAlpha);
-            DrawForearms(tex, p, f, bob, sway, isLunging, isAlpha);
+            DrawTorsoAndMane(tex, p, f, bob, sway, isLunging, isAlpha, tier);
+            DrawForearms(tex, p, f, bob, sway, isLunging, isAlpha, tier);
             int headY = (isLunging ? 29 : 31) + bob;
-            DrawWolfHead(tex, p, f, headY, sway, isLunging, isAlpha);
+            DrawWolfHead(tex, p, f, headY, sway, isLunging, isAlpha, tier);
 
             // 7-8. Crisp 1px gothic outline over opaque body (y >= 6), then luminous post-outline VFX
             PixelDraw.AddPixelOutline(tex, OutlineCol, 6);
-            DrawPostOutlineVfx(tex, p, f, bob, headY, sway, isLunging, isAlpha);
+            DrawPostOutlineVfx(tex, p, f, bob, headY, sway, isLunging, isAlpha, tier);
 
             Sprite sp = PixelDraw.ToSprite(tex, Ppu, Pivot);
             SpriteCache[key] = sp;
@@ -157,7 +158,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static void DrawTorsoAndMane(Texture2D tex, WolfPalette p, int f, int bob, int sway, bool isLunging, bool isAlpha)
+        private static void DrawTorsoAndMane(Texture2D tex, WolfPalette p, int f, int bob, int sway, bool isLunging, bool isAlpha, int tier)
         {
             float cx = 26f + sway;
             int waistY = 15 + bob;
@@ -183,10 +184,38 @@ namespace CrimsonCampus
                 float nx = cx + side * (6.2f + wExtra * 0.5f);
                 PixelArtShapes.FillTriangle(tex, nx - side * 2.2f, shY + 3.2f, nx + side * 2.5f, shY + (isAlpha ? 9.5f : 7.8f) + maneBounce, nx + side * 2.4f, shY + 2.0f, p.FurMid);
                 PixelArtShapes.DrawTaperedLine(tex, nx, shY + 4.5f, nx + side * 2.1f, shY + (isAlpha ? 8.8f : 7.2f) + maneBounce, 1.0f, 0.4f, isAlpha ? p.FurAccent : p.FurRim);
+
+                if (!isAlpha && tier >= 2)
+                {
+                    // Crimson mane tips on shoulder and neck spikes for Tier 2 Werewolf
+                    Color maneCrim = PixelDraw.Hex("#e11d48");
+                    Color maneRose = PixelDraw.Hex("#f43f5e");
+                    PixelArtShapes.DrawTaperedLine(tex, sx + side * 1.4f, shY + 2.6f, sx + side * 3.6f, shY + 4.3f + maneBounce, 0.9f, 0.4f, maneCrim);
+                    PixelDraw.SetPx(tex, Mathf.RoundToInt(sx + side * 3.4f), Mathf.RoundToInt(shY + 4.2f + maneBounce), maneRose);
+                    PixelArtShapes.DrawTaperedLine(tex, nx + side * 0.8f, shY + 5.6f, nx + side * 2.3f, shY + 7.6f + maneBounce, 0.8f, 0.4f, maneCrim);
+                    PixelDraw.SetPx(tex, Mathf.RoundToInt(nx + side * 2.2f), Mathf.RoundToInt(shY + 7.5f + maneBounce), maneRose);
+                }
+                else if (isAlpha && tier >= 1)
+                {
+                    // Red-gold runic marks along Alpha mane for Tier 1+
+                    Color runeGold = PixelDraw.Hex("#f59e0b");
+                    Color runeRed = PixelDraw.Hex("#ef4444");
+                    int rx = Mathf.RoundToInt(nx + side * 0.5f);
+                    int ry = Mathf.RoundToInt(shY + 5.2f + maneBounce);
+                    PixelDraw.DrawLine(tex, rx, ry, rx + side * 2, ry + 2, runeRed, 1);
+                    PixelDraw.SetPx(tex, rx + side, ry + 1, runeGold);
+                    PixelDraw.SetPx(tex, Mathf.RoundToInt(sx + side * 2.0f), Mathf.RoundToInt(shY + 2.5f + maneBounce), runeGold);
+                    PixelDraw.SetPx(tex, Mathf.RoundToInt(sx + side * 3.0f), Mathf.RoundToInt(shY + 3.5f + maneBounce), runeRed);
+                }
             }
 
             // Central dorsal hump & shaggy V-shaped chest fur ruff
             PixelArtShapes.FillTriangle(tex, cx - 4f, shY + 5f, cx, shY + (isAlpha ? 11.5f : 9.5f) + maneBounce, cx + 4f, shY + 5f, p.FurDark);
+            if (!isAlpha && tier >= 2)
+            {
+                Color maneRose = PixelDraw.Hex("#f43f5e");
+                PixelArtShapes.DrawTaperedLine(tex, cx, shY + 7.2f, cx, shY + 9.5f + maneBounce, 0.9f, 0.4f, maneRose);
+            }
             PixelArtShapes.FillShadedEllipse(tex, cx, chestY + 2.0f, 5.6f, 4.6f, p.FurMid, p.FurLight, p.FurRim);
             PixelArtShapes.FillTriangle(tex, cx - 4.5f, chestY + 1f, cx, chestY - 5.2f, cx + 4.5f, chestY + 1f, p.FurLight);
             PixelArtShapes.FillTriangle(tex, cx - 2.6f, chestY + 2f, cx, chestY - 3.6f, cx + 2.6f, chestY + 2f, p.FurRim);
@@ -197,7 +226,23 @@ namespace CrimsonCampus
             PixelDraw.DrawLine(tex, Mathf.RoundToInt(cx - 7f), waistY + 4, Mathf.RoundToInt(cx - 4f), waistY + 2, p.FurDeep);
             PixelDraw.DrawLine(tex, Mathf.RoundToInt(cx + 7f), waistY + 4, Mathf.RoundToInt(cx + 4f), waistY + 2, p.FurDeep);
 
-            if (!isAlpha) return;
+            if (!isAlpha)
+            {
+                if (tier >= 1)
+                {
+                    // Vivid glowing battle scar across chest for Tier 1+ Werewolf
+                    Color scarOuter = tier >= 2 ? PixelDraw.Hex("#e11d48") : PixelDraw.Hex("#f97316");
+                    Color scarHi = tier >= 2 ? PixelDraw.Hex("#f43f5e") : PixelDraw.Hex("#fb923c");
+                    Color scarSpark = PixelDraw.Hex("#fef08a");
+                    int scX = Mathf.RoundToInt(cx);
+                    int scY = chestY + 3;
+                    PixelDraw.DrawLine(tex, scX - 3, scY, scX + 3, scY - 4, scarOuter, 2);
+                    PixelDraw.DrawLine(tex, scX - 3, scY, scX + 2, scY - 3, scarHi, 1);
+                    PixelDraw.SetPx(tex, scX - 1, scY - 1, scarSpark);
+                    PixelDraw.SetPx(tex, scX, scY - 2, scarSpark);
+                }
+                return;
+            }
 
             // Alpha bone-white shoulder & collar spikes
             for (int side = -1; side <= 1; side += 2)
@@ -213,18 +258,24 @@ namespace CrimsonCampus
             }
 
             // Alpha glowing crimson battle scars slashing across chest
-            int scX = Mathf.RoundToInt(cx), scY = chestY + 4;
+            int scXa = Mathf.RoundToInt(cx), scYa = chestY + 4;
             for (int s = 0; s < 3; s++)
             {
                 int ox = -4 + s * 2, oy = -s * 2;
-                PixelDraw.DrawLine(tex, scX + ox, scY + oy, scX + ox + 6, scY + oy - 5, p.BloodDark, 2);
-                PixelDraw.DrawLine(tex, scX + ox, scY + oy, scX + ox + 5, scY + oy - 4, p.BloodBright, 1);
-                PixelDraw.SetPx(tex, scX + ox + 2, scY + oy - 2, p.ScarCore);
-                PixelDraw.SetPx(tex, scX + ox + 3, scY + oy - 3, p.ScarCore);
+                PixelDraw.DrawLine(tex, scXa + ox, scYa + oy, scXa + ox + 6, scYa + oy - 5, p.BloodDark, 2);
+                PixelDraw.DrawLine(tex, scXa + ox, scYa + oy, scXa + ox + 5, scYa + oy - 4, p.BloodBright, 1);
+                PixelDraw.SetPx(tex, scXa + ox + 2, scYa + oy - 2, p.ScarCore);
+                PixelDraw.SetPx(tex, scXa + ox + 3, scYa + oy - 3, p.ScarCore);
+            }
+            if (tier >= 1)
+            {
+                // Gold-red runic sigil pulse at center of Alpha chest scars
+                PixelDraw.SetPx(tex, scXa, scYa - 2, PixelDraw.Hex("#f59e0b"));
+                PixelDraw.SetPx(tex, scXa + 1, scYa - 3, PixelDraw.Hex("#fde047"));
             }
         }
 
-        private static void DrawForearms(Texture2D tex, WolfPalette p, int f, int bob, int sway, bool isLunging, bool isAlpha)
+        private static void DrawForearms(Texture2D tex, WolfPalette p, int f, int bob, int sway, bool isLunging, bool isAlpha, int tier)
         {
             float cx = 26f + sway;
             float shY = 29f + bob;
@@ -237,8 +288,8 @@ namespace CrimsonCampus
                 float lOut = f == 1 ? 1.5f : (f == 3 ? -0.8f : 0.4f);
                 float rOut = f == 3 ? 1.5f : (f == 1 ? -0.8f : 0.4f);
 
-                DrawSingleForearm(tex, p, cx - shOff, shY, cx - shOff - 3.6f - lOut, 21f + bob + lSwingY * 0.6f, cx - shOff - 2.6f - lOut, 13.5f + bob + lSwingY, -1, -100f, isAlpha);
-                DrawSingleForearm(tex, p, cx + shOff, shY, cx + shOff + 3.6f + rOut, 21f + bob + rSwingY * 0.6f, cx + shOff + 2.6f + rOut, 13.5f + bob + rSwingY, 1, -80f, isAlpha);
+                DrawSingleForearm(tex, p, cx - shOff, shY, cx - shOff - 3.6f - lOut, 21f + bob + lSwingY * 0.6f, cx - shOff - 2.6f - lOut, 13.5f + bob + lSwingY, -1, -100f, isAlpha, tier);
+                DrawSingleForearm(tex, p, cx + shOff, shY, cx + shOff + 3.6f + rOut, 21f + bob + rSwingY * 0.6f, cx + shOff + 2.6f + rOut, 13.5f + bob + rSwingY, 1, -80f, isAlpha, tier);
                 return;
             }
 
@@ -250,13 +301,13 @@ namespace CrimsonCampus
             float rClawAng = f == 0 ? 32f : (f == 1 ? -135f : (f == 2 ? -38f : -65f));
             float lClawAng = 180f - rClawAng;
 
-            DrawSingleForearm(tex, p, cx - shOff, shY, cx - elbDx, elbY, cx - handDx, handY, -1, lClawAng, isAlpha);
-            DrawSingleForearm(tex, p, cx + shOff, shY, cx + elbDx, elbY, cx + handDx, handY, 1, rClawAng, isAlpha);
+            DrawSingleForearm(tex, p, cx - shOff, shY, cx - elbDx, elbY, cx - handDx, handY, -1, lClawAng, isAlpha, tier);
+            DrawSingleForearm(tex, p, cx + shOff, shY, cx + elbDx, elbY, cx + handDx, handY, 1, rClawAng, isAlpha, tier);
         }
 
         private static void DrawSingleForearm(
             Texture2D tex, WolfPalette p, float shX, float shY, float elbX, float elbY,
-            float handX, float handY, int side, float clawDeg, bool isAlpha)
+            float handX, float handY, int side, float clawDeg, bool isAlpha, int tier)
         {
             float bulk = isAlpha ? 0.5f : 0f;
             PixelArtShapes.DrawTaperedLine(tex, shX, shY, elbX, elbY, 3.2f + bulk, 2.7f + bulk, p.FurDark);
@@ -268,8 +319,31 @@ namespace CrimsonCampus
             PixelArtShapes.DrawTaperedLine(tex, elbX - side * 0.3f, elbY + 0.4f, handX - side * 0.2f, handY + 0.4f, 1.6f, 1.2f, p.FurLight);
             PixelArtShapes.FillShadedEllipse(tex, handX, handY, 2.8f + bulk * 0.4f, 2.4f + bulk * 0.3f, p.FurDeep, p.FurDark, p.FurMid);
 
-            // 3 splayed razor claws (blood-tipped ivory on Alpha)
+            // 3 splayed razor claws (upgraded glowing claw tiers at powerTier >= 1)
             float clawLen = isAlpha ? 5.2f : 4.5f;
+            Color clawBaseCol = p.ClawMid;
+            Color clawOuterCol = isAlpha ? p.BloodDark : p.ClawHi;
+            Color clawTipCol = isAlpha ? p.BloodBright : p.ClawHi;
+
+            if (!isAlpha && tier == 1)
+            {
+                clawBaseCol = PixelDraw.Hex("#fb923c");
+                clawOuterCol = PixelDraw.Hex("#f97316");
+                clawTipCol = PixelDraw.Hex("#fde047");
+            }
+            else if (!isAlpha && tier >= 2)
+            {
+                clawBaseCol = PixelDraw.Hex("#ef4444");
+                clawOuterCol = PixelDraw.Hex("#fef08a");
+                clawTipCol = Color.white;
+            }
+            else if (isAlpha && tier >= 1)
+            {
+                clawBaseCol = PixelDraw.Hex("#e11d48");
+                clawOuterCol = PixelDraw.Hex("#f43f5e");
+                clawTipCol = PixelDraw.Hex("#fff1f2");
+            }
+
             for (int c = -1; c <= 1; c++)
             {
                 float ang = (clawDeg + c * 22f) * Mathf.Deg2Rad;
@@ -279,14 +353,14 @@ namespace CrimsonCampus
                 float ty = Mathf.Clamp(handY + Mathf.Sin(ang) * (1.5f + clawLen), 7f, TexH - 4f);
                 float mx = Mathf.Lerp(bx, tx, 0.55f), my = Mathf.Lerp(by, ty, 0.55f);
 
-                PixelArtShapes.DrawTaperedLine(tex, bx, by, mx, my, 0.85f, 0.65f, p.ClawMid);
-                PixelArtShapes.DrawTaperedLine(tex, mx, my, tx, ty, 0.65f, 0.35f, isAlpha ? p.BloodDark : p.ClawHi);
-                PixelDraw.SetPx(tex, Mathf.RoundToInt(tx), Mathf.RoundToInt(ty), isAlpha ? p.BloodBright : p.ClawHi);
+                PixelArtShapes.DrawTaperedLine(tex, bx, by, mx, my, 0.85f, 0.65f, clawBaseCol);
+                PixelArtShapes.DrawTaperedLine(tex, mx, my, tx, ty, 0.65f, 0.35f, clawOuterCol);
+                PixelDraw.SetPx(tex, Mathf.RoundToInt(tx), Mathf.RoundToInt(ty), clawTipCol);
                 PixelDraw.SetPx(tex, Mathf.RoundToInt(bx), Mathf.RoundToInt(by), p.ClawShade);
             }
         }
 
-        private static void DrawWolfHead(Texture2D tex, WolfPalette p, int f, int headY, int sway, bool isLunging, bool isAlpha)
+        private static void DrawWolfHead(Texture2D tex, WolfPalette p, int f, int headY, int sway, bool isLunging, bool isAlpha, int tier)
         {
             float cx = 26f + sway;
             int hx = Mathf.RoundToInt(cx);
@@ -302,6 +376,10 @@ namespace CrimsonCampus
                 PixelArtShapes.FillTriangle(tex, ex - side * 0.5f, headY + 9.0f, Mathf.Lerp(ex, tipX, 0.72f), Mathf.Lerp(headY + 9f, tipY, 0.72f), ex + side * 1.6f, headY + 8.8f, p.EarInner);
                 PixelDraw.SetPx(tex, Mathf.RoundToInt(tipX), Mathf.RoundToInt(tipY), isAlpha ? p.FurAccent : p.FurRim);
                 PixelDraw.SetPx(tex, Mathf.RoundToInt(ex + side * 0.4f), headY + 9, p.FurRim);
+                if (!isAlpha && tier >= 2)
+                {
+                    PixelDraw.SetPx(tex, Mathf.RoundToInt(tipX), Mathf.RoundToInt(tipY), PixelDraw.Hex("#f43f5e"));
+                }
             }
 
             // Sculpted cranium, forehead tufts & spiky cheek ruffs
@@ -309,17 +387,22 @@ namespace CrimsonCampus
             PixelArtShapes.FillShadedTrapezoid(tex, headY + 1, cx - 6.8f, cx + 6.8f, headY + 9, cx - 7.8f, cx + 7.8f, p.FurDark, p.FurMid, p.FurLight);
             PixelArtShapes.FillTriangle(tex, cx - 3.5f, headY + 9.5f, cx, headY + 13.0f, cx + 3.5f, headY + 9.5f, p.FurMid);
             PixelArtShapes.FillTriangle(tex, cx - 1.8f, headY + 9.8f, cx, headY + 12.2f, cx + 1.8f, headY + 9.8f, p.FurRim);
+            if (!isAlpha && tier >= 2)
+            {
+                PixelDraw.SetPx(tex, hx, headY + 12, PixelDraw.Hex("#f43f5e"));
+                PixelDraw.SetPx(tex, hx, headY + 13, PixelDraw.Hex("#e11d48"));
+            }
 
             for (int side = -1; side <= 1; side += 2)
             {
                 float chX = cx + side * 7.6f;
                 PixelArtShapes.FillTriangle(tex, chX - side * 1f, headY + 6f, chX + side * 4.5f, headY + 5.2f, chX - side * 1f, headY + 2.2f, p.FurDark);
                 PixelArtShapes.FillTriangle(tex, chX - side * 0.5f, headY + 3.5f, chX + side * 3.8f, headY + 1.6f, chX - side * 1.5f, headY + 0.8f, p.FurMid);
-                PixelDraw.SetPx(tex, Mathf.RoundToInt(chX + side * 4.0f), headY + 5, p.FurRim);
-                PixelDraw.SetPx(tex, Mathf.RoundToInt(chX + side * 3.2f), headY + 2, p.FurLight);
+                PixelDraw.SetPx(tex, Mathf.RoundToInt(chX + side * 4.0f), headY + 5, (!isAlpha && tier >= 2) ? PixelDraw.Hex("#f43f5e") : p.FurRim);
+                PixelDraw.SetPx(tex, Mathf.RoundToInt(chX + side * 3.2f), headY + 2, (!isAlpha && tier >= 2) ? PixelDraw.Hex("#e11d48") : p.FurLight);
             }
 
-            // Alpha pale bone lunar crescent crest on brow
+            // Alpha pale bone lunar crescent crest on brow (+ Tier 2 crimson shadow diadem/spines)
             if (isAlpha)
             {
                 int by = headY + 8;
@@ -330,18 +413,54 @@ namespace CrimsonCampus
                 PixelDraw.SetPx(tex, hx - 1, by, p.BoneMid);
                 PixelDraw.SetPx(tex, hx, by, p.BoneHi);
                 PixelDraw.SetPx(tex, hx + 1, by, p.BoneMid);
+
+                if (tier >= 2)
+                {
+                    Color diademDeep = PixelDraw.Hex("#be123c");
+                    Color diademHi = PixelDraw.Hex("#f43f5e");
+                    Color diademTip = PixelDraw.Hex("#fff1f2");
+                    PixelDraw.DrawLine(tex, hx - 5, by + 1, hx + 5, by + 1, diademDeep, 1);
+                    PixelArtShapes.FillTriangle(tex, cx - 5.2f, by + 1.2f, cx - 2.6f, by + 1.2f, cx - 5.0f, by + 5.6f, diademDeep);
+                    PixelDraw.DrawLine(tex, hx - 4, by + 2, hx - 5, by + 5, diademHi, 1);
+                    PixelArtShapes.FillTriangle(tex, cx + 2.6f, by + 1.2f, cx + 5.2f, by + 1.2f, cx + 5.0f, by + 5.6f, diademDeep);
+                    PixelDraw.DrawLine(tex, hx + 4, by + 2, hx + 5, by + 5, diademHi, 1);
+                    PixelArtShapes.FillTriangle(tex, cx - 1.8f, by + 1.4f, cx + 1.8f, by + 1.4f, cx, by + 6.8f, diademHi);
+                    PixelDraw.SetPx(tex, hx, by + 6, diademTip);
+                }
             }
 
             // Furrowed V-angled brow & slanted blazing eyes
+            Color eyeOuter = p.EyeOuter;
+            Color eyeCore = p.EyeCore;
+            Color eyeHot = p.EyeHot;
+            if (!isAlpha && tier == 1)
+            {
+                eyeOuter = PixelDraw.Hex("#f97316");
+                eyeCore = PixelDraw.Hex("#fde047");
+                eyeHot = Color.white;
+            }
+            else if (!isAlpha && tier >= 2)
+            {
+                eyeOuter = PixelDraw.Hex("#ef4444");
+                eyeCore = PixelDraw.Hex("#f97316");
+                eyeHot = PixelDraw.Hex("#fef08a");
+            }
+            else if (isAlpha && tier >= 2)
+            {
+                eyeOuter = PixelDraw.Hex("#ef4444");
+                eyeCore = PixelDraw.Hex("#fff1f2");
+                eyeHot = Color.white;
+            }
+
             PixelDraw.DrawLine(tex, hx - 6, headY + 8, hx - 2, headY + 6, p.FurDeep, 2);
             PixelDraw.DrawLine(tex, hx + 6, headY + 8, hx + 2, headY + 6, p.FurDeep, 2);
             for (int side = -1; side <= 1; side += 2)
             {
                 int ex = hx + side * 4, ey = headY + 5;
-                PixelDraw.SetPx(tex, ex - side, ey, isLunging ? p.EyeCore : p.EyeOuter);
-                PixelDraw.SetPx(tex, ex, ey, isLunging ? p.EyeHot : p.EyeCore);
-                PixelDraw.SetPx(tex, ex + side, ey + 1, p.EyeOuter);
-                PixelDraw.SetPx(tex, ex, ey + 1, isLunging ? p.EyeHot : p.EyeCore);
+                PixelDraw.SetPx(tex, ex - side, ey, (isLunging || tier >= 2) ? eyeCore : eyeOuter);
+                PixelDraw.SetPx(tex, ex, ey, (isLunging || tier >= 1) ? eyeHot : eyeCore);
+                PixelDraw.SetPx(tex, ex + side, ey + 1, eyeOuter);
+                PixelDraw.SetPx(tex, ex, ey + 1, (isLunging || tier >= 1) ? eyeHot : eyeCore);
             }
 
             // Prominent snout, dark nose bridge, snarling crimson maw & ivory fangs
@@ -361,10 +480,27 @@ namespace CrimsonCampus
             PixelDraw.SetPx(tex, hx + 1, headY + 1, p.ClawMid);
             PixelDraw.SetPx(tex, hx - 2, mawBot + 1, p.ClawHi);
             PixelDraw.SetPx(tex, hx + 2, mawBot + 1, p.ClawHi);
+
+            if (!isAlpha && tier >= 2)
+            {
+                // Bright fang glints for Tier 2 Werewolf
+                Color fangGlint = PixelDraw.Hex("#fef08a");
+                PixelDraw.SetPx(tex, hx - 3, headY - (isLunging ? 2 : 1), fangGlint);
+                PixelDraw.SetPx(tex, hx + 3, headY - (isLunging ? 2 : 1), fangGlint);
+                PixelDraw.SetPx(tex, hx - 3, headY, Color.white);
+                PixelDraw.SetPx(tex, hx + 3, headY, Color.white);
+            }
+            else if (isAlpha && tier >= 1)
+            {
+                // Vivid carmine fang tips for Tier 1+ Alpha
+                Color carmine = PixelDraw.Hex("#f43f5e");
+                PixelDraw.SetPx(tex, hx - 3, headY - (isLunging ? 2 : 1), carmine);
+                PixelDraw.SetPx(tex, hx + 3, headY - (isLunging ? 2 : 1), carmine);
+            }
         }
 
         private static void DrawPostOutlineVfx(
-            Texture2D tex, WolfPalette p, int f, int bob, int headY, int sway, bool isLunging, bool isAlpha)
+            Texture2D tex, WolfPalette p, int f, int bob, int headY, int sway, bool isLunging, bool isAlpha, int tier)
         {
             float cx = 26f + sway;
             int hx = Mathf.RoundToInt(cx);
@@ -373,9 +509,48 @@ namespace CrimsonCampus
 
             // Blazing eye flares & lunge streaks
             float eyeRad = isLunging ? 4.2f : 2.6f;
-            Color eyeGlow = PixelDraw.Alpha(p.EyeOuter, isLunging ? 0.55f : 0.30f);
+            Color eyeGlowCol = p.EyeOuter;
+            float eyeGlowAlpha = isLunging ? 0.55f : 0.30f;
+            if (!isAlpha && tier == 1)
+            {
+                eyeGlowCol = PixelDraw.Hex("#fde047");
+                eyeGlowAlpha = isLunging ? 0.65f : 0.42f;
+                eyeRad += 0.6f;
+            }
+            else if (!isAlpha && tier >= 2)
+            {
+                eyeGlowCol = PixelDraw.Hex("#ef4444");
+                eyeGlowAlpha = isLunging ? 0.72f : 0.50f;
+                eyeRad += 1.0f;
+            }
+            else if (isAlpha && tier >= 2)
+            {
+                eyeGlowCol = PixelDraw.Hex("#ef4444");
+                eyeGlowAlpha = isLunging ? 0.78f : 0.58f;
+                eyeRad += 1.2f;
+            }
+            Color eyeGlow = PixelDraw.Alpha(eyeGlowCol, eyeGlowAlpha);
             PixelDraw.AddRadialGlow(tex, cx - 4f, headY + 5.5f, eyeRad, eyeGlow, 1.8f);
             PixelDraw.AddRadialGlow(tex, cx + 4f, headY + 5.5f, eyeRad, eyeGlow, 1.8f);
+
+            if (isAlpha && tier >= 2)
+            {
+                // Blazing white-red eye core flare + heightened crimson aura for Tier 2 Alpha
+                Color hotWhiteRed = PixelDraw.Hex("#fff1f2");
+                PixelDraw.AddRadialGlow(tex, cx - 4f, headY + 5.5f, 2.2f, PixelDraw.Alpha(hotWhiteRed, 0.55f), 1.6f);
+                PixelDraw.AddRadialGlow(tex, cx + 4f, headY + 5.5f, 2.2f, PixelDraw.Alpha(hotWhiteRed, 0.55f), 1.6f);
+                PixelDraw.AddRadialGlow(tex, cx, 27f + bob, 14.5f, PixelDraw.Alpha(PixelDraw.Hex("#f43f5e"), 0.22f), 2.1f);
+            }
+            else if (!isAlpha && tier >= 1)
+            {
+                // Subtle glowing scar sheen & Tier 2 claw/fang sparkle
+                Color scarGlow = tier >= 2 ? PixelDraw.Hex("#ef4444") : PixelDraw.Hex("#f97316");
+                PixelDraw.AddRadialGlow(tex, cx, 26f + bob, 4.2f, PixelDraw.Alpha(scarGlow, 0.30f), 1.9f);
+                if (tier >= 2 && (f == 1 || f == 2))
+                {
+                    PixelArtShapes.DrawSparkle(tex, hx - 3, headY - 1, 1, Color.white, PixelDraw.Hex("#fef08a"));
+                }
+            }
 
             if (isLunging && (f == 1 || f == 2))
             {

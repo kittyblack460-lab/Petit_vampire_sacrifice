@@ -55,8 +55,12 @@ namespace CrimsonCampus
         public void ConfigureCameraHdr()
         {
             if (_cam == null) return;
-            _cam.allowHDR = true;
+            bool isLinear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            bool useHdr = isLinear && CrimsonDisplayProfile.IsHdrOutputActive;
+            _cam.allowHDR = useHdr;
             _cam.allowMSAA = false;
+            if (!isLinear && enabled)
+                enabled = false;
         }
 
         private void EnsureMaterial()
@@ -74,6 +78,13 @@ namespace CrimsonCampus
         private void OnRenderImage(RenderTexture src, RenderTexture dest)
         {
             if (src == null)
+            {
+                Graphics.Blit(src, dest);
+                return;
+            }
+
+            // En mode Gamma classique (couleurs sRGB d'origine), bypass direct pour preserver fidelement la palette
+            if (QualitySettings.activeColorSpace != ColorSpace.Linear)
             {
                 Graphics.Blit(src, dest);
                 return;

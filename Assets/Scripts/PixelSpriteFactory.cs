@@ -34,10 +34,14 @@ namespace CrimsonCampus
             bool hasWings,
             int dir,
             int frame,
-            bool isIdle = false)
+            bool isIdle = false,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false)
         {
             return CharacterSpriteAtlas.GetVampireSprite(
-                hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle);
+                hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle,
+                hasKingCrown, hasRoyalCape, hasGoldenGothic);
         }
 
         public static Sprite GetVampireSprite(
@@ -101,19 +105,19 @@ namespace CrimsonCampus
             return CharacterSpriteAtlas.GetGirlSprite(type, isFollowing, dir, frame, variant);
         }
 
-        public static Sprite GetHunterSprite(int frame, bool isAiming = false)
+        public static Sprite GetHunterSprite(int frame, bool isAiming = false, int powerTier = 0)
         {
-            return CharacterSpriteAtlas.GetHunterSprite(frame, isAiming);
+            return CharacterSpriteAtlas.GetHunterSprite(frame, isAiming, powerTier);
         }
 
-        public static Sprite GetHunterEliteSprite(int frame, bool isAiming = false)
+        public static Sprite GetHunterEliteSprite(int frame, bool isAiming = false, int powerTier = 0)
         {
-            return PixelCharacterArt.GetHunterEliteSprite(frame, isAiming);
+            return PixelCharacterArt.GetHunterEliteSprite(frame, isAiming, powerTier);
         }
 
-        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false)
+        public static Sprite GetWerewolfSprite(int frame, bool isLunging = false, int powerTier = 0)
         {
-            return CharacterSpriteAtlas.GetWerewolfSprite(frame, isLunging);
+            return CharacterSpriteAtlas.GetWerewolfSprite(frame, isLunging, powerTier);
         }
 
         public static Sprite GetWerewolfLungeSprite()
@@ -121,14 +125,14 @@ namespace CrimsonCampus
             return PixelCharacterArt.GetWerewolfLungeSprite();
         }
 
-        public static Sprite GetWerewolfLungeSprite(int frame)
+        public static Sprite GetWerewolfLungeSprite(int frame, int powerTier = 0)
         {
-            return PixelCharacterArt.GetWerewolfLungeSprite(frame);
+            return PixelCharacterArt.GetWerewolfLungeSprite(frame, powerTier);
         }
 
-        public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false)
+        public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false, int powerTier = 0)
         {
-            return PixelCharacterArt.GetWerewolfAlphaSprite(frame, isLunging);
+            return PixelCharacterArt.GetWerewolfAlphaSprite(frame, isLunging, powerTier);
         }
 
         public static Sprite GetPackHoundSprite(int frame, bool isSprinting = false)
@@ -136,9 +140,9 @@ namespace CrimsonCampus
             return CharacterSpriteAtlas.GetPackHoundSprite(frame, isSprinting);
         }
 
-        public static Sprite GetExorcistSprite(int frame, bool isCasting = false)
+        public static Sprite GetExorcistSprite(int frame, bool isCasting = false, int powerTier = 0)
         {
-            return CharacterSpriteAtlas.GetExorcistSprite(frame, isCasting);
+            return CharacterSpriteAtlas.GetExorcistSprite(frame, isCasting, powerTier);
         }
 
         public static Sprite GetTeddyBearSprite(bool isDark)

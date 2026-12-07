@@ -81,7 +81,11 @@ namespace CrimsonCampus
             float drawerFrac = Mathf.Clamp01((GetDrawerWidth() + 10f) / Mathf.Max(1f, UiW));
             float worldShiftX = halfW * drawerFrac * drawerEase;
 
-            Vector2 focusPos = _isDead ? GetDeathCameraFocusPos(halfH) : GetTutorialCameraFocusPos(_playerPos);
+            Vector2 focusPos = _isDead
+                ? GetDeathCameraFocusPos(halfH)
+                : (IsVictorySequenceActive() && _victoryStage.IsActive
+                    ? _victoryStage.FocusWorldPos
+                    : GetTutorialCameraFocusPos(_playerPos));
             float tx;
             if (halfW * 2f >= WorldConfig.WorldW)
             {

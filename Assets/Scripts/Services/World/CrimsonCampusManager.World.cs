@@ -31,14 +31,23 @@ namespace CrimsonCampus
             MapVariantDefinition map = GetActiveMap();
             _cam.orthographic = true;
             _cam.orthographicSize = 9.8f;
-            _cam.allowHDR = true;
+            _cam.allowHDR = false;
             _cam.allowMSAA = false;
             _cam.backgroundColor = CrimsonDisplayProfile.GetBackdropColor(map.CameraBgColor);
             _cam.transform.position = new Vector3(map.PlayerStartPos.x, map.PlayerStartPos.y, -10f);
 
-            CrimsonHdrPostProcess post = _cam.GetComponent<CrimsonHdrPostProcess>();
-            if (post == null) post = _cam.gameObject.AddComponent<CrimsonHdrPostProcess>();
-            post.ConfigureCameraHdr();
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear)
+            {
+                CrimsonHdrPostProcess post = _cam.GetComponent<CrimsonHdrPostProcess>();
+                if (post == null) post = _cam.gameObject.AddComponent<CrimsonHdrPostProcess>();
+                post.enabled = true;
+                post.ConfigureCameraHdr();
+            }
+            else
+            {
+                CrimsonHdrPostProcess existingPost = _cam.GetComponent<CrimsonHdrPostProcess>();
+                if (existingPost != null) existingPost.enabled = false;
+            }
         }
 
         private void SwitchMapVariant(string mapId, bool showToast = true)
@@ -46,9 +55,19 @@ namespace CrimsonCampus
             MapVariantDefinition next = MapVariantCatalog.GetById(mapId);
             if (next == null) return;
 
+            MapVariantDefinition prevMap = _activeMap;
             _activeMap = next;
             if (_state != null)
+            {
                 _state.selectedMapId = next.Id;
+                _state.ngPlusActive = next.IsNgPlus;
+            }
+
+            // Si le joueur bascule sur une carte extra apres avoir deja gagne une carte, demarre un nouveau defi propre (en gardant tous les prix permanents)
+            bool switchingToNewPostGameChallenge = _state != null
+                && _state.eternalNightAchieved
+                && next.IsNgPlus
+                && (prevMap == null || !string.Equals(prevMap.Id, next.Id, StringComparison.OrdinalIgnoreCase));
 
             ResetTreeClimbState();
             _pointerTarget = null;
@@ -65,7 +84,16 @@ namespace CrimsonCampus
             BuildCampusWorld();
             ClearProjectiles();
             ClearHolyWaterZones();
-            InitNgPlusForActiveMap();
+            if (switchingToNewPostGameChallenge)
+            {
+                _state.eternalNightAchieved = false;
+                ResetRunKeepMeta();
+            }
+            else
+            {
+                InitNgPlusForActiveMap();
+                ResetMorganaAntagonistState();
+            }
             UpdateAltarAscensionVisual(true);
 
             if (_cam != null)
@@ -77,6 +105,7 @@ namespace CrimsonCampus
             _playerVelocity = Vector2.zero;
             if (_playerGo != null)
                 _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
+            SyncCompanionVisuals(snapToPlayer: true);
 
             if (_cam != null)
                 _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y, -10f);

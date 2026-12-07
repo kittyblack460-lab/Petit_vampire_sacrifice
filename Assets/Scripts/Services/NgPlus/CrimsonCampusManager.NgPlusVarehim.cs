@@ -9,8 +9,8 @@ namespace CrimsonCampus
     /// </summary>
     public partial class CrimsonCampusManager
     {
-        private const float VarehimAltarIntervalSec = 30f;
-        private const float VarehimAltarLockDurationSec = 15f;
+        private const float VarehimAltarIntervalSec = 35f;
+        private const float VarehimAltarLockDurationSec = 10f;
         private const float VarehimAltarPreWarnSec = 5f;
 
         private float _varehimAltarCycleTimer;
@@ -131,14 +131,14 @@ namespace CrimsonCampus
             SpawnFloatLabel(
                 WorldConfig.AltarPos + Vector2.up * 2.4f,
                 CrimsonLoc.Pick(
-                    "VAREHIM EVEILLE : AUTEL BLOQUE (15s) !",
-                    "AWAKENED VAREHIM: ALTAR SEALED (15s)!",
-                    "VAREHIM DESPIERTO: ALTAR BLOQUEADO (15s)!"),
+                    "VAREHIM EVEILLE : AUTEL BLOQUE (10s) !",
+                    "AWAKENED VAREHIM: ALTAR SEALED (10s)!",
+                    "VAREHIM DESPIERTO: ALTAR BLOQUEADO (10s)!"),
                 GameCatalog.Hex("#f472b6"));
             ShowToast(CrimsonLoc.Pick(
-                "Varehim Eveille scelle l'Autel pendant 15s ! Impossible de sacrifier !",
-                "Awakened Varehim seals the Altar for 15s! Sacrifices blocked!",
-                "Varehim Despierto bloquea el Altar 15s! No puedes sacrificar!"));
+                "Varehim Eveille scelle l'Autel pendant 10s ! Impossible de sacrifier !",
+                "Awakened Varehim seals the Altar for 10s! Sacrifices blocked!",
+                "Varehim Despierto bloquea el Altar 10s! No puedes sacrificar!"));
         }
 
         private void NotifyAltarBlockedByVarehim()

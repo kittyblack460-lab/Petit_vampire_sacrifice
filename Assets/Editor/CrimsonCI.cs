@@ -141,6 +141,13 @@ public static partial class CrimsonCI
 #if UNITY_2022_2_OR_NEWER
             PlayerSettings.useHDRDisplay = false;
             PlayerSettings.allowHDRDisplaySupport = false;
+            var setGamutsMethod = typeof(PlayerSettings).GetMethod(
+                "SetColorGamuts",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (setGamutsMethod != null)
+            {
+                setGamutsMethod.Invoke(null, new object[] { new[] { ColorGamut.sRGB } });
+            }
 #endif
         }
     }
@@ -159,7 +166,7 @@ public static partial class CrimsonCI
         PlayerSettings.SplashScreen.show = false;
         PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.031f, 0.008f, 0.020f, 1f);
-        ConfigureHdrDisplayPlayerSettings(true);
+        ConfigureHdrDisplayPlayerSettings(false);
         ConfigureAppIcon();
         ConfigureGamepadInputManager();
     }
@@ -487,6 +494,12 @@ public static partial class CrimsonCI
     public static void BuildMac()
     {
         ConfigureMacPlayerSettings();
+        // Sur macOS, demarre en fenetre redimensionnable (avec bouton rouge fermer et barre de menu accessible)
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultIsNativeResolution = false;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 800;
+        Debug.Log($"CrimsonCI.BuildMac: colorSpace={PlayerSettings.colorSpace}, fullScreenMode={PlayerSettings.fullScreenMode}");
         string outDir = Arg("-buildOutput", "Builds");
         string app = Path.Combine(outDir, "Vampire Ascension.app");
         var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions

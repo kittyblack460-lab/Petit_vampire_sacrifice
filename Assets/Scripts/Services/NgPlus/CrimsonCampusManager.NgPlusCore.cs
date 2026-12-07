@@ -5,15 +5,17 @@ namespace CrimsonCampus
     /// <summary>
     /// Core Post-Game / New Game+ coordinator:
     /// - All maps share the exact same enemy roster & spawning rules (wolves, alpha/boss wolf, hunters, priests).
-    /// - Only the 4 extra map challenges belong to New Game+:
-    ///   1. Map 1 (classic): Varehim "Despierto" seals the Altar 15s every 30s — ONLY after finishing the game (Post-Game NG+);
-    ///      in Normal Game (before finishing), Map 1 has NO Varehim at the Altar.
-    ///   2. Map 2 (cloister): Lethal Holy Water Fountains.
-    ///   3. Map 3 (alleys): Lethal Floor Wooden Spikes.
-    ///   4. Map 4 (ballroom): Lethal Solar Rays descending from the sky.
+    /// - Map 1 (classic — Main Game): Varehim "Despierto" awakens at 75% Blood Goal to seal the Altar 10s every 35s
+    ///   in the final stretch before Morgana's Final Duel (stops during Morgana's duel and after victory).
+    /// - Post-Game / New Game+ consists of the 3 Extra Maps (Morgana's lingering curses after her defeat):
+    ///   1. Extra Map 1 (cloister): Lethal Holy Water Fountains -> Reward: Nightmare (+5% Blood).
+    ///   2. Extra Map 2 (alleys): Lethal Floor Wooden Spikes -> Reward: Bat Entourage (+3% Speed).
+    ///   3. Extra Map 3 (ballroom): Lethal Solar Rays -> Reward: Golden Gothic Suit & Daylight Mastery.
     /// </summary>
     public partial class CrimsonCampusManager
     {
+        private const float ClassicVarehimActivationThreshold01 = 0.75f;
+
         private NgPlusScenarioKind GetActiveNgPlusScenario()
         {
             MapVariantDefinition map = GetActiveMap();
@@ -27,29 +29,28 @@ namespace CrimsonCampus
 
         private bool HasUnlockedPostGame()
         {
-            return _state != null && (_state.gameCompletedOnce || _state.eternalNightAchieved);
+            return _state != null && (_state.gameCompletedOnce || _state.eternalNightAchieved || _state.vampireKingUnlocked);
         }
 
         /// <summary>
-        /// Map 1's Varehim Altar-blocking challenge ONLY activates in New Game+ after finishing the game.
-        /// Never active on Map 1 during the Normal Game!
+        /// On Map 1 (Main Game), Varehim awakens to periodically seal the Altar ONLY in the final stretch
+        /// (75%..100% of the Blood Goal), before Morgana's Final Duel. Never active during Eternal Night.
         /// </summary>
         private bool IsMap1NgPlusVarehimActive()
         {
-            return IsVarehimAltarMap()
-                && _state != null
-                && _state.gameCompletedOnce
-                && _state.ngPlusActive;
+            if (!IsVarehimAltarMap() || _state == null) return false;
+            if (_state.eternalNightAchieved || IsMorganaDuelActive() || IsVictorySequenceActive()) return false;
+            float progress = CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood);
+            return progress >= ClassicVarehimActivationThreshold01 && progress < 1.0f;
         }
 
         private bool IsNgPlusMapActive()
         {
-            return GetActiveNgPlusScenario() != NgPlusScenarioKind.VarehimAltar || IsMap1NgPlusVarehimActive();
+            return GetActiveNgPlusScenario() != NgPlusScenarioKind.VarehimAltar;
         }
 
         /// <summary>
-        /// Eternal Night only makes Map 1 peaceful when New Game+ is NOT active.
-        /// In New Game+ (Map 1 NG+ or Maps 2..4), enemies and map challenges remain active in Post-Game.
+        /// Eternal Night makes the completed map peaceful (classic map or after completing an extra map).
         /// </summary>
         private bool IsPeacefulEternalNightActive()
         {

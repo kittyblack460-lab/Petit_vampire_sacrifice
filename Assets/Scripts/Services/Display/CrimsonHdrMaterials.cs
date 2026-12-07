@@ -79,21 +79,21 @@ namespace CrimsonCampus
 
         public static void ApplyGlow(SpriteRenderer sr)
         {
-            if (sr == null) return;
+            if (sr == null || QualitySettings.activeColorSpace != ColorSpace.Linear) return;
             Material m = AdditiveGlow;
             if (m != null) sr.sharedMaterial = m;
         }
 
         public static void ApplyMagicPulse(SpriteRenderer sr)
         {
-            if (sr == null) return;
+            if (sr == null || QualitySettings.activeColorSpace != ColorSpace.Linear) return;
             Material m = MagicPulse;
             if (m != null) sr.sharedMaterial = m;
         }
 
         public static void ApplySubtleRim(SpriteRenderer sr)
         {
-            if (sr == null) return;
+            if (sr == null || QualitySettings.activeColorSpace != ColorSpace.Linear) return;
             Material m = SubtleRim;
             if (m != null) sr.sharedMaterial = m;
         }

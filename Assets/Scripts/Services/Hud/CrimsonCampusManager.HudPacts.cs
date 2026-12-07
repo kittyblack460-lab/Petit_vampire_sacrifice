@@ -190,6 +190,9 @@ namespace CrimsonCampus
 
         private void HandleDeathScreenGamepadInput()
         {
+            if (_showConfirmModal || _modalClosedThisFrame)
+                return;
+
             float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
             if (_deathInputGraceTimer > 0f)
             {
@@ -198,6 +201,12 @@ namespace CrimsonCampus
             }
             if (_deathPadRepeatH > 0f)
                 _deathPadRepeatH = Mathf.Max(0f, _deathPadRepeatH - udt);
+
+            if (Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.B))
+            {
+                TriggerQuitConfirm();
+                return;
+            }
 
             if (Input.GetKeyDown(KeyCode.R)
                 || Input.GetKeyDown(KeyCode.Return)

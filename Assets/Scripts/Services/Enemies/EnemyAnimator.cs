@@ -31,14 +31,14 @@ namespace CrimsonCampus
             telegraphSr.transform.localScale = Vector3.one * tp;
         }
 
-        public static Sprite SelectSprite(bool isElite, bool isHunter, bool isAlpha, int frame, bool hunterAiming, bool wolfLunging)
+        public static Sprite SelectSprite(bool isElite, bool isHunter, bool isAlpha, int frame, bool hunterAiming, bool wolfLunging, int powerTier = 0)
         {
-            if (isElite) return PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming);
-            if (isHunter) return PixelSpriteFactory.GetHunterSprite(frame, hunterAiming);
-            if (isAlpha) return PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging);
+            if (isElite) return PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming, powerTier);
+            if (isHunter) return PixelSpriteFactory.GetHunterSprite(frame, hunterAiming, powerTier);
+            if (isAlpha) return PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging, powerTier);
             return wolfLunging
-                ? PixelSpriteFactory.GetWerewolfLungeSprite(frame)
-                : PixelSpriteFactory.GetWerewolfSprite(frame, false);
+                ? PixelSpriteFactory.GetWerewolfLungeSprite(frame, powerTier)
+                : PixelSpriteFactory.GetWerewolfSprite(frame, false, powerTier);
         }
 
         public static void UpdateAura(SpriteRenderer auraSr, SpriteRenderer bodySr, float dt)

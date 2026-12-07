@@ -169,6 +169,13 @@ namespace CrimsonCampus
             if (_showConfirmModal || _modalClosedThisFrame)
                 return;
 
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                _audio?.Play("buy");
+                TriggerQuitConfirm();
+                return;
+            }
+
             SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
 
             int navV = PollLandingVerticalNav(step);

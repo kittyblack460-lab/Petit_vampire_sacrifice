@@ -38,7 +38,7 @@ namespace CrimsonCampus
                 wolfLunging = false;
                 e.LungeActive = 0f;
                 e.TelegraphTimer = 0f;
-                if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+                ResetEnemyPatternState(e);
                 e.StunTimer = Mathf.Max(e.StunTimer, 0.55f);
 
                 Vector2 bouncePos = WorldConfig.AltarPos + outDir * (AltarEnemyBarrierRadius + 0.45f);
@@ -68,21 +68,25 @@ namespace CrimsonCampus
             Vector2 baseDir = aimDir.sqrMagnitude > 0.001f ? aimDir.normalized : Vector2.right;
             if (threatTier >= 5)
             {
-                // N.5+ : salve de 3 carreaux en eventail (-16, 0, +16 deg)
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -16f));
+                // T5+ : Eventail de 5 carreaux (-30, -15, 0, +15, +30 deg) avec couloirs lisibles
+                SpawnSilverBolt(origin, RotateVec2(baseDir, -30f), true);
+                SpawnSilverBolt(origin, RotateVec2(baseDir, -15f), false);
+                SpawnSilverBolt(origin, baseDir, false);
+                SpawnSilverBolt(origin, RotateVec2(baseDir, 15f), false);
+                SpawnSilverBolt(origin, RotateVec2(baseDir, 30f), false);
+            }
+            else if (threatTier >= 3)
+            {
+                // T3-4 : Eventail de 3 carreaux (-16, 0, +16 deg)
+                SpawnSilverBolt(origin, RotateVec2(baseDir, -16f), true);
                 SpawnSilverBolt(origin, baseDir, false);
                 SpawnSilverBolt(origin, RotateVec2(baseDir, 16f), false);
             }
-            else if (threatTier == 4)
-            {
-                // N.4 : salve double (-7, +7 deg)
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -7.5f));
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 7.5f), false);
-            }
             else
             {
-                // N.1-3 : tir simple
-                SpawnSilverBolt(origin, baseDir);
+                // T1-2 : Eventail de 2 carreaux (-8, +8 deg)
+                SpawnSilverBolt(origin, RotateVec2(baseDir, -8f), true);
+                SpawnSilverBolt(origin, RotateVec2(baseDir, 8f), false);
             }
         }
 
@@ -162,7 +166,7 @@ namespace CrimsonCampus
         {
             e.TelegraphTimer = 0f;
             e.LungeActive = 0f;
-            if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+            ResetEnemyPatternState(e);
 
             float wanderAngle = idx * 2.39996f + Mathf.Sin(Time.time * 0.75f + idx * 1.7f) * 1.15f;
             Vector2 wanderDir = new Vector2(Mathf.Cos(wanderAngle), Mathf.Sin(wanderAngle));
@@ -192,12 +196,12 @@ namespace CrimsonCampus
             e.Sr.color = Color.white;
             if (isVarehim) e.Sr.sprite = PixelSpriteFactory.GetVarehimSprite(frame);
             else if (isHound) e.Sr.sprite = PixelSpriteFactory.GetPackHoundSprite(frame, false);
-            else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false);
-            else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false);
-            else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false);
+            else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false, e.VisualPowerTier);
+            else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false, e.VisualPowerTier);
+            else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false, e.VisualPowerTier);
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
-            else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false);
-            else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false);
+            else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
+            else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
             e.Sr.flipX = wanderDir.x < -0.1f;
 
             if (e.AuraSr != null)
@@ -243,8 +247,9 @@ namespace CrimsonCampus
             e.LifeLeft = 0.65f;
             e.TelegraphTimer = 0f;
             e.LungeActive = 0f;
-            if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+            ResetEnemyPatternState(e);
             if (e.AlertRingSr != null) e.AlertRingSr.enabled = false;
+            if (e.PowerCrestSr != null) e.PowerCrestSr.enabled = false;
 
             e.RetreatDir = ComputeWolfBorderFleeDir(e.Pos, _playerPos);
             if (showToast)
@@ -258,8 +263,10 @@ namespace CrimsonCampus
             e.RetreatTimer += dt;
             e.TelegraphTimer = 0f;
             e.LungeActive = 0f;
+            HideEnemyAimLine(e);
             if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
             if (e.AlertRingSr != null) e.AlertRingSr.enabled = false;
+            if (e.PowerCrestSr != null) e.PowerCrestSr.enabled = false;
 
             Vector2 moveDir = e.RetreatDir.sqrMagnitude > 0.001f
                 ? e.RetreatDir.normalized
@@ -291,12 +298,12 @@ namespace CrimsonCampus
             e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
             if (isVarehim) e.Sr.sprite = PixelSpriteFactory.GetVarehimSprite(frame);
             else if (isHound) e.Sr.sprite = PixelSpriteFactory.GetPackHoundSprite(frame, false);
-            else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false);
-            else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false);
-            else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false);
+            else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false, e.VisualPowerTier);
+            else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false, e.VisualPowerTier);
+            else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false, e.VisualPowerTier);
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
-            else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false);
-            else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false);
+            else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
+            else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
             e.Sr.flipX = moveDir.x < -0.1f;
 
             if (IsEnemyOffScreen(e.Pos, 2.0f))
@@ -353,9 +360,10 @@ namespace CrimsonCampus
             e.LungeActive = 0f;
             e.VictoryPanicDustTimer = UnityEngine.Random.Range(0.02f, 0.12f);
 
-            if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+            ResetEnemyPatternState(e);
             if (e.AlertRingSr != null) e.AlertRingSr.enabled = false;
             if (e.IceBlockSr != null) e.IceBlockSr.enabled = false;
+            if (e.PowerCrestSr != null) e.PowerCrestSr.enabled = false;
 
             // Radial panic direction away from camera center / player straight toward nearest off-screen edge
             Vector2 refCenter = _cam != null
@@ -379,9 +387,11 @@ namespace CrimsonCampus
             e.RetreatTimer += dt;
             e.TelegraphTimer = 0f;
             e.LungeActive = 0f;
+            HideEnemyAimLine(e);
             if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
             if (e.AlertRingSr != null) e.AlertRingSr.enabled = false;
             if (e.IceBlockSr != null) e.IceBlockSr.enabled = false;
+            if (e.PowerCrestSr != null) e.PowerCrestSr.enabled = false;
 
             Vector2 moveDir = e.RetreatDir.sqrMagnitude > 0.001f
                 ? e.RetreatDir.normalized
@@ -421,12 +431,12 @@ namespace CrimsonCampus
             e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
             if (isVarehim) e.Sr.sprite = PixelSpriteFactory.GetVarehimSprite(frame);
             else if (isHound) e.Sr.sprite = PixelSpriteFactory.GetPackHoundSprite(frame, true);
-            else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false);
-            else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false);
-            else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false);
+            else if (isExorcist) e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(frame, false, e.VisualPowerTier);
+            else if (isElite) e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, false, e.VisualPowerTier);
+            else if (isHunter) e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, false, e.VisualPowerTier);
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
-            else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false);
-            else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false);
+            else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
+            else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
             e.Sr.flipX = moveDir.x < -0.1f;
 
             if (IsEnemyOffScreen(e.Pos, 2.4f))
@@ -651,15 +661,22 @@ namespace CrimsonCampus
             else if (isVarehim) go.transform.localScale = Vector3.one * 1.15f;
             else if (isAlpha) go.transform.localScale = Vector3.one * 1.10f;
 
+            float initSurvival = _state != null ? Mathf.Max(0f, _state.runSurvivalTimeSec) : 0f;
+            int initRank = CrimsonBalance.CalcVampireRank(_state);
+            int initThreat = CrimsonBalance.CalcEffectiveThreatTier(_state, GetTotalGirls(), IsNgPlusMapActive());
+            bool initRaidOrHunt = isRaidUnit || IsInquisitionRaidActive() || CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
+            int initialPowerTier = CalcEnemyPatternPowerTier(
+                kind, initThreat, initRank, _currentNightPhase, IsTutorialEnemiesMode(), initSurvival, initRaidOrHunt);
+
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             if (isVarehim) sr.sprite = PixelSpriteFactory.GetVarehimSprite(0);
             else if (isWolfBoss) sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, 0, false);
             else if (isHound) sr.sprite = PixelSpriteFactory.GetPackHoundSprite(0, false);
-            else if (isExorcist) sr.sprite = PixelSpriteFactory.GetExorcistSprite(0, false);
-            else if (isElite) sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(0, false);
-            else if (isHunter) sr.sprite = PixelSpriteFactory.GetHunterSprite(0, false);
-            else if (isAlpha) sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(0, false);
-            else sr.sprite = PixelSpriteFactory.GetWerewolfSprite(0, false);
+            else if (isExorcist) sr.sprite = PixelSpriteFactory.GetExorcistSprite(0, false, initialPowerTier);
+            else if (isElite) sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(0, false, initialPowerTier);
+            else if (isHunter) sr.sprite = PixelSpriteFactory.GetHunterSprite(0, false, initialPowerTier);
+            else if (isAlpha) sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(0, false, initialPowerTier);
+            else sr.sprite = PixelSpriteFactory.GetWerewolfSprite(0, false, initialPowerTier);
 
             GameObject ringGo = new GameObject("ThreatRing");
             ringGo.transform.SetParent(go.transform);
@@ -700,6 +717,30 @@ namespace CrimsonCampus
             iceSr.sortingOrder = sr.sortingOrder + 2;
             iceSr.enabled = false;
 
+            SpriteRenderer aimLineSr = null;
+            if (isHunter)
+            {
+                GameObject aimGo = new GameObject("AimLine");
+                aimGo.transform.SetParent(go.transform);
+                aimGo.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+                aimLineSr = aimGo.AddComponent<SpriteRenderer>();
+                aimLineSr.sprite = VfxSpriteAtlas.GetAimLineSprite();
+                aimLineSr.sortingOrder = 5210;
+                aimLineSr.enabled = false;
+            }
+
+            SpriteRenderer powerCrestSr = null;
+            if (isWolfBoss)
+            {
+                GameObject crestGo = new GameObject("PowerCrest");
+                crestGo.transform.SetParent(go.transform);
+                crestGo.transform.localPosition = new Vector3(0f, 1.38f, 0f);
+                powerCrestSr = crestGo.AddComponent<SpriteRenderer>();
+                powerCrestSr.sprite = VfxSpriteAtlas.GetBossPowerCrestSprite();
+                powerCrestSr.sortingOrder = sr.sortingOrder + 3;
+                powerCrestSr.enabled = initialPowerTier >= 1;
+            }
+
             float defaultLife = isVarehim ? VarehimHuntDurationSec
                 : (isWolfBoss ? werewolfHuntDuration + 18f
                 : (isHound ? 21f
@@ -716,6 +757,9 @@ namespace CrimsonCampus
                 TelegraphSr = teleSr,
                 AuraSr = auraSr,
                 IceBlockSr = iceSr,
+                AimLineSr = aimLineSr,
+                PowerCrestSr = powerCrestSr,
+                VisualPowerTier = initialPowerTier,
                 Pos = spawnPos,
                 LifeLeft = lifeOverride > 0f ? lifeOverride : defaultLife,
                 LungeTimer = IsTutorialEnemiesMode() ? 4.5f : (isWolfBoss ? 2.1f : (isAlpha ? 2.4f : 3.0f)),

@@ -176,65 +176,45 @@ namespace CrimsonCampus
 
                     float ringStrength = Mathf.Clamp01(outerRing + innerBezel);
                     if (ringStrength > 0.01f)
-                    {
-                        Color ringCol = Color.Lerp(brightAmethyst, antiqueGold, 0.58f + 0.42f * Mathf.Cos(ang * 4f));
-                        acc = BlendClockLayer(acc, ringCol, ringStrength * 0.92f);
-                    }
+                        acc = BlendClockLayer(acc, Color.Lerp(brightAmethyst, antiqueGold, 0.58f + 0.42f * Mathf.Cos(ang * 4f)), ringStrength * 0.92f);
                     if (filigree > 0.01f)
                         acc = BlendClockLayer(acc, darkAmethyst, filigree * 0.74f);
                     if (innerOrbit > 0.01f)
                         acc = BlendClockLayer(acc, Color.Lerp(darkAmethyst, antiqueGold, 0.42f), innerOrbit * 0.76f);
 
                     int nearestHour = Mathf.RoundToInt(deg / 30f) % 12;
-                    float dHourDeg = Mathf.Abs(Mathf.DeltaAngle(deg, nearestHour * 30f));
-                    float perpHour = (dHourDeg * Mathf.Deg2Rad) * Mathf.Max(0.05f, r);
-                    bool isCardinal = (nearestHour % 3) == 0;
-
-                    if (isCardinal)
+                    float perpHour = (Mathf.Abs(Mathf.DeltaAngle(deg, nearestHour * 30f)) * Mathf.Deg2Rad) * Mathf.Max(0.05f, r);
+                    if ((nearestHour % 3) == 0)
                     {
                         if (r >= 0.61f && r <= 0.84f)
                         {
                             float halfW = 0.022f + 0.012f * Mathf.Exp(-Mathf.Pow((r - 0.72f) / 0.055f, 2f));
                             float tickA = Mathf.Clamp01(1f - perpHour / halfW);
-                            if (tickA > 0.01f)
-                                acc = BlendClockLayer(acc, Color.Lerp(antiqueGold, paleGold, tickA), tickA * 0.98f);
+                            if (tickA > 0.01f) acc = BlendClockLayer(acc, Color.Lerp(antiqueGold, paleGold, tickA), tickA * 0.98f);
                         }
                         if (r >= 0.11f && r <= 0.51f && perpHour < 0.014f)
-                        {
-                            float spokeA = Mathf.Clamp01(1f - perpHour / 0.014f) * 0.38f;
-                            acc = BlendClockLayer(acc, Color.Lerp(darkAmethyst, antiqueGold, 0.50f), spokeA);
-                        }
+                            acc = BlendClockLayer(acc, Color.Lerp(darkAmethyst, antiqueGold, 0.50f), Mathf.Clamp01(1f - perpHour / 0.014f) * 0.38f);
                     }
                     else if (r >= 0.71f && r <= 0.84f)
                     {
                         float tickA = Mathf.Clamp01(1f - perpHour / 0.016f);
-                        if (tickA > 0.01f)
-                            acc = BlendClockLayer(acc, Color.Lerp(brightAmethyst, antiqueGold, 0.62f), tickA * 0.88f);
+                        if (tickA > 0.01f) acc = BlendClockLayer(acc, Color.Lerp(brightAmethyst, antiqueGold, 0.62f), tickA * 0.88f);
                     }
 
                     if (r >= 0.855f && r <= 0.895f)
                     {
                         int nearestMin = Mathf.RoundToInt(deg / 6f) % 60;
-                        float dMinDeg = Mathf.Abs(Mathf.DeltaAngle(deg, nearestMin * 6f));
-                        float perpMin = (dMinDeg * Mathf.Deg2Rad) * r;
+                        float perpMin = (Mathf.Abs(Mathf.DeltaAngle(deg, nearestMin * 6f)) * Mathf.Deg2Rad) * r;
                         if (perpMin < 0.009f)
-                        {
-                            float minA = Mathf.Clamp01(1f - perpMin / 0.009f) * 0.44f;
-                            acc = BlendClockLayer(acc, Color.Lerp(paleGold, brightAmethyst, 0.35f), minA);
-                        }
+                            acc = BlendClockLayer(acc, Color.Lerp(paleGold, brightAmethyst, 0.35f), Mathf.Clamp01(1f - perpMin / 0.009f) * 0.44f);
                     }
 
                     if (r < 0.095f)
-                    {
-                        float hubA = Mathf.Clamp01(1f - r / 0.095f);
-                        acc = BlendClockLayer(acc, r < 0.048f ? paleGold : antiqueGold, Mathf.Clamp01(hubA * 1.4f));
-                    }
+                        acc = BlendClockLayer(acc, r < 0.048f ? paleGold : antiqueGold, Mathf.Clamp01((1f - r / 0.095f) * 1.4f));
 
-                    if (acc.a > 0.002f)
-                        tex.SetPixel(x, y, acc);
+                    if (acc.a > 0.002f) tex.SetPixel(x, y, acc);
                 }
             }
-
             tex.Apply(false, false);
             _superSlowMoClockFaceSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 24f);
             return _superSlowMoClockFaceSprite;
@@ -262,26 +242,15 @@ namespace CrimsonCampus
 
                     if (ny >= -0.22f && ny <= 0.83f)
                     {
-                        float halfW;
-                        if (ny < 0f)
-                        {
-                            float tTail = 1f - Mathf.Abs((ny + 0.11f) / 0.11f);
-                            halfW = 0.012f + 0.032f * Mathf.Clamp01(tTail);
-                        }
-                        else
-                        {
-                            float taper = Mathf.Lerp(0.036f, 0.005f, ny / 0.83f);
-                            float diamond = 0.052f * Mathf.Clamp01(1f - Mathf.Abs(ny - 0.58f) / 0.10f);
-                            halfW = Mathf.Max(taper, diamond);
-                        }
+                        float halfW = ny < 0f
+                            ? 0.012f + 0.032f * Mathf.Clamp01(1f - Mathf.Abs((ny + 0.11f) / 0.11f))
+                            : Mathf.Max(Mathf.Lerp(0.036f, 0.005f, ny / 0.83f), 0.052f * Mathf.Clamp01(1f - Mathf.Abs(ny - 0.58f) / 0.10f));
 
-                        float glowW = halfW + 0.042f;
-                        if (ax < glowW)
+                        if (ax < halfW + 0.042f)
                         {
                             float glow = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, ax - halfW * 0.6f) / 0.026f, 2f));
                             acc = BlendClockLayer(acc, glowTint, glow * 0.62f);
                         }
-
                         if (ax < halfW)
                         {
                             float core = Mathf.Clamp01(1f - ax / Mathf.Max(0.004f, halfW));
@@ -293,17 +262,11 @@ namespace CrimsonCampus
                     }
 
                     if (r < 0.072f)
-                    {
-                        float hub = Mathf.Clamp01(1f - r / 0.072f);
-                        Color hubCol = r < 0.036f ? Color.white : antiqueGold;
-                        acc = BlendClockLayer(acc, hubCol, Mathf.Clamp01(hub * 1.8f));
-                    }
+                        acc = BlendClockLayer(acc, r < 0.036f ? Color.white : antiqueGold, Mathf.Clamp01((1f - r / 0.072f) * 1.8f));
 
-                    if (acc.a > 0.002f)
-                        tex.SetPixel(x, y, acc);
+                    if (acc.a > 0.002f) tex.SetPixel(x, y, acc);
                 }
             }
-
             tex.Apply(false, false);
             _superSlowMoClockHandSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 24f);
             return _superSlowMoClockHandSprite;
@@ -474,18 +437,14 @@ namespace CrimsonCampus
                 DrawIceCrackSeg(tex, mask, 8, 34, 14, 28, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 14, 28, 21, 24, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 14, 28, 12, 21, crackGlow, crackMint);
-
                 DrawIceCrackSeg(tex, mask, 20, 41, 19, 34, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 19, 34, 22, 27, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 22, 27, 18, 19, crackGlow, crackMint);
-
                 DrawIceCrackSeg(tex, mask, 31, 31, 26, 25, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 26, 25, 21, 22, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 26, 25, 29, 17, crackGlow, crackMint);
-
                 DrawIceCrackSeg(tex, mask, 10, 16, 17, 14, crackGlow, crackCore);
                 DrawIceCrackSeg(tex, mask, 17, 14, 24, 10, crackGlow, crackMint);
-
                 PixelDraw.SetPx(tex, 14, 28, diamondWhite);
                 PixelDraw.SetPx(tex, 21, 24, diamondWhite);
                 PixelDraw.SetPx(tex, 26, 25, diamondWhite);
@@ -517,30 +476,18 @@ namespace CrimsonCampus
             }
 
             // 6. Pointes de givre blanc-diamant
-            PixelDraw.SetPx(tex, 12, 43, diamondWhite);
-            PixelDraw.SetPx(tex, 20, 46, diamondWhite);
+            int[] tipX = { 12, 20, 28, 4, 35, 11, 8 };
+            int[] tipY = { 43, 46, 44, 14, 13, 37, 28 };
+            for (int i = 0; i < tipX.Length; i++) PixelDraw.SetPx(tex, tipX[i], tipY[i], diamondWhite);
             PixelDraw.SetPx(tex, 20, 45, borderHi);
-            PixelDraw.SetPx(tex, 28, 44, diamondWhite);
-            PixelDraw.SetPx(tex, 4, 14, diamondWhite);
-            PixelDraw.SetPx(tex, 35, 13, diamondWhite);
-            PixelDraw.SetPx(tex, 11, 37, diamondWhite);
             PixelDraw.SetPx(tex, 28, 37, borderHi);
-            PixelDraw.SetPx(tex, 8, 28, diamondWhite);
             PixelDraw.SetPx(tex, 31, 18, borderHi);
 
             tex.Apply(false, false);
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.28f), 26f, 0, SpriteMeshType.FullRect);
         }
 
-        private static void DrawIceCrackSeg(
-            Texture2D tex,
-            bool[,] mask,
-            int x0,
-            int y0,
-            int x1,
-            int y1,
-            Color glowCol,
-            Color coreCol)
+        private static void DrawIceCrackSeg(Texture2D tex, bool[,] mask, int x0, int y0, int x1, int y1, Color glowCol, Color coreCol)
         {
             int w = tex.width;
             int h = tex.height;
@@ -567,12 +514,10 @@ namespace CrimsonCampus
             if (_projectileFrostHaloSprite != null) return _projectileFrostHaloSprite;
             const int s = 24;
             Texture2D tex = PixelDraw.CreateBlank(s, s, FilterMode.Point);
-
             Color abyssBlue = PixelDraw.Hex("#082f49");
             Color borealIce = PixelDraw.Hex("#38bdf8");
             Color mintWhite = PixelDraw.Hex("#cffafe");
             Color diamondWhite = Color.white;
-
             float cx = (s - 1) * 0.5f;
             float cy = (s - 1) * 0.5f;
 
@@ -587,56 +532,46 @@ namespace CrimsonCampus
 
                     float adx = Mathf.Abs(dx);
                     float ady = Mathf.Abs(dy);
-
-                    // Anneau de givre translucide autour du projectile
                     float ringDist = Mathf.Abs(r - 6.8f);
                     bool inRing = ringDist <= 1.25f;
-
-                    // 4 pointes cardinales + 4 pointes diagonales en etoile de cristal
                     bool cardinalSpike = (adx <= 1.15f && ady >= 5.2f && ady <= 11.0f)
                         || (ady <= 1.15f && adx >= 5.2f && adx <= 11.0f);
                     float diagDiff = Mathf.Abs(adx - ady);
                     bool diagSpike = diagDiff <= 1.05f && r >= 5.5f && r <= 9.6f;
-
                     if (!inRing && !cardinalSpike && !diagSpike) continue;
 
                     Color c;
                     if (cardinalSpike && (adx <= 0.6f || ady <= 0.6f))
                     {
                         float tipT = Mathf.Clamp01((r - 6.0f) / 4.8f);
-                        c = Color.Lerp(mintWhite, diamondWhite, tipT);
-                        c.a = Mathf.Lerp(0.82f, 0.98f, tipT);
+                        c = PixelDraw.Alpha(Color.Lerp(mintWhite, diamondWhite, tipT), Mathf.Lerp(0.82f, 0.98f, tipT));
                     }
                     else if (diagSpike && diagDiff <= 0.55f)
                     {
                         float tipT = Mathf.Clamp01((r - 5.5f) / 4.0f);
-                        c = Color.Lerp(borealIce, mintWhite, tipT);
-                        c.a = Mathf.Lerp(0.66f, 0.90f, tipT);
+                        c = PixelDraw.Alpha(Color.Lerp(borealIce, mintWhite, tipT), Mathf.Lerp(0.66f, 0.90f, tipT));
                     }
                     else if (inRing)
                     {
                         float rim = 1f - ringDist / 1.25f;
-                        c = Color.Lerp(abyssBlue, borealIce, 0.55f + 0.45f * rim);
-                        c.a = 0.28f + 0.36f * rim;
+                        c = PixelDraw.Alpha(Color.Lerp(abyssBlue, borealIce, 0.55f + 0.45f * rim), 0.28f + 0.36f * rim);
                     }
                     else
                     {
                         c = PixelDraw.Alpha(borealIce, 0.54f);
                     }
-
                     PixelDraw.BlendPx(tex, x, y, c);
                 }
             }
 
             // Eclats blanc-diamant sur les 4 pointes principales
-            PixelDraw.SetPx(tex, 11, 0, diamondWhite);
-            PixelDraw.SetPx(tex, 12, 0, diamondWhite);
-            PixelDraw.SetPx(tex, 11, 23, diamondWhite);
-            PixelDraw.SetPx(tex, 12, 23, diamondWhite);
-            PixelDraw.SetPx(tex, 0, 11, diamondWhite);
-            PixelDraw.SetPx(tex, 0, 12, diamondWhite);
-            PixelDraw.SetPx(tex, 23, 11, diamondWhite);
-            PixelDraw.SetPx(tex, 23, 12, diamondWhite);
+            for (int k = 11; k <= 12; k++)
+            {
+                PixelDraw.SetPx(tex, k, 0, diamondWhite);
+                PixelDraw.SetPx(tex, k, 23, diamondWhite);
+                PixelDraw.SetPx(tex, 0, k, diamondWhite);
+                PixelDraw.SetPx(tex, 23, k, diamondWhite);
+            }
 
             tex.Apply(false, false);
             _projectileFrostHaloSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 26f, 0, SpriteMeshType.FullRect);

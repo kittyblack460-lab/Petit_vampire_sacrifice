@@ -115,7 +115,7 @@ namespace CrimsonCampus
                 {
                     e.TelegraphTimer = 0f;
                     e.LungeActive = 0f;
-                    if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+                    ResetEnemyPatternState(e);
                     e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
 
                     bool waveReached = IsPositionReachedByFreezeWave(e.Pos);
@@ -269,7 +269,7 @@ namespace CrimsonCampus
                     e.StunTimer = Mathf.Max(0f, e.StunTimer - eDt);
                     e.TelegraphTimer = 0f;
                     e.LungeActive = 0f;
-                    if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+                    ResetEnemyPatternState(e);
 
                     float wobble = Mathf.Sin(Time.time * 28f) * 0.08f;
                     e.Go.transform.position = new Vector3(e.Pos.x + wobble, e.Pos.y, 0f);
@@ -288,7 +288,10 @@ namespace CrimsonCampus
                 {
                     float baseSpdForTree = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
                     if (UpdateEnemyTreeBehavior(e, baseSpdForTree, 1f, eDt))
+                    {
+                        ResetEnemyPatternState(e);
                         continue;
+                    }
                 }
 
                 // Invisibilite : les ennemis perdent la trace du joueur et errent sans attaquer (sauf Varehim, immunise)
@@ -298,6 +301,11 @@ namespace CrimsonCampus
                     UpdateEnemyInvisibleWander(e, i, baseSpdInvis, dt);
                     continue;
                 }
+
+                bool isRaidOrHunt = permHunt || IsInquisitionRaidActive() || e.IsRaidUnit;
+                int targetPowerTier = CalcEnemyPatternPowerTier(
+                    e.Kind, threatTier, rank, _currentNightPhase, isTutorialMode, survivalTime, isRaidOrHunt);
+                UpdateEnemyVisualPowerTier(e, targetPowerTier, eDt);
 
                 Vector2 toPlayer = _playerPos - e.Pos;
                 float dist = toPlayer.magnitude;
@@ -381,8 +389,9 @@ namespace CrimsonCampus
                 }
                 else if (isExorcist)
                 {
-                    // EXORCISTE DE ZONE : maintient mi-distance et jette de l'eau benite vers le joueur
+                    // EXORCISTE DE ZONE : maintient mi-distance et alterne Eventail / Cercle Consacre / Chapelet
                     float baseExoSpd = CrimsonBalance.CalcAdaptiveExorcistSpeed(refPlayerSpd, threatTier, rank, survivalTime);
+                    UpdateExorcistPendingBurst(e, dt);
                     if (e.TelegraphTimer > 0f)
                     {
                         e.TelegraphTimer -= dt;
@@ -391,19 +400,8 @@ namespace CrimsonCampus
                         spd = baseExoSpd * 0.14f;
                         if (e.TelegraphTimer <= 0f)
                         {
-                            // Jette un jet d'eau benite direct sans laisser de marque ni de flaque au sol
-                            Vector2 throwDir = (_playerPos - e.Pos).sqrMagnitude > 0.01f ? (_playerPos - e.Pos).normalized : dir;
-                            SpawnHolyWaterThrowSplash(e.Pos, _playerPos);
-                            SpawnTypedProjectile(
-                                ProjectileKind.HolyWaterJet,
-                                e.Pos + Vector2.up * 0.65f,
-                                throwDir,
-                                9.2f,
-                                1.65f,
-                                0.78f,
-                                false);
-                            e.AttackTimer = Mathf.Max(2.8f, 5.2f * nightIntervalMult);
-                            _audio?.PlayAt("holy_water_throw", e.Pos);
+                            e.TelegraphTimer = 0f;
+                            ExecuteExorcistPattern(e, dir, threatTier, _currentNightPhase, rank, nightIntervalMult);
                         }
                     }
                     else
@@ -429,14 +427,12 @@ namespace CrimsonCampus
                             spd = baseExoSpd * 0.62f;
                         }
 
-                        bool canCastExo = e.AttackTimer <= 0f && dist < 15.5f && hasExoLos;
+                        bool canCastExo = e.AttackTimer <= 0f && e.PendingBurstShots <= 0 && dist < 15.5f && hasExoLos;
                         if (canCastExo)
                         {
-                            e.TelegraphTimer = 0.55f;
+                            StartExorcistCast(e, dir, threatTier, _currentNightPhase, rank);
                             exorcistCasting = true;
                             moveDir = dir;
-                            _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.7f, dir, true);
-                            _audio?.PlayAt("exorcist_cast", e.Pos);
                         }
                     }
                 }
@@ -449,32 +445,18 @@ namespace CrimsonCampus
 
                     if (isElite)
                     {
+                        UpdateElitePendingBurst(e, dt, dir, volleyTier);
                         if (e.TelegraphTimer > 0f)
                         {
-                            e.TelegraphTimer -= dt;
                             hunterAiming = true;
-                            moveDir = e.LungeDir;
                             spd = baseHunterSpd * 0.22f;
-                            if (e.TelegraphSr != null)
-                            {
-                                e.TelegraphSr.enabled = true;
-                                e.TelegraphSr.transform.localPosition = new Vector3(e.LungeDir.x * 1.15f, e.LungeDir.y * 1.15f + 0.4f, 0f);
-                                float ang = Mathf.Atan2(e.LungeDir.y, e.LungeDir.x) * Mathf.Rad2Deg;
-                                e.TelegraphSr.transform.rotation = Quaternion.Euler(0f, 0f, ang);
-                                float fanBoost = volleyTier >= 5 ? 1.25f : (volleyTier == 4 ? 1.12f : 1.0f);
-                                float tp = (0.85f + 0.25f * Mathf.Sin(Time.time * 26f)) * fanBoost;
-                                e.TelegraphSr.transform.localScale = Vector3.one * tp;
-                            }
-                            if (e.TelegraphTimer <= 0f)
-                            {
-                                if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
-                                FireInquisitorVolley(e.Pos + Vector2.up * 0.55f, e.LungeDir, volleyTier);
-                                e.AttackTimer = Mathf.Max(1.75f, 3.8f * nightIntervalMult);
-                            }
+                            UpdateEliteTelegraph(e, dt, dir, dist, volleyTier, nightIntervalMult);
+                            moveDir = e.LungeDir;
                         }
                         else
                         {
                             if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
+                            HideEnemyAimLine(e);
                             e.AttackTimer -= dt;
                             bool hasShotLos = HasClearLineOfSight(e.Pos, _playerPos, 0.25f);
                             hunterAiming = dist < 13.5f && hasShotLos;
@@ -502,40 +484,19 @@ namespace CrimsonCampus
                                 }
                             }
 
-                            if (e.AttackTimer <= 0f && dist < 14.5f && hasShotLos)
+                            if (e.AttackTimer <= 0f && e.PendingBurstShots <= 0 && dist < 14.5f && hasShotLos)
                             {
-                                e.TelegraphTimer = Mathf.Max(0.38f, 0.55f * Mathf.Lerp(1f, nightIntervalMult, 0.5f));
-                                e.LungeDir = dir;
-                                if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
-                                _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.6f, e.LungeDir, true);
-                                _audio?.PlayAt("inquisitor_aim", e.Pos);
+                                StartEliteAttackTelegraph(e, dir, volleyTier, nightIntervalMult);
                             }
                         }
                     }
                     else
                     {
-                        // Chasseur tactique : anticipe la trajectoire du joueur (plus doux pendant le tutoriel)
-                        float leadSec = isTutorialMode ? 0.30f : 0.65f;
-                        Vector2 leadTarget = _playerPos + _playerVelocity * leadSec;
-                        Vector2 toLead = leadTarget - e.Pos;
-                        Vector2 desiredDir = toLead.sqrMagnitude > 0.01f ? toLead.normalized : dir;
-                        moveDir = ComputeSmartChaseDirection(e.Pos, desiredDir, _playerPos, true, 0.50f, forceNav, out isDetouring);
-
-                        hunterAiming = dist < 8.5f && !isDetouring;
-                        if (hunterAiming)
-                        {
-                            e.CueTimer -= dt;
-                            if (e.CueTimer <= 0f)
-                            {
-                                e.CueTimer = 1.05f;
-                                _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.6f, dir, true);
-                                _audio?.PlayAt("hunter_stalk_cue", e.Pos, 0.85f);
-                            }
-                        }
-                        else
-                        {
-                            e.CueTimer = Mathf.Min(e.CueTimer, 0.2f);
-                        }
+                        UpdateHunterAttackPattern(
+                            e, dt, baseHunterSpd, dir, dist,
+                            threatTier, rank, _currentNightPhase, nightIntervalMult,
+                            isTutorialMode, survivalTime, permHunt, forceNav,
+                            out moveDir, out spd, out hunterAiming, out isDetouring);
                     }
                 }
                 else
@@ -559,50 +520,14 @@ namespace CrimsonCampus
                         if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                         if (e.LungeActive <= 0f)
                         {
-                            e.LungeActive = 0f;
-                            if (isWolfBoss)
-                            {
-                                SpawnWerewolfBossShockwave(e.Pos);
-                                if (e.BossLungeChainLeft > 0 && HasClearLineOfSight(e.Pos, _playerPos, 0.50f))
-                                {
-                                    e.BossLungeChainLeft--;
-                                    e.TelegraphTimer = 0.44f;
-                                    e.LungeDir = dir;
-                                    if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
-                                    _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.6f, e.LungeDir, false);
-                                    _audio?.PlayAt("alpha_telegraph", e.Pos);
-                                }
-                                else
-                                {
-                                    e.BossLungeChainLeft = 0;
-                                    e.CueTimer = 0.45f;
-                                }
-                            }
-                            else if (isAlpha) e.CueTimer = 0.35f;
+                            OnWolfLeapFinished(e, dir, isWolfBoss, isAlpha, isTutorialMode, threatTier);
                         }
                     }
                     else if (e.TelegraphTimer > 0f)
                     {
-                        e.TelegraphTimer -= dt;
                         spd = baseWolfSpd * 0.12f;
+                        UpdateWolfTelegraph(e, dt, dir, isWolfBoss, isAlpha, isTutorialMode);
                         moveDir = e.LungeDir;
-                        if (e.TelegraphSr != null)
-                        {
-                            e.TelegraphSr.enabled = true;
-                            e.TelegraphSr.transform.localPosition = new Vector3(e.LungeDir.x * 1.25f, e.LungeDir.y * 1.25f + 0.3f, 0f);
-                            float ang = Mathf.Atan2(e.LungeDir.y, e.LungeDir.x) * Mathf.Rad2Deg;
-                            e.TelegraphSr.transform.rotation = Quaternion.Euler(0f, 0f, ang);
-                            float tp = 0.95f + 0.25f * Mathf.Sin(Time.time * 30f);
-                            e.TelegraphSr.transform.localScale = Vector3.one * tp;
-                        }
-                        if (e.TelegraphTimer <= 0f)
-                        {
-                            if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
-                            e.LungeActive = isAlpha ? 0.70f : 0.55f;
-                            e.AfterimageTimer = 0f;
-                            _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.7f, e.LungeDir, false);
-                            _audio?.PlayAt("wolf_lunge", e.Pos, isAlpha ? 1.1f : 1.0f);
-                        }
                     }
                     else if (e.CueTimer > 0f)
                     {
@@ -657,15 +582,8 @@ namespace CrimsonCampus
                         if (allowWolfLeap && e.LungeTimer <= 0f && dist < leapTriggerDist && activeWolfLungers < maxSimultaneousWolfLungers
                             && !isDetouring && HasClearLineOfSight(e.Pos, _playerPos, 0.50f))
                         {
-                            float leapCd = isTutorialMode ? 7.2f : CrimsonBalance.CalcWolfLeapCooldownSec(survivalTime);
-                            e.LungeTimer = isWolfBoss ? Mathf.Max(2.9f, leapCd * 0.85f) : (isAlpha ? Mathf.Max(2.6f, leapCd * 0.90f) : leapCd);
-                            e.TelegraphTimer = isTutorialMode ? 0.78f : CrimsonBalance.CalcWolfLeapTelegraphSec(survivalTime);
-                            e.LungeDir = dir;
-                            e.BossLungeChainLeft = isWolfBoss ? 1 : 0;
+                            StartWolfAttackPattern(e, dir, isWolfBoss, isAlpha, isTutorialMode, threatTier, survivalTime, activeWolfLungers);
                             activeWolfLungers++;
-                            if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
-                            _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.5f, e.LungeDir, false);
-                            _audio?.PlayAt(isAlpha ? "alpha_telegraph" : "wolf_telegraph", e.Pos);
                         }
                     }
                 }
@@ -730,20 +648,20 @@ namespace CrimsonCampus
                     int exoFrame = exorcistCasting
                         ? Mathf.Clamp(Mathf.FloorToInt((1f - Mathf.Clamp01(e.TelegraphTimer / 0.55f)) * 4f), 0, 3)
                         : frame;
-                    e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(exoFrame, exorcistCasting);
+                    e.Sr.sprite = PixelSpriteFactory.GetExorcistSprite(exoFrame, exorcistCasting, e.VisualPowerTier);
                 }
                 else if (isElite)
-                    e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming);
+                    e.Sr.sprite = PixelSpriteFactory.GetHunterEliteSprite(frame, hunterAiming, e.VisualPowerTier);
                 else if (isHunter)
-                    e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, hunterAiming);
+                    e.Sr.sprite = PixelSpriteFactory.GetHunterSprite(frame, hunterAiming, e.VisualPowerTier);
                 else if (isWolfBoss)
                     e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, wolfLunging || e.TelegraphTimer > 0f);
                 else if (isAlpha)
-                    e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging);
+                    e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, wolfLunging, e.VisualPowerTier);
                 else
                     e.Sr.sprite = wolfLunging
-                        ? PixelSpriteFactory.GetWerewolfLungeSprite(frame)
-                        : PixelSpriteFactory.GetWerewolfSprite(frame, false);
+                        ? PixelSpriteFactory.GetWerewolfLungeSprite(frame, e.VisualPowerTier)
+                        : PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
 
                 e.Sr.flipX = moveDir.x < -0.1f;
 
@@ -819,6 +737,7 @@ namespace CrimsonCampus
             }
 
             UpdateProjectiles(dt);
+            UpdateEnemyAttackHazards(dt);
         }
     }
 }

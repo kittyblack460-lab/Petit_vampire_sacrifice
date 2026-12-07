@@ -401,16 +401,32 @@ namespace CrimsonCampus
             int followersCount = GetTotalGirls();
 
             int step = _state != null ? Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1) : 0;
-            int maxTotal = GetTutorialMaxEnemies();
+            bool largePack = followersCount > 5 && step >= 1 && step <= 6;
+            if (!largePack)
+            {
+                _packWarningShownForCycle = false;
+            }
+            else if (!_packWarningShownForCycle)
+            {
+                _packWarningShownForCycle = true;
+                ShowToast(CrimsonLoc.Pick(
+                    "Plus de 5 filles a la fois ! Des renforts arrivent : sacrifie a l'Autel pour calmer la traque !",
+                    "Over 5 girls at once! Reinforcements incoming: sacrifice at the Altar to calm the hunt!",
+                    "Llevas mas de 5 chicas! Llegan refuerzos: sacrifica en el Altar para calmar la caza!"));
+            }
+
+            int maxTotal = GetTutorialMaxEnemies(followersCount);
             bool canSpawnNow = !_drawerOpen && !IsPlayerClimbingOrDropping() && !IsAscensionAnimActive();
 
-            // Loup-Garou d'initiation : apparait des le debut du tutoriel (des que le joueur bouge ou apres 3.2s),
-            // et laisse un court repit apres l'Ascension (etape 7) pour ouvrir le Grimoire sereinement
+            // Loup-Garou d'initiation : 1 loup doux par defaut ; si la meute depasse 5 filles (plafond 3), un 2e loup doux peut rejoindre calmement
             bool wolfReady = step == 0
                 ? (_tutorialMoveAccum >= 0.45f || _tutorialStepElapsed >= 3.2f)
                 : (step == 7 ? _tutorialStepElapsed >= 3.5f : true);
+            int targetWolves = (largePack && maxTotal >= 3) ? 2 : 1;
+            bool needFirstWolf = activeWolves == 0;
+            bool canSpawnExtraPackWolf = activeWolves < targetWolves && activeTotal < maxTotal && _postSacrificeSpawnGraceTimer <= 0f;
 
-            if (canSpawnNow && activeWolves == 0 && wolfReady)
+            if (canSpawnNow && wolfReady && (needFirstWolf || canSpawnExtraPackWolf))
             {
                 _tutorialWolfSpawnTimer -= dt;
                 if (_tutorialWolfSpawnTimer <= 0f)
@@ -418,23 +434,26 @@ namespace CrimsonCampus
                     SpawnEnemy(EnemyKind.Werewolf);
                     activeWolves++;
                     activeTotal++;
-                    _tutorialWolfSpawnTimer = 2.8f;
+                    _tutorialWolfSpawnTimer = activeWolves < targetWolves ? 6.5f : 2.8f;
                 }
             }
-            else if (activeWolves > 0)
+            else if (activeWolves >= targetWolves)
             {
-                _tutorialWolfSpawnTimer = 2.8f;
+                _tutorialWolfSpawnTimer = targetWolves > 1 ? 6.5f : 2.8f;
             }
 
-            // Une fois le Bat Dash debloque (etapes 4..6), un Chasseur simple peut rejoindre la traque (max 2 ennemis)
-            bool hunterAllowed = step >= 4 && step <= 6 && _postSacrificeSpawnGraceTimer <= 0f;
+            // Chasseur doux : apres le Bat Dash (etapes 4..6) OU des que le joueur porte plus de 5 filles a la fois (etapes 1..6)
+            bool hunterAllowed = ((step >= 4 && step <= 6) || largePack) && _postSacrificeSpawnGraceTimer <= 0f;
             if (canSpawnNow && hunterAllowed && activeCoreHunters == 0 && activeTotal < maxTotal)
             {
-                float rate = followersCount >= 2 ? 1.45f : 1.0f;
+                float rate = followersCount > 5 ? 1.35f : (followersCount >= 2 ? 1.25f : 1.0f);
                 _tutorialHunterSpawnTimer -= dt * rate;
                 if (_tutorialHunterSpawnTimer <= 0f)
                 {
                     SpawnEnemy(EnemyKind.Hunter);
+                    activeCoreHunters++;
+                    activeHunters++;
+                    activeTotal++;
                     _tutorialHunterSpawnTimer = 8.5f;
                 }
             }
@@ -442,9 +461,9 @@ namespace CrimsonCampus
             {
                 _tutorialHunterSpawnTimer = 8.5f;
             }
-            else if (step < 4)
+            else if (!hunterAllowed)
             {
-                _tutorialHunterSpawnTimer = 5.0f;
+                _tutorialHunterSpawnTimer = 5.5f;
             }
 
             UpdateActiveEnemies(dt, followersCount, 0, varehimDt);

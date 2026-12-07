@@ -123,7 +123,7 @@ namespace CrimsonCampus
         private void InitMorganaAntagonist()
         {
             ResetMorganaAntagonistState();
-            if (_state != null && _state.morganaFinalDuelPending && !_state.eternalNightAchieved && !_isDead)
+            if (_state != null && _state.morganaFinalDuelPending && !_state.eternalNightAchieved && !_isDead && !IsNgPlusMapActive())
             {
                 // Si la partie a ete sauvegardee a 10T avant la defaite de Morgana, relance le duel proprement
                 TryStartMorganaFinalDuel();
@@ -322,6 +322,7 @@ namespace CrimsonCampus
         private void CheckMorganaProgressTaunts(float bloodProgress01)
         {
             if (_state == null || _isDead || _state.eternalNightAchieved || IsVictorySequenceActive()) return;
+            if (IsNgPlusMapActive()) return;
             if (IsTutorialSafePhase() || _bossActive || IsAscensionAnimActive()) return;
             if (_morganaMode != MorganaMode.Inactive) return;
             if (bloodProgress01 >= 0.995f) return;

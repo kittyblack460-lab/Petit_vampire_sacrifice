@@ -86,11 +86,18 @@ namespace CrimsonCampus
             return _state != null && !_state.tutorialCompleted;
         }
 
-        private int GetTutorialMaxEnemies()
+        private int GetTutorialMaxEnemies(int followersCount = -1)
         {
             if (_state == null || _state.tutorialCompleted) return 1;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            return (step >= 4 && step <= 6) ? 2 : 1;
+            int baseMax = (step >= 4 && step <= 6) ? 2 : 1;
+            int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
+            if (girls > 5 && step >= 1 && step <= 6)
+            {
+                int packBonus = girls >= 9 ? 2 : 1;
+                return Mathf.Min(3, baseMax + packBonus);
+            }
+            return baseMax;
         }
 
         private bool CanTutorialWolfLeap()
@@ -355,20 +362,30 @@ namespace CrimsonCampus
             int allure = GetAllure();
             float bestDist = float.MaxValue;
             Vector2? best = null;
+            float fallbackDist = float.MaxValue;
+            Vector2? fallback = null;
             for (int i = 0; i < _roamingGirls.Count; i++)
             {
                 GirlEntity g = _roamingGirls[i];
                 if (g == null || g.Type == null) continue;
-                if (g.Type.ReqAllure > allure) continue;
+                // Le tutoriel ne doit jamais cibler l'etudiante a la Rose Blanche (Rose Scellee / Varehim)
+                if (g.IsTeddyBearGirl || g.TeddyIndicatorSr != null) continue;
                 float d = Vector2.Distance(_playerPos, g.Pos);
-                if (d < bestDist)
+                if (g.Type.ReqAllure <= allure)
                 {
-                    bestDist = d;
-                    best = g.Pos;
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = g.Pos;
+                    }
+                }
+                else if (d < fallbackDist)
+                {
+                    fallbackDist = d;
+                    fallback = g.Pos;
                 }
             }
-            if (!best.HasValue) best = _roamingGirls[0].Pos;
-            return best;
+            return best ?? fallback;
         }
 
         private void UpdateTutorialTargetArrow(Vector2? targetOpt, Color baseTint)

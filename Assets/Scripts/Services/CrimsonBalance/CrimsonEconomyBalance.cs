@@ -77,6 +77,7 @@ namespace CrimsonCampus
             m *= CrimsonProgressionBalance.CalcLunarSealBloodMult(s);
             m *= CrimsonProgressionBalance.CalcMissionBloodMult(s);
 
+            if (s.nightmareUnlocked) m *= 1.05;
             if (s.moonTimeLeft > 0f) m *= 2.0;
 
             return m;

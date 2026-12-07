@@ -373,6 +373,10 @@ namespace CrimsonCampus
                 ApplyAscensionPlayerVisuals();
                 return;
             }
+            if (IsVictorySequenceActive() && ApplyVictoryCoronationPlayerVisuals())
+            {
+                return;
+            }
             if (_dashTimer > 0f)
             {
                 int batFrame = Mathf.FloorToInt(Time.time * 28f) % 4;
@@ -389,6 +393,8 @@ namespace CrimsonCampus
             int frame = isIdle
                 ? (Mathf.FloorToInt(Time.time * 2.2f) % 2)
                 : (Mathf.FloorToInt(_playerWalkTimer) % 4);
+            bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
+            bool hasGoldenGothic = _state != null && _state.goldenGothicSuitUnlocked;
             _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
                 _state.upgrades.Contains("hair"),
                 _state.upgrades.Contains("eyes"),
@@ -398,7 +404,10 @@ namespace CrimsonCampus
                 _state.upgrades.Contains("wings"),
                 _playerDir,
                 frame,
-                isIdle
+                isIdle,
+                hasKingRegalia,
+                hasKingRegalia,
+                hasGoldenGothic
             );
             // Apparition etheree clair de lune/opale en Invisibilite, ou affaibli apres fuite dans un arbre
             if (IsPlayerInvisible())

@@ -1,0 +1,716 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    internal enum VictoryEndingKind
+    {
+        MorganaKingCoronation = 0,   // Main Game (Classic): Red sky + Rising Castle + Happy Vampires + Levitating Crown & Cape
+        CloisterBloodFountains = 1,  // Extra Map 1: Holy Fountains turn Crimson Red + Happy Vampires + Nightmare Cat
+        AlleysBlackRoses = 2,        // Extra Map 2: Wood Spikes shatter + Black Roses bloom + Happy Vampires + 3 Bats
+        BallroomSolarAscension = 3   // Extra Map 3 (Grand Finale): Absorb Solar Rays + Daylight Walk + Golden Gothic Suit
+    }
+
+    /// <summary>
+    /// Live in-game world choreography service for all 4 endings:
+    /// spawns and animates the rising vampire castle, cheerful celebrating vampires, descending crown,
+    /// blood-red fountains + Nightmare reveal, shattering wood spikes + blooming black roses + 3 bats,
+    /// and golden solar ray absorption into daylight mastery.
+    /// </summary>
+    internal sealed class VictoryCinematicStageService
+    {
+        private sealed class HappyVampireActor
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public Vector2 StartPos;
+            public Vector2 TargetPos;
+            public Vector2 CurrentPos;
+            public float SpawnDelay;
+            public float WalkPhase;
+            public float JumpPhase;
+            public int Variant;
+            public bool Arrived;
+        }
+
+        private sealed class RoseBloomActor
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public float Delay;
+            public float TargetScale;
+            public bool Popped;
+        }
+
+        private sealed class SplinterActor
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public Vector2 Pos;
+            public Vector2 Vel;
+            public float RotSpeed;
+            public float Age;
+            public float Life;
+        }
+
+        private sealed class RedFountainActor
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public GameObject PoolGo;
+            public SpriteRenderer PoolSr;
+            public float Delay;
+            public int FrameOffset;
+        }
+
+        private sealed class ConvergeRayActor
+        {
+            public GameObject Go;
+            public SpriteRenderer Sr;
+            public float BaseAngleDeg;
+            public float Phase;
+        }
+
+        private Transform _root;
+        private VictoryEndingKind _kind;
+        private Vector2 _centerPos;
+        private float _elapsed;
+        private bool _active;
+
+        // Main ending: Rising Gothic Castle + Fissure + Descending Crown + Radiance
+        private GameObject _castleMaskGo;
+        private GameObject _castleGo;
+        private SpriteRenderer _castleSr;
+        private GameObject _fissureGo;
+        private SpriteRenderer _fissureSr;
+        private GameObject _crownGo;
+        private SpriteRenderer _crownSr;
+        private GameObject _kingHaloGo;
+        private SpriteRenderer _kingHaloSr;
+        private Vector2 _castleAnchorPos;
+
+        // Extra Map 1: Nightmare Reveal Actor
+        private GameObject _nightmareRevealGo;
+        private SpriteRenderer _nightmareRevealSr;
+        private Vector2 _nightmareStartPos;
+
+        // Extra Map 2: 3 Royal Bats Reveal Actors
+        private readonly List<GameObject> _batRevealGos = new List<GameObject>();
+        private readonly List<SpriteRenderer> _batRevealSrs = new List<SpriteRenderer>();
+
+        private readonly List<HappyVampireActor> _happyVamps = new List<HappyVampireActor>();
+        private readonly List<RoseBloomActor> _roses = new List<RoseBloomActor>();
+        private readonly List<SplinterActor> _splinters = new List<SplinterActor>();
+        private readonly List<RedFountainActor> _redFountains = new List<RedFountainActor>();
+        private readonly List<ConvergeRayActor> _solarBeams = new List<ConvergeRayActor>();
+
+        public bool IsActive => _active;
+        public VictoryEndingKind Kind => _kind;
+        public Vector2 FocusWorldPos => _castleGo != null && _kind == VictoryEndingKind.MorganaKingCoronation
+            ? Vector2.Lerp(_centerPos, _castleAnchorPos + Vector2.up * 1.6f, 0.32f)
+            : _centerPos + Vector2.up * 0.6f;
+
+        public void Begin(
+            Transform parentHost,
+            VictoryEndingKind kind,
+            Vector2 playerPos,
+            List<Vector2> mapSiteCoords)
+        {
+            Cleanup();
+
+            _kind = kind;
+            _centerPos = playerPos;
+            _elapsed = 0f;
+            _active = true;
+
+            GameObject rootGo = new GameObject("VictoryLiveStage_" + kind);
+            if (parentHost != null)
+                rootGo.transform.SetParent(parentHost, false);
+            _root = rootGo.transform;
+
+            switch (kind)
+            {
+                case VictoryEndingKind.MorganaKingCoronation:
+                    SetupMorganaCoronationStage(playerPos);
+                    break;
+                case VictoryEndingKind.CloisterBloodFountains:
+                    SetupCloisterRedFountainsStage(playerPos, mapSiteCoords);
+                    break;
+                case VictoryEndingKind.AlleysBlackRoses:
+                    SetupAlleysBlackRosesStage(playerPos, mapSiteCoords);
+                    break;
+                case VictoryEndingKind.BallroomSolarAscension:
+                    SetupBallroomSolarStage(playerPos);
+                    break;
+            }
+        }
+
+        private void SetupMorganaCoronationStage(Vector2 playerPos)
+        {
+            // Place the emerging Gothic Vampire Castle dramatically right behind the levitating player
+            _castleAnchorPos = new Vector2(
+                Mathf.Clamp(playerPos.x, 12f, WorldConfig.WorldW - 12f),
+                Mathf.Clamp(playerPos.y + 3.2f, 12f, WorldConfig.WorldH - 12f));
+
+            // Glowing crimson ground fissure where the castle breaks through the floor
+            _fissureGo = new GameObject("CastleGroundFissure");
+            _fissureGo.transform.SetParent(_root, false);
+            _fissureGo.transform.position = new Vector3(_castleAnchorPos.x, _castleAnchorPos.y - 0.15f, 0f);
+            _fissureGo.transform.localScale = Vector3.zero;
+            _fissureSr = _fissureGo.AddComponent<SpriteRenderer>();
+            _fissureSr.sprite = VictoryPropsSpriteService.GetGroundFissureSprite();
+            _fissureSr.sortingOrder = Mathf.RoundToInt(-_castleAnchorPos.y * 100f) - 18;
+
+            // Gothic Castle emerging from the earth (starts hidden below fissure & scales up smoothly)
+            _castleGo = new GameObject("RisingVampireCastle");
+            _castleGo.transform.SetParent(_root, false);
+            _castleGo.transform.position = new Vector3(_castleAnchorPos.x, _castleAnchorPos.y - 0.25f, 0f);
+            _castleGo.transform.localScale = new Vector3(1.18f, 0.01f, 1f);
+            _castleSr = _castleGo.AddComponent<SpriteRenderer>();
+            _castleSr.sprite = VictoryPropsSpriteService.GetGothicCastleSprite();
+            _castleSr.sortingOrder = Mathf.RoundToInt(-_castleAnchorPos.y * 100f) - 24;
+            _castleSr.color = new Color(1f, 0.92f, 0.94f, 0f);
+
+            // Radiant golden-crimson coronation halo behind levitating player
+            _kingHaloGo = new GameObject("CoronationHalo");
+            _kingHaloGo.transform.SetParent(_root, false);
+            _kingHaloGo.transform.position = new Vector3(playerPos.x, playerPos.y + 1.4f, 0f);
+            _kingHaloGo.transform.localScale = Vector3.zero;
+            _kingHaloSr = _kingHaloGo.AddComponent<SpriteRenderer>();
+            _kingHaloSr.sprite = VfxSpriteAtlas.GetSoftGlowSprite("king_coronation_halo", new Color(1f, 0.72f, 0.28f, 0.85f), 64);
+            _kingHaloSr.sortingOrder = 5590;
+
+            // Floating Royal Crown that visibly descends onto the Vampire King's head (t = 5.2s -> 6.05s)
+            _crownGo = new GameObject("DescendingRoyalCrown");
+            _crownGo.transform.SetParent(_root, false);
+            _crownGo.transform.position = new Vector3(playerPos.x, playerPos.y + 5.8f, 0f);
+            _crownGo.transform.localScale = Vector3.one * 1.15f;
+            _crownSr = _crownGo.AddComponent<SpriteRenderer>();
+            _crownSr.sprite = VampireCoronationSpriteService.GetFloatingCrownSprite();
+            _crownSr.sortingOrder = 5645;
+            _crownSr.color = new Color(1f, 1f, 1f, 0f);
+
+            // 8 cheerful vampires pouring out of the castle gates and celebrating around the player
+            Vector2 gatePos = _castleAnchorPos + new Vector2(0f, 0.1f);
+            for (int i = 0; i < 8; i++)
+            {
+                float side = (i % 2 == 0) ? -1f : 1f;
+                int rank = i / 2;
+                float spreadX = side * (2.2f + rank * 1.35f) + UnityEngine.Random.Range(-0.35f, 0.35f);
+                float spreadY = -1.6f - (rank % 2) * 1.25f + UnityEngine.Random.Range(-0.3f, 0.3f);
+                Vector2 target = playerPos + new Vector2(spreadX, spreadY);
+                SpawnHappyVampireActor(gatePos + new Vector2(side * 0.35f, 0f), target, 3.15f + i * 0.20f, i);
+            }
+        }
+
+        private void SetupCloisterRedFountainsStage(Vector2 playerPos, List<Vector2> fountainCoords)
+        {
+            // Spawn crimson blood-water jets at nearby fountain coordinates + flanking player for dramatic framing
+            List<Vector2> sites = new List<Vector2>();
+            sites.Add(playerPos + new Vector2(-3.4f, 1.5f));
+            sites.Add(playerPos + new Vector2(3.4f, 1.5f));
+            sites.Add(playerPos + new Vector2(0f, 3.3f));
+            if (fountainCoords != null)
+            {
+                for (int i = 0; i < fountainCoords.Count; i++)
+                {
+                    if (Vector2.Distance(fountainCoords[i], playerPos) <= 13.5f)
+                        sites.Add(fountainCoords[i]);
+                }
+            }
+
+            for (int i = 0; i < sites.Count; i++)
+            {
+                Vector2 p = sites[i];
+                GameObject poolGo = new GameObject("RedFountainPool_" + i);
+                poolGo.transform.SetParent(_root, false);
+                poolGo.transform.position = new Vector3(p.x, p.y, 0f);
+                poolGo.transform.localScale = Vector3.zero;
+                SpriteRenderer poolSr = poolGo.AddComponent<SpriteRenderer>();
+                poolSr.sprite = VfxSpriteAtlas.GetCrimsonGroundPoolSprite();
+                poolSr.sortingOrder = -9952;
+
+                GameObject go = new GameObject("RedFountainJet_" + i);
+                go.transform.SetParent(_root, false);
+                go.transform.position = new Vector3(p.x, p.y + 0.1f, 0f);
+                go.transform.localScale = new Vector3(1.1f, 0.01f, 1f);
+                SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = VictoryPropsSpriteService.GetRedFountainJetSprite(i);
+                sr.sortingOrder = Mathf.RoundToInt(-p.y * 100f) + 25;
+                sr.color = new Color(1f, 1f, 1f, 0f);
+
+                _redFountains.Add(new RedFountainActor
+                {
+                    Go = go,
+                    Sr = sr,
+                    PoolGo = poolGo,
+                    PoolSr = poolSr,
+                    Delay = 0.25f + i * 0.16f,
+                    FrameOffset = i
+                });
+            }
+
+            // 6 happy vampires running in to celebrate around the crimson fountains
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * (Mathf.PI * 2f / 6f) + 0.35f;
+                Vector2 start = playerPos + new Vector2(Mathf.Cos(ang) * 9.5f, Mathf.Sin(ang) * 7.0f);
+                Vector2 target = playerPos + new Vector2(Mathf.Cos(ang) * 3.1f, Mathf.Sin(ang) * 2.2f);
+                SpawnHappyVampireActor(start, target, 0.9f + i * 0.18f, i);
+            }
+
+            // Nightmare black cat bounding in to join the player's side!
+            _nightmareStartPos = playerPos + new Vector2(-6.5f, -1.2f);
+            _nightmareRevealGo = new GameObject("VictoryNightmareReveal");
+            _nightmareRevealGo.transform.SetParent(_root, false);
+            _nightmareRevealGo.transform.position = new Vector3(_nightmareStartPos.x, _nightmareStartPos.y, 0f);
+            _nightmareRevealGo.transform.localScale = Vector3.one * 1.12f;
+            _nightmareRevealSr = _nightmareRevealGo.AddComponent<SpriteRenderer>();
+            _nightmareRevealSr.sprite = CompanionSpriteService.GetNightmareCatSprite(0, false);
+            _nightmareRevealSr.sortingOrder = 5620;
+            _nightmareRevealSr.color = new Color(1f, 1f, 1f, 0f);
+        }
+
+        private void SetupAlleysBlackRosesStage(Vector2 playerPos, List<Vector2> spikeCoords)
+        {
+            // Gather crack/rose positions around the player AND at nearby shattered spike spots
+            List<Vector2> bloomPoints = new List<Vector2>();
+            for (int i = 0; i < 14; i++)
+            {
+                float ang = i * (Mathf.PI * 2f / 14f) + UnityEngine.Random.Range(-0.18f, 0.18f);
+                float rad = i < 6 ? UnityEngine.Random.Range(1.8f, 3.2f) : UnityEngine.Random.Range(3.6f, 6.2f);
+                bloomPoints.Add(playerPos + new Vector2(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad * 0.78f));
+            }
+            if (spikeCoords != null)
+            {
+                for (int i = 0; i < spikeCoords.Count; i++)
+                {
+                    if (Vector2.Distance(spikeCoords[i], playerPos) <= 12.5f)
+                        bloomPoints.Add(spikeCoords[i]);
+                }
+            }
+
+            Sprite splinterSprite = VictoryPropsSpriteService.GetWoodSplinterSprite();
+            for (int i = 0; i < bloomPoints.Count; i++)
+            {
+                Vector2 p = bloomPoints[i];
+                // Flying wood splinters shattering out from the spike cracks
+                for (int k = 0; k < 2; k++)
+                {
+                    GameObject sGo = new GameObject("WoodSplinter_" + i + "_" + k);
+                    sGo.transform.SetParent(_root, false);
+                    sGo.transform.position = new Vector3(p.x, p.y + 0.15f, 0f);
+                    SpriteRenderer sSr = sGo.AddComponent<SpriteRenderer>();
+                    sSr.sprite = splinterSprite;
+                    sSr.sortingOrder = Mathf.RoundToInt(-p.y * 100f) + 30;
+                    _splinters.Add(new SplinterActor
+                    {
+                        Go = sGo,
+                        Sr = sSr,
+                        Pos = p + new Vector2(0f, 0.15f),
+                        Vel = new Vector2(UnityEngine.Random.Range(-3.2f, 3.2f), UnityEngine.Random.Range(2.4f, 5.4f)),
+                        RotSpeed = UnityEngine.Random.Range(-420f, 420f),
+                        Age = -0.15f - (i % 5) * 0.08f,
+                        Life = UnityEngine.Random.Range(0.75f, 1.15f)
+                    });
+                }
+
+                // Black gothic rose blooming up from the exact shattered wood spot!
+                GameObject rGo = new GameObject("BlackRoseBloom_" + i);
+                rGo.transform.SetParent(_root, false);
+                rGo.transform.position = new Vector3(p.x, p.y, 0f);
+                rGo.transform.localScale = Vector3.zero;
+                SpriteRenderer rSr = rGo.AddComponent<SpriteRenderer>();
+                rSr.sprite = VictoryPropsSpriteService.GetBlackRoseBloomSprite(0);
+                rSr.sortingOrder = Mathf.RoundToInt(-p.y * 100f) + 6;
+                _roses.Add(new RoseBloomActor
+                {
+                    Go = rGo,
+                    Sr = rSr,
+                    Delay = 0.70f + (i % 7) * 0.16f,
+                    TargetScale = UnityEngine.Random.Range(0.95f, 1.32f),
+                    Popped = false
+                });
+            }
+
+            // 6 happy vampires celebrating among the blooming black roses
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * (Mathf.PI * 2f / 6f) + 0.25f;
+                Vector2 start = playerPos + new Vector2(Mathf.Cos(ang) * 9.5f, Mathf.Sin(ang) * 7.0f);
+                Vector2 target = playerPos + new Vector2(Mathf.Cos(ang) * 3.2f, Mathf.Sin(ang) * 2.2f);
+                SpawnHappyVampireActor(start, target, 1.35f + i * 0.18f, i);
+            }
+
+            // 3 royal bats swooping in from above to form the player's entourage
+            for (int i = 0; i < 3; i++)
+            {
+                GameObject bGo = new GameObject("VictoryBatReveal_" + i);
+                bGo.transform.SetParent(_root, false);
+                bGo.transform.position = new Vector3(playerPos.x, playerPos.y + 7.5f, 0f);
+                bGo.transform.localScale = Vector3.one * 0.90f;
+                SpriteRenderer bSr = bGo.AddComponent<SpriteRenderer>();
+                bSr.sprite = CompanionSpriteService.GetRoyalBatSprite(i);
+                bSr.sortingOrder = 5630;
+                bSr.color = new Color(1f, 1f, 1f, 0f);
+                _batRevealGos.Add(bGo);
+                _batRevealSrs.Add(bSr);
+            }
+        }
+
+        private void SetupBallroomSolarStage(Vector2 playerPos)
+        {
+            // 6 golden solar rays converging right onto the levitating player to be absorbed!
+            Sprite beamSp = VictoryPropsSpriteService.GetSolarConvergeBeamSprite();
+            for (int i = 0; i < 6; i++)
+            {
+                float angleDeg = -52f + i * (104f / 5f);
+                GameObject go = new GameObject("SolarAbsorbRay_" + i);
+                go.transform.SetParent(_root, false);
+                go.transform.position = new Vector3(playerPos.x, playerPos.y + 1.15f, 0f);
+                go.transform.rotation = Quaternion.Euler(0f, 0f, angleDeg);
+                go.transform.localScale = new Vector3(0.95f, 1.45f, 1f);
+                SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = beamSp;
+                sr.sortingOrder = 5618;
+                sr.color = new Color(1f, 0.94f, 0.65f, 0f);
+                CrimsonHdrMaterials.ApplyGlow(sr);
+                _solarBeams.Add(new ConvergeRayActor
+                {
+                    Go = go,
+                    Sr = sr,
+                    BaseAngleDeg = angleDeg,
+                    Phase = i * 1.1f
+                });
+            }
+
+            // Radiant golden solar halo behind player as they absorb the sun
+            _kingHaloGo = new GameObject("SolarMasteryHalo");
+            _kingHaloGo.transform.SetParent(_root, false);
+            _kingHaloGo.transform.position = new Vector3(playerPos.x, playerPos.y + 1.45f, 0f);
+            _kingHaloGo.transform.localScale = Vector3.zero;
+            _kingHaloSr = _kingHaloGo.AddComponent<SpriteRenderer>();
+            _kingHaloSr.sprite = VfxSpriteAtlas.GetSoftGlowSprite("solar_mastery_halo", new Color(1f, 0.88f, 0.42f, 0.92f), 64);
+            _kingHaloSr.sortingOrder = 5590;
+
+            // 8 cheerful vampires stepping out to celebrate freely in the warm golden daylight!
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = i * (Mathf.PI * 2f / 8f) + 0.2f;
+                Vector2 start = playerPos + new Vector2(Mathf.Cos(ang) * 9.8f, Mathf.Sin(ang) * 7.4f);
+                Vector2 target = playerPos + new Vector2(Mathf.Cos(ang) * 3.4f, Mathf.Sin(ang) * 2.4f);
+                SpawnHappyVampireActor(start, target, 3.85f + i * 0.16f, i);
+            }
+        }
+
+        private void SpawnHappyVampireActor(Vector2 start, Vector2 target, float delay, int variant)
+        {
+            GameObject go = new GameObject("HappyVampire_" + _happyVamps.Count);
+            go.transform.SetParent(_root, false);
+            go.transform.position = new Vector3(start.x, start.y, 0f);
+            go.transform.localScale = Vector3.one * 0.94f;
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = VictoryPropsSpriteService.GetHappyVampireSprite(variant, 0);
+            sr.color = new Color(1f, 1f, 1f, 0f);
+            sr.sortingOrder = Mathf.RoundToInt(-start.y * 100f) + 4;
+
+            _happyVamps.Add(new HappyVampireActor
+            {
+                Go = go,
+                Sr = sr,
+                StartPos = start,
+                TargetPos = target,
+                CurrentPos = start,
+                SpawnDelay = delay,
+                WalkPhase = variant * 1.3f,
+                JumpPhase = variant * 1.9f,
+                Variant = variant,
+                Arrived = false
+            });
+        }
+
+        public void Tick(float dt, float fadeOutMul, Vector2 playerWorldPos, float playerLiftY)
+        {
+            if (!_active || _root == null) return;
+            _elapsed += dt;
+            float master = Mathf.Clamp01(fadeOutMul);
+
+            switch (_kind)
+            {
+                case VictoryEndingKind.MorganaKingCoronation:
+                    TickMorganaCoronation(dt, master, playerWorldPos, playerLiftY);
+                    break;
+                case VictoryEndingKind.CloisterBloodFountains:
+                    TickCloisterRedFountains(dt, master, playerWorldPos);
+                    break;
+                case VictoryEndingKind.AlleysBlackRoses:
+                    TickAlleysBlackRoses(dt, master, playerWorldPos);
+                    break;
+                case VictoryEndingKind.BallroomSolarAscension:
+                    TickBallroomSolar(dt, master, playerWorldPos, playerLiftY);
+                    break;
+            }
+
+            TickHappyVampires(dt, master);
+        }
+
+        private void TickMorganaCoronation(float dt, float master, Vector2 playerPos, float playerLiftY)
+        {
+            // 1. Ground fissure opens at t = 1.25s..2.2s
+            if (_fissureGo != null && _fissureSr != null)
+            {
+                float ft = Mathf.Clamp01((_elapsed - 1.25f) / 0.85f);
+                float fe = 1f - Mathf.Pow(1f - ft, 3f);
+                float pulse = 0.94f + 0.06f * Mathf.Sin(_elapsed * 7f);
+                _fissureGo.transform.localScale = new Vector3(1.45f * fe * pulse, 1.25f * fe, 1f);
+                _fissureSr.color = new Color(1f, 0.9f, 0.92f, fe * master);
+            }
+
+            // 2. Gothic Vampire Castle rises smoothly from the ground (t = 1.55s -> 3.85s)
+            if (_castleGo != null && _castleSr != null)
+            {
+                float ct = Mathf.Clamp01((_elapsed - 1.55f) / 2.25f);
+                float ce = 1f - Mathf.Pow(1f - ct, 2.4f);
+                float tremorX = (ct > 0f && ct < 0.98f) ? Mathf.Sin(_elapsed * 48f) * 0.09f * (1f - ct) : 0f;
+                _castleGo.transform.position = new Vector3(_castleAnchorPos.x + tremorX, _castleAnchorPos.y - 0.25f, 0f);
+                _castleGo.transform.localScale = new Vector3(1.22f, Mathf.Lerp(0.02f, 1.22f, ce), 1f);
+                _castleSr.color = new Color(1f, 0.94f, 0.96f, Mathf.Clamp01(ct * 2.5f) * master);
+            }
+
+            // 3. Coronation golden-crimson halo behind levitating vampire (t >= 4.2s)
+            if (_kingHaloGo != null && _kingHaloSr != null)
+            {
+                float ht = Mathf.Clamp01((_elapsed - 4.2f) / 1.1f);
+                float pulse = 0.90f + 0.14f * Mathf.Sin(_elapsed * 5.2f);
+                _kingHaloGo.transform.position = new Vector3(playerPos.x, playerPos.y + playerLiftY + 1.05f, 0f);
+                _kingHaloGo.transform.localScale = Vector3.one * (3.6f * ht * pulse);
+                _kingHaloSr.color = new Color(1f, 0.78f, 0.35f, 0.76f * ht * master);
+            }
+
+            // 4. Descending Royal Crown visibly floats down from sky onto head (t = 5.15s -> 6.05s)
+            if (_crownGo != null && _crownSr != null)
+            {
+                if (_elapsed >= 5.15f && _elapsed < 6.08f)
+                {
+                    float u = Mathf.Clamp01((_elapsed - 5.15f) / 0.90f);
+                    float ease = 1f - Mathf.Pow(1f - u, 3f);
+                    float yStart = playerPos.y + playerLiftY + 4.4f;
+                    float yEnd = playerPos.y + playerLiftY + 1.78f;
+                    float y = Mathf.Lerp(yStart, yEnd, ease);
+                    float sc = Mathf.Lerp(1.45f, 1.05f, ease);
+                    _crownGo.transform.position = new Vector3(playerPos.x, y, 0f);
+                    _crownGo.transform.localScale = Vector3.one * sc;
+                    _crownSr.color = new Color(1f, 0.98f, 0.90f, Mathf.Clamp01(u * 3f) * master);
+                }
+                else
+                {
+                    // Once seated at t >= 6.08s, crown is rendered directly on the King sprite
+                    _crownSr.color = new Color(1f, 1f, 1f, 0f);
+                }
+            }
+        }
+
+        private void TickCloisterRedFountains(float dt, float master, Vector2 playerPos)
+        {
+            for (int i = 0; i < _redFountains.Count; i++)
+            {
+                RedFountainActor f = _redFountains[i];
+                float age = _elapsed - f.Delay;
+                if (age <= 0f) continue;
+
+                float u = Mathf.Clamp01(age / 0.65f);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                int frame = Mathf.FloorToInt(_elapsed * 12f + f.FrameOffset) % 4;
+                f.Sr.sprite = VictoryPropsSpriteService.GetRedFountainJetSprite(frame);
+                f.Go.transform.localScale = new Vector3(1.12f * ease, Mathf.Lerp(0.05f, 1.18f, ease), 1f);
+                f.Sr.color = new Color(1f, 0.95f, 0.96f, ease * master);
+
+                f.PoolGo.transform.localScale = new Vector3(1.35f * ease, 1.05f * ease, 1f);
+                f.PoolSr.color = new Color(1f, 0.25f, 0.35f, 0.72f * ease * master);
+            }
+
+            // Nightmare black cat bounding happily to the player's side (t >= 2.2s)
+            if (_nightmareRevealGo != null && _nightmareRevealSr != null && _elapsed >= 2.2f)
+            {
+                float u = Mathf.Clamp01((_elapsed - 2.2f) / 1.55f);
+                float ease = 1f - Mathf.Pow(1f - u, 2.5f);
+                Vector2 target = playerPos + new Vector2(-1.35f, -0.25f);
+                Vector2 cur = Vector2.Lerp(_nightmareStartPos, target, ease);
+                bool arrived = u >= 0.98f;
+                int catFrame = arrived
+                    ? (Mathf.FloorToInt(_elapsed * 2.4f) % 2)
+                    : (Mathf.FloorToInt(_elapsed * 12f) % 4);
+                float hop = arrived
+                    ? Mathf.Abs(Mathf.Sin(_elapsed * 5.2f)) * 0.14f
+                    : Mathf.Abs(Mathf.Sin(_elapsed * 13f)) * 0.24f;
+                _nightmareRevealSr.sprite = CompanionSpriteService.GetNightmareCatSprite(catFrame, arrived);
+                _nightmareRevealSr.flipX = false;
+                _nightmareRevealGo.transform.position = new Vector3(cur.x, cur.y + hop, 0f);
+                _nightmareRevealSr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(u * 4f) * master);
+            }
+        }
+
+        private void TickAlleysBlackRoses(float dt, float master, Vector2 playerPos)
+        {
+            // 1. Flying shattered wood splinters
+            for (int i = 0; i < _splinters.Count; i++)
+            {
+                SplinterActor sp = _splinters[i];
+                sp.Age += dt;
+                if (sp.Age < 0f || sp.Age > sp.Life)
+                {
+                    sp.Sr.color = new Color(1f, 1f, 1f, 0f);
+                    continue;
+                }
+                sp.Vel.y -= 11.5f * dt;
+                sp.Pos += sp.Vel * dt;
+                sp.Go.transform.position = new Vector3(sp.Pos.x, sp.Pos.y, 0f);
+                sp.Go.transform.Rotate(0f, 0f, sp.RotSpeed * dt);
+                float a = Mathf.Clamp01(1f - sp.Age / sp.Life) * master;
+                sp.Sr.color = new Color(1f, 0.92f, 0.85f, a);
+            }
+
+            // 2. Black gothic roses blooming from the shattered wood cracks
+            for (int i = 0; i < _roses.Count; i++)
+            {
+                RoseBloomActor r = _roses[i];
+                float age = _elapsed - r.Delay;
+                if (age <= 0f) continue;
+
+                float u = Mathf.Clamp01(age / 0.85f);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                int stage = u < 0.35f ? 0 : (u < 0.72f ? 1 : 2);
+                r.Sr.sprite = VictoryPropsSpriteService.GetBlackRoseBloomSprite(stage);
+                float sway = Mathf.Sin(_elapsed * 3.0f + i) * 0.04f;
+                r.Go.transform.localScale = new Vector3(r.TargetScale * ease, r.TargetScale * ease * (1f + sway), 1f);
+                r.Sr.color = new Color(1f, 1f, 1f, ease * master);
+            }
+
+            // 3. 3 royal bats swooping down into orbit around the player (t >= 2.4s)
+            if (_elapsed >= 2.4f)
+            {
+                float u = Mathf.Clamp01((_elapsed - 2.4f) / 1.35f);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                for (int i = 0; i < _batRevealGos.Count; i++)
+                {
+                    float phase = i * (Mathf.PI * 2f / 3f);
+                    float ang = _elapsed * 2.5f + phase;
+                    float rx = Mathf.Lerp(6.2f, 1.55f, ease);
+                    float ry = Mathf.Lerp(3.2f, 0.78f, ease);
+                    float lift = Mathf.Lerp(5.8f, 1.15f, ease) + 0.22f * Mathf.Sin(_elapsed * 4.2f + phase);
+                    _batRevealGos[i].transform.position = new Vector3(
+                        playerPos.x + Mathf.Cos(ang) * rx,
+                        playerPos.y + lift + Mathf.Sin(ang) * ry,
+                        0f);
+                    _batRevealSrs[i].sprite = CompanionSpriteService.GetRoyalBatSprite(Mathf.FloorToInt(_elapsed * 15f + i) % 4);
+                    _batRevealSrs[i].flipX = Mathf.Sin(ang) > 0f;
+                    _batRevealSrs[i].color = new Color(1f, 1f, 1f, ease * master);
+                }
+            }
+        }
+
+        private void TickBallroomSolar(float dt, float master, Vector2 playerPos, float playerLiftY)
+        {
+            // 1. Golden solar beams converge into the levitating vampire (t = 0.2s -> 4.3s), then fade into warm daylight
+            float absorbFade = _elapsed < 4.15f
+                ? Mathf.Clamp01((_elapsed - 0.15f) / 0.75f)
+                : Mathf.Clamp01(1f - (_elapsed - 4.15f) / 1.15f);
+
+            for (int i = 0; i < _solarBeams.Count; i++)
+            {
+                ConvergeRayActor b = _solarBeams[i];
+                float tighten = Mathf.Clamp01((_elapsed - 0.8f) / 3.1f);
+                float ang = Mathf.Lerp(b.BaseAngleDeg, b.BaseAngleDeg * 0.28f, tighten)
+                    + Mathf.Sin(_elapsed * 3.4f + b.Phase) * 3.2f;
+                float pulse = 0.85f + 0.20f * Mathf.Sin(_elapsed * 11f + b.Phase);
+                b.Go.transform.position = new Vector3(playerPos.x, playerPos.y + playerLiftY + 0.95f, 0f);
+                b.Go.transform.rotation = Quaternion.Euler(0f, 0f, ang);
+                b.Go.transform.localScale = new Vector3(Mathf.Lerp(0.85f, 1.35f, tighten) * pulse, 1.6f, 1f);
+                b.Sr.color = new Color(1f, 0.94f, 0.62f, absorbFade * 0.85f * master);
+            }
+
+            // 2. Radiant golden solar-mastery halo growing around the vampire
+            if (_kingHaloGo != null && _kingHaloSr != null)
+            {
+                float ht = Mathf.Clamp01((_elapsed - 1.2f) / 2.8f);
+                float burst = _elapsed >= 4.1f ? (1f + 0.35f * Mathf.Exp(-(_elapsed - 4.1f) * 3.2f)) : 1f;
+                float pulse = 0.92f + 0.10f * Mathf.Sin(_elapsed * 4.8f);
+                _kingHaloGo.transform.position = new Vector3(playerPos.x, playerPos.y + playerLiftY + 1.05f, 0f);
+                _kingHaloGo.transform.localScale = Vector3.one * (4.4f * ht * burst * pulse);
+                _kingHaloSr.color = new Color(1f, 0.90f, 0.45f, 0.86f * ht * master);
+            }
+        }
+
+        private void TickHappyVampires(float dt, float master)
+        {
+            for (int i = 0; i < _happyVamps.Count; i++)
+            {
+                HappyVampireActor v = _happyVamps[i];
+                if (_elapsed < v.SpawnDelay) continue;
+
+                float age = _elapsed - v.SpawnDelay;
+                float appear = Mathf.Clamp01(age / 0.35f);
+                Vector2 toTarget = v.TargetPos - v.CurrentPos;
+                float dist = toTarget.magnitude;
+
+                if (dist > 0.22f)
+                {
+                    float spd = 5.4f;
+                    v.CurrentPos += (toTarget / dist) * Mathf.Min(dist, spd * dt);
+                    v.WalkPhase += dt * 11f;
+                    v.Sr.flipX = toTarget.x < -0.05f;
+                    v.Arrived = false;
+                }
+                else
+                {
+                    v.Arrived = true;
+                    v.JumpPhase += dt * 7.2f;
+                    v.Sr.flipX = (_centerPos.x < v.CurrentPos.x);
+                }
+
+                float bounce = v.Arrived
+                    ? Mathf.Abs(Mathf.Sin(v.JumpPhase)) * 0.46f
+                    : Mathf.Abs(Mathf.Sin(v.WalkPhase * 0.5f)) * 0.18f;
+                int frame = v.Arrived
+                    ? ((Mathf.FloorToInt(v.JumpPhase * 1.6f) & 1) == 0 ? 1 : 3)
+                    : (Mathf.FloorToInt(v.WalkPhase) % 4);
+
+                v.Sr.sprite = VictoryPropsSpriteService.GetHappyVampireSprite(v.Variant, frame);
+                v.Go.transform.position = new Vector3(v.CurrentPos.x, v.CurrentPos.y + bounce, 0f);
+                v.Sr.sortingOrder = Mathf.RoundToInt(-v.CurrentPos.y * 100f) + 8;
+                v.Sr.color = new Color(1f, 0.96f, 0.98f, appear * master);
+            }
+        }
+
+        public void Cleanup()
+        {
+            _active = false;
+            _elapsed = 0f;
+            _happyVamps.Clear();
+            _roses.Clear();
+            _splinters.Clear();
+            _redFountains.Clear();
+            _solarBeams.Clear();
+            _batRevealGos.Clear();
+            _batRevealSrs.Clear();
+
+            _castleMaskGo = null;
+            _castleGo = null;
+            _castleSr = null;
+            _fissureGo = null;
+            _fissureSr = null;
+            _crownGo = null;
+            _crownSr = null;
+            _kingHaloGo = null;
+            _kingHaloSr = null;
+            _nightmareRevealGo = null;
+            _nightmareRevealSr = null;
+
+            if (_root != null)
+            {
+                Object.Destroy(_root.gameObject);
+                _root = null;
+            }
+        }
+    }
+}

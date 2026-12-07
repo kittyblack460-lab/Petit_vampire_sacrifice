@@ -84,6 +84,8 @@ namespace CrimsonCampus
             return Mathf.Clamp01(effectiveBonus / maxBonus);
         }
 
+        public const float BatEntourageSpeedBonus = 0.03f;
+
         public static float CalcPlayerSpeedWithoutBloodMoon(SaveState s)
         {
             if (s == null) return 7.8f;
@@ -99,6 +101,7 @@ namespace CrimsonCampus
             }
             m += Math.Max(0, s.repBoots) * 0.10f;
             m += GetMetaLevel(s, "meta_shield") * 0.08f;
+            if (s.batEntourageUnlocked) m *= (1f + BatEntourageSpeedBonus);
             if (s.eternalNightAchieved) m *= 1.25f;
             return 7.8f * m;
         }

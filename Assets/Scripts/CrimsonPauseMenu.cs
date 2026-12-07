@@ -785,6 +785,49 @@ namespace CrimsonCampus
                 SaveAliveRunAndReturnToLanding);
         }
 
+        private void QuitGameImmediatelyWithSave()
+        {
+            if (CanSaveCurrentAliveRun())
+                CaptureAliveRunSnapshotToState();
+            if (_state != null)
+                SaveGame(false);
+            PlayerPrefs.Save();
+            CrimsonGamepad.ShutdownHaptics();
+            CrimsonGamepad.ShutdownLight();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!_onLandingScreen && !_isDead)
+                SaveAliveRunAndReturnToLanding();
+#else
+            Application.Quit();
+#endif
+        }
+
+        private bool HandleSystemQuitAndWindowShortcuts()
+        {
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            bool cmdHeld = Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+
+            // Cmd+Q (macOS) ou Alt+F4 (Windows/Linux) : sauvegarde et ferme immediatement depuis n'importe quel ecran
+            if ((cmdHeld && Input.GetKeyDown(KeyCode.Q)) || (altHeld && Input.GetKeyDown(KeyCode.F4)))
+            {
+                QuitGameImmediatelyWithSave();
+                return true;
+            }
+
+            // Cmd+F (macOS), F11 ou Alt+Entree : bascule instantanement entre Fenetre et Plein ecran
+            if ((cmdHeld && Input.GetKeyDown(KeyCode.F))
+                || Input.GetKeyDown(KeyCode.F11)
+                || (altHeld && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))))
+            {
+                _displayMode = _displayMode == 2 ? 0 : 2;
+                ApplyResolution();
+                _audio?.Play("click");
+            }
+#endif
+            return false;
+        }
+
         private void TriggerQuitConfirm()
         {
             bool savingLiveRun = CanSaveCurrentAliveRun();

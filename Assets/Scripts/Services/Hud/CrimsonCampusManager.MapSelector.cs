@@ -172,8 +172,8 @@ namespace CrimsonCampus
             string header = active.IsNgPlus
                 ? $"{active.GetLocalizedNgPlusBadge()} [M]"
                 : (IsMap1NgPlusVarehimActive()
-                    ? CrimsonLoc.Pick("NEW GAME+ : VAREHIM [M]", "NEW GAME+: VAREHIM [M]", "NEW GAME+: VAREHIM [M]")
-                    : CrimsonLoc.Pick($"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]", $"NORMAL {idx}/{total} [M]"));
+                    ? CrimsonLoc.Pick("VAREHIM 75%+ [M]", "VAREHIM 75%+ [M]", "VAREHIM 75%+ [M]")
+                    : CrimsonLoc.Pick($"HISTOIRE {idx}/{total} [M]", $"STORY {idx}/{total} [M]", $"HISTORIA {idx}/{total} [M]"));
             GUI.Label(new Rect(midR.x, midR.y + 1f, midR.width, 13f), header, topLbl);
             GUI.Label(new Rect(midR.x, midR.y + 12f, midR.width, 16f), active.GetLocalizedName(), nameLbl);
 
@@ -198,16 +198,16 @@ namespace CrimsonCampus
 
             GUIStyle titleStyle = new GUIStyle(_titleStyle) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
             string title = CrimsonLoc.Pick(
-                "CARTES & POST-GAME (NEW GAME+)",
-                "MAPS & POST-GAME (NEW GAME+)",
-                "MAPAS Y POST-GAME (NEW GAME+)");
+                "HISTOIRE PRINCIPALE & 3 CARTES EXTRA",
+                "MAIN STORY & 3 EXTRA MAPS",
+                "HISTORIA PRINCIPAL Y 3 MAPAS EXTRA");
             GUI.Label(new Rect(r.x + 18f, r.y + 12f, w - 36f, 28f), title, titleStyle);
 
             GUIStyle subStyle = new GUIStyle(_smallStyle) { fontSize = 11, alignment = TextAnchor.MiddleCenter };
             string sub = CrimsonLoc.Pick(
-                "4 cartes debloquees par defaut — 1 defi unique par carte pour tester le Post-Game.",
-                "4 maps unlocked by default — 1 unique challenge per map to test Post-Game.",
-                "4 mapas desbloqueados por defecto — 1 reto extra por mapa para probar el Post-Game.");
+                "Vaincs Morgana puis brise ses 3 derniers sortileges (Fontaines, Piques, Soleil) pour debloquer tous les prix.",
+                "Defeat Morgana then shatter her 3 lingering curses (Fountains, Spikes, Sun) to unlock every reward.",
+                "Vence a Morgana y rompe sus 3 ultimos hechizos (Fuentes, Picos, Sol) para desbloquear todos los premios.");
             GUI.Label(new Rect(r.x + 18f, r.y + 39f, w - 36f, 20f), sub, subStyle);
 
             // Gold rule
@@ -280,17 +280,18 @@ namespace CrimsonCampus
                 };
                 GUI.Label(new Rect(tx, cardR.y + 9f, tw, 34f), $"{i + 1}. {m.GetLocalizedName()}", cardTitle);
 
-                bool isMap1NgPlus = !m.IsNgPlus && HasUnlockedPostGame() && _state != null && _state.ngPlusActive;
-                string badgeTxt = isMap1NgPlus
-                    ? CrimsonLoc.Pick("NEW GAME+ : VAREHIM", "NEW GAME+: VAREHIM", "NEW GAME+: VAREHIM")
-                    : m.GetLocalizedNgPlusBadge();
+                bool mapCleared = IsMapCompleted(m);
+                string clearedTag = mapCleared
+                    ? CrimsonLoc.Pick("  [CONQUIS]", "  [CLEARED]", "  [COMPLETADO]")
+                    : "";
+                string badgeTxt = m.GetLocalizedNgPlusBadge() + clearedTag;
 
                 GUIStyle vibeStyle = new GUIStyle(_keyStyle)
                 {
                     fontSize = 10,
                     alignment = TextAnchor.UpperLeft,
                     wordWrap = true,
-                    normal = { textColor = (m.IsNgPlus || isMap1NgPlus) ? GameCatalog.Hex("#f472b6") : m.AccentColor }
+                    normal = { textColor = mapCleared ? GameCatalog.Hex("#fde047") : (m.IsNgPlus ? GameCatalog.Hex("#f472b6") : m.AccentColor) }
                 };
                 GUI.Label(new Rect(tx, cardR.y + 44f, tw, 18f), badgeTxt, vibeStyle);
 
@@ -300,20 +301,9 @@ namespace CrimsonCampus
                     wordWrap = true,
                     normal = { textColor = new Color(0.92f, 0.86f, 0.90f, 0.96f) }
                 };
-                string featureTxt;
-                if (!m.IsNgPlus && isMap1NgPlus)
-                {
-                    featureTxt = CrimsonLoc.Pick(
-                        "Defi New Game+ actif : Varehim Eveille bloque l'Autel 15s toutes les 30s.",
-                        "New Game+ challenge active: Awakened Varehim seals the Altar 15s every 30s.",
-                        "Reto New Game+ activo: Varehim Despierto bloquea el Altar 15s cada 30s.");
-                }
-                else
-                {
-                    featureTxt = !string.IsNullOrEmpty(m.GetLocalizedNgPlusFeature())
-                        ? m.GetLocalizedNgPlusFeature()
-                        : m.GetLocalizedTagline();
-                }
+                string featureTxt = !string.IsNullOrEmpty(m.GetLocalizedNgPlusFeature())
+                    ? m.GetLocalizedNgPlusFeature()
+                    : m.GetLocalizedTagline();
                 GUI.Label(new Rect(tx, cardR.y + 62f, cardR.width - 24f, cardR.height - 98f), featureTxt, descStyle);
 
                 // Bottom action button / active pill
@@ -341,35 +331,9 @@ namespace CrimsonCampus
                 if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * 0.45f, false);
             }
 
-            // Close button (+ optional Map 1 NG+ Varehim toggle once Post-Game is unlocked)
-            if (HasUnlockedPostGame() && _state != null)
+            // Close button (clean centered button — Map 1 is Main Story with Varehim at 75%, Maps 2..4 are the 3 Extra Maps)
             {
-                float ngBtnW = 246f;
-                float closeW = 160f;
-                float totalBtnW = ngBtnW + 12f + closeW;
-                float bx0 = r.x + (w - totalBtnW) * 0.5f;
-
-                Rect ngR = new Rect(bx0, r.yMax - 48f, ngBtnW, 28f);
-                string ngLbl = _state.ngPlusActive
-                    ? CrimsonLoc.Pick("CARTE 1 NEW GAME+ : ACTIF", "MAP 1 NEW GAME+: ON", "MAPA 1 NEW GAME+: ACTIVO")
-                    : CrimsonLoc.Pick("CARTE 1 NEW GAME+ : INACTIF", "MAP 1 NEW GAME+: OFF", "MAPA 1 NEW GAME+: INACTIVO");
-                if (DrawBloodyButton("map_toggle_ngplus", ngR, ngLbl, _state.ngPlusActive ? _btnPurpleStyle : _btnDarkStyle))
-                {
-                    _state.ngPlusActive = !_state.ngPlusActive;
-                    InitNgPlusForActiveMap();
-                    SaveGame(false);
-                }
-
-                Rect closeR = new Rect(ngR.xMax + 12f, r.yMax - 48f, closeW, 28f);
-                string closeLbl = _usingGamepad
-                    ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
-                    : T("FERMER") + " [M / Echap]";
-                if (DrawBloodyButton("map_modal_close", closeR, closeLbl, _btnDarkStyle))
-                    CloseMapSelectorModal();
-            }
-            else
-            {
-                float closeW = 180f;
+                float closeW = 190f;
                 Rect closeR = new Rect(r.x + (w - closeW) * 0.5f, r.yMax - 48f, closeW, 28f);
                 string closeLbl = _usingGamepad
                     ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
@@ -391,6 +355,18 @@ namespace CrimsonCampus
                 new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 10 });
 
             GUI.color = prev;
+        }
+
+        private bool IsMapCompleted(MapVariantDefinition m)
+        {
+            if (_state == null || m == null) return false;
+            switch (m.NgPlusScenario)
+            {
+                case NgPlusScenarioKind.HolyFountains: return _state.mapCloisterCompleted;
+                case NgPlusScenarioKind.HunterSpikes: return _state.mapAlleysCompleted;
+                case NgPlusScenarioKind.SolarRays: return _state.mapBallroomCompleted;
+                default: return _state.vampireKingUnlocked || _state.gameCompletedOnce;
+            }
         }
 
         private void DrawMapMiniSchematic(Rect r, MapVariantDefinition m)

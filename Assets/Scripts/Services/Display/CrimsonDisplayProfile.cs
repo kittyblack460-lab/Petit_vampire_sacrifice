@@ -89,9 +89,10 @@ namespace CrimsonCampus
         {
             get
             {
+                if (QualitySettings.activeColorSpace != ColorSpace.Linear) return false;
                 if (HdrMode == HdrOutputMode.ForceOff) return false;
                 if (IsUnityHdrActive) return true;
-                if (IsMacEdrActive && QualitySettings.activeColorSpace == ColorSpace.Linear) return true;
+                if (IsMacEdrActive) return true;
                 if (HdrMode == HdrOutputMode.ForceOn && IsHdrHardwareAvailable) return true;
                 return false;
             }
@@ -101,14 +102,18 @@ namespace CrimsonCampus
         {
             get
             {
+                if (QualitySettings.activeColorSpace != ColorSpace.Linear)
+                    return DisplayPanelPreset.StandardSdr;
                 if (PanelPreset != DisplayPanelPreset.Auto)
                     return PanelPreset;
                 return DetectAutoPanelPreset();
             }
         }
 
-        public static bool IsOledProfileActive => EffectivePanelPreset == DisplayPanelPreset.Oled;
-        public static bool IsMiniLedXdrProfileActive => EffectivePanelPreset == DisplayPanelPreset.MiniLedXdr;
+        public static bool IsOledProfileActive =>
+            QualitySettings.activeColorSpace == ColorSpace.Linear && EffectivePanelPreset == DisplayPanelPreset.Oled;
+        public static bool IsMiniLedXdrProfileActive =>
+            QualitySettings.activeColorSpace == ColorSpace.Linear && EffectivePanelPreset == DisplayPanelPreset.MiniLedXdr;
         public static bool IsHighDynamicVisualActive =>
             IsHdrOutputActive || EffectivePanelPreset == DisplayPanelPreset.Oled
             || EffectivePanelPreset == DisplayPanelPreset.MiniLedXdr
@@ -144,6 +149,8 @@ namespace CrimsonCampus
         {
             get
             {
+                if (QualitySettings.activeColorSpace != ColorSpace.Linear)
+                    return 1.0f;
                 if (_hasCustomHudBrightness)
                     return Mathf.Clamp(HudBrightnessScale, 0.75f, 1.0f);
                 return IsOledProfileActive ? 0.92f : 1.0f;
@@ -289,7 +296,7 @@ namespace CrimsonCampus
                 HDROutputSettings hdr = HDROutputSettings.main;
                 if (hdr == null || !hdr.available) return;
 
-                bool wantHdr = HdrMode != HdrOutputMode.ForceOff;
+                bool wantHdr = QualitySettings.activeColorSpace == ColorSpace.Linear && HdrMode != HdrOutputMode.ForceOff;
                 if (hdr.active != wantHdr)
                     hdr.RequestHDRModeChange(wantHdr);
 

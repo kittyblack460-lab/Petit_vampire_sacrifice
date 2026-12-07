@@ -155,10 +155,17 @@ namespace CrimsonCampus
                 GUI.Label(new Rect(r.x + 20f, r.yMax - 74f, r.width - 40f, 16f), _telemetryLastStatusNote, _gameOverLogNoteStyle);
             }
 
-            // Bouton principal ensanglante : Nouvelle Run
+            // Boutons principaux : Nouvelle Run + Quitter
             GUI.color = new Color(1f, 1f, 1f, pe);
-            float btnW = Mathf.Min(310f, r.width - 56f);
-            Rect btnR = new Rect(r.x + (r.width - btnW) * 0.5f, r.yMax - 54f, btnW, 40f);
+            bool prevBtnEnabled = GUI.enabled;
+            if (_showConfirmModal) GUI.enabled = false;
+            float btnAreaW = Mathf.Min(420f, r.width - 44f);
+            float btnGap = 10f;
+            float quitW = Mathf.Min(138f, btnAreaW * 0.34f);
+            float restartW = btnAreaW - quitW - btnGap;
+            float btnStartX = r.x + (r.width - btnAreaW) * 0.5f;
+            Rect btnR = new Rect(btnStartX, r.yMax - 54f, restartW, 40f);
+            Rect quitR = new Rect(btnR.xMax + btnGap, r.yMax - 54f, quitW, 40f);
             bool canRestart = _deathInputGraceTimer <= 0f;
             string restartLbl = _usingGamepad
                 ? $"[{CrimsonGamepadLabels.Confirm()}] " + CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA")
@@ -167,6 +174,13 @@ namespace CrimsonCampus
                 RestartAfterDeath(false);
             if (_usingGamepad && canRestart)
                 DrawPauseFocusFrame(btnR, true);
+
+            string quitLbl = _usingGamepad
+                ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("QUITTER")
+                : T("QUITTER") + " [ESC]";
+            if (DrawBloodyButton("death_quit", quitR, quitLbl, _btnDarkStyle, canRestart))
+                TriggerQuitConfirm();
+            GUI.enabled = prevBtnEnabled;
 
             GUI.color = prev;
         }

@@ -104,12 +104,20 @@ namespace CrimsonCampus
                 _lastBloodGoalMilestoneIdx = milestoneIdx;
             }
 
-            CheckMorganaProgressTaunts(targetFrac);
+            bool isExtraMap = IsNgPlusMapActive();
+            if (!isExtraMap)
+                CheckMorganaProgressTaunts(targetFrac);
 
-            if (!_isDead && !_state.eternalNightAchieved && _state.runBlood >= CrimsonBalance.BloodGoalTarget)
+            if (!_isDead && !_state.eternalNightAchieved && !IsVictorySequenceActive() && _state.runBlood >= CrimsonBalance.BloodGoalTarget)
             {
-                if (!IsMorganaDuelActive())
+                if (isExtraMap)
+                {
+                    TriggerExtraMapSpellBreakVictory();
+                }
+                else if (!IsMorganaDuelActive())
+                {
                     TryStartMorganaFinalDuel();
+                }
             }
         }
 

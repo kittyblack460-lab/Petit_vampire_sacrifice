@@ -251,6 +251,7 @@ namespace CrimsonCampus
             _playerPos = WorldConfig.PlayerStartPos;
             _prevPlayerPosForVel = _playerPos;
             _playerVelocity = Vector2.zero;
+            SyncCompanionVisuals(snapToPlayer: true);
             _pointerTarget = null;
             _altarTimer = 0f;
             _pulseCooldown = 0f;

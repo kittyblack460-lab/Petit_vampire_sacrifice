@@ -207,6 +207,7 @@ namespace CrimsonCampus
             ResetNightAndRaidsState();
             InitSolarSpotlights();
             InitNgPlusForActiveMap();
+            InitCompanions();
             UpdateAltarAscensionVisual(true);
             UpdateBloodShieldVisual(0f);
             ResetHudAnimationsOnRestart();
@@ -279,6 +280,8 @@ namespace CrimsonCampus
         // =====================================================================
         private void Update()
         {
+            if (HandleSystemQuitAndWindowShortcuts())
+                return;
             CrimsonDisplayProfile.Tick();
             CrimsonGamepad.Poll();
             UpdateInputDeviceDetection();
@@ -487,6 +490,7 @@ namespace CrimsonCampus
                 UpdateSpawning(slowDt);
                 UpdateRoamingGirls(slowDt);
                 UpdateFollowersFormation(slowDt);
+                UpdateCompanions(slowDt);
                 UpdateSacrificeAnimations(slowDt);
                 UpdateThreatsAndEnemies(slowDt);
                 UpdateNgPlusSystems(slowDt, slowDt);
@@ -521,6 +525,7 @@ namespace CrimsonCampus
             UpdateSpawning(worldDt);
             UpdateRoamingGirls(worldDt);
             UpdateFollowersFormation(worldDt);
+            UpdateCompanions(dt);
             UpdateSacrificeAnimations(dt);
             UpdateThreatsAndEnemies(worldDt, dt);
             UpdateNgPlusSystems(worldDt, dt);
@@ -649,7 +654,8 @@ namespace CrimsonCampus
                 GetVictoryMoonAwakenIntensity(),
                 _invisTimeLeft,
                 _slowMoTimeLeft,
-                _freezeTimeLeft);
+                _freezeTimeLeft,
+                GetVictoryDaylightIntensity());
             DrawFollowerBloodScreenFx();
 
             // 2. Mise a l'echelle responsive du HUD pour ecrans Retina / HiDPI / 1080p / 720p
@@ -736,11 +742,11 @@ namespace CrimsonCampus
                 DrawNgPlusVarehimCountdownPill();
                 GUI.enabled = prevPillEnabled;
             }
-            if (_showConfirmModal) DrawConfirmModal();
             if (_showMapSelectorModal) DrawMapSelectorModal();
             if (_showVictoryOverlay || _sealBreakBannerTimer > 0f) DrawEternalVictoryOverlay();
             if (_isDead) DrawDeathOverlay();
             if (_paused && !_isDead) DrawPauseMenu();
+            if (_showConfirmModal) DrawConfirmModal();
 
             // Gouttes et eclaboussures de sang animees du HUD (hoover + clics + gains)
             DrawHudBloodParticles();
