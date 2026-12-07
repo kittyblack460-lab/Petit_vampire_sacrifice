@@ -8,7 +8,7 @@ namespace CrimsonCampus
     {
         private void TriggerDeath(EnemyKind killer, string deathSource = "melee", string bossName = null, Vector2? killerPos = null)
         {
-            if (IsAscensionAnimActive() || _isDead || IsVictorySequenceActive()) return;
+            if (IsAscensionAnimActive() || _isDead || IsVictorySequenceActive() || IsGodModeActive()) return;
             RecordRunEndTelemetry("death", killer, deathSource, bossName);
             ResetTreeClimbState();
             ResetSuperPowersState();
@@ -285,6 +285,7 @@ namespace CrimsonCampus
             for (int i = 0; i < initialGirls; i++) SpawnRoamingGirl();
             ReconcileTutorialAfterReset();
             ResetTeddyVarehimRunState(true);
+            ResetGirlCliquesState();
             RefreshPlayerSprite();
             ResetRunTelemetry();
         }
@@ -348,13 +349,18 @@ namespace CrimsonCampus
 
         private string GetCurrentZoneName()
         {
+            return GetZoneNameAt(_playerPos);
+        }
+
+        private string GetZoneNameAt(Vector2 pos)
+        {
             MapVariantDefinition map = GetActiveMap();
             if (map != null && map.Zones != null)
             {
                 for (int i = 0; i < map.Zones.Length; i++)
                 {
                     MapZoneLabel z = map.Zones[i];
-                    if (z != null && z.Bounds.Contains(_playerPos))
+                    if (z != null && z.Bounds.Contains(pos))
                         return CrimsonLoc.Pick(z.NameFr, z.NameEn, z.NameEs);
                 }
                 return CrimsonLoc.Pick(map.DefaultZoneFr, map.DefaultZoneEn, map.DefaultZoneEs);
@@ -441,7 +447,7 @@ namespace CrimsonCampus
 
         private bool IsPointerOverUi()
         {
-            if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal)
+            if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal)
                 return true;
             float s = GetUiScale();
             Vector2 m = new Vector2(Input.mousePosition.x / s, (Screen.height - Input.mousePosition.y) / s);

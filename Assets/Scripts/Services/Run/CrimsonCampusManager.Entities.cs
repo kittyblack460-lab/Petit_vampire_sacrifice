@@ -32,6 +32,9 @@ namespace CrimsonCampus
             public float LockedFeedbackCooldown;
             public float Seed;
             public int Variant;
+            public bool HasCliqueAnchor;
+            public Vector2 CliqueAnchor;
+            public float CliqueCohesionLeft;
         }
 
         private class SacrificeGhost

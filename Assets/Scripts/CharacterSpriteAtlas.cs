@@ -20,11 +20,12 @@ namespace CrimsonCampus
             bool isIdle = false,
             bool hasKingCrown = false,
             bool hasRoyalCape = false,
-            bool hasGoldenGothic = false)
+            bool hasGoldenGothic = false,
+            VampireAppearance appearance = default)
         {
             return VampireSpriteService.GetVampireSprite(
                 hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, dir, frame, isIdle,
-                hasKingCrown, hasRoyalCape, hasGoldenGothic);
+                hasKingCrown, hasRoyalCape, hasGoldenGothic, appearance);
         }
 
         public static Sprite GetBatDashSprite(int frame)
@@ -45,10 +46,15 @@ namespace CrimsonCampus
             bool hasFangs,
             bool hasCape,
             bool hasRose,
-            bool hasWings)
+            bool hasWings,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false,
+            VampireAppearance appearance = default)
         {
             return VampireAscensionSpriteService.GetVampireAscensionSprite(
-                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
+                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings,
+                hasKingCrown, hasRoyalCape, hasGoldenGothic, appearance);
         }
 
         public static Sprite GetVampireDeathSprite(
@@ -59,10 +65,15 @@ namespace CrimsonCampus
             bool hasFangs,
             bool hasCape,
             bool hasRose,
-            bool hasWings)
+            bool hasWings,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false,
+            VampireAppearance appearance = default)
         {
             return VampireDeathSpriteService.GetVampireDeathSprite(
-                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
+                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings,
+                hasKingCrown, hasRoyalCape, hasGoldenGothic, appearance);
         }
 
         public static Sprite GetDeathFloorBloodPoolSprite()

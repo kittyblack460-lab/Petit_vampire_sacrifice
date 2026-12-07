@@ -40,6 +40,8 @@ namespace CrimsonCampus
 
         // Snapshot of cosmetic look during the sacrifice half (before run resets)
         private bool _ascSnapHair, _ascSnapEyes, _ascSnapFangs, _ascSnapCape, _ascSnapRose, _ascSnapWings;
+        private bool _ascSnapKingRegalia;
+        private VampireAppearance _ascSnapAppearance;
 
         // World-space helper visuals (ground shadow, sigil, light pillar, crimson transition veil, animated Eternal Rose)
         private GameObject _ascShadowGo;
@@ -146,6 +148,8 @@ namespace CrimsonCampus
             _ascSnapCape = hasUpg && _state.upgrades.Contains("cape");
             _ascSnapRose = hasUpg && _state.upgrades.Contains("rose");
             _ascSnapWings = hasUpg && _state.upgrades.Contains("wings");
+            _ascSnapKingRegalia = _state != null && _state.vampireKingUnlocked;
+            _ascSnapAppearance = WardrobeCatalog.BuildAppearance(_state);
         }
 
         private void CreateAscensionVisualHelpers()
@@ -720,12 +724,18 @@ namespace CrimsonCampus
                     break;
             }
 
+            bool hasKingRegalia = useSnap ? _ascSnapKingRegalia : (_state != null && _state.vampireKingUnlocked);
+            VampireAppearance appearance = useSnap ? _ascSnapAppearance : WardrobeCatalog.BuildAppearance(_state);
+            bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
+            bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
+
             _playerSr.enabled = true;
             _playerSr.flipX = false;
             _playerSr.color = tint;
             _playerSr.sortingOrder = 5610;
             _playerSr.sprite = PixelSpriteFactory.GetVampireAscensionSprite(
-                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings);
+                pose, frame, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings,
+                showKingCrown, hasKingRegalia, hasGoldenGothic, appearance);
         }
     }
 }

@@ -111,59 +111,102 @@ namespace CrimsonCampus
 
         internal static void DrawGoldenGothicAccentsFrontBack(Texture2D tex, int bob, bool isBack, in VampireSpritePalette p)
         {
-            // Ornate gothic golden shoulder pauldrons & coat filigree (preserves dark vampire silhouette)
-            PixelDraw.FillRect(tex, 8, 22 + bob, 4, 2, p.GoldMid);
-            PixelDraw.SetPx(tex, 9, 23 + bob, p.GoldHi);
-            PixelDraw.SetPx(tex, 8, 22 + bob, p.GoldDark);
+            Color ruby = PixelDraw.Hex("#ef1d42");
+            Color rubyHi = PixelDraw.Hex("#ff8fa3");
+            Color emerald = PixelDraw.Hex("#10b981");
+            Color emeraldHi = PixelDraw.Hex("#6ee7b7");
+            Color sapphire = PixelDraw.Hex("#2563eb");
+            Color sapphireHi = PixelDraw.Hex("#93c5fd");
+            Color amethyst = PixelDraw.Hex("#9333ea");
+            Color amethystHi = PixelDraw.Hex("#e9d5ff");
 
-            PixelDraw.FillRect(tex, 24, 22 + bob, 4, 2, p.GoldMid);
-            PixelDraw.SetPx(tex, 26, 23 + bob, p.GoldHi);
-            PixelDraw.SetPx(tex, 27, 22 + bob, p.GoldDark);
+            // Gleaming golden shoulder pauldrons encrusted with emerald & sapphire gems
+            PixelDraw.FillRect(tex, 8, 22 + bob, 4, 2, p.GoldHi);
+            PixelDraw.SetPx(tex, 9, 23 + bob, emerald);
+            PixelDraw.SetPx(tex, 10, 23 + bob, emeraldHi);
 
-            // Gilded coat hem & gothic waist trim
-            PixelDraw.FillRect(tex, 10, 12 + bob, 6, 1, p.GoldMid);
-            PixelDraw.FillRect(tex, 20, 12 + bob, 6, 1, p.GoldMid);
-            PixelDraw.SetPx(tex, 12, 12 + bob, p.GoldHi);
-            PixelDraw.SetPx(tex, 23, 12 + bob, p.GoldHi);
+            PixelDraw.FillRect(tex, 24, 22 + bob, 4, 2, p.GoldHi);
+            PixelDraw.SetPx(tex, 25, 23 + bob, sapphire);
+            PixelDraw.SetPx(tex, 26, 23 + bob, sapphireHi);
+
+            // Gleaming golden belt & hem trim studded with colorful gemstones
+            PixelDraw.FillRect(tex, 10, 16 + bob, 16, 2, p.GoldDark);
+            PixelDraw.FillRect(tex, 10, 12 + bob, 16, 1, p.GoldHi);
+            PixelDraw.SetPx(tex, 11, 13 + bob, sapphire);
+            PixelDraw.SetPx(tex, 14, 13 + bob, emerald);
+            PixelDraw.SetPx(tex, 21, 13 + bob, amethyst);
+            PixelDraw.SetPx(tex, 24, 13 + bob, ruby);
 
             if (!isBack)
             {
-                // Gilded gothic lapel edges & crimson-gold chest emblem
-                PixelDraw.DrawLine(tex, 13, 24 + bob, 15, 19 + bob, p.GoldMid);
-                PixelDraw.DrawLine(tex, 22, 24 + bob, 20, 19 + bob, p.GoldMid);
-                PixelDraw.SetPx(tex, 13, 23 + bob, p.GoldHi);
-                PixelDraw.SetPx(tex, 22, 23 + bob, p.GoldHi);
+                // Full golden chest & bright gilded lapels
+                PixelDraw.FillRect(tex, 15, 19 + bob, 6, 5, p.GoldMid);
+                PixelDraw.DrawLine(tex, 13, 24 + bob, 15, 19 + bob, p.GoldHi);
+                PixelDraw.DrawLine(tex, 22, 24 + bob, 20, 19 + bob, p.GoldHi);
 
-                // Golden Gothic cuffs
-                PixelDraw.FillRect(tex, 7, 14 + bob, 3, 1, p.GoldMid);
-                PixelDraw.FillRect(tex, 26, 14 + bob, 3, 1, p.GoldMid);
+                // Central radiant ruby brooch at throat
+                PixelDraw.FillRect(tex, 17, 21 + bob, 2, 3, ruby);
+                PixelDraw.SetPx(tex, 17, 23 + bob, rubyHi);
 
-                // Belt ornate gold gothic buckle
-                PixelDraw.FillRect(tex, 15, 16 + bob, 6, 2, p.GoldMid);
-                PixelDraw.FillRect(tex, 17, 16 + bob, 2, 2, p.RubyMid);
-                PixelDraw.SetPx(tex, 17, 17 + bob, p.RubyHi);
+                // Multicolored gemstones inlaid across the golden coat front
+                PixelDraw.FillRect(tex, 12, 20 + bob, 2, 2, sapphire);
+                PixelDraw.SetPx(tex, 12, 21 + bob, sapphireHi);
+                PixelDraw.FillRect(tex, 22, 20 + bob, 2, 2, emerald);
+                PixelDraw.SetPx(tex, 22, 21 + bob, emeraldHi);
+                PixelDraw.SetPx(tex, 13, 18 + bob, amethystHi);
+                PixelDraw.SetPx(tex, 22, 18 + bob, rubyHi);
+
+                // Jeweled golden cuffs
+                PixelDraw.FillRect(tex, 7, 14 + bob, 3, 1, p.GoldHi);
+                PixelDraw.SetPx(tex, 8, 14 + bob, amethyst);
+                PixelDraw.FillRect(tex, 26, 14 + bob, 3, 1, p.GoldHi);
+                PixelDraw.SetPx(tex, 27, 14 + bob, emerald);
+
+                // Ornate jeweled golden waist buckle (large ruby flanked by sapphires)
+                PixelDraw.FillRect(tex, 14, 16 + bob, 8, 2, p.GoldHi);
+                PixelDraw.FillRect(tex, 17, 16 + bob, 2, 2, ruby);
+                PixelDraw.SetPx(tex, 17, 17 + bob, rubyHi);
+                PixelDraw.SetPx(tex, 15, 17 + bob, sapphireHi);
+                PixelDraw.SetPx(tex, 20, 17 + bob, emeraldHi);
             }
             else
             {
-                // Subtle golden spine seam filigree on back coat
-                PixelDraw.FillRect(tex, 17, 14 + bob, 2, 8, p.GoldDark);
-                PixelDraw.SetPx(tex, 17, 21 + bob, p.GoldHi);
-                PixelDraw.SetPx(tex, 18, 17 + bob, p.GoldMid);
+                // Sparkling gemstone constellation inlaid across the golden cape back
+                PixelDraw.FillRect(tex, 17, 14 + bob, 2, 8, p.GoldHi);
+                PixelDraw.FillRect(tex, 17, 20 + bob, 2, 2, ruby);
+                PixelDraw.SetPx(tex, 17, 21 + bob, rubyHi);
+                PixelDraw.FillRect(tex, 13, 17 + bob, 2, 2, emerald);
+                PixelDraw.SetPx(tex, 13, 18 + bob, emeraldHi);
+                PixelDraw.FillRect(tex, 21, 17 + bob, 2, 2, sapphire);
+                PixelDraw.SetPx(tex, 21, 18 + bob, sapphireHi);
+                PixelDraw.FillRect(tex, 17, 14 + bob, 2, 2, amethyst);
+                PixelDraw.SetPx(tex, 17, 15 + bob, amethystHi);
+                PixelDraw.SetPx(tex, 11, 12 + bob, rubyHi);
+                PixelDraw.SetPx(tex, 24, 12 + bob, emeraldHi);
             }
         }
 
         internal static void DrawGoldenGothicAccentsSide(Texture2D tex, int bob, in VampireSpritePalette p)
         {
-            // Golden shoulder pauldron
-            PixelDraw.FillRect(tex, 15, 22 + bob, 5, 2, p.GoldMid);
-            PixelDraw.SetPx(tex, 17, 23 + bob, p.GoldHi);
-            PixelDraw.SetPx(tex, 15, 22 + bob, p.GoldDark);
+            Color ruby = PixelDraw.Hex("#ef1d42");
+            Color emerald = PixelDraw.Hex("#10b981");
+            Color sapphire = PixelDraw.Hex("#2563eb");
+            Color amethyst = PixelDraw.Hex("#9333ea");
 
-            // Gilded front lapel & hem piping
-            PixelDraw.FillRect(tex, 21, 18 + bob, 1, 6, p.GoldMid);
-            PixelDraw.SetPx(tex, 21, 22 + bob, p.GoldHi);
-            PixelDraw.FillRect(tex, 13, 12 + bob, 9, 1, p.GoldMid);
-            PixelDraw.SetPx(tex, 20, 12 + bob, p.GoldHi);
+            // Jeweled golden shoulder pauldron
+            PixelDraw.FillRect(tex, 15, 22 + bob, 5, 2, p.GoldHi);
+            PixelDraw.SetPx(tex, 17, 23 + bob, emerald);
+
+            // Full gold front trim & inlaid gemstones
+            PixelDraw.FillRect(tex, 21, 18 + bob, 2, 6, p.GoldHi);
+            PixelDraw.SetPx(tex, 22, 22 + bob, ruby);
+            PixelDraw.SetPx(tex, 22, 19 + bob, sapphire);
+            PixelDraw.FillRect(tex, 13, 16 + bob, 10, 2, p.GoldDark);
+            PixelDraw.SetPx(tex, 21, 17 + bob, ruby);
+            PixelDraw.SetPx(tex, 17, 17 + bob, amethyst);
+            PixelDraw.FillRect(tex, 13, 12 + bob, 9, 1, p.GoldHi);
+            PixelDraw.SetPx(tex, 15, 13 + bob, sapphire);
+            PixelDraw.SetPx(tex, 19, 13 + bob, emerald);
         }
     }
 }

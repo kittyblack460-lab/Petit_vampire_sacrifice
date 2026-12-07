@@ -171,6 +171,33 @@ namespace CrimsonCampus
             return best;
         }
 
+        private bool IsAscensionBlockedByVarehim()
+        {
+            return HasActiveVarehim() || IsAltarBlockedByVarehim();
+        }
+
+        private float GetVarehimAscensionBlockTimeLeft()
+        {
+            return Mathf.Max(GetActiveVarehimTimeLeft(), GetVarehimAltarLockTimeLeft());
+        }
+
+        private void NotifyAscensionBlockedByVarehim()
+        {
+            int secs = Mathf.Max(1, Mathf.CeilToInt(GetVarehimAscensionBlockTimeLeft()));
+            _audio?.Play("altar_sealed_deny");
+            SpawnFloatLabel(
+                _playerPos + Vector2.up * 1.75f,
+                CrimsonLoc.Pick(
+                    $"ASCENSION BLOQUEE ({secs}s) !",
+                    $"ASCENSION BLOCKED ({secs}s)!",
+                    $"ASCENSION BLOQUEADA ({secs}s)!"),
+                GameCatalog.Hex("#f472b6"));
+            ShowToast(CrimsonLoc.Pick(
+                $"Impossible de faire une Ascension tant que Varehim est la ({secs}s) !",
+                $"Cannot Ascend while Varehim is here ({secs}s)!",
+                $"No puedes Ascender mientras Varehim este aqui ({secs}s)!"));
+        }
+
         private void ClearNonVarehimEnemies()
         {
             for (int i = _enemies.Count - 1; i >= 0; i--)

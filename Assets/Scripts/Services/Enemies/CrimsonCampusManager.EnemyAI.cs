@@ -728,6 +728,10 @@ namespace CrimsonCampus
                     {
                         TriggerPerfectDodge(e.Pos + Vector2.up * 0.5f, e);
                     }
+                    else if (IsGodModeActive())
+                    {
+                        TriggerGodModeBlockFx(e.Pos + Vector2.up * 0.5f);
+                    }
                     else
                     {
                         TriggerDeath(e.Kind, "melee", null, e.Pos);

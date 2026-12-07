@@ -42,6 +42,7 @@ case "$MODE" in
   morgana_demo) METHOD="CrimsonCI.RecordMorganaDemo"; Q="" ;;
   monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
   audit_capture) METHOD="CrimsonCI.ExportTop20Audit"; Q="-quit" ;;
+  wardrobe_preview) METHOD="CrimsonCI.ExportWardrobePreview"; Q="-quit" ;;
   build)   METHOD="CrimsonCI.BuildMac"; Q="-quit" ;;
   build_linux|steamdeck) METHOD="CrimsonCI.BuildLinux"; Q="-quit" ;;
   build_windows|proton)  METHOD="CrimsonCI.BuildWindows"; Q="-quit" ;;

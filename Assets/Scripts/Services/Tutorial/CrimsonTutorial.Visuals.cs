@@ -383,7 +383,13 @@ namespace CrimsonCampus
             }
             if (iconKey == "vampire_look")
             {
-                Sprite sp = PixelSpriteFactory.GetVampireSprite(true, true, false, false, false, false, 0, 0);
+                bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
+                VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+                bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
+                bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
+                Sprite sp = PixelSpriteFactory.GetVampireSprite(
+                    true, true, false, false, false, false, 0, 0, true,
+                    showKingCrown, hasKingRegalia, hasGoldenGothic, appearance);
                 if (sp != null && sp.texture != null)
                 {
                     GUI.color = new Color(1f, 1f, 1f, alpha);

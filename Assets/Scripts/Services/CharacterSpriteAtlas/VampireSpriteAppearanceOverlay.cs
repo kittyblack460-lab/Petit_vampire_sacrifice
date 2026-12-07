@@ -1,0 +1,230 @@
+using UnityEngine;
+
+namespace CrimsonCampus
+{
+    /// <summary>
+    /// Normalized wardrobe appearance parameters shared across gameplay, ascension, death,
+    /// and victory coronation sprite services so custom outfits, hairstyles, hair colors,
+    /// and accessories render consistently everywhere without reverting to the base skin.
+    /// </summary>
+    internal readonly struct ResolvedVampireAppearance
+    {
+        public readonly string OutfitId;
+        public readonly string HairStyleId;
+        public readonly string HairColorId;
+        public readonly string AccessoryId;
+        public readonly bool EffectiveGolden;
+        public readonly bool EffectiveCape;
+        public readonly bool EffectiveEyes;
+        public readonly bool EffectiveCrown;
+        public readonly bool HasRoyalCape;
+        public readonly bool MonochromeBowSuit;
+        public readonly bool TallCanvas;
+        public readonly VampireSpritePalette Palette;
+        public readonly string KeySuffix;
+
+        public ResolvedVampireAppearance(
+            string outfitId,
+            string hairStyleId,
+            string hairColorId,
+            string accessoryId,
+            bool effectiveGolden,
+            bool effectiveCape,
+            bool effectiveEyes,
+            bool effectiveCrown,
+            bool hasRoyalCape,
+            bool monochromeBowSuit,
+            bool tallCanvas,
+            in VampireSpritePalette palette)
+        {
+            OutfitId = outfitId;
+            HairStyleId = hairStyleId;
+            HairColorId = hairColorId;
+            AccessoryId = accessoryId;
+            EffectiveGolden = effectiveGolden;
+            EffectiveCape = effectiveCape;
+            EffectiveEyes = effectiveEyes;
+            EffectiveCrown = effectiveCrown;
+            HasRoyalCape = hasRoyalCape;
+            MonochromeBowSuit = monochromeBowSuit;
+            TallCanvas = tallCanvas;
+            Palette = palette;
+            KeySuffix = $"{effectiveCrown}_{hasRoyalCape}_{effectiveGolden}_{outfitId}_{hairStyleId}_{hairColorId}_{accessoryId}";
+        }
+    }
+
+    /// <summary>
+    /// Resolves <see cref="VampireAppearance"/> identically to <see cref="VampireSpriteRenderer"/>
+    /// and stamps standard 36x48 front-facing wardrobe layers (hair, outfit accents, crown, accessories)
+    /// onto larger animation canvases (ascension, death, coronation) at any pixel offset.
+    /// </summary>
+    internal static class VampireSpriteAppearanceOverlay
+    {
+        private const int LayerW = 36;
+        private const int LayerH = 48;
+        private static Texture2D _scratchLayer;
+        private static readonly Color[] ClearBuffer = new Color[LayerW * LayerH];
+
+        internal static ResolvedVampireAppearance Resolve(
+            bool hasHair,
+            bool hasEyes,
+            bool hasCape,
+            bool hasKingCrown,
+            bool hasRoyalCape,
+            bool hasGoldenGothic,
+            VampireAppearance appearance)
+        {
+            string outfitId = string.IsNullOrEmpty(appearance.OutfitId)
+                ? (hasGoldenGothic ? "golden_gothic" : WardrobeCatalog.DefaultOutfitId)
+                : appearance.OutfitId;
+            string hairStyleId = string.IsNullOrEmpty(appearance.HairStyleId)
+                ? WardrobeCatalog.DefaultHairStyleId
+                : appearance.HairStyleId;
+            string hairColorId = string.IsNullOrEmpty(appearance.HairColorId)
+                ? WardrobeCatalog.DefaultHairColorId
+                : appearance.HairColorId;
+            string accessoryId = string.IsNullOrEmpty(appearance.AccessoryId)
+                ? WardrobeCatalog.DefaultAccessoryId
+                : appearance.AccessoryId;
+
+            WardrobeOutfitDef outfitDef = WardrobeCatalog.FindOutfit(outfitId);
+            WardrobeAccessoryDef accDef = WardrobeCatalog.FindAccessory(accessoryId);
+            bool effectiveGolden = outfitId == "golden_gothic" || (string.IsNullOrEmpty(appearance.OutfitId) && hasGoldenGothic);
+            bool effectiveCape = hasCape || hasRoyalCape || effectiveGolden || (outfitDef != null && outfitDef.ForcesCape);
+            bool effectiveEyes = hasEyes || effectiveGolden;
+            bool effectiveCrown = accessoryId == "royal_crown"
+                || (hasKingCrown && (accDef == null || !accDef.IsHeadwear));
+            bool monochromeBowSuit = outfitId == "cloister_sovereign" || outfitId == "black_rose_lord";
+            bool tallCanvas = effectiveCrown || VampireSpriteAccessories.NeedsTallCanvas(accessoryId);
+
+            VampireSpritePalette palette = new VampireSpritePalette(
+                hasHair, effectiveCape, hasRoyalCape, effectiveGolden, outfitId, hairColorId);
+
+            return new ResolvedVampireAppearance(
+                outfitId, hairStyleId, hairColorId, accessoryId,
+                effectiveGolden, effectiveCape, effectiveEyes, effectiveCrown,
+                hasRoyalCape, monochromeBowSuit, tallCanvas, in palette);
+        }
+
+        internal static bool IsHeadwearAccessory(string accessoryId)
+        {
+            if (string.IsNullOrEmpty(accessoryId) || accessoryId == "none") return false;
+            WardrobeAccessoryDef def = WardrobeCatalog.FindAccessory(accessoryId);
+            return def != null && def.IsHeadwear;
+        }
+
+        private static Texture2D AcquireScratch()
+        {
+            if (_scratchLayer == null)
+            {
+                _scratchLayer = new Texture2D(LayerW, LayerH, TextureFormat.RGBA32, false)
+                {
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+            }
+            _scratchLayer.SetPixels(ClearBuffer);
+            return _scratchLayer;
+        }
+
+        private static void BlitScratch(
+            Texture2D dst, Texture2D src, int dx, int dy,
+            int minSrcX = 0, int maxSrcX = LayerW - 1,
+            int minSrcY = 0, int maxSrcY = LayerH - 1,
+            bool skipLowArmCuffs = false)
+        {
+            int x0 = Mathf.Clamp(minSrcX, 0, LayerW - 1);
+            int x1 = Mathf.Clamp(maxSrcX, 0, LayerW - 1);
+            int y0 = Mathf.Clamp(minSrcY, 0, LayerH - 1);
+            int y1 = Mathf.Clamp(maxSrcY, 0, LayerH - 1);
+
+            for (int y = y0; y <= y1; y++)
+            {
+                int ty = y + dy;
+                if (ty < 0 || ty >= dst.height) continue;
+                for (int x = x0; x <= x1; x++)
+                {
+                    // Skip low hanging arm cuffs (x=7..9 & x=26..28, y<20) on poses with raised/flung arms
+                    if (skipLowArmCuffs && y < 20 && (x < 10 || x > 25))
+                        continue;
+
+                    Color c = src.GetPixel(x, y);
+                    if (c.a <= 0.001f) continue;
+                    int tx = x + dx;
+                    if (tx < 0 || tx >= dst.width) continue;
+                    if (c.a >= 0.999f) dst.SetPixel(tx, ty, c);
+                    else PixelDraw.BlendPx(dst, tx, ty, c);
+                }
+            }
+        }
+
+        /// <summary>Stamps front-facing custom hairstyle anchored to a head whose bottom-center is (cx, headY).</summary>
+        internal static void StampHairFront(
+            Texture2D dst, int cx, int headY, bool hasHair,
+            Color dark, Color mid, Color hi, Color spec,
+            string hairStyleId)
+        {
+            Texture2D layer = AcquireScratch();
+            VampireSpriteHair.DrawVampireHairFront(layer, 0, hasHair, dark, mid, hi, spec, hairStyleId);
+            BlitScratch(dst, layer, cx - 18, headY - 25);
+        }
+
+        /// <summary>Stamps front-facing outfit accents (or Golden Gothic filigree) anchored to torso (cx, torsoY).</summary>
+        internal static void StampOutfitAccentsFront(
+            Texture2D dst, int cx, int torsoY,
+            in ResolvedVampireAppearance resolved,
+            bool armsRaisedOrFlung = false,
+            int minSrcX = 0, int maxSrcX = LayerW - 1)
+        {
+            if (resolved.OutfitId == WardrobeCatalog.DefaultOutfitId && !resolved.EffectiveGolden)
+                return;
+
+            Texture2D layer = AcquireScratch();
+            if (resolved.EffectiveGolden)
+                VampireSpriteCrown.DrawGoldenGothicAccentsFrontBack(layer, 0, false, in resolved.Palette);
+            else
+                VampireSpriteOutfitAccents.DrawFrontBack(layer, 0, false, resolved.OutfitId, in resolved.Palette);
+
+            BlitScratch(dst, layer, cx - 18, torsoY - 14, minSrcX, maxSrcX, 0, LayerH - 1, armsRaisedOrFlung);
+        }
+
+        /// <summary>Stamps front-facing bat necklace anchored to torso (cx, torsoY).</summary>
+        internal static void StampTorsoAccessoryFront(
+            Texture2D dst, int cx, int torsoY,
+            in ResolvedVampireAppearance resolved)
+        {
+            if (resolved.AccessoryId != "bat_necklace") return;
+            Texture2D layer = AcquireScratch();
+            VampireSpriteAccessories.DrawFrontBack(layer, 0, false, resolved.AccessoryId, in resolved.Palette);
+            BlitScratch(dst, layer, cx - 18, torsoY - 14);
+        }
+
+        /// <summary>Stamps front-facing Royal Crown and/or head accessories (glasses, hats) anchored to (cx, headY).</summary>
+        internal static void StampHeadCrownAndAccessoriesFront(
+            Texture2D dst, int cx, int headY,
+            in ResolvedVampireAppearance resolved,
+            bool? overrideCrown = null)
+        {
+            bool drawCrown = overrideCrown ?? resolved.EffectiveCrown;
+            int dx = cx - 18;
+            int dy = headY - 25;
+
+            if (drawCrown)
+            {
+                Texture2D crownLayer = AcquireScratch();
+                VampireSpriteCrown.DrawCrownFrontBack(crownLayer, 0, false, in resolved.Palette);
+                BlitScratch(dst, crownLayer, dx, dy);
+            }
+
+            string accId = resolved.AccessoryId;
+            if (string.IsNullOrEmpty(accId) || accId == "none" || accId == "royal_crown" || accId == "bat_necklace")
+                return;
+            if (drawCrown && IsHeadwearAccessory(accId))
+                return;
+
+            Texture2D accLayer = AcquireScratch();
+            VampireSpriteAccessories.DrawFrontBack(accLayer, 0, false, accId, in resolved.Palette);
+            BlitScratch(dst, accLayer, dx, dy);
+        }
+    }
+}

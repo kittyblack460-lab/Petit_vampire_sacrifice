@@ -109,7 +109,7 @@ namespace CrimsonCampus
                         txt = $"[{GetActionHint("sacrifice")}] BOSS";
                         highlightGold = true;
                     }
-                    else if (firstSelfSacReady && girls == 0 && !(atAltar && IsAltarSanctuaryActive() && _enemies.Count > 0))
+                    else if (firstSelfSacReady && !IsAscensionBlockedByVarehim() && girls == 0 && !(atAltar && IsAltarSanctuaryActive() && _enemies.Count > 0))
                     {
                         int gainAltar = Math.Max(1, CrimsonBalance.CalcRunPrestigePoints(_state, true, false));
                         string roseWord = FormatRoseWord(gainAltar).ToUpperInvariant();

@@ -75,6 +75,7 @@ namespace CrimsonCampus
             int metaMagnet = CrimsonBalance.GetMetaLevel(s, "meta_magnet");
             int metaCourt = CrimsonBalance.GetMetaLevel(s, "meta_court");
             int metaBloom = CrimsonBalance.GetMetaLevel(s, "meta_bloom");
+            int metaCliques = CrimsonBalance.GetMetaLevel(s, "meta_cliques");
             int metaShield = CrimsonBalance.GetMetaLevel(s, "meta_shield");
 
             SexyUpgrade previewSexy = null;
@@ -85,12 +86,13 @@ namespace CrimsonCampus
                 else if (previewUpgradeId == "rep_boots" && repBoots < 10) repBoots++;
                 else if (previewUpgradeId == "rep_party" && repParty < 12) repParty++;
                 else if (previewUpgradeId == "rep_lure" && repLure < 5) repLure++;
-                else if (previewUpgradeId == "meta_blood" && metaBlood < 10) metaBlood++;
-                else if (previewUpgradeId == "meta_heritage" && metaHeritage < 5) metaHeritage++;
-                else if (previewUpgradeId == "meta_magnet" && metaMagnet < 5) metaMagnet++;
-                else if (previewUpgradeId == "meta_court" && metaCourt < 5) metaCourt++;
-                else if (previewUpgradeId == "meta_bloom" && metaBloom < 5) metaBloom++;
-                else if (previewUpgradeId == "meta_shield" && metaShield < 5) metaShield++;
+                else if (previewUpgradeId == "meta_blood" && metaBlood < GetMetaMaxLevel("meta_blood", 13)) metaBlood++;
+                else if (previewUpgradeId == "meta_heritage" && metaHeritage < GetMetaMaxLevel("meta_heritage", 5)) metaHeritage++;
+                else if (previewUpgradeId == "meta_magnet" && metaMagnet < GetMetaMaxLevel("meta_magnet", 5)) metaMagnet++;
+                else if (previewUpgradeId == "meta_court" && metaCourt < GetMetaMaxLevel("meta_court", 8)) metaCourt++;
+                else if (previewUpgradeId == "meta_bloom" && metaBloom < GetMetaMaxLevel("meta_bloom", 7)) metaBloom++;
+                else if (previewUpgradeId == "meta_cliques" && metaCliques < GetMetaMaxLevel("meta_cliques", 6)) metaCliques++;
+                else if (previewUpgradeId == "meta_shield" && metaShield < GetMetaMaxLevel("meta_shield", 5)) metaShield++;
                 else if (s.upgrades == null || !s.upgrades.Contains(previewUpgradeId))
                 {
                     for (int i = 0; i < GameCatalog.SexyUpgrades.Length; i++)
@@ -174,7 +176,7 @@ namespace CrimsonCampus
             float interval = Mathf.Max(minInterval, baseInterval / (1f + metaBloom * 0.25f));
             float cadenceMult = (1.15f / interval) * (1f + metaBloom * 0.15f);
             float capMult = (18f + repParty * 3f + metaCourt * 3f + metaBloom * 4f) / 18f;
-            snap.SpawnRateMult = 0.5f * cadenceMult + 0.5f * capMult;
+            snap.SpawnRateMult = 0.5f * cadenceMult + 0.5f * capMult + metaCliques * 0.08f;
 
             // 5. Taux d'attraction globale (rep_lure 0..5 -> 0..100%, x1.30 Lune de Sang)
             float attract = Math.Min(5, repLure) * 20f;
@@ -183,6 +185,18 @@ namespace CrimsonCampus
 
             FillNorms(ref snap);
             return snap;
+        }
+
+        private static int GetMetaMaxLevel(string id, int fallback)
+        {
+            if (GameCatalog.MetaUpgrades == null || string.IsNullOrEmpty(id)) return fallback;
+            for (int i = 0; i < GameCatalog.MetaUpgrades.Length; i++)
+            {
+                MetaUpgradeDef def = GameCatalog.MetaUpgrades[i];
+                if (def != null && def.Id == id)
+                    return def.MaxLevel;
+            }
+            return fallback;
         }
 
         private static void FillNorms(ref SpiderStatsSnapshot snap)

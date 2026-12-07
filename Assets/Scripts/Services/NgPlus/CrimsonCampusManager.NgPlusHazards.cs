@@ -484,6 +484,10 @@ namespace CrimsonCampus
                                     TriggerPerfectDodge(r.CurrentPos + Vector2.up * 0.5f, null);
                                 }
                             }
+                            else if (IsGodModeActive())
+                            {
+                                TriggerGodModeBlockFx(r.CurrentPos + Vector2.up * 0.5f);
+                            }
                             else
                             {
                                 TriggerDeath(EnemyKind.Exorcist, "solar_ray", null, r.CurrentPos);
@@ -611,6 +615,10 @@ namespace CrimsonCampus
                                     TriggerPerfectDodge(_playerPos + Vector2.up * 0.5f, null);
                                 }
                             }
+                            else if (IsGodModeActive())
+                            {
+                                TriggerGodModeBlockFx(_playerPos + Vector2.up * 0.5f);
+                            }
                             else
                             {
                                 TriggerDeath(EnemyKind.Exorcist, "holy_fountain", null, f.Pos);
@@ -727,6 +735,10 @@ namespace CrimsonCampus
                                     TriggerPerfectDodge(t.Pos + Vector2.up * 0.5f, null);
                                 }
                             }
+                            else if (IsGodModeActive())
+                            {
+                                TriggerGodModeBlockFx(t.Pos + Vector2.up * 0.5f);
+                            }
                             else
                             {
                                 TriggerDeath(EnemyKind.Hunter, "wood_spikes", null, t.Pos);
@@ -777,6 +789,10 @@ namespace CrimsonCampus
                                 sw.Dodged = true;
                                 TriggerPerfectDodge(_playerPos + Vector2.up * 0.4f, null);
                             }
+                        }
+                        else if (IsGodModeActive())
+                        {
+                            TriggerGodModeBlockFx(_playerPos + Vector2.up * 0.4f);
                         }
                         else
                         {

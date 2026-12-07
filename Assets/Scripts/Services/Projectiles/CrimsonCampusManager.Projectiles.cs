@@ -238,6 +238,10 @@ namespace CrimsonCampus
                     {
                         TriggerPerfectDodge(hitPos, null);
                     }
+                    else if (IsGodModeActive())
+                    {
+                        TriggerGodModeBlockFx(hitPos);
+                    }
                     else
                     {
                         if (hitKind == ProjectileKind.HolyWaterJet)

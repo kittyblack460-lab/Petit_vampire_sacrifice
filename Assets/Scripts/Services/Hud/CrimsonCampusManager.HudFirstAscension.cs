@@ -27,7 +27,7 @@ namespace CrimsonCampus
         private bool ShouldDrawFirstSelfSacrificeCard()
         {
             if (IsTutorialActive()) return false;
-            if (!IsFirstSelfSacrificeReady()) return false;
+            if (!IsFirstSelfSacrificeReady() || IsAscensionBlockedByVarehim()) return false;
             if (_isDead || _paused || _showVictoryOverlay || _showConfirmModal) return false;
             // Masque la carte si le joueur regarde deja l'ecran Ascension dans le Grimoire
             if (_drawerOpen && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0)
@@ -239,7 +239,7 @@ namespace CrimsonCampus
         // Banniere doree ephemere des que le 1er auto-sacrifice (Ascension) devient disponible
         private void DrawFirstAscensionReadyBanner()
         {
-            if (_firstAscensionBannerTimer <= 0f || !IsFirstSelfSacrificeReady()) return;
+            if (_firstAscensionBannerTimer <= 0f || !IsFirstSelfSacrificeReady() || IsAscensionBlockedByVarehim()) return;
             if (_isDead || _paused || _showVictoryOverlay || _showConfirmModal) return;
             if (_sealBreakBannerTimer > 0f || _rankUpBannerTimer > 0f || _missionBannerTimer > 0f) return;
             EnsureFirstAscensionStyles();

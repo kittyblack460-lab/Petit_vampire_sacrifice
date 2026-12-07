@@ -362,7 +362,13 @@ namespace CrimsonCampus
             bool cape = _state != null && _state.upgrades.Contains("cape");
             bool rose = _state != null && _state.upgrades.Contains("rose");
             bool wings = _state != null && _state.upgrades.Contains("wings");
-            return PixelSpriteFactory.GetVampireSprite(hair, eyes, fangs, cape, rose, wings, dir, frame, isIdle);
+            bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
+            VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+            bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
+            bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
+            return PixelSpriteFactory.GetVampireSprite(
+                hair, eyes, fangs, cape, rose, wings, dir, frame, isIdle,
+                showKingCrown, hasKingRegalia, hasGoldenGothic, appearance);
         }
 
         private void DrawPreviewSprite(Rect r, Sprite spr, Color tint, bool flipX = false)

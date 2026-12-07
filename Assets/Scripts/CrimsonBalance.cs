@@ -32,6 +32,11 @@ namespace CrimsonCampus
         public static int CalcMaxRoamingGirls(SaveState s) => CrimsonMovementBalance.CalcMaxRoamingGirls(s);
         public static float CalcGirlSpawnInterval(SaveState s) => CrimsonMovementBalance.CalcGirlSpawnInterval(s);
         public static float CalcGirlExtraSpawnChance(SaveState s) => CrimsonMovementBalance.CalcGirlExtraSpawnChance(s);
+        public const int GirlCliqueMinSize = CrimsonMovementBalance.GirlCliqueMinSize;
+        public const int GirlCliqueMaxSize = CrimsonMovementBalance.GirlCliqueMaxSize;
+        public const int GirlCliqueMaxSoftOverflow = CrimsonMovementBalance.GirlCliqueMaxSoftOverflow;
+        public static float CalcGirlCliqueIntervalSec(SaveState s) => CrimsonMovementBalance.CalcGirlCliqueIntervalSec(s);
+        public static float CalcGirlCliqueInitialDelaySec(SaveState s) => CrimsonMovementBalance.CalcGirlCliqueInitialDelaySec(s);
         public static float CalcGirlAttractionSpeed(SaveState s) => CrimsonMovementBalance.CalcGirlAttractionSpeed(s);
         public const int RadarMaxLevel = CrimsonMovementBalance.RadarMaxLevel;
         public static bool IsRadarFullMap(SaveState s) => CrimsonMovementBalance.IsRadarFullMap(s);

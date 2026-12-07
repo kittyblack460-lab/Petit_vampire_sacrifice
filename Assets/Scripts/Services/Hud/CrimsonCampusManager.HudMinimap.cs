@@ -186,6 +186,7 @@ namespace CrimsonCampus
                 GUI.color = new Color(girlCol.r, girlCol.g, girlCol.b, alphaMult);
                 GUI.DrawTexture(new Rect(ix + g.Pos.x * sx - 1f, iy + ih - g.Pos.y * sy - 1f, 2.5f, 2.5f), _whiteTex);
             }
+            DrawGirlCliqueMinimapPing(ix, iy, ih, sx, sy, alphaMult);
 
             float enemyWave = Mathf.Repeat(Time.unscaledTime * 2.2f, 1f);
             foreach (EnemyEntity e in _enemies)
@@ -295,6 +296,39 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(px - 2f, py - 2f, 4f, 4f), _whiteTex);
             if (mapHov > 0.01f) DrawBloodyHoverOverlay(mapR, mapHov * 0.65f, false);
             GUI.color = Color.white;
+        }
+
+        private void DrawGirlCliqueMinimapPing(float ix, float iy, float ih, float sx, float sy, float alphaMult)
+        {
+            if (_cliquePingTimer <= 0f || !IsWithinRadarRange(_cliquePingPos)) return;
+
+            float fade = Mathf.Clamp01(_cliquePingTimer / 2f) * alphaMult;
+            if (fade <= 0.01f) return;
+
+            float cx = ix + _cliquePingPos.x * sx;
+            float cy = iy + ih - _cliquePingPos.y * sy;
+            float wave = Mathf.Repeat(Time.unscaledTime * 1.6f, 1f);
+            float ringSize = 6f + wave * 12f;
+            float half = ringSize * 0.5f;
+            float thick = 1.5f;
+
+            Color c = _cliquePingColor;
+            // Halo interne doux
+            float glowS = 6f + (1f - wave) * 3f;
+            GUI.color = new Color(c.r, c.g, c.b, 0.28f * fade);
+            GUI.DrawTexture(new Rect(cx - glowS * 0.5f, cy - glowS * 0.5f, glowS, glowS), _whiteTex);
+
+            // Anneau pulsant
+            float ringAlpha = (1f - wave * 0.85f) * 0.90f * fade;
+            GUI.color = new Color(c.r, c.g, c.b, ringAlpha);
+            GUI.DrawTexture(new Rect(cx - half, cy - half, ringSize, thick), _whiteTex);
+            GUI.DrawTexture(new Rect(cx - half, cy + half - thick, ringSize, thick), _whiteTex);
+            GUI.DrawTexture(new Rect(cx - half, cy - half, thick, ringSize), _whiteTex);
+            GUI.DrawTexture(new Rect(cx + half - thick, cy - half, thick, ringSize), _whiteTex);
+
+            // Point central lumineux
+            GUI.color = new Color(1f, 0.96f, 0.88f, 0.92f * fade);
+            GUI.DrawTexture(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), _whiteTex);
         }
 
         private void OpenConfirm(string title, string body, Action onConfirm)

@@ -190,6 +190,12 @@ namespace CrimsonCampus
                 return false;
             }
 
+            if (IsGodModeActive())
+            {
+                TriggerGodModeBlockFx(_playerPos + Vector2.up * 0.4f);
+                return false;
+            }
+
             TriggerDeath(h.SourceKind, "wolf_claw", null, h.Pos);
             return true;
         }
@@ -271,6 +277,10 @@ namespace CrimsonCampus
                                     h.Dodged = true;
                                     TriggerPerfectDodge(_playerPos + Vector2.up * 0.4f, null);
                                 }
+                            }
+                            else if (IsGodModeActive())
+                            {
+                                TriggerGodModeBlockFx(_playerPos + Vector2.up * 0.4f);
                             }
                             else
                             {

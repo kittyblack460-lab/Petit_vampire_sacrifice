@@ -44,26 +44,36 @@ namespace CrimsonCampus
             bool hasFangs,
             bool hasCape,
             bool hasRose,
-            bool hasWings)
+            bool hasWings,
+            bool hasKingCrown = false,
+            bool hasRoyalCape = false,
+            bool hasGoldenGothic = false,
+            VampireAppearance appearance = default)
         {
             int maxFrames = GetPoseFrameCount(pose);
             int f = WrapIndex(frame, maxFrames);
-            string key = $"vamp_asc_{pose}_{f}_{hasHair}_{hasEyes}_{hasFangs}_{hasCape}_{hasRose}_{hasWings}";
+            ResolvedVampireAppearance resolved = VampireSpriteAppearanceOverlay.Resolve(
+                hasHair, hasEyes, hasCape, hasKingCrown, hasRoyalCape, hasGoldenGothic, appearance);
+            bool effCape = resolved.EffectiveCape;
+            bool effEyes = resolved.EffectiveEyes;
+
+            string key = $"vamp_asc_{pose}_{f}_{hasHair}_{effEyes}_{hasFangs}_{effCape}_{hasRose}_{hasWings}_{resolved.KeySuffix}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
 
-            Texture2D tex = PixelDraw.CreateBlank(CanvasW, CanvasH);
-            VampireSpritePalette p = new VampireSpritePalette(hasHair, hasCape);
+            int texH = resolved.TallCanvas ? 56 : CanvasH;
+            Texture2D tex = PixelDraw.CreateBlank(CanvasW, texH);
+            VampireSpritePalette p = resolved.Palette;
 
             switch (pose)
             {
                 case VampireAscensionPose.Levitate:
-                    DrawLevitate(tex, f, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, in p);
+                    DrawLevitate(tex, f, hasHair, effEyes, hasFangs, effCape, hasRose, hasWings, in resolved);
                     break;
                 case VampireAscensionPose.SlamDown:
-                    DrawSlamDown(tex, f, hasHair, hasEyes, hasCape, hasWings, in p);
+                    DrawSlamDown(tex, f, hasHair, effEyes, effCape, hasWings, in p);
                     break;
                 case VampireAscensionPose.FallenArmUp:
-                    DrawFallenArmUp(tex, f, hasHair, hasEyes, hasCape, hasRose, hasWings, in p);
+                    DrawFallenArmUp(tex, f, hasHair, effEyes, effCape, hasRose, hasWings, in p);
                     break;
                 case VampireAscensionPose.BloodPool:
                     DrawBloodPoolOnly(tex, f);
@@ -72,15 +82,16 @@ namespace CrimsonCampus
                     DrawBloodRiseHand(tex, f, in p);
                     break;
                 case VampireAscensionPose.BloodReform:
-                    DrawBloodReform(tex, f, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, in p);
+                    DrawBloodReform(tex, f, hasHair, effEyes, hasFangs, effCape, hasRose, hasWings, in resolved);
                     break;
                 case VampireAscensionPose.RebornStand:
-                    DrawRebornStand(tex, f, hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, in p);
+                    DrawRebornStand(tex, f, hasHair, effEyes, hasFangs, effCape, hasRose, hasWings, in resolved);
                     break;
             }
 
             PixelDraw.AddPixelOutline(tex, OutlineCol, 4);
-            Sprite sp = PixelDraw.ToSprite(tex, SpritePpu, SpritePivot);
+            float pivotY = resolved.TallCanvas ? (SpritePivot.y * CanvasH / texH) : SpritePivot.y;
+            Sprite sp = PixelDraw.ToSprite(tex, SpritePpu, new Vector2(SpritePivot.x, pivotY));
             SpriteCache[key] = sp;
             return sp;
         }
@@ -106,8 +117,9 @@ namespace CrimsonCampus
         private static void DrawLevitate(
             Texture2D tex, int f,
             bool hasHair, bool hasEyes, bool hasFangs, bool hasCape, bool hasRose, bool hasWings,
-            in VampireSpritePalette p)
+            in ResolvedVampireAppearance resolved)
         {
+            VampireSpritePalette p = resolved.Palette;
             int bob = f == 1 ? 2 : (f == 2 ? 1 : 0);
             int cx = 24;
             int sway = f == 1 ? 1 : (f == 2 ? -1 : 0);
@@ -150,9 +162,12 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, x0 + w - 2, y, 2, 1, p.CapeOuterDark);
                     PixelDraw.SetPx(tex, x0 + 2, y, p.CapeInHi);
                     PixelDraw.SetPx(tex, x0 + w - 3, y, p.CapeInDark);
+                    if (row == 0 && (resolved.HasRoyalCape || resolved.EffectiveGolden) && !resolved.MonochromeBowSuit)
+                        PixelDraw.FillRect(tex, x0 + 1, y, w - 2, 1, p.GoldMid);
                 }
-                PixelDraw.SetPx(tex, cx - 8, 27 + bob, p.GoldMid);
-                PixelDraw.SetPx(tex, cx + 7, 27 + bob, p.GoldMid);
+                Color clasp = resolved.MonochromeBowSuit ? p.CoatHi : p.GoldMid;
+                PixelDraw.SetPx(tex, cx - 8, 27 + bob, clasp);
+                PixelDraw.SetPx(tex, cx + 7, 27 + bob, clasp);
             }
 
             // Dangling weightless legs & pointed boots (toes drooping downward)
@@ -172,7 +187,7 @@ namespace CrimsonCampus
             PixelDraw.SetPx(tex, cx + 2, rFootY, p.BootHi);
 
             // Tailored gothic coat torso (centered at cx=24, y=16..28 + bob)
-            DrawTorsoAt(tex, cx, 16 + bob, hasCape, hasRose, in p);
+            DrawTorsoAt(tex, cx, 16 + bob, hasCape, hasRose, in resolved, armsRaisedOrFlung: true);
 
             // Weightless arms drifting lightly outward & upward
             int armLift = f == 1 ? 2 : (f == 2 ? 1 : 0);
@@ -190,7 +205,7 @@ namespace CrimsonCampus
             PixelDraw.SetPx(tex, cx + 17, 20 + bob + armLift, p.SkinHi);
 
             // Collar + Head tilted slightly up with glowing transcendent eyes
-            DrawCollarAndHeadAt(tex, cx, 28 + bob, hasHair, true, hasFangs, hasCape, true, in p);
+            DrawCollarAndHeadAt(tex, cx, 28 + bob, hasHair, true, hasFangs, hasCape, true, in resolved);
         }
 
         // =====================================================================
@@ -505,8 +520,9 @@ namespace CrimsonCampus
         private static void DrawBloodReform(
             Texture2D tex, int f,
             bool hasHair, bool hasEyes, bool hasFangs, bool hasCape, bool hasRose, bool hasWings,
-            in VampireSpritePalette p)
+            in ResolvedVampireAppearance resolved)
         {
+            VampireSpritePalette p = resolved.Palette;
             int cx = 24;
             // Pool shrinks slightly as blood coalesces into the vampire's body
             float poolRx = f == 0 ? 17.5f : (f == 1 ? 15.0f : 12.0f);
@@ -534,8 +550,9 @@ namespace CrimsonCampus
                 PixelDraw.SetPx(tex, cx - 4, 26, BloodBright);
                 PixelDraw.FillRect(tex, cx + 2, 26, 3, 2, BloodGlow);
                 PixelDraw.SetPx(tex, cx + 3, 26, BloodBright);
-                // Hair silhouette dripping blood
-                DrawHairAt(tex, cx, 22, hasHair, BloodDeep, p.HairDark, BloodBright, BloodHi);
+                // Hair silhouette dripping blood (respecting custom hairstyle)
+                VampireSpriteAppearanceOverlay.StampHairFront(
+                    tex, cx, 22, hasHair, BloodDeep, p.HairDark, BloodBright, BloodHi, resolved.HairStyleId);
 
                 // Swirling scarlet splash arcs
                 PixelDraw.DrawLine(tex, cx - 10, 14, cx - 15, 24, BloodBright, 2);
@@ -568,7 +585,7 @@ namespace CrimsonCampus
                     }
                 }
 
-                DrawTorsoAt(tex, cx, 15, hasCape, hasRose, in p);
+                DrawTorsoAt(tex, cx, 15, hasCape, hasRose, in resolved, armsRaisedOrFlung: true);
 
                 // Arms rising outward as blood streams off sleeves
                 PixelDraw.DrawLine(tex, cx - 8, 24, cx - 12, 19, p.CoatMid, 3);
@@ -579,7 +596,7 @@ namespace CrimsonCampus
                 PixelDraw.DrawLine(tex, cx + 13, 16, cx + 13, 11, BloodBright);
 
                 // Head mostly solidified with crimson sheen & blazing eyes
-                DrawCollarAndHeadAt(tex, cx, 26, hasHair, true, hasFangs, hasCape, true, in p);
+                DrawCollarAndHeadAt(tex, cx, 26, hasHair, true, hasFangs, hasCape, true, in resolved);
 
                 // Cascading blood streaks across coat
                 PixelDraw.DrawLine(tex, cx - 5, 22, cx - 6, 12, BloodBright);
@@ -588,7 +605,7 @@ namespace CrimsonCampus
             else
             {
                 // Frame 2: Almost fully standing over shrinking blood pool, crimson droplets shedding off!
-                DrawStandingVampireBody(tex, cx, 0, hasHair, true, hasFangs, hasCape, hasRose, hasWings, true, in p);
+                DrawStandingVampireBody(tex, cx, 0, hasHair, true, hasFangs, hasCape, hasRose, hasWings, true, in resolved);
 
                 // Last blood strands dripping from coat hem & sleeves into pool
                 PixelDraw.DrawLine(tex, cx - 10, 18, cx - 11, 10, BloodBright);
@@ -605,7 +622,7 @@ namespace CrimsonCampus
         private static void DrawRebornStand(
             Texture2D tex, int f,
             bool hasHair, bool hasEyes, bool hasFangs, bool hasCape, bool hasRose, bool hasWings,
-            in VampireSpritePalette p)
+            in ResolvedVampireAppearance resolved)
         {
             int cx = 24;
             int bob = f == 1 ? 1 : 0;
@@ -614,7 +631,7 @@ namespace CrimsonCampus
             // Fading crimson rebirth ripple at feet
             PixelDraw.FillEllipse(tex, cx, 7.8f, f == 0 ? 11.5f : 8.5f, 2.6f, PixelDraw.Alpha(BloodBright, f == 0 ? 0.36f : 0.18f), true);
 
-            DrawStandingVampireBody(tex, cx, bob, hasHair, hasEyes || f == 0, hasFangs, hasCape, hasRose, hasWings, f == 0, in p);
+            DrawStandingVampireBody(tex, cx, bob, hasHair, hasEyes || f == 0, hasFangs, hasCape, hasRose, hasWings, f == 0, in resolved);
 
             // Subtle golden-crimson rebirth sparks
             PixelDraw.BlendPx(tex, cx - 13, 24 + bob * 2, PixelDraw.Alpha(GoldSoft, 0.80f));
@@ -640,8 +657,9 @@ namespace CrimsonCampus
         private static void DrawStandingVampireBody(
             Texture2D tex, int cx, int bob,
             bool hasHair, bool hasEyes, bool hasFangs, bool hasCape, bool hasRose, bool hasWings,
-            bool dramaticEyes, in VampireSpritePalette p)
+            bool dramaticEyes, in ResolvedVampireAppearance resolved)
         {
+            VampireSpritePalette p = resolved.Palette;
             if (hasWings) DrawCenteredWings(tex, cx, 24 + bob, bob == 1 ? 2 : 0);
 
             if (hasCape)
@@ -658,9 +676,12 @@ namespace CrimsonCampus
                     PixelDraw.FillRect(tex, x0 + w - 2, y, 2, 1, p.CapeOuterDark);
                     PixelDraw.SetPx(tex, x0 + 2, y, p.CapeInHi);
                     PixelDraw.SetPx(tex, x0 + w - 3, y, p.CapeInDark);
+                    if (row == 0 && (resolved.HasRoyalCape || resolved.EffectiveGolden) && !resolved.MonochromeBowSuit)
+                        PixelDraw.FillRect(tex, x0 + 1, y, w - 2, 1, p.GoldMid);
                 }
-                PixelDraw.SetPx(tex, cx - 8, 25 + bob, p.GoldMid);
-                PixelDraw.SetPx(tex, cx + 7, 25 + bob, p.GoldMid);
+                Color clasp = resolved.MonochromeBowSuit ? p.CoatHi : p.GoldMid;
+                PixelDraw.SetPx(tex, cx - 8, 25 + bob, clasp);
+                PixelDraw.SetPx(tex, cx + 7, 25 + bob, clasp);
             }
 
             // Legs & boots
@@ -676,9 +697,7 @@ namespace CrimsonCampus
             PixelDraw.FillRect(tex, cx + 1, 8, 6, 2, p.BootDark);
             PixelDraw.SetPx(tex, cx + 3, 11, p.Silver);
 
-            DrawTorsoAt(tex, cx, 15 + bob, hasCape, hasRose, in p);
-
-            // Confident arms slightly flared out
+            // Confident arms slightly flared out (drawn before outfit accents so custom cuffs sit cleanly on sleeves)
             PixelDraw.FillRect(tex, cx - 11, 16 + bob, 3, 8, p.CoatMid);
             PixelDraw.FillRect(tex, cx - 11, 16 + bob, 1, 8, p.CoatDark);
             PixelDraw.FillRect(tex, cx - 11, 15 + bob, 3, 1, p.CravatLight);
@@ -689,11 +708,16 @@ namespace CrimsonCampus
             PixelDraw.FillRect(tex, cx + 8, 15 + bob, 3, 1, p.CravatLight);
             PixelDraw.FillRect(tex, cx + 8, 13 + bob, 3, 2, p.SkinMid);
 
-            DrawCollarAndHeadAt(tex, cx, 26 + bob, hasHair, hasEyes, hasFangs, hasCape, dramaticEyes, in p);
+            DrawTorsoAt(tex, cx, 15 + bob, hasCape, hasRose, in resolved, armsRaisedOrFlung: false);
+
+            DrawCollarAndHeadAt(tex, cx, 26 + bob, hasHair, hasEyes, hasFangs, hasCape, dramaticEyes, in resolved);
         }
 
-        private static void DrawTorsoAt(Texture2D tex, int cx, int baseY, bool hasCape, bool hasRose, in VampireSpritePalette p)
+        private static void DrawTorsoAt(
+            Texture2D tex, int cx, int baseY, bool hasCape, bool hasRose,
+            in ResolvedVampireAppearance resolved, bool armsRaisedOrFlung)
         {
+            VampireSpritePalette p = resolved.Palette;
             PixelDraw.FillRect(tex, cx - 8, baseY, 16, 11, p.CoatMid);
             PixelDraw.FillRect(tex, cx - 9, baseY - 2, 18, 4, p.CoatMid);
             PixelDraw.FillRect(tex, cx - 1, baseY - 2, 2, 2, hasCape ? p.CapeInDark : p.CoatDark);
@@ -726,13 +750,17 @@ namespace CrimsonCampus
                 PixelDraw.SetPx(tex, cx + 4, baseY + 7, p.RubyHi);
                 PixelDraw.SetPx(tex, cx + 3, baseY + 4, PixelDraw.Hex("#16a34a"));
             }
+
+            VampireSpriteAppearanceOverlay.StampOutfitAccentsFront(tex, cx, baseY, in resolved, armsRaisedOrFlung);
+            VampireSpriteAppearanceOverlay.StampTorsoAccessoryFront(tex, cx, baseY, in resolved);
         }
 
         private static void DrawCollarAndHeadAt(
             Texture2D tex, int cx, int headY,
             bool hasHair, bool hasEyes, bool hasFangs, bool hasCape, bool dramaticEyes,
-            in VampireSpritePalette p)
+            in ResolvedVampireAppearance resolved)
         {
+            VampireSpritePalette p = resolved.Palette;
             if (hasCape)
             {
                 PixelDraw.FillRect(tex, cx - 10, headY - 1, 4, 6, p.CapeOuterMid);
@@ -777,34 +805,9 @@ namespace CrimsonCampus
                 PixelDraw.SetPx(tex, cx + 1, headY - 1, BloodBright);
             }
 
-            DrawHairAt(tex, cx, headY, hasHair, p.HairDark, p.HairMid, p.HairHi, p.HairSpec);
-        }
-
-        private static void DrawHairAt(
-            Texture2D tex, int cx, int headY, bool hasHair,
-            Color dark, Color mid, Color hi, Color spec)
-        {
-            PixelDraw.FillRect(tex, cx - 8, headY + 9, 16, 4, mid);
-            PixelDraw.FillRect(tex, cx - 6, headY + 12, 12, 2, mid);
-            PixelDraw.FillRect(tex, cx - 9, headY + 4, 2, 6, dark);
-            PixelDraw.FillRect(tex, cx + 7, headY + 4, 2, 6, dark);
-            PixelDraw.FillRect(tex, cx - 2, headY + 8, 4, 2, dark);
-            PixelDraw.FillRect(tex, cx - 5, headY + 11, 4, 1, hi);
-            PixelDraw.FillRect(tex, cx + 2, headY + 11, 3, 1, hi);
-
-            if (hasHair)
-            {
-                PixelDraw.FillRect(tex, cx - 8, headY + 12, 16, 3, mid);
-                PixelDraw.FillRect(tex, cx - 6, headY + 14, 11, 2, dark);
-                PixelDraw.FillRect(tex, cx - 10, headY + 3, 3, 9, dark);
-                PixelDraw.FillRect(tex, cx - 11, headY + 1, 2, 6, mid);
-                PixelDraw.FillRect(tex, cx + 7, headY + 3, 3, 9, dark);
-                PixelDraw.FillRect(tex, cx + 9, headY + 1, 2, 6, mid);
-                PixelDraw.FillRect(tex, cx - 6, headY + 13, 5, 1, hi);
-                PixelDraw.FillRect(tex, cx - 5, headY + 13, 2, 1, spec);
-                PixelDraw.FillRect(tex, cx + 1, headY + 12, 4, 1, hi);
-                PixelDraw.SetPx(tex, cx + 3, headY + 12, spec);
-            }
+            VampireSpriteAppearanceOverlay.StampHairFront(
+                tex, cx, headY, hasHair, p.HairDark, p.HairMid, p.HairHi, p.HairSpec, resolved.HairStyleId);
+            VampireSpriteAppearanceOverlay.StampHeadCrownAndAccessoriesFront(tex, cx, headY, in resolved);
         }
 
         internal static void DrawCenteredWings(Texture2D tex, int cx, int shoulderY, int lift)

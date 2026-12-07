@@ -97,6 +97,7 @@ namespace CrimsonCampus
             CrimsonGamepad.HapticsEnabled = _hapticsEnabled;
             CrimsonVfxSettings.Initialize();
             InitTeddyVarehimFlag();
+            InitGodModeFlag();
 
             _language = CrimsonLoc.Language;
             CrimsonLoc.SetLanguage(_language);
@@ -397,13 +398,13 @@ namespace CrimsonCampus
         {
             switch (_pausePage)
             {
-                case PausePage.Main: return 8;
+                case PausePage.Main: return 9;
                 case PausePage.Help: return (_pauseHelpTab == 1 && CanReplayVictoryInPause()) ? 3 : 2;
                 case PausePage.Options:
                     if (_pauseOptionsTab == 0) return 7;
                     if (_pauseOptionsTab == 1) return 7;
                     if (_pauseOptionsTab == 2) return GetPauseHdrTabItemCount();
-                    return 4;
+                    return 5;
                 default: return 1;
             }
         }
@@ -428,7 +429,7 @@ namespace CrimsonCampus
 
         private void HandlePauseInput()
         {
-            if (_isDead || _showConfirmModal || _modalClosedThisFrame || _showMapSelectorModal || _mapSelectorClosedThisFrame || IsVictorySequenceActive()) return;
+            if (_isDead || _showConfirmModal || _modalClosedThisFrame || _showMapSelectorModal || _mapSelectorClosedThisFrame || _showWardrobeModal || _wardrobeClosedThisFrame || IsVictorySequenceActive()) return;
 
             bool toggleKey = Input.GetKeyDown(KeyCode.P) || PadDown(PadButton.Start);
             bool escOrBack = Input.GetKeyDown(KeyCode.Escape) || (_paused && PadDown(PadButton.B));
@@ -644,6 +645,10 @@ namespace CrimsonCampus
                 }
                 else if (idx == 1)
                 {
+                    ToggleGodModeSetting();
+                }
+                else if (idx == 2)
+                {
                     ToggleTeddyVarehimTestFlag();
                 }
             }
@@ -657,12 +662,13 @@ namespace CrimsonCampus
                 {
                     case 0: SetPaused(false); break;
                     case 1: TriggerSaveFromPause(); break;
-                    case 2: SetPaused(false); OpenMapSelectorModal(); break;
-                    case 3: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
-                    case 4: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
-                    case 5: TriggerRestartRunFromPause(); break;
-                    case 6: TriggerSaveAndReturnToMenuConfirm(); break;
-                    case 7: TriggerQuitConfirm(); break;
+                    case 2: SetPaused(false); OpenWardrobeModal(returnToPause: true); break;
+                    case 3: SetPaused(false); OpenMapSelectorModal(); break;
+                    case 4: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
+                    case 5: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
+                    case 6: TriggerRestartRunFromPause(); break;
+                    case 7: TriggerSaveAndReturnToMenuConfirm(); break;
+                    case 8: TriggerQuitConfirm(); break;
                 }
             }
             else if (_pausePage == PausePage.Help)
@@ -677,7 +683,7 @@ namespace CrimsonCampus
                     else
                     {
                         _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 3;
+                        _pauseFocusIdx = 4;
                     }
                 }
                 else
@@ -694,7 +700,7 @@ namespace CrimsonCampus
                     else
                     {
                         _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 3;
+                        _pauseFocusIdx = 4;
                     }
                 }
             }
@@ -708,12 +714,12 @@ namespace CrimsonCampus
                     else if (_pauseFocusIdx == 3) ToggleEnemyAlertBoostSetting(true);
                     else if (_pauseFocusIdx == 4) ToggleHapticsSetting();
                     else if (_pauseFocusIdx == 5) ResetAudioSettingsToDefault();
-                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
+                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
                 }
                 else if (_pauseOptionsTab == 1)
                 {
                     if (_pauseFocusIdx >= 0 && _pauseFocusIdx <= 5) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
+                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
                 }
                 else if (_pauseOptionsTab == 2)
                 {
@@ -721,9 +727,9 @@ namespace CrimsonCampus
                 }
                 else
                 {
-                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 2) TriggerEraseConfirm();
-                    else if (_pauseFocusIdx == 3) { _pausePage = PausePage.Main; _pauseFocusIdx = 4; }
+                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1 || _pauseFocusIdx == 2) AdjustOptionByStep(_pauseFocusIdx, 1);
+                    else if (_pauseFocusIdx == 3) TriggerEraseConfirm();
+                    else if (_pauseFocusIdx == 4) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
                 }
             }
         }

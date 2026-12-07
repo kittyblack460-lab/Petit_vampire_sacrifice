@@ -159,6 +159,24 @@ namespace CrimsonCampus
             return Mathf.Clamp01(metaBloom * 0.15f);
         }
 
+        public const int GirlCliqueMinSize = 5;
+        public const int GirlCliqueMaxSize = 10;
+        public const int GirlCliqueMaxSoftOverflow = 4;
+
+        private static readonly float[] GirlCliqueIntervalsByLevel = { 0f, 55f, 46f, 38f, 32f, 26f, 21f };
+
+        public static float CalcGirlCliqueIntervalSec(SaveState s)
+        {
+            int lvl = Mathf.Clamp(GetMetaLevel(s, "meta_cliques"), 0, GirlCliqueIntervalsByLevel.Length - 1);
+            return GirlCliqueIntervalsByLevel[lvl];
+        }
+
+        public static float CalcGirlCliqueInitialDelaySec(SaveState s)
+        {
+            float interval = CalcGirlCliqueIntervalSec(s);
+            return interval > 0f ? interval * 0.45f : 0f;
+        }
+
         public static float CalcGirlAttractionSpeed(SaveState s)
         {
             if (s == null || s.repLure <= 0) return 0f;
