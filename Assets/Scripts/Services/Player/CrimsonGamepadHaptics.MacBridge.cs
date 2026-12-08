@@ -82,6 +82,12 @@ namespace CrimsonCampus
 
             private static bool _symbolsInit;
             private static bool _symbolsOk;
+            private static volatile bool _shutdownLocked;
+
+            public static void ResetForSession()
+            {
+                _shutdownLocked = false;
+            }
 
             private static IntPtr _clsNSArray;
             private static IntPtr _clsCHHapticEvent;
@@ -226,8 +232,29 @@ namespace CrimsonCampus
                 return MsgIntPtrIntPtrULong(_clsNSArray, _selArrayWithObjectsCount, _scratchObjBuffer, 2UL);
             }
 
+            private static void ReleaseBoundController()
+            {
+                if (_boundController == IntPtr.Zero) return;
+                IntPtr prev = _boundController;
+                _boundController = IntPtr.Zero;
+                if (!_symbolsOk || _selRelease == IntPtr.Zero) return;
+                IntPtr pool = objc_autoreleasePoolPush();
+                try
+                {
+                    MsgVoid(prev, _selRelease);
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    objc_autoreleasePoolPop(pool);
+                }
+            }
+
             public static bool BindController(IntPtr controllerPtr)
             {
+                if (_shutdownLocked) return false;
                 EnsureSymbols();
                 if (!_symbolsOk) return false;
 
@@ -235,7 +262,7 @@ namespace CrimsonCampus
                     return _controllerHasHaptics;
 
                 TeardownEngine();
-                _boundController = controllerPtr;
+                ReleaseBoundController();
                 _controllerHasHaptics = false;
                 _consecutiveFailures = 0;
                 _nextRetryTime = 0f;
@@ -253,11 +280,14 @@ namespace CrimsonCampus
                     if (haptics == IntPtr.Zero)
                         return false;
 
+                    MsgIntPtr(controllerPtr, _selRetain);
+                    _boundController = controllerPtr;
                     _controllerHasHaptics = true;
                     return true;
                 }
                 catch
                 {
+                    _boundController = IntPtr.Zero;
                     _controllerHasHaptics = false;
                     return false;
                 }
@@ -269,6 +299,7 @@ namespace CrimsonCampus
 
             private static bool EnsureEngineAndPlayer()
             {
+                if (_shutdownLocked) return false;
                 if (_engine != IntPtr.Zero && _player != IntPtr.Zero)
                     return true;
 
@@ -390,6 +421,7 @@ namespace CrimsonCampus
 
             public static void ApplyContinuous(float intensity, float sharpness)
             {
+                if (_shutdownLocked) return;
                 if (!EnsureEngineAndPlayer()) return;
 
                 IntPtr pool = objc_autoreleasePoolPush();
@@ -481,7 +513,7 @@ namespace CrimsonCampus
 
             public static void StopPlayback()
             {
-                if (!_symbolsOk || _player == IntPtr.Zero || !_playerPlaying) return;
+                if (_shutdownLocked || !_symbolsOk || _player == IntPtr.Zero || !_playerPlaying) return;
 
                 IntPtr pool = objc_autoreleasePoolPush();
                 try
@@ -536,8 +568,16 @@ namespace CrimsonCampus
 
             public static void Shutdown()
             {
+                bool alreadyCleaned = _shutdownLocked
+                    && _engine == IntPtr.Zero
+                    && _player == IntPtr.Zero
+                    && _boundController == IntPtr.Zero
+                    && _scratchObjBuffer == IntPtr.Zero;
+                if (alreadyCleaned) return;
+
+                _shutdownLocked = true;
                 TeardownEngine();
-                _boundController = IntPtr.Zero;
+                ReleaseBoundController();
                 _controllerHasHaptics = false;
                 if (_scratchObjBuffer != IntPtr.Zero)
                 {

@@ -11,6 +11,7 @@ namespace CrimsonCampus
         // =====================================================================
         private void DrawFollowerBloodScreenFx()
         {
+            if (IsVictorySequenceActive() || _showVictoryOverlay || _morganaMode == MorganaMode.DuelDefeat) return;
             if (_isDead || _followerRedIntensity <= 0.005f || !CrimsonVfxSettings.DecorativeFxEnabled) return;
 
             float ovScale = CrimsonVfxSettings.OverlayIntensity;
@@ -55,7 +56,7 @@ namespace CrimsonCampus
             // Liseret sanglant tres discret quand le seuil du Chasseur est atteint
             if (GetTotalGirls() >= CrimsonBalance.CalcHunterThreshold(_state))
             {
-                float rimA = (0.035f + 0.04f * beat) * _followerRedIntensity;
+                float rimA = (0.0175f + 0.02f * beat) * _followerRedIntensity * ovScale;
                 GUI.color = new Color(0.95f, 0.05f, 0.15f, rimA);
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, 3f), _whiteTex);
                 GUI.DrawTexture(new Rect(0, Screen.height - 3f, Screen.width, 3f), _whiteTex);
@@ -76,6 +77,8 @@ namespace CrimsonCampus
 
         private void DrawWorldLabels()
         {
+            if (IsVictorySequenceActive() || _showVictoryOverlay || _morganaMode == MorganaMode.DuelDefeat) return;
+
             int girls = GetTotalGirls();
             float distAltar = Vector2.Distance(_playerPos, WorldConfig.AltarPos);
             bool atAltar = IsPlayerAtAltar();

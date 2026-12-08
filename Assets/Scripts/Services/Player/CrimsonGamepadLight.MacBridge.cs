@@ -51,9 +51,11 @@ namespace CrimsonCampus
 
             private static bool _symbolsInit;
             private static bool _symbolsOk;
+            private static volatile bool _shutdownLocked;
 
             private static IntPtr _clsGCColor;
             private static IntPtr _selAlloc;
+            private static IntPtr _selRetain;
             private static IntPtr _selRelease;
             private static IntPtr _selRespondsToSelector;
             private static IntPtr _selLight;
@@ -69,6 +71,11 @@ namespace CrimsonCampus
             private static bool _hasSavedInitialColor;
             private static Color _savedInitialColor = new Color(0.05f, 0.25f, 1.0f, 1f);
 
+            public static void ResetForSession()
+            {
+                _shutdownLocked = false;
+            }
+
             private static void EnsureSymbols()
             {
                 if (_symbolsInit) return;
@@ -83,6 +90,7 @@ namespace CrimsonCampus
                     if (_clsGCColor == IntPtr.Zero) return;
 
                     _selAlloc = sel_registerName("alloc");
+                    _selRetain = sel_registerName("retain");
                     _selRelease = sel_registerName("release");
                     _selRespondsToSelector = sel_registerName("respondsToSelector:");
                     _selLight = sel_registerName("light");
@@ -101,8 +109,29 @@ namespace CrimsonCampus
                 }
             }
 
+            private static void ReleaseBoundController()
+            {
+                if (_boundController == IntPtr.Zero) return;
+                IntPtr prev = _boundController;
+                _boundController = IntPtr.Zero;
+                if (!_symbolsOk || _selRelease == IntPtr.Zero) return;
+                IntPtr pool = objc_autoreleasePoolPush();
+                try
+                {
+                    MsgVoid(prev, _selRelease);
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    objc_autoreleasePoolPop(pool);
+                }
+            }
+
             public static bool BindController(IntPtr controllerPtr)
             {
+                if (_shutdownLocked) return false;
                 EnsureSymbols();
                 if (!_symbolsOk) return false;
 
@@ -110,7 +139,7 @@ namespace CrimsonCampus
                     return _controllerHasLight;
 
                 RestoreInitialColorIfBound();
-                _boundController = controllerPtr;
+                ReleaseBoundController();
                 _controllerHasLight = false;
                 _hasSavedInitialColor = false;
 
@@ -143,11 +172,14 @@ namespace CrimsonCampus
                         }
                     }
 
+                    MsgIntPtr(controllerPtr, _selRetain);
+                    _boundController = controllerPtr;
                     _controllerHasLight = true;
                     return true;
                 }
                 catch
                 {
+                    _boundController = IntPtr.Zero;
                     _controllerHasLight = false;
                     return false;
                 }
@@ -159,7 +191,7 @@ namespace CrimsonCampus
 
             public static void ApplyColor(float r, float g, float b)
             {
-                if (!_symbolsOk || !_controllerHasLight || _boundController == IntPtr.Zero) return;
+                if (_shutdownLocked || !_symbolsOk || !_controllerHasLight || _boundController == IntPtr.Zero) return;
 
                 IntPtr pool = objc_autoreleasePoolPush();
                 IntPtr gcColor = IntPtr.Zero;
@@ -206,8 +238,10 @@ namespace CrimsonCampus
 
             public static void Shutdown()
             {
+                if (_shutdownLocked) return;
                 RestoreInitialColorIfBound();
-                _boundController = IntPtr.Zero;
+                _shutdownLocked = true;
+                ReleaseBoundController();
                 _controllerHasLight = false;
                 _hasSavedInitialColor = false;
             }

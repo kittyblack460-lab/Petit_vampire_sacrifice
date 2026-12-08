@@ -225,6 +225,9 @@ namespace CrimsonCampus
             _state.bloodShieldsLeft = 0;
             _state.morganaTauntStage = 0;
             _state.morganaFinalDuelPending = false;
+            _state.runAltarMemoryMinor = 0;
+            _state.runAltarMemoryMajor = 0;
+            _state.runAltarMemoryEclipse = 0;
             _state.EnsureValid();
 
             ClearList(_followers);
@@ -268,6 +271,11 @@ namespace CrimsonCampus
             _passiveBloodTickTimer = 0f;
             _lastThreatTier = CrimsonBalance.CalcEffectiveThreatTier(_state);
             _followerRedIntensity = 0f;
+            _sacrificeHitstopLeft = 0f;
+            _sacrificeAftershockTimer = 0f;
+            _sacZoomTimer = 0f;
+            _altarGroundMemory?.Clear();
+            _altarEvolution?.ResetForRun(0f, false);
             _isDead = false;
             _deathSalvagedRoses = 0;
             _deathLostRoses = 0;
@@ -462,18 +470,26 @@ namespace CrimsonCampus
             if (GetRankMiniBarRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetMapQuickSwitcherRect().Contains(m)) return true;
+            Rect varehimR = GetNgPlusVarehimCountdownRect();
+            if (varehimR.width > 1f && varehimR.Contains(m)) return true;
+            Rect godR = GetGodModeBadgeRect();
+            if (godR.width > 1f && godR.Contains(m)) return true;
             if (GetBloodGoalBarRect().Contains(m)) return true;
             Rect firstAscR = GetFirstAscensionIndicatorRect();
             if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
             if (GetBottomDockRect().Contains(m)) return true;
-            if (HasAnySuperPowerOwned() && GetSuperPowersDockRect().Contains(m)) return true;
+            if (HasAnySuperPowerOwned())
+            {
+                Rect spR = GetSuperPowersDockRect();
+                if (new Rect(spR.x - 4f, spR.y - 6f, spR.width + 8f, spR.height + 10f).Contains(m)) return true;
+            }
             Rect tutoRect = GetTutorialOverlayRect();
             if (tutoRect.width > 1f && tutoRect.Contains(m)) return true;
             Rect tipRect = GetTutorialContextTipRect();
             if (tipRect.width > 1f && tipRect.Contains(m)) return true;
-            if (ShouldShowUpgradeIncentive() && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
+            if ((ShouldShowUpgradeIncentive() || _upgradeIncentiveAnimT > 0.01f) && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
             if (GetMinimapRect().Contains(m)) return true;
-            if (_drawerAnimT < 0.5f && new Rect(HudRight - 154f, 12f, 144f, 54f).Contains(m)) return true;
+            if (_drawerAnimT < 0.74f && new Rect(HudRight - 156f, 6f, 148f, 60f).Contains(m)) return true;
             return false;
         }
     }

@@ -67,11 +67,58 @@ namespace CrimsonCampus
             return _playerPos + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
         }
 
+        private Vector2 GetVictoryHonorSlotTarget(int index, int totalCount)
+        {
+            // Royal Honor Semicircle: amphitheater arc south & flanking the player (-20 deg to -160 deg)
+            // so the north castle/altar coronation stage remains completely unobstructed.
+            const int innerCap = 14;
+            const int outerCap = 20;
+
+            int row;
+            int slotInRow;
+            int countInRow;
+            float radius;
+
+            if (index < innerCap)
+            {
+                row = 0;
+                slotInRow = index;
+                countInRow = Mathf.Min(innerCap, totalCount);
+                radius = 4.5f;
+            }
+            else if (index < innerCap + outerCap)
+            {
+                row = 1;
+                slotInRow = index - innerCap;
+                countInRow = Mathf.Min(outerCap, Mathf.Max(1, totalCount - innerCap));
+                radius = 6.2f;
+            }
+            else
+            {
+                int overflow = index - (innerCap + outerCap);
+                row = 2 + (overflow / 24);
+                slotInRow = overflow % 24;
+                int rowStart = innerCap + outerCap + (row - 2) * 24;
+                countInRow = Mathf.Min(24, Mathf.Max(1, totalCount - rowStart));
+                radius = 6.2f + (row - 1) * 1.55f;
+            }
+
+            float angleDeg = countInRow <= 1
+                ? -90f
+                : Mathf.Lerp(-20f, -160f, slotInRow / (float)(countInRow - 1));
+            float angleRad = angleDeg * Mathf.Deg2Rad;
+            Vector2 pos = _playerPos + new Vector2(Mathf.Cos(angleRad), Mathf.Sin(angleRad)) * radius;
+            pos.x = Mathf.Clamp(pos.x, WorldConfig.BorderPad + 0.8f, WorldConfig.WorldW - WorldConfig.BorderPad - 0.8f);
+            pos.y = Mathf.Clamp(pos.y, WorldConfig.BorderPad + 0.8f, WorldConfig.WorldH - WorldConfig.BorderPad - 0.8f);
+            return pos;
+        }
+
         private void UpdateFollowersFormation(float dt)
         {
             float followSpeed = GetPlayerSpeed() * 1.25f;
             int count = _followers.Count;
             bool playerInTree = IsPlayerInTree();
+            bool victoryCeremony = IsVictorySequenceActive() || _morganaMode == MorganaMode.DuelDefeat;
             Vector2 treeCenter = playerInTree ? GetActiveClimbTreePos() : _playerPos;
 
             for (int i = 0; i < count; i++)
@@ -86,6 +133,10 @@ namespace CrimsonCampus
                     float orbitAng = baseAng + franticSwing + Time.time * ((i % 2 == 0) ? 1.55f : -1.55f);
                     float rad = 1.65f + Mathf.Abs(Mathf.Sin(Time.time * 4.2f + f.Seed)) * 1.25f;
                     slot = treeCenter + new Vector2(Mathf.Cos(orbitAng), Mathf.Sin(orbitAng)) * rad;
+                }
+                else if (victoryCeremony)
+                {
+                    slot = GetVictoryHonorSlotTarget(i, count);
                 }
                 else
                 {
@@ -108,25 +159,35 @@ namespace CrimsonCampus
 
                 if (dist > 0.16f)
                 {
-                    float boost = playerInTree ? 1.42f : (dist > 3.5f ? 1.6f : 1.05f);
+                    float boost = playerInTree ? 1.42f : (victoryCeremony ? 1.45f : (dist > 3.5f ? 1.6f : 1.05f));
                     float step = Mathf.Min(dist, followSpeed * dt * boost);
                     Vector2 next = f.Pos + (delta / dist) * step;
 
                     if (!IsPointBlocked(next.x, f.Pos.y, 0.45f)) f.Pos.x = next.x;
                     if (!IsPointBlocked(f.Pos.x, next.y, 0.45f)) f.Pos.y = next.y;
 
-                    if (!playerInTree && Vector2.Distance(f.Pos, _playerPos) > 14f)
+                    if (!playerInTree && !victoryCeremony && Vector2.Distance(f.Pos, _playerPos) > 14f)
                         f.Pos = _playerPos + UnityEngine.Random.insideUnitCircle * 1.2f;
 
                     f.Moving = true;
-                    f.WalkTimer += dt * (playerInTree ? 15.5f : 9.5f);
+                    f.WalkTimer += dt * (playerInTree ? 15.5f : (victoryCeremony ? 11.0f : 9.5f));
                     f.Frame = Mathf.FloorToInt(f.WalkTimer) % 4;
                     f.Dir = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) ? (delta.x > 0 ? 3 : 2) : (delta.y > 0 ? 1 : 0);
                 }
                 else
                 {
                     f.Moving = false;
-                    f.Dir = _playerDir;
+                    if (victoryCeremony)
+                    {
+                        Vector2 deltaToPlayer = _playerPos - f.Pos;
+                        f.Dir = Mathf.Abs(deltaToPlayer.x) > Mathf.Abs(deltaToPlayer.y)
+                            ? (deltaToPlayer.x > 0f ? 3 : 2)
+                            : (deltaToPlayer.y > 0f ? 1 : 0);
+                    }
+                    else
+                    {
+                        f.Dir = _playerDir;
+                    }
                 }
 
                 f.Go.transform.position = new Vector3(f.Pos.x, f.Pos.y, 0f);
@@ -134,15 +195,21 @@ namespace CrimsonCampus
                     ? Mathf.Abs(Mathf.Sin(Time.time * 14f + f.Seed)) * 0.11f
                     : (f.Moving
                         ? Mathf.Abs(Mathf.Sin(f.WalkTimer * Mathf.PI * 0.5f)) * 0.055f
-                        : Mathf.Sin(Time.time * 3.5f + f.Seed) * 0.025f);
+                        : (victoryCeremony
+                            ? Mathf.Abs(Mathf.Sin(Time.time * 6.5f + f.Seed)) * 0.09f
+                            : Mathf.Sin(Time.time * 3.5f + f.Seed) * 0.025f));
                 f.Go.transform.localScale = new Vector3(1f - bob * 0.45f, 1f + bob, 1f);
                 int order = Mathf.RoundToInt(-f.Pos.y * 100f);
                 f.Sr.sortingOrder = order;
                 f.Sr.sprite = PixelSpriteFactory.GetGirlSprite(f.Type, true, f.Dir, f.Moving ? f.Frame : 0, f.Variant);
 
-                f.HeartIndicatorSr.sortingOrder = order + 40;
-                float heartJitterX = playerInTree ? Mathf.Sin(Time.time * 24f + f.Seed) * 0.10f : 0f;
-                f.HeartIndicatorSr.transform.localPosition = new Vector3(heartJitterX, 1.82f + Mathf.Sin(Time.time * (playerInTree ? 12f : 5f) + f.Seed) * 0.12f, 0f);
+                if (f.HeartIndicatorSr != null)
+                {
+                    f.HeartIndicatorSr.enabled = !victoryCeremony && !f.IsTeddyBearGirl;
+                    f.HeartIndicatorSr.sortingOrder = order + 40;
+                    float heartJitterX = playerInTree ? Mathf.Sin(Time.time * 24f + f.Seed) * 0.10f : 0f;
+                    f.HeartIndicatorSr.transform.localPosition = new Vector3(heartJitterX, 1.82f + Mathf.Sin(Time.time * (playerInTree ? 12f : 5f) + f.Seed) * 0.12f, 0f);
+                }
                 if (f.IsTeddyBearGirl)
                     UpdateTeddyBearIndicatorVisual(f, order, dt);
             }

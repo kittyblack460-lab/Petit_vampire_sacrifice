@@ -167,8 +167,14 @@ namespace CrimsonCampus
             }
         }
 
+        private static bool _shuttingDown;
+
         public static void Initialize()
         {
+            _shuttingDown = false;
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            MacDisplayBridge.ResetForSession();
+#endif
             if (_initialized) return;
             _initialized = true;
 
@@ -195,8 +201,17 @@ namespace CrimsonCampus
             ApplyHdrOutputToEngine();
         }
 
+        public static void BeginShutdown()
+        {
+            _shuttingDown = true;
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            MacDisplayBridge.Shutdown();
+#endif
+        }
+
         public static void Tick()
         {
+            if (_shuttingDown) return;
             if (!_initialized) Initialize();
 
             bool sizeChanged = Screen.width != _lastScreenW || Screen.height != _lastScreenH;

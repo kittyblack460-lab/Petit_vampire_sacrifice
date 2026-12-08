@@ -97,9 +97,10 @@ namespace CrimsonCampus
             _shopSubTab = Mathf.Clamp(_shopSubTab, 0, 1);
             int pwrCnt = CountAffordableRepeatable() + CountAffordableSuperTab();
             int sexCnt = CountAffordableSexy();
-            _shopSubTab = DrawSubTabBar(
+            DrawSubTabBar(
                 "shop_sub",
                 _shopSubTab,
+                idx => _shopSubTab = idx,
                 new[] { T("POUVOIRS"), T("LOOK") },
                 new[] { pwrCnt > 0, sexCnt > 0 },
                 new[] { pwrCnt, sexCnt });
@@ -129,7 +130,7 @@ namespace CrimsonCampus
                     PriceText = pulseUnlocked ? T("ACTIF") : GameCatalog.FormatNumber(CharmPulseUnlockCost),
                     CostProgress01 = (float)(_state.blood / Math.Max(1.0, CharmPulseUnlockCost))
                 }))
-                    BuyCharmPulseUnlock();
+                    QueueGrimoireAction(BuyCharmPulseUnlock);
 
                 // 2. Pouvoir deblocable : Forme Chauve-Souris (Dash)
                 bool dashUnlocked = IsDashUnlocked();
@@ -153,7 +154,7 @@ namespace CrimsonCampus
                     PriceText = dashUnlocked ? T("ACTIF") : GameCatalog.FormatNumber(BatDashUnlockCost),
                     CostProgress01 = (float)(_state.blood / Math.Max(1.0, BatDashUnlockCost))
                 }))
-                    BuyBatDashUnlock();
+                    QueueGrimoireAction(BuyBatDashUnlock);
 
                 foreach (RepeatableUpgrade rep in GameCatalog.RepeatableUpgrades)
                 {
@@ -190,7 +191,10 @@ namespace CrimsonCampus
                         PreviewId = rep.Id,
                         PreviewLabel = T(rep.Name)
                     }))
-                        BuyRepeatable(rep);
+                    {
+                        RepeatableUpgrade capturedRep = rep;
+                        QueueGrimoireAction(() => BuyRepeatable(capturedRep));
+                    }
                 }
 
                 DrawShopSuperSection();
@@ -230,7 +234,10 @@ namespace CrimsonCampus
                         PreviewId = u.Id,
                         PreviewLabel = T(u.Name)
                     }))
-                        BuySexyUpgrade(u);
+                    {
+                        SexyUpgrade capturedU = u;
+                        QueueGrimoireAction(() => BuySexyUpgrade(capturedU));
+                    }
                 }
             }
         }
@@ -250,9 +257,10 @@ namespace CrimsonCampus
             {
                 bool hasPacts = CrimsonBalance.CountActivePacts(_state.activeBloodPacts) > 0;
                 _prestigeSubTab = Mathf.Clamp(_prestigeSubTab, 0, 1);
-                _prestigeSubTab = DrawSubTabBar(
+                DrawSubTabBar(
                     "prestige_sub",
                     _prestigeSubTab,
+                    idx => _prestigeSubTab = idx,
                     new[] { T("RELIQUES"), T("PACTES") },
                     new[] { canAscend || metaCnt > 0, hasPacts },
                     new[] { (canAscend ? 1 : 0) + metaCnt, 0 });
@@ -440,7 +448,10 @@ namespace CrimsonCampus
                         PreviewId = def.Id,
                         PreviewLabel = T(def.Name)
                     }))
-                        BuyMetaUpgrade(def);
+                    {
+                        MetaUpgradeDef capturedDef = def;
+                        QueueGrimoireAction(() => BuyMetaUpgrade(capturedDef));
+                    }
                 }
             }
         }

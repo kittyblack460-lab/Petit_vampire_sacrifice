@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace CrimsonCampus
 {
@@ -163,8 +164,10 @@ namespace CrimsonCampus
             gR = Math.Sin(ang);
         }
 
-        public static float[] SynthesizeGameOverRequiemPcm()
+        public static float[] SynthesizeGameOverRequiemPcm(CancellationToken ct = default)
         {
+            if (ct.IsCancellationRequested) return null;
+
             double[] dryL = new double[TotalFrames];
             double[] dryR = new double[TotalFrames];
             double[] revL = new double[TotalFrames];
@@ -172,22 +175,36 @@ namespace CrimsonCampus
 
             for (int pass = 0; pass < Passes; pass++)
             {
+                if (ct.IsCancellationRequested) return null;
                 double passOffset = pass * LoopSec;
 
                 for (int i = 0; i < OrganScore.Length; i++)
+                {
+                    if (ct.IsCancellationRequested) return null;
                     RenderOrganChord(dryL, dryR, revL, revR, passOffset, OrganScore[i]);
+                }
 
                 for (int i = 0; i < ViolinScore.Length; i++)
+                {
+                    if (ct.IsCancellationRequested) return null;
                     RenderWeepingViolinNote(dryL, dryR, revL, revR, passOffset, ViolinScore[i], i);
+                }
 
                 for (int i = 0; i < CelestaScore.Length; i++)
+                {
+                    if (ct.IsCancellationRequested) return null;
                     RenderCelestaNote(dryL, dryR, revL, revR, passOffset, CelestaScore[i], i);
+                }
 
                 for (int i = 0; i < BellScore.Length; i++)
+                {
+                    if (ct.IsCancellationRequested) return null;
                     RenderCathedralBell(dryL, dryR, revL, revR, passOffset, BellScore[i]);
+                }
             }
 
-            ApplyCathedralReverbAndMaster(revL, revR, dryL, dryR);
+            if (!ApplyCathedralReverbAndMaster(revL, revR, dryL, dryR, ct))
+                return null;
 
             // Extraction Passe 2 (queues de reverb deja stabilisees -> boucle parfaitement continue)
             double[] outL = new double[LoopFrames];
@@ -195,6 +212,7 @@ namespace CrimsonCampus
             double peak = 0.0;
             for (int i = 0; i < LoopFrames; i++)
             {
+                if ((i & 8191) == 0 && ct.IsCancellationRequested) return null;
                 double l = dryL[LoopFrames + i];
                 double r = dryR[LoopFrames + i];
                 if (double.IsNaN(l) || double.IsInfinity(l)) l = 0.0;
@@ -212,6 +230,7 @@ namespace CrimsonCampus
                 double norm = Math.Pow(10.0, -1.2 / 20.0) / peak;
                 for (int i = 0; i < LoopFrames; i++)
                 {
+                    if ((i & 8191) == 0 && ct.IsCancellationRequested) return null;
                     outL[i] *= norm;
                     outR[i] *= norm;
                 }
@@ -219,10 +238,12 @@ namespace CrimsonCampus
 
             PolishSeam(outL);
             PolishSeam(outR);
+            if (ct.IsCancellationRequested) return null;
 
             float[] interleaved = new float[LoopFrames * 2];
             for (int i = 0, o = 0; i < LoopFrames; i++, o += 2)
             {
+                if ((i & 8191) == 0 && ct.IsCancellationRequested) return null;
                 double l = outL[i];
                 double r = outR[i];
                 if (l < -0.98) l = -0.98; else if (l > 0.98) l = 0.98;
@@ -453,7 +474,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static void ApplyCathedralReverbAndMaster(double[] revL, double[] revR, double[] dryL, double[] dryR)
+        private static bool ApplyCathedralReverbAndMaster(double[] revL, double[] revR, double[] dryL, double[] dryR, CancellationToken ct)
         {
             int preDelay = (int)Math.Round(0.028 * SampleRate);
             double[] pdBufL = new double[preDelay];
@@ -488,6 +509,7 @@ namespace CrimsonCampus
 
             for (int i = 0; i < TotalFrames; i++)
             {
+                if ((i & 4095) == 0 && ct.IsCancellationRequested) return false;
                 double fL = revL[i] * 0.76 + revR[i] * 0.24;
                 double fR = revR[i] * 0.76 + revL[i] * 0.24;
                 double pdL = pdBufL[pdIdx];
@@ -522,6 +544,7 @@ namespace CrimsonCampus
                 dryL[i] = Math.Tanh(yL * drive) * invTanh;
                 dryR[i] = Math.Tanh(yR * drive) * invTanh;
             }
+            return true;
         }
 
         private static void PolishSeam(double[] ch)

@@ -9,17 +9,17 @@ Ce guide résume tout ce qui a été préparé pour rendre le jeu **Steam Deck R
   - Curseur de la souris masqué automatiquement dès que tu joues à la manette (réapparaît proprement si tu utilises le trackpad ou une souris).
 - **Contrôles 100 % manette (zéro souris requise)** :
   - Mapping natif corrigé et séparé pour **SteamOS (Linux)**, **Proton (Windows XInput)** et **macOS** : stick gauche, croix directionnelle, `A/B/X/Y`, `LB/RB`, gâchettes `LT/RT`, `VIEW (Select)` et `MENU (Start)` sans aucun conflit entre gâchettes et D-Pad.
-  - Navigation manette complète sur **tous les écrans** : écran titre, choix de partie, Pause, Options, Commandes, Codex, Grimoire, modales de confirmation et **sélection des Pactes sur l'écran de mort** (`LB/RB` pour choisir, `Y` pour activer/désactiver).
+  - Navigation manette complète sur **tous les écrans** : écran titre, choix de partie, Pause, Options, Commandes, Codex, Grimoire, **Armoire du Château**, modales de confirmation et **sélection des Pactes sur l'écran de mort** (`LB/RB` pour choisir, `Y` pour activer/désactiver).
   - Le survol souris ne parasite plus le focus manette dans les menus.
 - **Écran 1280×800 (16:10), Steam Deck OLED HDR & lisibilité portable** :
   - Détection automatique **Steam Deck OLED (Galileo / 90 Hz / HDR 1000 nits)** vs **Steam Deck LCD (Jupiter / 60 Hz)**.
   - En mode **Steam Deck OLED** : profil **OLED (Noir Pur)** activé automatiquement (vrai noir `#000000`, micro-dithering anti-banding, confort HUD nocturne anti-marquage) + sortie **HDR10 / P3** prête via Vulkan Gamescope (`ENABLE_HDR_WSI=1`) ou Proton (`DXVK_HDR=1`).
   - Budget GPU du Bloom automatiquement allégé sur Steam Deck (2 passes Kawase rapides) pour tenir **90 FPS** sur OLED ou **40 / 60 FPS** sans chauffer.
   - Plein écran fenêtré natif (`1280×800` par défaut), sans déformation de l'écran titre ni du HUD.
-  - Option **Échelle UI** dans `Pause → Options → Affichage` (`Auto`, `100%`, `110%`, `120%`), avec léger agrandissement automatique (`+8 %`) en mode `Auto` sur l'écran 7 pouces du Steam Deck.
-  - Mire de calibrage HDR & Noirs OLED intégrée dans `Pause → Options → Affichage`, 100 % pilotable à la manette.
+  - Option **Échelle UI** dans `Pause → Options → Affichage & VFX` (`Auto`, `100%`, `110%`, `120%`), avec léger agrandissement automatique (`+8 %`) en mode `Auto` sur l'écran 7 pouces du Steam Deck.
+  - Mire de calibrage HDR & Noirs OLED intégrée dans `Pause → Options → HDR & Écran`, 100 % pilotable à la manette.
 - **Autonomie batterie & mise en veille** :
-  - Option **Limite FPS** dans `Pause → Options → Affichage` (`Auto`, `90 FPS`, `60 FPS`, `45 FPS`, `40 FPS`, `30 FPS`) — le mode `Auto` suit la fréquence configurée dans Gamescope (40/45/60/90 Hz).
+  - Option **Limite FPS** dans `Pause → Options → Affichage & VFX` (`Auto`, `90 FPS`, `60 FPS`, `45 FPS`, `40 FPS`, `30 FPS`) — le mode `Auto` suit la fréquence configurée dans Gamescope (40/45/60/90 Hz).
   - **Pause + sauvegarde automatiques** quand tu appuies sur le bouton `STEAM`, le bouton `...` ou que tu mets la console en veille.
 - **Sauvegardes prêtes pour Steam Cloud (Auto-Cloud)** :
   - Chaque sauvegarde est écrite à la fois dans `PlayerPrefs` et dans un fichier JSON atomique `crimson_save.json`.
@@ -31,11 +31,9 @@ Ce guide résume tout ce qui a été préparé pour rendre le jeu **Steam Deck R
 - **Windows / Proton** : `%USERPROFILE%/AppData/LocalLow/CrimsonCampus/Vampire Ascension/crimson_save.json`
 - **macOS** : `~/Library/Application Support/CrimsonCampus/Vampire Ascension/crimson_save.json`
 
----
-
 ## Exporter une version jouable pour Steam Deck
 
-Le Mac mini dispose actuellement du module macOS uniquement (`MacStandaloneSupport`). Pour générer le fichier Steam Deck, il suffit d'ajouter une seule fois un module dans **Unity Hub** sur le Mac mini :
+Prérequis unique sur le Mac mini (si non encore installé dans **Unity Hub**) :
 
 1. Sur le Mac mini, ouvre **Unity Hub → Installs → Unity 6000.3.0f1 → ⚙️ Add Modules**.
 2. Coche **Linux Build Support (Mono)** *(recommandé : version native SteamOS)* et/ou **Windows Build Support (Mono)** *(fonctionne sur Steam Deck via Proton)*.

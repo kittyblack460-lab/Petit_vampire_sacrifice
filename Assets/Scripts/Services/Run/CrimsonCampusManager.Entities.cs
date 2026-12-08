@@ -67,6 +67,11 @@ namespace CrimsonCampus
             public bool WasHunted;
             public int SacrificedCount;
             public double ComboMult;
+            public float Wave1MaxRadius;
+            public float Wave2MaxRadius;
+            public bool CascadeEnabled;
+            public int CascadeTotalTicks;
+            public int CascadeNextTick;
         }
 
         private class ParticleFx
@@ -134,6 +139,12 @@ namespace CrimsonCampus
             public float AliveTime;
             public SpriteRenderer AimLineSr;
             public SpriteRenderer PowerCrestSr;
+            public EnemySpotlightRig SpotlightRig;
+            public Vector2 PrevPos;
+            public bool FreezeWaveHit;
+            public float FreezeAnimElapsed;
+            public float FreezeCrackJoltTimer;
+            public float FreezeCrackJoltDir;
         }
 
         private class HolyWaterZoneEntity

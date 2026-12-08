@@ -16,6 +16,16 @@ namespace CrimsonCampus
         private readonly AtmosphereTransientFx _transient;
         private readonly AtmosphereActionVfx _actions;
         private readonly AtmosphereScreenOverlay _overlay;
+        private readonly AtmosphereWeatherService _weather;
+        private readonly AtmosphereGroundMoonlight _groundMoonlight;
+
+        public System.Action OnLightningTriggered
+        {
+            get => _weather.OnLightningTriggered;
+            set => _weather.OnLightningTriggered = value;
+        }
+
+        public float LightningRevealIntensity => _weather.LightningReveal01;
 
         public CampusAtmosphereController()
         {
@@ -25,6 +35,8 @@ namespace CrimsonCampus
             _transient = new AtmosphereTransientFx(_ctx);
             _actions = new AtmosphereActionVfx(_ctx, _transient);
             _overlay = new AtmosphereScreenOverlay(_ctx);
+            _weather = new AtmosphereWeatherService();
+            _groundMoonlight = new AtmosphereGroundMoonlight();
         }
 
         private void Awake()
@@ -40,6 +52,8 @@ namespace CrimsonCampus
         {
             _ctx.Host = transform;
             _ctx.EnsureContainers(worldRoot);
+            _weather.Initialize(worldRoot, transform);
+            _groundMoonlight.Initialize(worldRoot, transform);
 
             if (!_ctx.AmbientSeeded)
             {
@@ -55,6 +69,8 @@ namespace CrimsonCampus
             _ctx.DetachFromWorld();
             _props.ClearAll();
             _ambient.ClearWorldBoundEmitters();
+            _weather.PrepareWorldRebuild();
+            _groundMoonlight.PrepareWorldRebuild();
         }
 
         public void RegisterSwayObject(Transform t, float strength = 2.4f, float speed = 1.5f)
@@ -90,18 +106,45 @@ namespace CrimsonCampus
             _ambient.RegisterCherryTreePoint(pos);
         }
 
+        public void RegisterPuddleAnchor(PuddleAnchor anchor)
+        {
+            _ctx.Host = transform;
+            _weather.RegisterPuddleAnchor(anchor);
+        }
+
+        public void TriggerRaidStartLightning()
+        {
+            _weather.TriggerRaidStartLightning();
+        }
+
+        public void TriggerCataclysmDarken(float duration)
+        {
+            if (duration <= 0.001f) return;
+            if (_ctx.CataclysmDarkenTimer <= 0.001f || duration >= _ctx.CataclysmDarkenTimer)
+            {
+                _ctx.CataclysmDarkenDuration = duration;
+                _ctx.CataclysmDarkenTimer = duration;
+            }
+        }
+
         // =====================================================================
         // MAIN UPDATE TICK
         // =====================================================================
 
         public void Tick(float dt, Vector2 cameraPos, bool bloodMoonActive)
         {
+            Tick(dt, cameraPos, AtmosphereFrameState.FromLegacy(bloodMoonActive));
+        }
+
+        public void Tick(float dt, Vector2 cameraPos, in AtmosphereFrameState frame)
+        {
             if (dt <= 0f) return;
             _ctx.Host = transform;
             _ctx.EnsureContainers();
 
             _ctx.Time += dt;
-            _ctx.BloodMoonBlend = Mathf.MoveTowards(_ctx.BloodMoonBlend, bloodMoonActive ? 1f : 0f, dt * 1.4f);
+            bool moonVisual = frame.BloodMoonActive || frame.EternalNightActive;
+            _ctx.BloodMoonBlend = Mathf.MoveTowards(_ctx.BloodMoonBlend, moonVisual ? 1f : 0f, dt * 1.4f);
 
             _props.UpdateSwayObjects();
             _props.UpdateFlickerLights();
@@ -116,6 +159,16 @@ namespace CrimsonCampus
             _transient.UpdateRings(dt);
             _transient.UpdateSoulWisps(dt);
             _transient.UpdateCueFx(dt);
+
+            _weather.Tick(dt, cameraPos, in frame);
+            _groundMoonlight.Tick(dt, cameraPos, in frame);
+            _ctx.CataclysmDarkenTimer = Mathf.Max(0f, _ctx.CataclysmDarkenTimer - dt);
+
+            _ctx.WeatherRainDensity = _weather.CurrentRainDensity;
+            _ctx.WeatherIsBloodRain = _weather.IsBloodRainActive;
+            _ctx.WeatherVeilColor = _weather.CurrentScreenVeilColor;
+            _ctx.WeatherVeilAlpha = _weather.CurrentScreenVeilAlpha;
+            _ctx.WeatherLightningFlash01 = _weather.LightningFlash01;
         }
 
         // =====================================================================
@@ -169,11 +222,11 @@ namespace CrimsonCampus
         // ACTION VFX API
         // =====================================================================
 
-        public void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0)
+        public void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0, Vector3? scale = null, float rotZ = 0f, Color? endTint = null)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
-            _transient.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, sortingOrder);
+            _transient.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, sortingOrder, scale, rotZ, endTint);
         }
 
         public void SpawnFootstepDust(Vector2 pos, Color tint)
@@ -213,12 +266,24 @@ namespace CrimsonCampus
             _actions.SpawnDashBurst(pos, dashDir, isStart);
         }
 
+        public void SpawnWorldBloodSplashBurst(Vector2 center, int count, float radius)
+        {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            _ctx.Host = transform;
+            _weather.SpawnBloodRainShowerAround(center, count, radius);
+        }
+
         public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
-            int scaledCount = CrimsonVfxSettings.ScaleCount(count, 1);
-            _actions.SpawnSacrificeClimax(center, scaledCount, atAltar);
+            _actions.SpawnSacrificeClimax(center, count, atAltar);
+            SacrificeImpactProfile profile = SacrificeImpactCalculator.Evaluate(count, atAltar);
+            AtmosphereSacrificeTierVfx.GetBloodRainShowerParams(profile.Tier, out int showerCount, out float showerRadius);
+            if (showerCount > 0)
+                _weather.SpawnBloodRainShowerAround(center, showerCount, showerRadius);
+            if (profile.CataclysmDarkenDuration > 0f)
+                TriggerCataclysmDarken(profile.CataclysmDarkenDuration);
         }
 
         public void SpawnSoulWisp(Vector2 startPos, Vector2 targetPos, Color tint)
@@ -286,6 +351,20 @@ namespace CrimsonCampus
             _actions.SpawnInvisDecoyFade(sprite, worldPos, flipX);
         }
 
+        public void SpawnInvisRematerializeConverge(Vector2 targetPos)
+        {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            _ctx.Host = transform;
+            _actions.SpawnInvisRematerializeConverge(targetPos);
+        }
+
+        public void SpawnInvisExitBurst(Vector2 pos)
+        {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            _ctx.Host = transform;
+            _actions.SpawnInvisExitBurst(pos);
+        }
+
         public void SpawnConfusionCue(Vector2 pos)
         {
             // Toujours actif pour la lisibilite de la perte d'aggro ennemie
@@ -298,6 +377,14 @@ namespace CrimsonCampus
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
             _actions.SpawnChronoWave(center, isEnter);
+        }
+
+        public void SpawnChronoAmbientMote(Vector2 pos)
+        {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && Random.value < 0.45f) return;
+            _ctx.Host = transform;
+            _actions.SpawnChronoAmbientMote(pos);
         }
 
         public void SpawnChronoGhostTrail(Sprite sprite, Vector3 worldPos, bool flipX, bool isProjectile = false)
@@ -315,6 +402,20 @@ namespace CrimsonCampus
             _actions.SpawnFrostWave(center);
         }
 
+        public void SpawnFrostCrystalImpact(Vector2 pos, bool isBoss = false)
+        {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            _ctx.Host = transform;
+            _actions.SpawnFrostCrystalImpact(pos, isBoss);
+        }
+
+        public void SpawnFrostCrackChip(Vector2 pos, int count = 2)
+        {
+            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            _ctx.Host = transform;
+            _actions.SpawnFrostCrackChip(pos, count);
+        }
+
         public void SpawnFrostCrystalFlake(Vector2 pos, bool nearPlayer = false)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
@@ -323,12 +424,12 @@ namespace CrimsonCampus
             _actions.SpawnFrostCrystalFlake(pos, nearPlayer);
         }
 
-        public void SpawnIceShardsBurst(Vector2 pos, int count = 10)
+        public void SpawnIceShardsBurst(Vector2 pos, int count = 10, bool includeRing = true)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
-            int scaledCount = CrimsonVfxSettings.ScaleCount(count, 4);
-            _actions.SpawnIceShardsBurst(pos, scaledCount);
+            int scaledCount = CrimsonVfxSettings.ScaleCount(count, 3);
+            _actions.SpawnIceShardsBurst(pos, scaledCount, includeRing);
         }
 
         public void ClearTransientFx()

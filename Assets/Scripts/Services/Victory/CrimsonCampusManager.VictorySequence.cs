@@ -78,7 +78,9 @@ namespace CrimsonCampus
             _lastThreatTier = 0;
 
             _state.EnsureValid();
+            CaptureVictoryRunRecords();
             SaveGame(false);
+            _victoryIsReplay = false;
             StartVictoryInGameSequence(ending);
         }
 
@@ -134,9 +136,9 @@ namespace CrimsonCampus
             if (ending == VictoryEndingKind.MorganaKingCoronation)
                 StoryPageCatalog.PreloadChapter(StoryChapterId.Victory);
 
-            // 2. Seismic audio, screen flash & haptic shockwave
+            // 2. Seismic audio, light edge flash & haptic shockwave (readable, no red wash)
             _audio?.Play("victory_moon_quake");
-            _crimsonFlashAlpha = ending == VictoryEndingKind.BallroomSolarAscension ? 0.50f : 0.78f;
+            _crimsonFlashAlpha = ending == VictoryEndingKind.BallroomSolarAscension ? 0.22f : 0.28f;
             TriggerHapticVictoryQuakePulse(0.95f, 0.34f, 0.28f);
 
             // 3. Spawn dramatic world VFX + custom live stage choreography
@@ -144,9 +146,9 @@ namespace CrimsonCampus
                 _victoryBeams.Begin(transform, _playerPos, WorldConfig.AltarPos, _cam);
             _victoryStage.Begin(transform, ending, _playerPos, siteCoords);
 
-            SpawnBurst(_playerPos + Vector2.up * 0.9f, 22, GameCatalog.Hex("#ef1d42"));
-            SpawnBurst(_playerPos + Vector2.up * 1.0f, 14, GameCatalog.Hex("#f2cc72"));
-            SpawnParticle(_playerPos + Vector2.up * 0.3f, Vector2.zero, 1.9f, GameCatalog.Hex("#ef1d42"), ParticleKind.AscensionBeam, 2.2f);
+            SpawnBurst(_playerPos + Vector2.up * 0.9f, 16, GameCatalog.Hex("#f2cc72"));
+            SpawnBurst(_playerPos + Vector2.up * 1.0f, 12, GameCatalog.Hex("#e2e8f0"));
+            SpawnParticle(_playerPos + Vector2.up * 0.3f, Vector2.zero, 1.5f, GameCatalog.Hex("#f2cc72"), ParticleKind.AscensionBeam, 1.8f);
 
             // 4. Make every enemy (and active boss) panic and flee off-screen immediately
             TriggerAllEnemiesVictoryFlee();
@@ -177,6 +179,17 @@ namespace CrimsonCampus
 
             _victorySeqElapsed += dt;
             float totalDur = _victoryAwakeningDuration + VictoryTransitionFadeDuration;
+
+            // Optional clean skip (after 1.80s on first watch, 0.35s on replay)
+            if (CanSkipActiveVictorySequence() &&
+                (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Escape)
+                 || PadDown(PadButton.A) || PadDown(PadButton.B) || PadDown(PadButton.Start)))
+            {
+                _usingGamepad = PadDown(PadButton.A) || PadDown(PadButton.B) || PadDown(PadButton.Start);
+                _victorySeqPhase = VictorySequencePhase.TransitionFade;
+                _victorySeqElapsed = _victoryAwakeningDuration;
+                _audio?.Play("click");
+            }
 
             // Timed dramatic VFX / audio beats tailored to each ending
             UpdateVictoryEndingMilestones();
@@ -222,12 +235,14 @@ namespace CrimsonCampus
             float t = _victorySeqElapsed;
 
             // Castle emergence / spell shatter tremors
-            if (!_victoryAftershock1Fired && t >= 1.55f)
+            if (!_victoryAftershock1Fired && t >= 1.35f)
             {
                 _victoryAftershock1Fired = true;
-                _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.38f);
+                if (_activeVictoryEnding == VictoryEndingKind.MorganaKingCoronation)
+                    _audio?.Play("victory_castle_rumble");
+                _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.18f);
                 TriggerHapticVictoryQuakePulse(0.76f, 0.30f, 0.22f);
-                SpawnBurst(_playerPos + Vector2.up * 0.9f, 14, GameCatalog.Hex("#ef1d42"));
+                SpawnBurst(_playerPos + Vector2.up * 0.9f, 12, GameCatalog.Hex("#f2cc72"));
                 for (int i = 0; i < 6; i++)
                     SpawnParticle(_playerPos + new Vector2(UnityEngine.Random.Range(-2.5f, 2.5f), 2.5f),
                         new Vector2(UnityEngine.Random.Range(-2.2f, 2.2f), UnityEngine.Random.Range(1.4f, 3.4f)),
@@ -236,8 +251,7 @@ namespace CrimsonCampus
             if (!_victoryAftershock2Fired && t >= 3.15f)
             {
                 _victoryAftershock2Fired = true;
-                _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.28f);
-                TriggerHapticVictoryQuakePulse(0.60f, 0.24f, 0.18f);
+                TriggerHapticVictoryQuakePulse(0.46f, 0.20f, 0.16f);
             }
 
             if (_activeVictoryEnding == VictoryEndingKind.MorganaKingCoronation)
@@ -247,20 +261,20 @@ namespace CrimsonCampus
                 {
                     _victoryMilestone1Fired = true;
                     _audio?.Play("prestige_ascend");
-                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.42f);
-                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.0f), 24, GameCatalog.Hex("#ef1d42"));
-                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.0f), 14, GameCatalog.Hex("#f59e0b"));
+                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.18f);
+                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.0f), 18, GameCatalog.Hex("#ef1d42"));
+                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.0f), 16, GameCatalog.Hex("#fde047"));
                 }
-                // Royal Crown settles onto the Vampire King's head at t = 6.08s
-                if (!_victoryMilestone2Fired && t >= 6.08f)
+                // Royal Crown settles onto the Vampire King's head at t = 6.02s
+                if (!_victoryMilestone2Fired && t >= 6.02f)
                 {
                     _victoryMilestone2Fired = true;
-                    _audio?.Play("woo");
-                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.50f);
+                    _audio?.Play("victory_coronation_fanfare");
+                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.22f);
                     TriggerHapticVictoryQuakePulse(0.88f, 0.38f, 0.26f);
-                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.7f), 30, GameCatalog.Hex("#fde047"));
-                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.4f), 18, GameCatalog.Hex("#ff2955"));
-                    SpawnParticle(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.1f), Vector2.zero, 1.45f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 2.8f);
+                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.7f), 32, GameCatalog.Hex("#fde047"));
+                    SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.4f), 16, GameCatalog.Hex("#fff8dc"));
+                    SpawnParticle(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.1f), Vector2.zero, 1.55f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 3.0f);
                 }
             }
             else if (_activeVictoryEnding == VictoryEndingKind.CloisterBloodFountains)
@@ -294,9 +308,9 @@ namespace CrimsonCampus
                 if (!_victoryMilestone1Fired && t >= 4.15f)
                 {
                     _victoryMilestone1Fired = true;
+                    _audio?.Play("victory_coronation_fanfare");
                     _audio?.Play("prestige_ascend");
-                    _audio?.Play("woo");
-                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.55f);
+                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.24f);
                     TriggerHapticVictoryQuakePulse(0.95f, 0.42f, 0.30f);
                     SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.1f), 36, GameCatalog.Hex("#fde047"));
                     SpawnBurst(_playerPos + Vector2.up * (_victoryPlayerLiftY + 1.0f), 22, GameCatalog.Hex("#ff4d7d"));
@@ -386,6 +400,7 @@ namespace CrimsonCampus
         private void CompleteVictoryInGameSequence()
         {
             VictoryEndingKind finishedKind = _activeVictoryEnding;
+            bool wasReplay = _victoryIsReplay;
             CleanupVictorySequence();
             ClearEnemies();
             ClearBossEntities();
@@ -405,19 +420,19 @@ namespace CrimsonCampus
             if (finishedKind == VictoryEndingKind.MorganaKingCoronation)
             {
                 // Main ending: live animation -> 4 illustrated storybook pages -> Victory overlay!
-                OpenVictoryStoryCinematic(returnToPause: false, returnToVictoryOverlay: true);
+                OpenVictoryStoryCinematic(returnToPause: false, returnToVictoryOverlay: true, isReplay: wasReplay);
             }
             else
             {
                 // Extra map endings: open the Victory overlay directly to celebrate the unlocked reward!
-                _showVictoryOverlay = true;
-                _audio?.Play("woo");
+                OpenVictoryOverlayModal();
             }
         }
 
         private void CleanupVictorySequence()
         {
             _victorySeqPhase = VictorySequencePhase.None;
+            _victoryIsReplay = false;
             _victorySeqElapsed = 0f;
             _victoryPlayerLiftY = 0f;
             _victoryAftershock1Fired = false;
@@ -462,21 +477,22 @@ namespace CrimsonCampus
             if (!IsVictorySequenceActive()) return Vector2.zero;
 
             float t = _victorySeqElapsed;
-            float initialPeak = Mathf.Exp(-Mathf.Max(0f, t - 0.15f) * 2.15f);
-            float aftershock1 = Mathf.Exp(-Mathf.Pow((t - 1.68f) / 0.42f, 2f)) * 0.78f;
-            float aftershock2 = Mathf.Exp(-Mathf.Pow((t - 3.20f) / 0.38f, 2f)) * 0.52f;
-            float baseRumble = t < 3.8f ? 0.24f : 0.05f;
+            // Keep seismic shake focused strictly on ground fissure & castle emergence, rock-steady during coronation
+            if (t >= 3.85f) return Vector2.zero;
 
-            float fadeOut = t > _victoryAwakeningDuration
-                ? Mathf.Clamp01(1f - (t - _victoryAwakeningDuration) / (VictoryTransitionFadeDuration * 0.85f))
-                : 1f;
+            float initialPeak = Mathf.Exp(-Mathf.Max(0f, t - 0.10f) * 3.8f) * 0.45f;
+            float fissureRise = t >= 1.25f && t <= 3.55f
+                ? Mathf.Sin(Mathf.Clamp01((t - 1.25f) / 2.30f) * Mathf.PI) * 0.85f
+                : 0f;
+            float fadeOut = t > 3.25f ? Mathf.Clamp01(1f - (t - 3.25f) / 0.60f) : 1f;
 
-            float amp = Mathf.Clamp01(initialPeak * 0.95f + aftershock1 + aftershock2 + baseRumble) * 0.42f * fadeOut;
+            float amp = Mathf.Clamp01(initialPeak + fissureRise) * 0.20f * fadeOut;
+            if (amp <= 0.0005f) return Vector2.zero;
 
             float lowX = Mathf.Sin(t * 24.0f) * 0.58f + Mathf.Cos(t * 15.5f + 0.7f) * 0.42f;
             float lowY = Mathf.Cos(t * 21.5f + 1.1f) * 0.56f + Mathf.Sin(t * 13.0f) * 0.44f;
-            float highX = Mathf.Sin(t * 61.0f + 0.4f) * 0.32f;
-            float highY = Mathf.Cos(t * 57.5f + 2.1f) * 0.32f;
+            float highX = Mathf.Sin(t * 58.0f + 0.4f) * 0.28f;
+            float highY = Mathf.Cos(t * 53.5f + 2.1f) * 0.28f;
 
             return new Vector2((lowX + highX) * amp, (lowY + highY) * amp * 0.88f);
         }
@@ -484,9 +500,26 @@ namespace CrimsonCampus
         private float GetVictoryCameraZoomFactor()
         {
             if (!IsVictorySequenceActive()) return 1f;
-            float u = Mathf.Clamp01(_victorySeqElapsed / Mathf.Max(0.1f, _victoryAwakeningDuration));
+
+            float t = _victorySeqElapsed;
+            if (_activeVictoryEnding == VictoryEndingKind.MorganaKingCoronation)
+            {
+                // Act I (0..3.8s): smooth zoom-in 1.00 -> 0.90 framing Castle + Altar + Honor Semicircle
+                // Act II (3.8..6.2s): regal close-up 0.90 -> 0.80 on the levitating crowned Vampire King
+                if (t < 3.80f)
+                {
+                    float u1 = Mathf.Clamp01(t / 3.80f);
+                    float e1 = u1 * u1 * (3f - 2f * u1);
+                    return Mathf.Lerp(1.00f, 0.90f, e1);
+                }
+                float u2 = Mathf.Clamp01((t - 3.80f) / 2.40f);
+                float e2 = 1f - Mathf.Pow(1f - u2, 2.6f);
+                return Mathf.Lerp(0.90f, 0.80f, e2);
+            }
+
+            float u = Mathf.Clamp01(t / Mathf.Max(0.1f, _victoryAwakeningDuration * 0.78f));
             float ease = 1f - Mathf.Pow(1f - u, 2.4f);
-            return Mathf.Lerp(1.0f, 1.16f, ease);
+            return Mathf.Lerp(1.00f, 0.86f, ease);
         }
 
         private float GetVictoryHapticSeismicIntensity()

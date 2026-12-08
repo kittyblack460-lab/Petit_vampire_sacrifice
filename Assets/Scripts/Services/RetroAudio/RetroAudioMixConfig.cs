@@ -142,7 +142,7 @@ namespace CrimsonCampus
 
         public static Dictionary<string, SfxProfile> BuildProfiles()
         {
-            return new Dictionary<string, SfxProfile>(78)
+            return new Dictionary<string, SfxProfile>(88)
             {
                 // --- Joueur & combos frequents ---
                 { "woo", new SfxProfile(AudioBus.Player, 0.62f, PrioLow, 0.055f, 0.018f, 0.06f, 2.4f, WooComboScale, maxConcurrentKey: 2, spatialMinGain: 0.45f, targetRmsDb: -15.5f) },
@@ -173,11 +173,13 @@ namespace CrimsonCampus
                 { "mission_complete", new SfxProfile(AudioBus.Ui, 0.94f, PrioHigh, 0.120f, 0.008f, 0.04f, duckMusic: 0.30f, maxConcurrentKey: 1, targetRmsDb: -14.5f) },
                 { "raid_survived", new SfxProfile(AudioBus.Ui, 0.94f, 78, 0.200f, 0.008f, 0.03f, duckMusic: 0.22f, maxConcurrentKey: 1, targetRmsDb: -14.5f) },
                 { "altar_sealed_deny", new SfxProfile(AudioBus.Ui, 0.90f, 70, 0.220f, 0.015f, 0.03f, maxConcurrentKey: 1, targetRmsDb: -15.0f) },
+                { "altar_tier_up", new SfxProfile(AudioBus.Ui, 0.92f, 72, 0.350f, 0.010f, 0.03f, duckMusic: 0.18f, maxConcurrentKey: 1, targetRmsDb: -14.5f) },
                 { "splash_bite", new SfxProfile(AudioBus.Ui, 1.10f, PrioCritical, 0.000f, 0.005f, 0.02f, tensionPulse: 0.55f, duckMusic: 0.50f, maxConcurrentKey: 1, targetRmsDb: -13.5f) },
                 { "story_page_turn", new SfxProfile(AudioBus.Ui, 0.48f, PrioNormal, 0.180f, 0.008f, 0.03f, maxConcurrentKey: 1, targetRmsDb: -18.0f) },
                 { "story_ink_sketch", new SfxProfile(AudioBus.Ui, 0.54f, PrioNormal, 0.250f, 0.003f, 0.03f, maxConcurrentKey: 1, targetRmsDb: -18.0f) },
                 { "story_watercolor_splash", new SfxProfile(AudioBus.Ui, 0.48f, PrioNormal, 0.250f, 0.003f, 0.03f, maxConcurrentKey: 1, targetRmsDb: -18.0f) },
                 { "story_ink_reveal", new SfxProfile(AudioBus.Ui, 0.62f, 70, 0.300f, 0.002f, 0.02f, duckMusic: 0.12f, maxConcurrentKey: 1, targetRmsDb: -16.5f) },
+                { "victory_overlay_chime", new SfxProfile(AudioBus.Ui, 0.92f, PrioHigh, 0.150f, 0.003f, 0.02f, duckMusic: 0.38f, ignoreGlobalPitch: true, maxConcurrentKey: 1, targetRmsDb: -13.5f) },
 
                 // --- Ennemis: apparitions existantes (calibrees sur RMS mesure) ---
                 { "hunter_alert", new SfxProfile(AudioBus.EnemySpawn, 0.90f, 62, 0.095f, 0.032f, 0.07f, tensionPulse: 0.30f, duckMusic: 0.10f, maxConcurrentKey: 2, spatialMinGain: 0.45f, targetRmsDb: -14.0f) },
@@ -217,11 +219,18 @@ namespace CrimsonCampus
                 { "morgana_curse_boom", new SfxProfile(AudioBus.BossAndRitual, 1.06f, 90, 0.140f, 0.018f, 0.04f, tensionPulse: 0.60f, duckMusic: 0.30f, duckLowPrioSfx: 0.20f, maxConcurrentKey: 2, spatialMinGain: 0.65f, targetRmsDb: -12.5f) },
                 { "solar_ray_ignite", new SfxProfile(AudioBus.Hazard, 0.88f, 66, 0.180f, 0.030f, 0.05f, tensionPulse: 0.22f, maxConcurrentKey: 2, spatialMinGain: 0.40f, targetRmsDb: -14.5f) },
                 { "wood_spikes_erupt", new SfxProfile(AudioBus.Hazard, 0.90f, 68, 0.120f, 0.035f, 0.05f, tensionPulse: 0.25f, maxConcurrentKey: 2, spatialMinGain: 0.40f, targetRmsDb: -14.5f) },
+                { "weather_thunder", new SfxProfile(AudioBus.Hazard, 0.62f, 32, 2.200f, 0.060f, 0.08f, maxConcurrentKey: 1, spatialMinGain: 0.60f, targetRmsDb: -18.5f) },
 
                 // --- Rituels, Lune de Sang & jalons majeurs (calibres sur RMS mesure) ---
                 { "threat_up", new SfxProfile(AudioBus.BossAndRitual, 0.90f, 82, 0.200f, 0.012f, 0.04f, tensionPulse: 0.70f, duckMusic: 0.22f, maxConcurrentKey: 1, spatialMinGain: 0.70f, targetRmsDb: -13.5f) },
                 { "sacrifice_start", new SfxProfile(AudioBus.BossAndRitual, 0.68f, PrioHigh, 0.120f, 0.016f, 0.04f, tensionPulse: 0.55f, maxConcurrentKey: 1, spatialMinGain: 0.65f, targetRmsDb: -14.0f) },
+                { "sacrifice_chime_low", new SfxProfile(AudioBus.BossAndRitual, 0.80f, 68, 0.012f, 0.004f, 0.03f, maxConcurrentKey: 3, spatialMinGain: 0.72f, targetRmsDb: -15.5f) },
+                { "sacrifice_chime_mid", new SfxProfile(AudioBus.BossAndRitual, 0.84f, 68, 0.012f, 0.004f, 0.03f, maxConcurrentKey: 3, spatialMinGain: 0.72f, targetRmsDb: -15.0f) },
+                { "sacrifice_chime_high", new SfxProfile(AudioBus.BossAndRitual, 0.82f, 68, 0.012f, 0.004f, 0.03f, maxConcurrentKey: 3, spatialMinGain: 0.72f, targetRmsDb: -15.0f) },
                 { "sacrifice_boom", new SfxProfile(AudioBus.BossAndRitual, 0.88f, 82, 0.080f, 0.020f, 0.05f, 5.5f, SacrificeComboScale, tensionPulse: 0.65f, duckMusic: 0.25f, maxConcurrentKey: 2, spatialMinGain: 0.65f, targetRmsDb: -12.5f) },
+                { "sacrifice_boom_10", new SfxProfile(AudioBus.BossAndRitual, 1.04f, 90, 0.140f, 0.016f, 0.04f, tensionPulse: 0.62f, duckMusic: 0.28f, duckLowPrioSfx: 0.22f, maxConcurrentKey: 1, spatialMinGain: 0.70f, targetRmsDb: -12.5f) },
+                { "sacrifice_boom_20", new SfxProfile(AudioBus.BossAndRitual, 1.08f, 94, 0.160f, 0.012f, 0.03f, tensionPulse: 0.78f, duckMusic: 0.38f, duckLowPrioSfx: 0.28f, maxConcurrentKey: 1, spatialMinGain: 0.75f, targetRmsDb: -12.0f) },
+                { "sacrifice_boom_30", new SfxProfile(AudioBus.BossAndRitual, 1.12f, 98, 0.200f, 0.008f, 0.02f, tensionPulse: 0.95f, duckMusic: 0.50f, duckLowPrioSfx: 0.34f, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -11.5f) },
                 { "moon", new SfxProfile(AudioBus.BossAndRitual, 0.82f, PrioCritical, 0.150f, 0.008f, 0.03f, tensionPulse: 0.90f, duckMusic: 0.45f, duckLowPrioSfx: 0.25f, maxConcurrentKey: 1, spatialMinGain: 0.75f, targetRmsDb: -12.5f) },
                 { "moon_offer", new SfxProfile(AudioBus.BossAndRitual, 0.88f, 76, 0.120f, 0.012f, 0.04f, tensionPulse: 0.40f, maxConcurrentKey: 2, spatialMinGain: 0.65f, targetRmsDb: -14.0f) },
                 { "boss_spawn", new SfxProfile(AudioBus.BossAndRitual, 0.76f, PrioCritical, 0.250f, 0.010f, 0.03f, tensionPulse: 1.00f, duckMusic: 0.55f, duckLowPrioSfx: 0.30f, maxConcurrentKey: 1, spatialMinGain: 0.80f, targetRmsDb: -12.0f) },
@@ -229,6 +238,9 @@ namespace CrimsonCampus
                 { "prestige_ascend", new SfxProfile(AudioBus.BossAndRitual, 1.00f, PrioCritical, 0.000f, 0.005f, 0.02f, tensionPulse: 0.50f, duckMusic: 0.75f, duckLowPrioSfx: 0.35f, maxConcurrentKey: 1, spatialMinGain: 0.80f, targetRmsDb: -12.0f) },
                 { "eternal_night", new SfxProfile(AudioBus.BossAndRitual, 0.88f, PrioCritical, 0.000f, 0.004f, 0.02f, tensionPulse: 1.00f, duckMusic: 0.80f, duckLowPrioSfx: 0.40f, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -12.0f) },
                 { "victory_moon_quake", new SfxProfile(AudioBus.BossAndRitual, 1.15f, PrioCritical, 0.000f, 0.003f, 0.02f, tensionPulse: 1.00f, duckMusic: 0.85f, duckLowPrioSfx: 0.40f, ignoreGlobalPitch: true, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -12.0f) },
+                { "victory_eclipse_shatter", new SfxProfile(AudioBus.BossAndRitual, 1.08f, PrioCritical, 0.000f, 0.004f, 0.02f, tensionPulse: 0.90f, duckMusic: 0.72f, duckLowPrioSfx: 0.35f, ignoreGlobalPitch: true, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -12.0f) },
+                { "victory_castle_rumble", new SfxProfile(AudioBus.BossAndRitual, 1.10f, PrioCritical, 0.000f, 0.003f, 0.02f, tensionPulse: 0.85f, duckMusic: 0.78f, duckLowPrioSfx: 0.38f, ignoreGlobalPitch: true, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -12.5f) },
+                { "victory_coronation_fanfare", new SfxProfile(AudioBus.BossAndRitual, 1.14f, PrioCritical, 0.000f, 0.002f, 0.02f, tensionPulse: 0.65f, duckMusic: 0.85f, duckLowPrioSfx: 0.42f, ignoreGlobalPitch: true, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -11.5f) },
                 { "death", new SfxProfile(AudioBus.BossAndRitual, 1.08f, PrioCritical, 0.000f, 0.008f, 0.02f, duckMusic: 0.90f, duckLowPrioSfx: 0.45f, maxConcurrentKey: 1, spatialMinGain: 0.85f, targetRmsDb: -12.5f) }
             };
         }

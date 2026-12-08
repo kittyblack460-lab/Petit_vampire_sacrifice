@@ -39,5 +39,25 @@ namespace CrimsonCampus
         public static Sprite GetAltarBaseSprite() { return EnvAltarSprites.GetAltarBaseSprite(); }
 
         public static Sprite GetAltarSigilSprite(bool isRitual = false) { return EnvAltarSprites.GetAltarSigilSprite(isRitual); }
+
+        public static Sprite GetAltarColdStoneBaseSprite() { return EnvAltarEvolutionSprites.GetAltarColdStoneBaseSprite(); }
+
+        public static Sprite GetAltarCandleSprite(int frame) { return EnvAltarEvolutionSprites.GetAltarCandleSprite(frame); }
+
+        public static Sprite GetAltarFissuresOverlaySprite() { return EnvAltarEvolutionSprites.GetAltarFissuresOverlaySprite(); }
+
+        public static Sprite GetAltarEclipseHaloSprite() { return EnvAltarEvolutionSprites.GetAltarEclipseHaloSprite(); }
+
+        public static Sprite GetAltarInnerCrownSprite() { return EnvAltarEvolutionSprites.GetAltarInnerCrownSprite(); }
+
+        public static Sprite GetSatelliteNodeOuterSprite(int tierKind) { return EnvAltarEvolutionSprites.GetSatelliteNodeOuterSprite(tierKind); }
+
+        public static Sprite GetSatelliteNodeInnerSprite(int tierKind) { return EnvAltarEvolutionSprites.GetSatelliteNodeInnerSprite(tierKind); }
+
+        public static Sprite GetLeyLineSegmentSprite() { return EnvAltarEvolutionSprites.GetLeyLineSegmentSprite(); }
+
+        public static Sprite GetLeyEnergyPulseSprite() { return EnvAltarEvolutionSprites.GetLeyEnergyPulseSprite(); }
+
+        public static Sprite GetGroundMemorySprite(int kind, int variant) { return EnvAltarEvolutionSprites.GetGroundMemorySprite(kind, variant); }
     }
 }

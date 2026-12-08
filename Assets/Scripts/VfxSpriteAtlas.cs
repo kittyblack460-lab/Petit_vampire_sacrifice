@@ -202,5 +202,55 @@ namespace CrimsonCampus
         {
             return VfxSuperPowerSprites.GetConfusionMarkSprite();
         }
+
+        public static Sprite GetRainStreakSprite(bool bloodRain, bool heavy)
+        {
+            return VfxWeatherSprites.GetRainStreakSprite(bloodRain, heavy);
+        }
+
+        public static Sprite GetBloodRainDropSprite(int variant)
+        {
+            return VfxWeatherSprites.GetBloodRainDropSprite(variant);
+        }
+
+        public static Sprite GetWaterRainDropSprite(bool heavy)
+        {
+            return VfxWeatherSprites.GetWaterRainDropSprite(heavy);
+        }
+
+        public static Sprite GetGroundSplashSprite(int frame, bool bloodRain)
+        {
+            return VfxWeatherSprites.GetGroundSplashSprite(frame, bloodRain);
+        }
+
+        public static Sprite GetPuddleRippleSprite(int frame, bool bloodRain)
+        {
+            return VfxWeatherSprites.GetPuddleRippleSprite(frame, bloodRain);
+        }
+
+        public static Sprite GetLightningBoltSprite(int variant)
+        {
+            return VfxWeatherSprites.GetLightningBoltSprite(variant);
+        }
+
+        public static Sprite GetLightningImpactPoolSprite()
+        {
+            return VfxWeatherSprites.GetLightningImpactPoolSprite();
+        }
+
+        public static Sprite GetSilhouetteRevealSprite()
+        {
+            return VfxWeatherSprites.GetSilhouetteRevealSprite();
+        }
+
+        public static Sprite GetEnemyLightConeSprite()
+        {
+            return VfxMoonlightSprites.GetEnemyLightConeSprite();
+        }
+
+        public static Sprite GetContrastedHaloSprite(string key, Color color, int size = 64)
+        {
+            return VfxMoonlightSprites.GetContrastedHaloSprite(key, color, size);
+        }
     }
 }

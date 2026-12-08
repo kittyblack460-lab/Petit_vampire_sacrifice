@@ -39,6 +39,13 @@ namespace CrimsonCampus
         private const float IdleStopDelaySec = 0.28f;
         private const float PulsePlateauRatio = 0.62f;
 
+        public static void ResetForSession()
+        {
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            MacCoreHapticsBridge.ResetForSession();
+#endif
+        }
+
         public static void BindMacController(IntPtr controllerPtr)
         {
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX

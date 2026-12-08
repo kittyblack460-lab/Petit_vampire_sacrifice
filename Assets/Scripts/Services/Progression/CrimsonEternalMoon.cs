@@ -241,8 +241,10 @@ namespace CrimsonCampus
 
             _state.EnsureValid();
             NotifyMissionEvent(MissionEventType.BossDefeated, 1);
+            CaptureVictoryRunRecords();
             SaveGame(false);
 
+            _victoryIsReplay = false;
             StartVictoryInGameSequence(VictoryEndingKind.MorganaKingCoronation);
         }
 
@@ -371,7 +373,7 @@ namespace CrimsonCampus
                 GUILayout.Space(4);
                 if (DrawGrimoireActionButton("moon_show_victory", CrimsonLoc.Pick("BILAN VICTOIRE", "VICTORY SUMMARY", "RESUMEN VICTORIA"), _btnGoldStyle, true, GUILayout.Height(30)))
                 {
-                    _showVictoryOverlay = true;
+                    OpenVictoryOverlayModal();
                     _drawerOpen = false;
                 }
             }
@@ -509,183 +511,6 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * f, barRect.height - 2f), _whiteTex);
             }
             GUI.color = prev;
-        }
-
-        private void DrawEternalVictoryOverlay()
-        {
-            EnsureEternalMoonStyles();
-
-            // 1. Banniere de Sceau brise en haut au centre
-            if (_sealBreakBannerTimer > 0f && !string.IsNullOrEmpty(_sealBreakBannerText))
-            {
-                float alpha = Mathf.Clamp01(_sealBreakBannerTimer * 1.3f) * Mathf.Clamp01((4.2f - _sealBreakBannerTimer) * 4.0f);
-                float bw = Mathf.Min(440f, UiW - 32f);
-                float bh = 44f;
-                Rect br = new Rect((UiW - bw) * 0.5f, _bossActive ? 138f : 116f, bw, bh);
-
-                Color prev = GUI.color;
-                GUI.color = new Color(0.95f, 0.80f, 0.35f, 0.30f * alpha);
-                GUI.DrawTexture(new Rect(br.x - 3f, br.y - 3f, br.width + 6f, br.height + 6f), _whiteTex);
-                GUI.color = new Color(1f, 1f, 1f, alpha * 0.96f);
-                GUI.Box(br, GUIContent.none, _panelStyle);
-                GUI.color = new Color(0.96f, 0.82f, 0.42f, alpha);
-                GUI.DrawTexture(new Rect(br.x + 4f, br.y + 2f, br.width - 8f, 2f), _whiteTex);
-                GUI.DrawTexture(new Rect(br.x + 4f, br.yMax - 4f, br.width - 8f, 2f), _whiteTex);
-                GUI.Label(new Rect(br.x + 14f, br.y + 4f, br.width - 28f, br.height - 8f), _sealBreakBannerText, _moonBannerStyle);
-                GUI.color = prev;
-            }
-
-            if (!_showVictoryOverlay || _state == null) return;
-
-            // 2. Modal plein ecran de victoire Nuit Eternelle
-            Color prevC = GUI.color;
-            GUI.color = new Color(0.04f, 0.01f, 0.06f, 0.88f);
-            GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
-            GUI.color = Color.white;
-
-            float w = Mathf.Min(580f, UiW - 28f);
-            float h = Mathf.Min(522f, UiH - 24f);
-            Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
-
-            float glowPulse = 0.25f + 0.15f * Mathf.Sin(Time.unscaledTime * 3.5f);
-            GUI.color = new Color(0.95f, 0.78f, 0.38f, glowPulse);
-            GUI.DrawTexture(new Rect(r.x - 5f, r.y - 5f, r.width + 10f, r.height + 10f), _whiteTex);
-            GUI.color = Color.white;
-
-            DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false, velvetDarkenAlpha: 0.38f);
-
-            // Embleme & lunes dorees
-            float topY = r.y + 12f;
-            if (_gothicCrestTex != null)
-            {
-                float bob = Mathf.Sin(Time.unscaledTime * 2.8f) * 2.5f;
-                GUI.DrawTexture(new Rect(r.x + w * 0.5f - 32f, topY + bob, 64f, 64f), _gothicCrestTex);
-                topY += 68f;
-            }
-            else
-            {
-                topY += 8f;
-            }
-
-            string vTitle;
-            string vSub;
-            string vReward;
-            switch (_lastCompletedVictoryEnding)
-            {
-                case VictoryEndingKind.CloisterBloodFountains:
-                    vTitle = CrimsonLoc.Pick("SORTILEGE DES FONTAINES BRISE !", "FOUNTAIN CURSE SHATTERED!", "HECHIZO DE LAS FUENTES ROTO!");
-                    vSub = CrimsonLoc.Pick("COMPAGNON DEBLOQUE : NIGHTMARE", "COMPANION UNLOCKED: NIGHTMARE", "COMPANERO DESBLOQUEADO: NIGHTMARE");
-                    vReward = CrimsonLoc.Pick(
-                        "Nightmare (chat noir aux yeux rouges) vous suit partout et donne +5% de Sang !",
-                        "Nightmare (black cat with red eyes) follows you everywhere and grants +5% Blood!",
-                        "Nightmare (gato negro de ojos rojos) te acompana en todos los mapas y da +5% de Sangre!");
-                    break;
-                case VictoryEndingKind.AlleysBlackRoses:
-                    vTitle = CrimsonLoc.Pick("SORTILEGE DES PIQUES BRISE !", "SPIKE CURSE SHATTERED!", "HECHIZO DE LOS PICOS ROTO!");
-                    vSub = CrimsonLoc.Pick("ESCORTE DE CHAUVES-SOURIS DEBLOQUEE", "BAT ENTOURAGE UNLOCKED", "SEQUITO DE MURCIELAGOS DESBLOQUEADO");
-                    vReward = CrimsonLoc.Pick(
-                        "Des roses noires fleurissent partout — 3 chauves-souris vous entourent (+3% Vitesse) !",
-                        "Black roses bloom across the floor — 3 royal bats orbit you (+3% Speed)!",
-                        "Brotan rosas negras del piso — 3 murcielagos te rodean (+3% Velocidad)!");
-                    break;
-                case VictoryEndingKind.BallroomSolarAscension:
-                    vTitle = CrimsonLoc.Pick("SOUVERAIN DU JOUR ET DE LA NUIT !", "LORD OF DAY AND NIGHT!", "SOBERANO DEL DIA Y LA NOCHE!");
-                    vSub = CrimsonLoc.Pick("FINAL ULTIME — COSTUME DORE GOTHIQUE", "GRAND FINALE — GOLDEN GOTHIC SUIT", "FINAL DEFINITIVO — TRAJE DORADO GOTICO");
-                    vReward = CrimsonLoc.Pick(
-                        "Vous avez absorbe le soleil ! Costume Dore Gothique debloque — vous pouvez marcher de jour !",
-                        "You absorbed the sun! Golden Gothic Suit unlocked — you can walk even in broad daylight!",
-                        "Absorbiste el sol! Traje Dorado Gotico desbloqueado — ahora puedes salir incluso de dia!");
-                    break;
-                default:
-                    vTitle = CrimsonLoc.Pick("LE ROI DES VAMPIRES !", "THE VAMPIRE KING!", "EL REY DE LOS VAMPIROS!");
-                    vSub = CrimsonLoc.Pick("COURONNE & CAPE ROYALE DEBLOQUEES", "ROYAL CROWN & CAPE UNLOCKED", "CORONA Y CAPA REAL DESBLOQUEADAS");
-                    vReward = CrimsonLoc.Pick(
-                        "Morgana est vaincue ! Brise ses 3 derniers sortileges dans les 3 cartes extra !",
-                        "Morgana is vanquished! Shatter her 3 lingering curses across the 3 extra maps!",
-                        "Morgana ha caido! Rompe sus 3 ultimos hechizos en los 3 mapas extra!");
-                    break;
-            }
-
-            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 34f), vTitle, _moonVictoryTitleStyle);
-            topY += 32f;
-            GUI.Label(new Rect(r.x + 16f, topY, w - 32f, 24f), vSub, _moonVictorySubStyle);
-            topY += 28f;
-
-            GUI.Label(
-                new Rect(r.x + 24f, topY, w - 48f, 34f),
-                vReward,
-                _centerBoldStyle);
-            topY += 38f;
-
-            // Tableau recapitulatif de la campagne
-            float statsH = Mathf.Max(114f, r.yMax - topY - 112f);
-            Rect statsBox = new Rect(r.x + 22f, topY, w - 44f, statsH);
-            GUI.Box(statsBox, GUIContent.none, _cardStyle);
-
-            float sy = statsBox.y + 10f;
-            float lineH = 21f;
-            string s1 = CrimsonLoc.Pick($"Temps de run : {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}   |   Total : {FormatPlayTime(_state.totalPlayTimeSec)}", $"Run time: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}   |   Total: {FormatPlayTime(_state.totalPlayTimeSec)}", $"Tiempo partida: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}   |   Total: {FormatPlayTime(_state.totalPlayTimeSec)}");
-            string s2 = CrimsonLoc.Pick($"Sang de la run : {GameCatalog.FormatNumber(_state.runBlood)} / 10T   |   Runs : {Math.Max(1, _state.totalRuns + 1)}", $"Run Blood: {GameCatalog.FormatNumber(_state.runBlood)} / 10T   |   Runs: {Math.Max(1, _state.totalRuns + 1)}", $"Sangre partida: {GameCatalog.FormatNumber(_state.runBlood)} / 10T   |   Partidas: {Math.Max(1, _state.totalRuns + 1)}");
-            string s3 = CrimsonLoc.Pick($"Ascensions : {_state.semesters}   |   Reliques : {CrimsonBalance.CalcTotalMetaLevelsBought(_state)}", $"Ascensions: {_state.semesters}   |   Relics: {CrimsonBalance.CalcTotalMetaLevelsBought(_state)}", $"Ascensiones: {_state.semesters}   |   Reliquias: {CrimsonBalance.CalcTotalMetaLevelsBought(_state)}");
-            string s4 = CrimsonLoc.Pick($"Missions : {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Contrats : {_state.completedRunContracts}", $"Missions: {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Contracts: {_state.completedRunContracts}", $"Misiones: {_state.completedStoryMissions}/{GameCatalog.StoryMissions.Length}   |   Contratos: {_state.completedRunContracts}");
-            string s5 = CrimsonLoc.Pick($"Sang a vie : {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Roses : {_state.roses}", $"Lifetime Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Roses: {_state.roses}", $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Rosas: {_state.roses}");
-
-            GUI.color = GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(statsBox.x + 10f, sy, statsBox.width - 20f, lineH), s1, _centerBoldStyle);
-            GUI.color = GameCatalog.Hex("#f5e6e8");
-            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH, statsBox.width - 20f, lineH), s2, _centerBoldStyle);
-            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 2f, statsBox.width - 20f, lineH), s3, _centerBoldStyle);
-            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 3f, statsBox.width - 20f, lineH), s4, _centerBoldStyle);
-            GUI.color = GameCatalog.Hex("#d4b4be");
-            GUI.Label(new Rect(statsBox.x + 10f, sy + lineH * 4f, statsBox.width - 20f, lineH), s5, _centerBoldStyle);
-            GUI.color = Color.white;
-
-            // Boutons d'action (2 rangees : Continuer en avant, puis Revoir la cinematique + Nouvelle partie)
-            float innerW = w - 44f;
-            float row1Y = r.yMax - 98f;
-            float row2Y = r.yMax - 52f;
-            float btnGap = 12f;
-            float halfW = (innerW - btnGap) * 0.5f;
-
-            if (DrawBloodyButton("victory_ngplus", new Rect(r.x + 22f, row1Y, halfW, 38f), CrimsonLoc.Pick("POST-GAME : 3 CARTES EXTRA", "POST-GAME: 3 EXTRA MAPS", "POST-GAME: 3 MAPAS EXTRA"), _btnGoldStyle))
-            {
-                _showVictoryOverlay = false;
-                _state.victoryModalDismissed = true;
-                _state.gameCompletedOnce = true;
-                SaveGame(false);
-                OpenMapSelectorModal();
-            }
-
-            if (DrawBloodyButton("victory_continue", new Rect(r.x + 22f + halfW + btnGap, row1Y, halfW, 38f), CrimsonLoc.Pick("CONTINUER (NUIT ETERNELLE)", "CONTINUE (ETERNAL NIGHT)", "CONTINUAR (NOCHE ETERNA)"), _btnDarkStyle))
-            {
-                _showVictoryOverlay = false;
-                _state.victoryModalDismissed = true;
-                _state.ngPlusActive = false;
-                InitNgPlusForActiveMap();
-                SaveGame(false);
-                ShowToast(CrimsonLoc.Pick("NUIT ETERNELLE ACTIVE", "ETERNAL NIGHT ACTIVE", "NOCHE ETERNA ACTIVA"));
-            }
-
-            if (DrawBloodyButton("victory_replay_cinematic", new Rect(r.x + 22f, row2Y, halfW, 36f), CrimsonLoc.Pick("REVOIR L'ANIMATION FINALE", "REPLAY ENDING ANIMATION", "VER ANIMACION FINAL"), _btnPurpleStyle))
-            {
-                _showVictoryOverlay = false;
-                StartVictoryInGameSequence(_lastCompletedVictoryEnding);
-            }
-
-            if (DrawBloodyButton("victory_newgame", new Rect(r.x + 22f + halfW + btnGap, row2Y, halfW, 36f), CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA"), _btnRedStyle))
-            {
-                OpenConfirm(
-                    T("Reinitialiser ?"),
-                    T("Tout effacer (Sang, Meute, Ameliorations et Roses) pour repartir de zero ?"),
-                    () =>
-                    {
-                        _showVictoryOverlay = false;
-                        ResetEverythingInternal();
-                        ShowToast(T("Partie reinitialisee."));
-                    });
-            }
-
-            GUI.color = prevC;
         }
     }
 }

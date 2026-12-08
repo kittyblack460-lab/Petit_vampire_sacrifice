@@ -1,11 +1,12 @@
-# Petit Vampire — Crimson Campus (Unity 2D)
+# Vampire Ascension (Crimson Campus)
 
-Jeu d'action-arcade 2D en pixel art gothique dans lequel tu incarnes un petit vampire sur un campus : charme des étudiantes pour former ta meute, esquive les chasseurs et loups-garous en forme de chauve-souris, et accomplis tes rituels à l'Autel Cramoisi.
+Jeu d'action-roguelite gothique 2D en pixel art sous Unity 6 : charme les étudiantes, sacrifie à l'Autel jusqu'à 10T Sang pour affronter Morgana en Duel Final, débloque les 3 cartes NG+ (Cloître, Ruelles, Bal) et leurs compagnons, personnalise ton vampire dans l'Armoire du Château (6 catégories, 3 presets), et maîtrise 3 Super-Pouvoirs et 14 reliques. Disponible en 6 langues, 100 % jouable à la manette et sur Steam Deck, avec support HDR/OLED et audio 100 % procédural.
 
-## Version actuelle
-Voir le fichier [`VERSION`](VERSION) et l'historique détaillé dans [`CHANGELOG.md`](CHANGELOG.md).
+## Documentation & repères
+- Version actuelle : [`VERSION`](VERSION) · Historique : [`CHANGELOG.md`](CHANGELOG.md)
+- Guide Steam Deck : [`STEAM_DECK.md`](STEAM_DECK.md) · Architecture technique : [`AGENT.md`](AGENT.md)
 
-## Gérer les versions simplement (sans connaître GitHub)
+## Pour travailler simplement sur le jeu
 
 Tu peux tout simplement demander à ton assistant IA en français courant :
 - **Essayer une nouvelle idée sans risque** : *« On va tester une nouvelle idée pour [X], garde la version actuelle au chaud »*
@@ -29,10 +30,15 @@ tools/version.sh discard                        # Abandonner l'essai en cours et
 ```
 
 ## Build & test (Mac mini)
+
 ```bash
-tools/mini_unity.sh compile   # Vérification de compilation C#
-tools/mini_unity.sh test      # Smoke test Unity (8 s en Play mode)
-tools/mini_unity.sh build     # Génération de CrimsonCampus.app + CrimsonCampus.dmg
+tools/mini_unity.sh compile              # Vérification de compilation C#
+tools/mini_unity.sh test                 # Smoke test Unity (8 s en Play mode)
+tools/mini_unity.sh build                # macOS : Vampire Ascension.app + VampireAscension.dmg
+tools/mini_unity.sh build_linux          # Steam Deck / Linux natif (.tar.gz)
+tools/mini_unity.sh build_windows        # Windows / Steam Deck Proton (.zip)
+tools/mini_unity.sh build_win8_exe       # Windows 8 natif via Unity 2021.3 LTS (.zip)
+tools/mini_unity.sh build_win8_portable  # Windows 8 WebGL hors-ligne portable (.zip)
 ```
 
-Voir [`GEMINI.md`](GEMINI.md) et [`AGENT.md`](AGENT.md) pour les règles techniques et d'architecture complètes.
+Voir [`AGENT.md`](AGENT.md), [`CLAUDE.md`](CLAUDE.md) et [`GEMINI.md`](GEMINI.md) pour l'architecture et les règles projet.

@@ -199,5 +199,15 @@ namespace CrimsonCampus
             float basePitch = 1f + _tension * 0.035f + 0.008f * Mathf.Sin(_breathPhase * 0.5f);
             _source.pitch = Mathf.Clamp(basePitch * _pitchMultiplier, 0.40f, 1.60f);
         }
+
+        public void Stop()
+        {
+            if (_source != null)
+            {
+                _source.volume = 0f;
+                if (_source.isPlaying)
+                    _source.Stop();
+            }
+        }
     }
 }

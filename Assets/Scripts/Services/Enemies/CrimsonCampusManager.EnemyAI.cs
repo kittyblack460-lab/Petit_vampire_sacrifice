@@ -9,6 +9,15 @@ namespace CrimsonCampus
         private int _lastEnemyChronoTrailNormalTick = -1;
         private int _lastEnemyChronoTrailFastTick = -1;
 
+        private void TickEnemySpotlightRig(EnemyEntity e, float dt, bool frozen, float lightningReveal)
+        {
+            if (e.SpotlightRig == null) { e.PrevPos = e.Pos; return; }
+            Vector2 moveDelta = e.Pos - e.PrevPos;
+            Vector2 aimDir = moveDelta.sqrMagnitude > 0.0001f ? moveDelta : (_playerPos - e.Pos);
+            e.PrevPos = e.Pos;
+            EnemySpotlightService.UpdateRig(e.SpotlightRig, e.Sr, aimDir, dt, frozen, e.IsRetreating, lightningReveal);
+        }
+
         private void UpdateActiveEnemies(float dt, int followersCount, int threatTier, float varehimDt = -1f)
         {
             float refPlayerSpd = CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state);
@@ -84,6 +93,8 @@ namespace CrimsonCampus
                 _lastEnemyChronoTrailFastTick = -1;
             }
 
+            float lightningReveal = _fx != null ? _fx.LightningRevealIntensity : 0f;
+
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
                 EnemyEntity e = _enemies[i];
@@ -99,6 +110,10 @@ namespace CrimsonCampus
                     {
                         if (e.Go != null) Destroy(e.Go);
                         _enemies.RemoveAt(i);
+                    }
+                    else
+                    {
+                        TickEnemySpotlightRig(e, dt, false, lightningReveal);
                     }
                     continue;
                 }
@@ -129,14 +144,28 @@ namespace CrimsonCampus
                             e.IceBlockSr.enabled = false;
                         if (e.Go != null)
                             e.Go.transform.position = new Vector3(e.Pos.x, e.Pos.y, 0f);
+                        TickEnemySpotlightRig(e, eDt, false, lightningReveal);
                         continue;
                     }
 
+                    if (!e.FreezeWaveHit)
+                    {
+                        e.FreezeWaveHit = true;
+                        e.FreezeAnimElapsed = 0f;
+                        e.FreezeCrackJoltTimer = 0f;
+                        _fx?.SpawnFrostCrystalImpact(e.Pos + Vector2.up * 0.45f, false);
+                    }
+                    e.FreezeAnimElapsed += Time.unscaledDeltaTime;
+                    if (e.FreezeCrackJoltTimer > 0f)
+                        e.FreezeCrackJoltTimer = Mathf.Max(0f, e.FreezeCrackJoltTimer - Time.unscaledDeltaTime);
+
                     bool cracking = IsFreezeCrackingPhase();
                     float crackT = cracking ? GetFreezeCrackProgress01() : 0f;
-                    e.Sr.color = cracking
-                        ? Color.Lerp(new Color(0.64f, 0.90f, 1f, 1f), new Color(0.92f, 0.98f, 1f, 1f), 0.35f * crackT)
-                        : new Color(0.64f, 0.90f, 1f, 1f);
+                    float jolt01 = e.FreezeCrackJoltTimer > 0f ? Mathf.Clamp01(e.FreezeCrackJoltTimer / FreezeCrackJoltDuration) : 0f;
+
+                    Color frozenTint = new Color(0.64f, 0.90f, 1f, 1f);
+                    float tintWhite = cracking ? (0.18f * crackT + 0.35f * jolt01) : 0f;
+                    e.Sr.color = tintWhite > 0.001f ? Color.Lerp(frozenTint, Color.white, Mathf.Clamp01(tintWhite)) : frozenTint;
 
                     if (e.IceBlockSr != null)
                     {
@@ -145,38 +174,56 @@ namespace CrimsonCampus
                             e.IceBlockSr.sprite = targetIce;
                         e.IceBlockSr.enabled = true;
                         e.IceBlockSr.sortingOrder = e.Sr.sortingOrder + 2;
-                        if (cracking)
+
+                        float baseScale = GetEnemyIceBlockBaseScale(e.Kind);
+                        e.IceBlockSr.transform.localScale = EvaluateIceEruptionScale(e.FreezeAnimElapsed, baseScale);
+                        e.IceBlockSr.flipX = e.Go != null ? (e.Go.GetInstanceID() & 1) != 0 : (i & 1) != 0;
+
+                        if (jolt01 > 0.001f)
                         {
-                            float flash = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (22f + crackT * 18f) + i * 1.7f);
+                            e.IceBlockSr.color = Color.Lerp(new Color(0.86f, 0.96f, 1f, 0.94f), Color.white, jolt01);
+                        }
+                        else if (cracking)
+                        {
                             e.IceBlockSr.color = Color.Lerp(
                                 new Color(0.84f, 0.96f, 1f, 0.92f),
-                                Color.white,
-                                (0.35f + 0.65f * crackT) * (0.45f + 0.55f * flash));
+                                new Color(0.94f, 0.99f, 1f, 0.97f),
+                                0.45f * crackT);
                         }
                         else
                         {
-                            float shimmer = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7.5f + i * 1.3f);
-                            e.IceBlockSr.color = new Color(0.84f, 0.96f, 1f, shimmer);
+                            float shimmer = 0.89f + 0.07f * Mathf.Sin(Time.unscaledTime * 2.6f + i * 1.3f);
+                            e.IceBlockSr.color = new Color(0.86f, 0.97f, 1f, shimmer);
                         }
                     }
 
                     if (e.Go != null)
                     {
-                        if (cracking)
+                        if (jolt01 > 0.001f)
                         {
-                            float j = Mathf.Sin(Time.unscaledTime * (36f + crackT * 26f) + i * 2.1f) * (0.015f + 0.045f * crackT);
-                            e.Go.transform.position = new Vector3(e.Pos.x + j, e.Pos.y, 0f);
+                            float damped = jolt01 * jolt01 * Mathf.Sin(jolt01 * Mathf.PI * 2.5f);
+                            float jx = e.FreezeCrackJoltDir * damped * (0.045f + 0.030f * crackT);
+                            e.Go.transform.position = new Vector3(e.Pos.x + jx, e.Pos.y, 0f);
                         }
                         else
                         {
                             e.Go.transform.position = new Vector3(e.Pos.x, e.Pos.y, 0f);
                         }
                     }
+                    TickEnemySpotlightRig(e, eDt, true, lightningReveal);
                     continue;
                 }
-                if (e.IceBlockSr != null && e.IceBlockSr.enabled)
+                if (e.FreezeWaveHit || (e.IceBlockSr != null && e.IceBlockSr.enabled))
                 {
-                    e.IceBlockSr.enabled = false;
+                    e.FreezeWaveHit = false;
+                    e.FreezeAnimElapsed = 0f;
+                    e.FreezeCrackJoltTimer = 0f;
+                    if (e.IceBlockSr != null)
+                    {
+                        e.IceBlockSr.enabled = false;
+                        e.IceBlockSr.flipX = false;
+                        e.IceBlockSr.transform.localScale = Vector3.one * GetEnemyIceBlockBaseScale(e.Kind);
+                    }
                     if (e.Go != null)
                         e.Go.transform.position = new Vector3(e.Pos.x, e.Pos.y, 0f);
                 }
@@ -189,6 +236,10 @@ namespace CrimsonCampus
                         Destroy(e.Go);
                         _enemies.RemoveAt(i);
                     }
+                    else
+                    {
+                        TickEnemySpotlightRig(e, eDt, false, lightningReveal);
+                    }
                     continue;
                 }
 
@@ -197,6 +248,7 @@ namespace CrimsonCampus
                 {
                     e.PendingRaidRetreat = false;
                     StartEnemyRetreat(e, false);
+                    TickEnemySpotlightRig(e, eDt, false, lightningReveal);
                     continue;
                 }
                 bool isRanged = isElite || isExorcist;
@@ -263,6 +315,7 @@ namespace CrimsonCampus
                     {
                         // Au lieu de disparaitre d'un coup a l'ecran, l'ennemi fait demi-tour et quitte le campus
                         StartEnemyRetreat(e, !e.IsRaidUnit || isVarehim);
+                        TickEnemySpotlightRig(e, eDt, false, lightningReveal);
                     }
                     continue;
                 }
@@ -284,6 +337,7 @@ namespace CrimsonCampus
                         e.AuraSr.transform.Rotate(0f, 0f, eDt * 45f);
                         e.AuraSr.sortingOrder = e.Sr.sortingOrder - 1;
                     }
+                    TickEnemySpotlightRig(e, eDt, false, lightningReveal);
                     continue;
                 }
 
@@ -294,6 +348,7 @@ namespace CrimsonCampus
                     if (UpdateEnemyTreeBehavior(e, baseSpdForTree, 1f, eDt))
                     {
                         ResetEnemyPatternState(e);
+                        TickEnemySpotlightRig(e, eDt, false, lightningReveal);
                         continue;
                     }
                 }
@@ -303,6 +358,7 @@ namespace CrimsonCampus
                 {
                     float baseSpdInvis = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime);
                     UpdateEnemyInvisibleWander(e, i, baseSpdInvis, dt);
+                    TickEnemySpotlightRig(e, dt, false, lightningReveal);
                     continue;
                 }
 
@@ -720,6 +776,7 @@ namespace CrimsonCampus
 
                 float pulse = (isVarehim || isAlpha || isElite ? 1.40f : 1.25f) + Mathf.Sin(Time.time * 8f) * 0.15f;
                 e.AlertRingSr.transform.localScale = Vector3.one * pulse;
+                TickEnemySpotlightRig(e, eDt, false, lightningReveal);
 
                 float hitRadius = GetEnemyContactRadius(e.Kind, _dashInvulnTimer > 0f);
                 Vector2 playerDelta = _playerVelocity * eDt;

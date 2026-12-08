@@ -352,11 +352,24 @@ namespace CrimsonCampus
                     return;
                 }
 
+                if (!_bossFreezeWaveHit)
+                {
+                    _bossFreezeWaveHit = true;
+                    _bossFreezeAnimElapsed = 0f;
+                    _bossFreezeCrackJoltTimer = 0f;
+                    _fx?.SpawnFrostCrystalImpact(_bossWorldPos + Vector2.up * 0.65f, true);
+                }
+                _bossFreezeAnimElapsed += Time.unscaledDeltaTime;
+                if (_bossFreezeCrackJoltTimer > 0f)
+                    _bossFreezeCrackJoltTimer = Mathf.Max(0f, _bossFreezeCrackJoltTimer - Time.unscaledDeltaTime);
+
+                float jolt01 = _bossFreezeCrackJoltTimer > 0f ? Mathf.Clamp01(_bossFreezeCrackJoltTimer / FreezeCrackJoltDuration) : 0f;
+
                 if (_bossSr != null)
                 {
-                    _bossSr.color = cracking
-                        ? Color.Lerp(new Color(0.64f, 0.90f, 1f, 1f), new Color(0.92f, 0.98f, 1f, 1f), 0.35f * crackT)
-                        : new Color(0.64f, 0.90f, 1f, 1f);
+                    Color frozenTint = new Color(0.64f, 0.90f, 1f, 1f);
+                    float tintWhite = cracking ? (0.18f * crackT + 0.35f * jolt01) : 0f;
+                    _bossSr.color = tintWhite > 0.001f ? Color.Lerp(frozenTint, Color.white, Mathf.Clamp01(tintWhite)) : frozenTint;
                 }
                 if (_bossIceSr != null)
                 {
@@ -365,24 +378,30 @@ namespace CrimsonCampus
                         _bossIceSr.sprite = targetIce;
                     _bossIceSr.enabled = true;
                     if (_bossSr != null) _bossIceSr.sortingOrder = _bossSr.sortingOrder + 2;
-                    if (cracking)
+                    _bossIceSr.transform.localScale = EvaluateIceEruptionScale(_bossFreezeAnimElapsed, BossIceBlockBaseScale);
+
+                    if (jolt01 > 0.001f)
                     {
-                        float flash = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (22f + crackT * 18f));
+                        _bossIceSr.color = Color.Lerp(new Color(0.86f, 0.96f, 1f, 0.94f), Color.white, jolt01);
+                    }
+                    else if (cracking)
+                    {
                         _bossIceSr.color = Color.Lerp(
                             new Color(0.84f, 0.96f, 1f, 0.92f),
-                            Color.white,
-                            (0.35f + 0.65f * crackT) * (0.45f + 0.55f * flash));
+                            new Color(0.94f, 0.99f, 1f, 0.97f),
+                            0.45f * crackT);
                     }
                     else
                     {
-                        float shimmer = 0.86f + 0.14f * Mathf.Sin(Time.unscaledTime * 7.0f);
-                        _bossIceSr.color = new Color(0.84f, 0.96f, 1f, shimmer);
+                        float shimmer = 0.89f + 0.07f * Mathf.Sin(Time.unscaledTime * 2.4f);
+                        _bossIceSr.color = new Color(0.86f, 0.97f, 1f, shimmer);
                     }
                 }
-                if (cracking)
+                if (jolt01 > 0.001f)
                 {
-                    float j = Mathf.Sin(Time.unscaledTime * (36f + crackT * 26f)) * (0.02f + 0.05f * crackT);
-                    _bossGo.transform.position = new Vector3(_bossWorldPos.x + j, _bossWorldPos.y, 0f);
+                    float damped = jolt01 * jolt01 * Mathf.Sin(jolt01 * Mathf.PI * 2.5f);
+                    float jx = _bossFreezeCrackJoltDir * damped * (0.055f + 0.035f * crackT);
+                    _bossGo.transform.position = new Vector3(_bossWorldPos.x + jx, _bossWorldPos.y, 0f);
                 }
                 else
                 {
@@ -391,9 +410,17 @@ namespace CrimsonCampus
                 return;
             }
 
-            if (_bossIceSr != null && _bossIceSr.enabled)
+            if (_bossFreezeWaveHit || (_bossIceSr != null && _bossIceSr.enabled))
             {
-                _bossIceSr.enabled = false;
+                _bossFreezeWaveHit = false;
+                _bossFreezeAnimElapsed = 0f;
+                _bossFreezeCrackJoltTimer = 0f;
+                if (_bossIceSr != null)
+                {
+                    _bossIceSr.enabled = false;
+                    _bossIceSr.flipX = false;
+                    _bossIceSr.transform.localScale = Vector3.one * BossIceBlockBaseScale;
+                }
                 _bossGo.transform.position = new Vector3(_bossWorldPos.x, _bossWorldPos.y, 0f);
             }
             if (_frozenBossProjColors.Count > 0)

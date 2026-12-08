@@ -145,7 +145,10 @@ namespace CrimsonCampus
 
                 string btnLbl = isPendingOn ? T("ACTIF") : CrimsonLoc.Pick("ACTIVER", "ENABLE", "ACTIVAR");
                 if (DrawGrimoireActionButton("pact_" + i, btnLbl, pactSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle, true, false, isPendingOn, true, GUILayout.Width(76), GUILayout.Height(34)))
-                    ToggleBloodPact(p.Flag);
+                {
+                    BloodPactFlags flag = p.Flag;
+                    QueueGrimoireAction(() => ToggleBloodPact(flag));
+                }
 
                 GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
@@ -154,7 +157,8 @@ namespace CrimsonCampus
                 {
                     DrawGrimoireCardFocusHighlight(pactCardR);
                 }
-                TrackHudHover(pactHoverKey, pactCardR, true, false);
+                bool pactInView = Event.current != null && IsGrimoirePointInViewport(Event.current.mousePosition);
+                TrackHudHover(pactHoverKey, pactCardR, pactInView, false);
                 GUILayout.Space(4);
             }
 

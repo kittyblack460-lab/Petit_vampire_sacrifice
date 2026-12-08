@@ -40,6 +40,17 @@ namespace CrimsonCampus
         private static bool _initTried;
         private static bool _available;
         private static bool _isArm64;
+        private static volatile bool _shutdownLocked;
+
+        public static void ResetForSession()
+        {
+            _shutdownLocked = false;
+        }
+
+        public static void Shutdown()
+        {
+            _shutdownLocked = true;
+        }
 
         private static IntPtr _clsNSScreen;
         private static IntPtr _selMainScreen;
@@ -86,6 +97,7 @@ namespace CrimsonCampus
 
         public static void Refresh()
         {
+            if (_shutdownLocked) return;
             EnsureInit();
             if (!_available) return;
 

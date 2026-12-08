@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace CrimsonCampus
 {
@@ -130,8 +131,10 @@ namespace CrimsonCampus
         // - arrangementTier 0 : 96 BPM (661,500 frames) — Reference V3 + Violoncelle baroque subtil
         // - arrangementTier 1 : 112 BPM (567,000 frames) — Reference V3 + Violoncelle + Cordes Pizzicato + Flute baroque
         // - arrangementTier 2 : 128 BPM (496,125 frames) — Ensemble de chambre complet + Timbales d'orchestre 3/4
-        public static float[] SynthesizeV3WaltzPcm(int arrangementTier = 0)
+        public static float[] SynthesizeV3WaltzPcm(int arrangementTier = 0, CancellationToken ct = default)
         {
+            if (ct.IsCancellationRequested) return null;
+
             double bpm = RetroMusicScore.GetTierBpm(arrangementTier);
             RetroMusicScore.TempoLayout layout = new RetroMusicScore.TempoLayout(bpm);
             int totalFrames = layout.TotalFrames;
@@ -144,7 +147,9 @@ namespace CrimsonCampus
 
             // 1. Ensemble de reference V3 (intact dans son solfege et sa justesse A4 = 440 Hz)
             RenderPianoTrack(dryL, dryR, revInL, revInR, in layout);
+            if (ct.IsCancellationRequested) return null;
             RenderClavecinTrack(dryL, dryR, revInL, revInR, in layout);
+            if (ct.IsCancellationRequested) return null;
 
             int leadVibCycles = Math.Max(1, (int)Math.Round(84.0 * (RetroMusicScore.Bpm / layout.Bpm)));
             int harmVibCycles = Math.Max(1, (int)Math.Round(78.0 * (RetroMusicScore.Bpm / layout.Bpm)));
@@ -155,6 +160,7 @@ namespace CrimsonCampus
                 pan: -0.22, level: 0.148, reverbSend: 0.34,
                 pwmCyclesPerLoop: 3, vibCyclesPerLoop: leadVibCycles, vibCents: 12.0,
                 cutoffBase: 2750.0, triBlend: 0.33);
+            if (ct.IsCancellationRequested) return null;
 
             RenderChiptuneViolinTrack(
                 dryL, dryR, revInL, revInR, in layout,
@@ -162,28 +168,35 @@ namespace CrimsonCampus
                 pan: +0.26, level: 0.076, reverbSend: 0.36,
                 pwmCyclesPerLoop: 2, vibCyclesPerLoop: harmVibCycles, vibCents: 10.0,
                 cutoffBase: 2150.0, triBlend: 0.45);
+            if (ct.IsCancellationRequested) return null;
 
             RenderChimeTrack(dryL, dryR, revInL, revInR, in layout);
+            if (ct.IsCancellationRequested) return null;
 
             // 2. Instruments de chambre acoustiques audites (solfege strict, 0 paralleles, meme salle de bal)
             double celloLevel = arrangementTier == 0 ? 0.068 : (arrangementTier == 1 ? 0.112 : 0.132);
             RenderBaroqueCelloTrack(dryL, dryR, revInL, revInR, in layout, celloLevel);
+            if (ct.IsCancellationRequested) return null;
 
             if (arrangementTier >= 1)
             {
                 double pizzLevel = arrangementTier == 1 ? 0.125 : 0.165;
                 double fluteLevel = arrangementTier == 1 ? 0.082 : 0.106;
                 RenderPizzicatoStringsTrack(dryL, dryR, revInL, revInR, in layout, pizzLevel);
+                if (ct.IsCancellationRequested) return null;
                 RenderBaroqueFluteTrack(dryL, dryR, revInL, revInR, in layout, fluteLevel);
+                if (ct.IsCancellationRequested) return null;
             }
 
             if (arrangementTier >= 2)
             {
                 RenderConcertTimpaniTrack(dryL, dryR, revInL, revInR, in layout, 0.145);
+                if (ct.IsCancellationRequested) return null;
             }
 
             // Reverb salle de bal + Bus master (EQ + M/S + DC block + soft tanh)
-            ApplyBallroomReverbAndMaster(revInL, revInR, dryL, dryR, totalFrames);
+            if (!ApplyBallroomReverbAndMaster(revInL, revInR, dryL, dryR, totalFrames, ct))
+                return null;
 
             // Extraction Passe 2 [loopFrames .. totalFrames), normalisation -1.00 dBFS + micro-lissage raccord
             double[] outL = new double[loopFrames];
@@ -191,6 +204,7 @@ namespace CrimsonCampus
             double peak = 0.0;
             for (int i = 0; i < loopFrames; i++)
             {
+                if ((i & 8191) == 0 && ct.IsCancellationRequested) return null;
                 double l = dryL[loopFrames + i];
                 double r = dryR[loopFrames + i];
                 if (double.IsNaN(l) || double.IsInfinity(l)) l = 0.0;
@@ -208,6 +222,7 @@ namespace CrimsonCampus
                 double normGain = Math.Pow(10.0, -1.0 / 20.0) / peak;
                 for (int i = 0; i < loopFrames; i++)
                 {
+                    if ((i & 8191) == 0 && ct.IsCancellationRequested) return null;
                     outL[i] *= normGain;
                     outR[i] *= normGain;
                 }
@@ -215,10 +230,12 @@ namespace CrimsonCampus
 
             PolishLoopSeam(outL);
             PolishLoopSeam(outR);
+            if (ct.IsCancellationRequested) return null;
 
             float[] interleaved = new float[loopFrames * 2];
             for (int i = 0, o = 0; i < loopFrames; i++, o += 2)
             {
+                if ((i & 8191) == 0 && ct.IsCancellationRequested) return null;
                 double l = outL[i];
                 double r = outR[i];
                 if (l < -0.98) l = -0.98; else if (l > 0.98) l = 0.98;
@@ -247,7 +264,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static void ApplyBallroomReverbAndMaster(double[] revInL, double[] revInR, double[] dryL, double[] dryR, int totalFrames)
+        private static bool ApplyBallroomReverbAndMaster(double[] revInL, double[] revInR, double[] dryL, double[] dryR, int totalFrames, CancellationToken ct)
         {
             int preDelaySamples = (int)Math.Round(0.018 * SR);
             double[] preBufL = new double[preDelaySamples];
@@ -287,6 +304,7 @@ namespace CrimsonCampus
 
             for (int i = 0; i < totalFrames; i++)
             {
+                if ((i & 4095) == 0 && ct.IsCancellationRequested) return false;
                 double feedL = revInL[i] * 0.78 + revInR[i] * 0.22;
                 double feedR = revInR[i] * 0.78 + revInL[i] * 0.22;
                 double pdL = preBufL[preIdx];
@@ -325,6 +343,7 @@ namespace CrimsonCampus
                 dryL[i] = Math.Tanh(yL * drive) * invTanhDrive;
                 dryR[i] = Math.Tanh(yR * drive) * invTanhDrive;
             }
+            return true;
         }
     }
 }

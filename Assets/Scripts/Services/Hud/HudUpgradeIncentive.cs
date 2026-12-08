@@ -118,6 +118,7 @@ namespace CrimsonCampus
                 && !_showVictoryOverlay
                 && !_showConfirmModal
                 && !IsPlayerClimbingOrDropping()
+                && !IsMorganaDuelActive()
                 && HasPriorityUpgradeIncentive();
         }
 
@@ -152,7 +153,7 @@ namespace CrimsonCampus
         {
             if (_state == null) return;
             if (!ShouldShowUpgradeIncentive() && _upgradeIncentiveAnimT <= 0.01f) return;
-            if (_drawerOpen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || IsPlayerClimbingOrDropping()) return;
+            if (_drawerOpen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || IsPlayerClimbingOrDropping() || IsMorganaDuelActive()) return;
 
             EnsureUpgradeIncentiveStyles();
 

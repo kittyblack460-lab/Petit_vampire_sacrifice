@@ -16,7 +16,7 @@ namespace CrimsonCampus
         // =====================================================================
         public void TriggerCharmPulse()
         {
-            if (_pulseCooldown > 0f || _isDead) return;
+            if (_pulseCooldown > 0f || !CanTriggerGameplayAction()) return;
             if (!IsCharmPulseUnlocked())
             {
                 if (Time.unscaledTime >= _pulseLockToastCooldown)

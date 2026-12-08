@@ -47,17 +47,55 @@ namespace CrimsonCampus
                 }
 
                 float t = 1f - (r.Life / r.MaxLife);
-                float omt = 1f - t;
-                // Cubic ease-out radius: snappy pop outward, graceful deceleration
-                float eased = 1f - omt * omt * omt;
+                bool contracting = r.StartRadius > r.EndRadius;
+                float eased;
+                if (contracting)
+                {
+                    // Quadratic ease-in radius: gathers momentum into a crisp implosion snap
+                    eased = t * t;
+                }
+                else
+                {
+                    // Cubic ease-out radius: snappy pop outward, graceful deceleration
+                    float omt = 1f - t;
+                    eased = 1f - omt * omt * omt;
+                }
+
                 float radius = Mathf.Lerp(r.StartRadius, r.EndRadius, eased);
                 r.Sr.transform.localScale = Vector3.one * radius;
                 if (Mathf.Abs(r.RotSpeed) > 0.01f)
                     r.Sr.transform.Rotate(0f, 0f, r.RotSpeed * dt);
 
-                // Hold crisp brightness early, then fade cleanly
-                float fadeT = t < 0.25f ? t * 0.35f : 0.0875f + ((t - 0.25f) / 0.75f) * 0.9125f;
-                r.Sr.color = Color.Lerp(r.StartColor, r.EndColor, fadeT);
+                if (contracting)
+                {
+                    // Fast fade-in -> sharp bright implosion peak -> clean snap-out
+                    float alpha;
+                    if (t < 0.22f)
+                    {
+                        float u = t / 0.22f;
+                        alpha = Mathf.Lerp(0.05f, 0.82f, u * (2f - u));
+                    }
+                    else if (t < 0.82f)
+                    {
+                        float u = (t - 0.22f) / 0.60f;
+                        alpha = Mathf.Lerp(0.82f, 1.0f, u * u);
+                    }
+                    else
+                    {
+                        float u = (t - 0.82f) / 0.18f;
+                        alpha = 1f - u * u;
+                    }
+
+                    Color col = r.StartColor;
+                    col.a = r.StartColor.a * Mathf.Clamp01(alpha);
+                    r.Sr.color = col;
+                }
+                else
+                {
+                    // Hold crisp brightness early, then fade cleanly
+                    float fadeT = t < 0.25f ? t * 0.35f : 0.0875f + ((t - 0.25f) / 0.75f) * 0.9125f;
+                    r.Sr.color = Color.Lerp(r.StartColor, r.EndColor, fadeT);
+                }
             }
         }
 
@@ -76,7 +114,7 @@ namespace CrimsonCampus
             CrimsonHdrMaterials.ApplyMagicPulse(sr);
             sr.transform.position = new Vector3(pos.x, pos.y, 0f);
             sr.transform.localScale = Vector3.one * startR;
-            sr.color = Color.white;
+            sr.color = startR > endR ? new Color(1f, 1f, 1f, 0.05f) : Color.white;
             sr.enabled = delay <= 0f;
 
             ExpandingRingFx fx = _pool.Count > 0 ? _pool.Pop() : new ExpandingRingFx();

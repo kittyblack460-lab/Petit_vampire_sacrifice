@@ -190,7 +190,7 @@ namespace CrimsonCampus
                 else if (_storyReturnToVictoryOverlay)
                 {
                     _storyReturnToVictoryOverlay = false;
-                    _showVictoryOverlay = true;
+                    OpenVictoryOverlayModal();
                 }
                 _storyActiveChapter = StoryChapterId.Intro;
                 return;

@@ -95,6 +95,10 @@ namespace CrimsonCampus
             w2Sr.sortingOrder = 5101;
             w2Sr.enabled = false;
 
+            SacrificeImpactProfile initImpact = SacrificeImpactCalculator.Evaluate(count, atAltar);
+            bool cascadeEnabled = SacrificeAudioCascade.Enabled;
+            int cascadeTicks = cascadeEnabled ? SacrificeAudioCascade.GetTickCount(count) : 0;
+
             _ritualFx.Add(new RitualSigilFx
             {
                 Go = sigilGo,
@@ -111,10 +115,15 @@ namespace CrimsonCampus
                 AtAltar = atAltar,
                 WasHunted = wasHunted,
                 SacrificedCount = count,
-                ComboMult = comboMult
+                ComboMult = comboMult,
+                Wave1MaxRadius = initImpact.Wave1Radius,
+                Wave2MaxRadius = initImpact.Wave2Radius,
+                CascadeEnabled = cascadeEnabled,
+                CascadeTotalTicks = cascadeTicks,
+                CascadeNextTick = 0
             });
 
-            _audio.Play("sacrifice_start");
+            _audio.Play("sacrifice_start", cascadeEnabled ? 0.72f : 1f);
             TriggerHapticSacrificeStart();
         }
 
@@ -167,6 +176,38 @@ namespace CrimsonCampus
                 fx.Go.transform.localScale = Vector3.one * (sigilRadius / 4f);
                 fx.Sr.color = new Color(1f, 1f, 1f, t < 0.65f ? 0.9f : Mathf.Lerp(0.9f, 0f, (t - 0.65f) / 0.35f));
 
+                if (fx.CascadeEnabled && !fx.ClimaxDone && fx.CascadeNextTick < fx.CascadeTotalTicks)
+                {
+                    int playedThisFrame = 0;
+                    while (fx.CascadeNextTick < fx.CascadeTotalTicks
+                        && fx.Elapsed >= SacrificeAudioCascade.GetTickTimeSec(fx.CascadeNextTick, fx.CascadeTotalTicks))
+                    {
+                        if (playedThisFrame < 2)
+                        {
+                            SacrificeAudioCascade.EvaluateTick(
+                                fx.CascadeNextTick,
+                                fx.CascadeTotalTicks,
+                                fx.SacrificedCount,
+                                out string chimeKey,
+                                out float chimePitch,
+                                out float chimeVol,
+                                out float stereoOffsetX);
+                            _audio?.PlayAt(chimeKey, fx.CenterPos + new Vector2(stereoOffsetX, 0f), chimeVol, chimePitch);
+                            float sparkFrac = fx.CascadeTotalTicks > 1 ? fx.CascadeNextTick / (float)(fx.CascadeTotalTicks - 1) : 0.5f;
+                            Color sparkColor = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), sparkFrac);
+                            SpawnParticle(
+                                fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.65f,
+                                new Vector2(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(1.4f, 3.0f)),
+                                0.36f,
+                                sparkColor,
+                                ParticleKind.BloodOrb,
+                                0.55f);
+                            playedThisFrame++;
+                        }
+                        fx.CascadeNextTick++;
+                    }
+                }
+
                 if (!fx.ClimaxDone && fx.Elapsed >= 0.78f)
                 {
                     fx.ClimaxDone = true;
@@ -185,9 +226,17 @@ namespace CrimsonCampus
                     NotifyMissionEvent(MissionEventType.SacrificeDone, fx.SacrificedCount);
                     TelemetryOnSacrifice(fx.SacrificedCount, fx.PendingPayout, fx.AtAltar, fx.WasHunted);
 
-                    TriggerShake(0.32f, 0.38f);
+                    SacrificeImpactProfile impact = SacrificeImpactCalculator.Evaluate(fx.SacrificedCount, fx.AtAltar);
+                    TriggerShake(impact.ShakeDuration, impact.ShakeIntensity);
+                    if (impact.AftershockDelay > 0f && impact.AftershockIntensity > 0f)
+                    {
+                        _sacrificeAftershockTimer = impact.AftershockDelay;
+                        _sacrificeAftershockIntensity = impact.AftershockIntensity;
+                    }
+                    TriggerSacrificeCameraZoomPunch(impact.CameraZoomFactor, impact.CameraZoomDuration);
+                    TriggerSacrificeHitstop(impact.HitstopDuration, impact.HitstopTimeScale);
                     TriggerHapticSacrifice(fx.SacrificedCount);
-                    _crimsonFlashAlpha = 0.42f;
+                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, impact.FlashAlpha);
                     _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar);
                     Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);
                     SpawnParticle(bitePos, new Vector2(0f, -1.6f), 0.65f, Color.white, ParticleKind.FangBite, 1.35f);
@@ -208,13 +257,28 @@ namespace CrimsonCampus
                         }
                         else
                         {
-                            _audio.Play("sacrifice_boom");
+                            _audio.Play(impact.SfxKey);
                         }
                     }
                     else
                     {
-                        _audio.Play("sacrifice_boom");
+                        _audio.Play(impact.SfxKey);
                     }
+
+                    if (fx.AtAltar || Vector2.Distance(fx.CenterPos, WorldConfig.AltarPos) <= WorldConfig.AltarRadius + 4.5f)
+                    {
+                        _altarGroundMemory?.RecordSacrifice(WorldConfig.AltarPos, impact);
+                        _state.runAltarMemoryMinor = Mathf.Min(
+                            AltarGroundMemoryService.MaxGroundMarks,
+                            _state.runAltarMemoryMinor + impact.GroundPetalCount + impact.GroundRuneCount);
+                        _state.runAltarMemoryMajor = Mathf.Min(12, _state.runAltarMemoryMajor + impact.GroundMajorSealCount);
+                        _state.runAltarMemoryEclipse = Mathf.Min(6, _state.runAltarMemoryEclipse + impact.GroundEclipseGlyphCount);
+                    }
+                    _altarGroundMemory?.TriggerSacrificeSurge(impact.Tier);
+
+                    string tierBanner = impact.GetLocalizedTierBanner();
+                    if (!string.IsNullOrEmpty(tierBanner))
+                        SpawnFloatLabel(_playerPos + Vector2.up * 2.55f, tierBanner, impact.BannerColor);
 
                     string comboTag = fx.ComboMult >= 1.25
                         ? $" (COMBO x{fx.ComboMult:0.0}!)"
@@ -241,9 +305,11 @@ namespace CrimsonCampus
                     float wt = Mathf.Clamp01((fx.Elapsed - 0.78f) / 0.55f);
                     fx.Wave1Sr.enabled = true;
                     fx.Wave2Sr.enabled = true;
-                    fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, 9.5f, wt);
+                    float w1Max = fx.Wave1MaxRadius > 0.1f ? fx.Wave1MaxRadius : 9.5f;
+                    float w2Max = fx.Wave2MaxRadius > 0.1f ? fx.Wave2MaxRadius : 6.8f;
+                    fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, w1Max, wt);
                     fx.Wave1Sr.color = new Color(1f, 1f, 1f, 1f - wt);
-                    fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 6.8f, wt);
+                    fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, w2Max, wt);
                     fx.Wave2Sr.color = new Color(1f, 1f, 1f, 1f - wt);
                 }
 

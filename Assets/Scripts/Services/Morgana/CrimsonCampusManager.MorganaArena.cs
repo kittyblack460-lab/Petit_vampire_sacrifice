@@ -18,29 +18,33 @@ namespace CrimsonCampus
         private const float MorganaAnchorCaptureRadius = 2.35f;
         private const float MorganaAnchorStandDuration = 0.55f;
         private const float MorganaAnchorCharmMaxRange = 7.5f;
+        private const int MorganaAnchorBeadCount = 3;
 
         private sealed class MorganaEclipseAnchor
         {
             public GameObject Go;
             public SpriteRenderer RingSr;
+            public float RingBaseScale;
             public SpriteRenderer ProgressSr;
             public SpriteRenderer CoreSr;
+            public SpriteRenderer BeaconBeamSr;
+            public SpriteRenderer PointerArrowSr;
             public GameObject TetherGo;
             public SpriteRenderer TetherSr;
+            public GameObject TetherCoreGo;
+            public SpriteRenderer TetherCoreSr;
+            public SpriteRenderer[] BeadSrs;
+            public float TetherLength;
             public Vector2 Pos;
             public float CaptureTimer;
             public float PulsePhase;
+            public float SpawnAge;
             public bool Active;
             public int Index;
         }
 
         private readonly List<MorganaEclipseAnchor> _morganaAnchors = new List<MorganaEclipseAnchor>();
-        private GameObject _morganaArenaRingGo;
-        private SpriteRenderer _morganaArenaRingSr;
-        private GameObject _morganaArenaOuterGlowGo;
-        private SpriteRenderer _morganaArenaOuterGlowSr;
-        private GameObject _morganaAltarSealGo;
-        private SpriteRenderer _morganaAltarSealSr;
+        private MorganaArenaSceneBuilder _morganaArenaScene;
         private bool _morganaAltarSealed;
         private float _morganaArenaWallFxCd;
         private float _morganaAnchorAngleSeed;
@@ -80,44 +84,9 @@ namespace CrimsonCampus
             Vector2 center = WorldConfig.AltarPos;
             string themeKey = _morganaThemeScenario.ToString();
 
-            // Bordure runique lumineuse de l'Arene Lunaire (rayon 21.5u)
-            _morganaArenaRingGo = new GameObject("MorganaLunarArenaRing");
-            _morganaArenaRingGo.transform.position = new Vector3(center.x, center.y, 0f);
-            _morganaArenaRingGo.transform.localScale = Vector3.one * (MorganaArenaRadius / 0.96f);
-            _morganaArenaRingSr = _morganaArenaRingGo.AddComponent<SpriteRenderer>();
-            _morganaArenaRingSr.sprite = PixelSpriteFactory.GetRingSprite(
-                "morgana_arena_rim_" + themeKey,
-                128,
-                new Color(primary.r, primary.g, primary.b, 0.03f),
-                primary,
-                3.2f);
-            _morganaArenaRingSr.sortingOrder = -9962;
-
-            // Anneau exterieur subtil pour souligner le perimetre de combat
-            _morganaArenaOuterGlowGo = new GameObject("MorganaLunarArenaOuter");
-            _morganaArenaOuterGlowGo.transform.position = new Vector3(center.x, center.y, 0f);
-            _morganaArenaOuterGlowGo.transform.localScale = Vector3.one * ((MorganaArenaRadius + 0.55f) / 0.96f);
-            _morganaArenaOuterGlowSr = _morganaArenaOuterGlowGo.AddComponent<SpriteRenderer>();
-            _morganaArenaOuterGlowSr.sprite = PixelSpriteFactory.GetRingSprite(
-                "morgana_arena_outer_" + themeKey,
-                128,
-                Color.clear,
-                secondary,
-                2.0f);
-            _morganaArenaOuterGlowSr.sortingOrder = -9963;
-
-            // Sceau d'Eclipse sur l'Autel tant que les Ancres sont actives
-            _morganaAltarSealGo = new GameObject("MorganaAltarEclipseSeal");
-            _morganaAltarSealGo.transform.position = new Vector3(center.x, center.y, 0f);
-            _morganaAltarSealGo.transform.localScale = Vector3.one * (WorldConfig.AltarSanctuaryRadius * 1.04f);
-            _morganaAltarSealSr = _morganaAltarSealGo.AddComponent<SpriteRenderer>();
-            _morganaAltarSealSr.sprite = PixelSpriteFactory.GetRingSprite(
-                "morgana_altar_seal_" + themeKey,
-                64,
-                new Color(primary.r * 0.45f, primary.g * 0.25f, primary.b * 0.55f, 0.34f),
-                accent,
-                3.8f);
-            _morganaAltarSealSr.sortingOrder = -9942;
+            if (_morganaArenaScene == null)
+                _morganaArenaScene = new MorganaArenaSceneBuilder();
+            _morganaArenaScene.Build(center, MorganaArenaRadius, themeKey, primary, secondary, accent);
 
             _morganaAltarSealed = true;
             _morganaArenaWallFxCd = 0f;
@@ -127,15 +96,8 @@ namespace CrimsonCampus
         private void DestroyMorganaArenaVisuals()
         {
             ClearMorganaEclipseAnchors();
-            if (_morganaArenaRingGo != null) Destroy(_morganaArenaRingGo);
-            if (_morganaArenaOuterGlowGo != null) Destroy(_morganaArenaOuterGlowGo);
-            if (_morganaAltarSealGo != null) Destroy(_morganaAltarSealGo);
-            _morganaArenaRingGo = null;
-            _morganaArenaRingSr = null;
-            _morganaArenaOuterGlowGo = null;
-            _morganaArenaOuterGlowSr = null;
-            _morganaAltarSealGo = null;
-            _morganaAltarSealSr = null;
+            if (_morganaArenaScene != null)
+                _morganaArenaScene.Destroy();
             _morganaAltarSealed = false;
         }
 
@@ -166,25 +128,25 @@ namespace CrimsonCampus
             if (_altarChargeSr != null) _altarChargeSr.enabled = false;
 
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
+            Color gold = GameCatalog.Hex("#fde047");
+            Color cyan = GameCatalog.Hex("#38bdf8");
             string themeKey = _morganaThemeScenario.ToString();
-            Sprite ringSp = PixelSpriteFactory.GetRingSprite(
-                "morgana_anchor_ring_" + themeKey,
-                48,
-                new Color(primary.r, primary.g, primary.b, 0.16f),
-                primary,
-                3.2f);
+
+            Sprite ringSp = MorganaAnchorSprites.GetAnchorRuneRingSprite(themeKey, primary, accent);
+            float ringBaseScale = (ringSp != null && ringSp.bounds.size.x > 0.05f)
+                ? (MorganaAnchorCaptureRadius * 2.02f) / ringSp.bounds.size.x
+                : MorganaAnchorCaptureRadius;
+
             Sprite progSp = PixelSpriteFactory.GetRingSprite(
                 "morgana_anchor_prog_" + themeKey,
                 48,
-                new Color(accent.r, accent.g, accent.b, 0.28f),
-                accent,
-                2.6f);
-            Sprite coreSp = PixelSpriteFactory.GetRingSprite(
-                "morgana_anchor_core_" + themeKey,
-                24,
-                secondary,
-                accent,
-                2.8f);
+                new Color(gold.r, gold.g, gold.b, 0.30f),
+                gold,
+                3.2f);
+            Sprite orbSp = MorganaAnchorSprites.GetAnchorOrbSprite(0, primary, accent);
+            Sprite beamSp = MorganaAnchorSprites.GetAnchorBeamPillarSprite();
+            Sprite arrowSp = MorganaAnchorSprites.GetAnchorPointerArrowSprite();
+            Sprite beadSp = MorganaAnchorSprites.GetAnchorBeadSprite();
             Sprite tetherSp = PixelSpriteFactory.GetSolidRectSprite(
                 "morgana_anchor_tether_" + themeKey,
                 8,
@@ -199,74 +161,143 @@ namespace CrimsonCampus
             {
                 float baseAng = _morganaAnchorAngleSeed + (i * Mathf.PI * 2f / count);
                 Vector2 spot = FindMorganaAnchorSpot(baseAng, i);
+                int coreSortOrder = Mathf.RoundToInt(-spot.y * 100f) + 16;
 
                 GameObject root = new GameObject("MorganaEclipseAnchor_" + i);
                 root.transform.position = new Vector3(spot.x, spot.y, 0f);
 
-                // Anneau de zone d'interaction
+                // Anneau runique gothique d'interaction
                 GameObject ringGo = new GameObject("AnchorRing");
                 ringGo.transform.SetParent(root.transform, false);
-                ringGo.transform.localScale = Vector3.one * MorganaAnchorCaptureRadius;
+                ringGo.transform.localScale = Vector3.one * ringBaseScale;
                 SpriteRenderer ringSr = ringGo.AddComponent<SpriteRenderer>();
                 ringSr.sprite = ringSp;
                 ringSr.sortingOrder = -9935;
 
-                // Cercle de progression (remplissage 0.55s)
+                // Cercle dore de progression (remplissage 0.55s)
                 GameObject progGo = new GameObject("AnchorProgress");
                 progGo.transform.SetParent(root.transform, false);
                 progGo.transform.localScale = Vector3.one * 0.08f;
                 SpriteRenderer progSr = progGo.AddComponent<SpriteRenderer>();
                 progSr.sprite = progSp;
+                progSr.enabled = false;
                 progSr.sortingOrder = -9934;
 
-                // Pylone / cristal central lumineux
+                // Pilier vertical translucide (balise lisible sur toute l'arene)
+                GameObject beamGo = new GameObject("AnchorBeaconBeam");
+                beamGo.transform.SetParent(root.transform, false);
+                beamGo.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+                beamGo.transform.localScale = new Vector3(1.05f, 1.45f, 1f);
+                SpriteRenderer beamSr = beamGo.AddComponent<SpriteRenderer>();
+                beamSr.sprite = beamSp;
+                beamSr.color = new Color(gold.r, gold.g, gold.b, 0.42f);
+                beamSr.sortingOrder = coreSortOrder - 2;
+
+                // Orbe d'Ancre anime 4 frames (or-cyan-amethyste haute lisibilite)
                 GameObject coreGo = new GameObject("AnchorCore");
                 coreGo.transform.SetParent(root.transform, false);
-                coreGo.transform.localPosition = new Vector3(0f, 0.48f, 0f);
-                coreGo.transform.localScale = Vector3.one * 0.82f;
+                coreGo.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+                coreGo.transform.localScale = Vector3.one * 1.15f;
                 SpriteRenderer coreSr = coreGo.AddComponent<SpriteRenderer>();
-                coreSr.sprite = coreSp;
-                coreSr.sortingOrder = Mathf.RoundToInt(-spot.y * 100f) + 14;
+                coreSr.sprite = orbSp;
+                coreSr.sortingOrder = coreSortOrder;
 
-                // Faisceau d'energie reliant l'Ancre directement a l'Autel
-                Vector2 delta = altar - spot;
+                // Chevron dore rebondissant au-dessus de l'orbe (pointe vers le bas)
+                GameObject arrowGo = new GameObject("AnchorPointerArrow");
+                arrowGo.transform.SetParent(root.transform, false);
+                arrowGo.transform.localPosition = new Vector3(0f, 1.55f, 0f);
+                arrowGo.transform.localScale = Vector3.one * 0.92f;
+                SpriteRenderer arrowSr = arrowGo.AddComponent<SpriteRenderer>();
+                arrowSr.sprite = arrowSp;
+                arrowSr.color = gold;
+                arrowSr.sortingOrder = 5465;
+
+                // Conteneur de lien energetique Ancre -> Autel (unscaled pour preserver les perles)
+                Vector2 tetherStart = spot + Vector2.up * 0.50f;
+                Vector2 tetherEnd = altar + Vector2.up * 0.20f;
+                Vector2 delta = tetherEnd - tetherStart;
                 float dist = Mathf.Max(0.5f, delta.magnitude);
                 float deg = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
-                GameObject tetherGo = new GameObject("MorganaAnchorTether_" + i);
-                tetherGo.transform.position = new Vector3((spot.x + altar.x) * 0.5f, (spot.y + altar.y) * 0.5f + 0.15f, 0f);
-                tetherGo.transform.rotation = Quaternion.Euler(0f, 0f, deg);
-                tetherGo.transform.localScale = new Vector3(dist, 0.20f, 1f);
-                SpriteRenderer tetherSr = tetherGo.AddComponent<SpriteRenderer>();
+                Vector3 tetherMid = new Vector3((tetherStart.x + tetherEnd.x) * 0.5f, (tetherStart.y + tetherEnd.y) * 0.5f, 0f);
+                Quaternion tetherRot = Quaternion.Euler(0f, 0f, deg);
+
+                GameObject tetherContainer = new GameObject("MorganaAnchorTether_" + i);
+                tetherContainer.transform.position = Vector3.zero;
+
+                GameObject tetherOuterGo = new GameObject("TetherOuter");
+                tetherOuterGo.transform.SetParent(tetherContainer.transform, false);
+                tetherOuterGo.transform.position = tetherMid;
+                tetherOuterGo.transform.rotation = tetherRot;
+                tetherOuterGo.transform.localScale = new Vector3(dist, 0.24f, 1f);
+                SpriteRenderer tetherSr = tetherOuterGo.AddComponent<SpriteRenderer>();
                 tetherSr.sprite = tetherSp;
-                tetherSr.color = new Color(primary.r, primary.g, primary.b, 0.55f);
+                tetherSr.color = new Color(primary.r, primary.g, primary.b, 0.52f);
                 tetherSr.sortingOrder = -9940;
+
+                GameObject tetherCoreGo = new GameObject("TetherCore");
+                tetherCoreGo.transform.SetParent(tetherContainer.transform, false);
+                tetherCoreGo.transform.position = tetherMid;
+                tetherCoreGo.transform.rotation = tetherRot;
+                tetherCoreGo.transform.localScale = new Vector3(dist, 0.09f, 1f);
+                SpriteRenderer tetherCoreSr = tetherCoreGo.AddComponent<SpriteRenderer>();
+                tetherCoreSr.sprite = tetherSp;
+                tetherCoreSr.color = new Color(gold.r, gold.g, gold.b, 0.72f);
+                tetherCoreSr.sortingOrder = -9939;
+
+                SpriteRenderer[] beadSrs = new SpriteRenderer[MorganaAnchorBeadCount];
+                for (int b = 0; b < MorganaAnchorBeadCount; b++)
+                {
+                    GameObject beadGo = new GameObject("TetherBead_" + b);
+                    beadGo.transform.SetParent(tetherContainer.transform, false);
+                    float frac = (b + 0.5f) / MorganaAnchorBeadCount;
+                    Vector2 bp = Vector2.Lerp(tetherStart, tetherEnd, frac);
+                    beadGo.transform.position = new Vector3(bp.x, bp.y, 0f);
+                    beadGo.transform.localScale = Vector3.one * 0.54f;
+                    SpriteRenderer beadSr = beadGo.AddComponent<SpriteRenderer>();
+                    beadSr.sprite = beadSp;
+                    beadSr.color = Color.Lerp(gold, primary, b * 0.25f);
+                    beadSr.sortingOrder = -9936;
+                    beadSrs[b] = beadSr;
+                }
 
                 _morganaAnchors.Add(new MorganaEclipseAnchor
                 {
                     Go = root,
                     RingSr = ringSr,
+                    RingBaseScale = ringBaseScale,
                     ProgressSr = progSr,
                     CoreSr = coreSr,
-                    TetherGo = tetherGo,
+                    BeaconBeamSr = beamSr,
+                    PointerArrowSr = arrowSr,
+                    TetherGo = tetherContainer,
                     TetherSr = tetherSr,
+                    TetherCoreGo = tetherCoreGo,
+                    TetherCoreSr = tetherCoreSr,
+                    BeadSrs = beadSrs,
+                    TetherLength = dist,
                     Pos = spot,
                     CaptureTimer = 0f,
                     PulsePhase = i * 1.57f,
+                    SpawnAge = 0f,
                     Active = true,
                     Index = i
                 });
 
-                SpawnBurst(spot + Vector2.up * 0.45f, 8, primary);
-                SpawnParticle(spot, Vector2.zero, 0.55f, primary, ParticleKind.PerfectDodgeRing, 1.15f);
+                SpawnBurst(spot + Vector2.up * 0.50f, 10, gold);
+                SpawnBurst(spot + Vector2.up * 0.50f, 6, cyan);
+                SpawnParticle(spot, Vector2.zero, 0.58f, primary, ParticleKind.PerfectDodgeRing, 1.35f);
             }
 
             _audio?.PlayAt("varehim_altar_seal", altar);
             SpawnFloatLabel(
                 altar + Vector2.up * 2.5f,
-                CrimsonLoc.Pick(
+                CrimsonLoc.Pick6(
                     $"AUTEL SCELLE : BRISE {count} ANCRES !",
                     $"ALTAR SEALED: SHATTER {count} ANCHORS!",
-                    $"ALTAR SELLADO: ROMPE {count} ANCLAS!"),
+                    $"ALTAR SELLADO: ROMPE {count} ANCLAS!",
+                    $"ALTAR VERSIEGELT: BRICH {count} ANKER!",
+                    $"ALTARE SIGILLATO: SPEZZA {count} ANCORE!",
+                    $"ALTAR SELADO: QUEBRE {count} ANCORAS!"),
                 accent);
         }
 
@@ -312,101 +343,164 @@ namespace CrimsonCampus
 
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
             float t = _morganaAnimT;
+            Vector2 altar = WorldConfig.AltarPos;
 
-            if (_morganaArenaRingGo != null && _morganaArenaRingSr != null)
-            {
-                _morganaArenaRingGo.transform.Rotate(0f, 0f, realDt * (_morganaDuelPhase >= 3 ? 11f : 6f));
-                float a = 0.58f + 0.22f * Mathf.Sin(t * 3.4f);
-                Color c = _morganaDuelPhase >= 3 ? Color.Lerp(primary, secondary, 0.55f) : primary;
-                _morganaArenaRingSr.color = new Color(c.r, c.g, c.b, a);
-            }
-
-            if (_morganaArenaOuterGlowGo != null && _morganaArenaOuterGlowSr != null)
-            {
-                _morganaArenaOuterGlowGo.transform.Rotate(0f, 0f, -realDt * 4.5f);
-                float a = 0.34f + 0.16f * Mathf.Sin(t * 2.6f + 1.2f);
-                _morganaArenaOuterGlowSr.color = new Color(secondary.r, secondary.g, secondary.b, a);
-            }
-
+            bool introActive = IsMorganaIntroLocked();
+            float introProgress = GetMorganaIntroProgress01();
             bool showAltarSeal = _morganaMode == MorganaMode.DuelIntro
                 || _morganaMode == MorganaMode.PhaseTransition
                 || _morganaAltarSealed;
-            if (_morganaAltarSealGo != null && _morganaAltarSealSr != null)
-            {
-                _morganaAltarSealGo.SetActive(showAltarSeal);
-                if (showAltarSeal)
-                {
-                    _morganaAltarSealGo.transform.Rotate(0f, 0f, -realDt * 28f);
-                    float pulse = 0.72f + 0.24f * Mathf.Sin(t * 6.5f);
-                    _morganaAltarSealSr.color = new Color(primary.r, primary.g, primary.b, pulse);
-                }
-            }
 
-            if (_morganaMode != MorganaMode.DuelActive)
+            _morganaArenaScene?.Update(
+                realDt,
+                t,
+                _morganaDuelPhase,
+                introActive,
+                introProgress,
+                showAltarSeal,
+                _playerPos,
+                altar,
+                MorganaArenaRadius,
+                primary,
+                secondary,
+                accent,
+                CrimsonVfxSettings.DecorativeFxEnabled);
+
+            bool allowCapture = _morganaMode == MorganaMode.DuelActive;
+            bool animateAnchors = allowCapture || _morganaMode == MorganaMode.DuelIntro;
+            if (!animateAnchors)
                 return;
 
-            // Mise a jour des Ancres d'Eclipse actives
+            Color gold = GameCatalog.Hex("#fde047");
+            Color cyan = GameCatalog.Hex("#38bdf8");
+            Vector2 altarTop = altar + Vector2.up * 0.20f;
+
+            // Mise a jour des Ancres d'Eclipse actives (visuel en DuelIntro + DuelActive, capture en DuelActive seul)
             for (int i = _morganaAnchors.Count - 1; i >= 0; i--)
             {
                 MorganaEclipseAnchor a = _morganaAnchors[i];
                 if (a == null || !a.Active || a.Go == null)
                     continue;
 
+                a.SpawnAge += realDt;
                 float dist = Vector2.Distance(_playerPos, a.Pos);
-                bool playerInRange = !IsPlayerInTree() && dist <= MorganaAnchorCaptureRadius;
 
-                // 1) Bat Dash au travers -> destruction instantanee !
-                if (playerInRange && _dashTimer > 0f)
+                if (allowCapture)
                 {
-                    BreakMorganaAnchor(a, "dash");
-                    continue;
-                }
+                    bool playerInRange = !IsPlayerInTree() && dist <= MorganaAnchorCaptureRadius;
 
-                // 3) Rester dans le cercle de l'Ancre pendant 0.55s
-                if (playerInRange)
-                {
-                    a.CaptureTimer += realDt;
-                    if (a.CaptureTimer >= MorganaAnchorStandDuration)
+                    // 1) Bat Dash au travers -> destruction instantanee !
+                    if (playerInRange && _dashTimer > 0f)
                     {
-                        BreakMorganaAnchor(a, "stand");
+                        BreakMorganaAnchor(a, "dash");
                         continue;
                     }
-                }
-                else if (a.CaptureTimer > 0f)
-                {
-                    a.CaptureTimer = Mathf.Max(0f, a.CaptureTimer - realDt * 1.4f);
+
+                    // 3) Rester dans le cercle de l'Ancre pendant 0.55s
+                    if (playerInRange)
+                    {
+                        a.CaptureTimer += realDt;
+                        if (a.CaptureTimer >= MorganaAnchorStandDuration)
+                        {
+                            BreakMorganaAnchor(a, "stand");
+                            continue;
+                        }
+                    }
+                    else if (a.CaptureTimer > 0f)
+                    {
+                        a.CaptureTimer = Mathf.Max(0f, a.CaptureTimer - realDt * 1.4f);
+                    }
                 }
 
-                // Animation visuelle de l'Ancre et de son faisceau vers l'Autel
+                // Animation visuelle complete de l'Ancre et de ses perles d'energie vers l'Autel
                 float prog = Mathf.Clamp01(a.CaptureTimer / MorganaAnchorStandDuration);
+                float spawnT = Mathf.Clamp01(a.SpawnAge / 0.42f);
+                float popScale = spawnT < 1f
+                    ? (EaseOutCubic(spawnT) * (1f + Mathf.Sin(spawnT * Mathf.PI) * 0.24f))
+                    : 1f;
                 float bob = Mathf.Sin(t * 4.8f + a.PulsePhase) * 0.16f;
+                float nearBoost = Mathf.Clamp01(1f - Mathf.Max(0f, dist - MorganaAnchorCaptureRadius) / 4.5f);
+
                 if (a.RingSr != null)
                 {
-                    a.RingSr.transform.Rotate(0f, 0f, realDt * 42f);
-                    Color rc = Color.Lerp(primary, accent, prog);
-                    a.RingSr.color = new Color(rc.r, rc.g, rc.b, 0.76f + 0.20f * Mathf.Sin(t * 6f + a.PulsePhase));
+                    a.RingSr.transform.Rotate(0f, 0f, realDt * (38f + prog * 65f));
+                    a.RingSr.transform.localScale = Vector3.one * (a.RingBaseScale * popScale);
+                    Color rc = Color.Lerp(Color.Lerp(primary, cyan, 0.25f), gold, Mathf.Max(prog, nearBoost * 0.35f));
+                    a.RingSr.color = new Color(rc.r, rc.g, rc.b, (0.78f + 0.18f * Mathf.Sin(t * 5.8f + a.PulsePhase)) * spawnT);
                 }
+
                 if (a.ProgressSr != null)
                 {
-                    a.ProgressSr.enabled = prog > 0.02f;
+                    a.ProgressSr.enabled = allowCapture && prog > 0.02f;
                     a.ProgressSr.transform.localScale = Vector3.one * (MorganaAnchorCaptureRadius * Mathf.Lerp(0.12f, 1.0f, prog));
-                    a.ProgressSr.color = new Color(accent.r, accent.g, accent.b, 0.45f + 0.45f * prog);
+                    a.ProgressSr.color = new Color(gold.r, gold.g, gold.b, 0.50f + 0.48f * prog);
                 }
+
                 if (a.CoreSr != null)
                 {
-                    a.CoreSr.transform.localPosition = new Vector3(0f, 0.48f + bob, 0f);
-                    float cs = 0.80f + 0.14f * Mathf.Sin(t * 7.2f + a.PulsePhase) + prog * 0.25f;
+                    int orbFrame = Mathf.FloorToInt(t * 7.5f + a.Index) & 3;
+                    a.CoreSr.sprite = MorganaAnchorSprites.GetAnchorOrbSprite(orbFrame, primary, accent);
+                    a.CoreSr.transform.localPosition = new Vector3(0f, 0.52f + bob, 0f);
+                    float cs = (1.15f + 0.12f * Mathf.Sin(t * 7.2f + a.PulsePhase) + prog * 0.24f) * popScale;
                     a.CoreSr.transform.localScale = Vector3.one * cs;
-                    a.CoreSr.color = Color.Lerp(Color.white, accent, prog);
+                    a.CoreSr.color = Color.Lerp(Color.white, gold, prog * 0.55f);
                 }
+
+                if (a.BeaconBeamSr != null)
+                {
+                    float beamPulse = 0.5f + 0.5f * Mathf.Sin(t * 4.4f + a.PulsePhase);
+                    float beamScaleX = (0.95f + 0.18f * beamPulse + prog * 0.32f) * popScale;
+                    a.BeaconBeamSr.transform.localPosition = new Vector3(0f, 2.25f + bob * 0.35f, 0f);
+                    a.BeaconBeamSr.transform.localScale = new Vector3(beamScaleX, 1.45f * popScale, 1f);
+                    Color bc = Color.Lerp(Color.Lerp(gold, cyan, 0.35f * beamPulse), Color.white, prog * 0.45f);
+                    float ba = (0.34f + 0.18f * beamPulse + prog * 0.28f) * spawnT;
+                    a.BeaconBeamSr.color = new Color(bc.r, bc.g, bc.b, ba);
+                }
+
+                if (a.PointerArrowSr != null)
+                {
+                    float bounce = Mathf.Sin(t * 7.5f + a.PulsePhase) * 0.22f;
+                    a.PointerArrowSr.transform.localPosition = new Vector3(0f, 1.55f + bounce, 0f);
+                    float arrowSc = (0.92f + 0.12f * nearBoost + 0.14f * prog) * popScale;
+                    a.PointerArrowSr.transform.localScale = Vector3.one * arrowSc;
+                    Color ac = Color.Lerp(gold, Color.white, 0.25f + 0.35f * Mathf.Sin(t * 8.5f + a.PulsePhase));
+                    a.PointerArrowSr.color = new Color(ac.r, ac.g, ac.b, 0.95f * spawnT);
+                }
+
                 if (a.TetherSr != null)
                 {
-                    float beamAlpha = 0.42f + 0.26f * Mathf.Sin(t * 8.5f + a.PulsePhase);
-                    Color tc = Color.Lerp(primary, secondary, 0.35f + 0.35f * Mathf.Sin(t * 5f + a.PulsePhase));
-                    a.TetherSr.color = new Color(tc.r, tc.g, tc.b, beamAlpha);
-                    float beamW = 0.16f + 0.07f * Mathf.Sin(t * 9f + a.PulsePhase);
-                    Vector3 ls = a.TetherGo.transform.localScale;
-                    a.TetherGo.transform.localScale = new Vector3(ls.x, beamW, 1f);
+                    float wave = 0.5f + 0.5f * Mathf.Sin(t * 8.2f + a.PulsePhase);
+                    float beamW = (0.20f + 0.08f * wave) * spawnT;
+                    a.TetherSr.transform.localScale = new Vector3(a.TetherLength, Mathf.Max(0.02f, beamW), 1f);
+                    Color tc = Color.Lerp(primary, secondary, 0.35f * wave);
+                    a.TetherSr.color = new Color(tc.r, tc.g, tc.b, (0.42f + 0.24f * wave) * spawnT);
+                }
+
+                if (a.TetherCoreSr != null)
+                {
+                    float wave = 0.5f + 0.5f * Mathf.Sin(t * 10.5f + a.PulsePhase);
+                    float coreW = (0.07f + 0.04f * wave) * spawnT;
+                    a.TetherCoreSr.transform.localScale = new Vector3(a.TetherLength, Mathf.Max(0.01f, coreW), 1f);
+                    Color cc = Color.Lerp(gold, cyan, 0.35f * wave);
+                    a.TetherCoreSr.color = new Color(cc.r, cc.g, cc.b, (0.62f + 0.28f * wave) * spawnT);
+                }
+
+                if (a.BeadSrs != null)
+                {
+                    Vector2 anchorTop = a.Pos + Vector2.up * (0.52f + bob * 0.5f);
+                    for (int b = 0; b < a.BeadSrs.Length; b++)
+                    {
+                        SpriteRenderer beadSr = a.BeadSrs[b];
+                        if (beadSr == null) continue;
+                        float frac = Mathf.Repeat(t * 0.68f + (b / (float)a.BeadSrs.Length) + a.Index * 0.17f, 1f);
+                        Vector2 bp = Vector2.Lerp(anchorTop, altarTop, frac);
+                        beadSr.transform.position = new Vector3(bp.x, bp.y, 0f);
+                        float env = Mathf.Sin(frac * Mathf.PI);
+                        float bScale = (0.42f + 0.22f * env) * spawnT;
+                        beadSr.transform.localScale = Vector3.one * bScale;
+                        Color bc = Color.Lerp(gold, primary, frac * 0.60f);
+                        beadSr.color = new Color(bc.r, bc.g, bc.b, Mathf.Clamp01(env * 1.15f) * spawnT);
+                    }
                 }
             }
         }
@@ -421,10 +515,19 @@ namespace CrimsonCampus
             if (anchor.TetherGo != null) Destroy(anchor.TetherGo);
             anchor.Go = null;
             anchor.TetherGo = null;
+            anchor.TetherCoreGo = null;
+            anchor.BeadSrs = null;
 
             Color gold = GameCatalog.Hex("#fde047");
-            SpawnBurst(pos + Vector2.up * 0.5f, 16, gold);
-            SpawnParticle(pos, Vector2.zero, 0.58f, gold, ParticleKind.PerfectDodgeRing, 1.55f);
+            Color cyan = GameCatalog.Hex("#38bdf8");
+            Color amethyst = GameCatalog.Hex("#c084fc");
+
+            // Eclat cristallin multicolore (or + cyan + amethyste) + double onde de choc
+            SpawnBurst(pos + Vector2.up * 0.52f, 14, gold);
+            SpawnBurst(pos + Vector2.up * 0.52f, 10, cyan);
+            SpawnBurst(pos + Vector2.up * 0.45f, 8, amethyst);
+            SpawnParticle(pos, Vector2.zero, 0.56f, gold, ParticleKind.PerfectDodgeRing, 1.55f);
+            SpawnParticle(pos, Vector2.zero, 0.70f, cyan, ParticleKind.PerfectDodgeRing, 2.15f);
             _audio?.PlayAt("mystery_chime", pos);
             TriggerShake(0.16f, 0.18f);
 
@@ -432,27 +535,53 @@ namespace CrimsonCampus
             if (remaining > 0)
             {
                 string lbl = source == "counter"
-                    ? CrimsonLoc.Pick($"CONTRE-ECLIPSE ! ANCRE BRISEE ({remaining} REST.)", $"COUNTER-ECLIPSE! ANCHOR SHATTERED ({remaining} LEFT)", $"CONTRA-ECLIPSE! ANCLA ROTA ({remaining} REST.)")
-                    : CrimsonLoc.Pick($"ANCRE BRISEE ! ({remaining} REST.)", $"ANCHOR SHATTERED! ({remaining} LEFT)", $"ANCLA ROTA! ({remaining} REST.)");
+                    ? CrimsonLoc.Pick6(
+                        $"CONTRE-ECLIPSE ! ANCRE BRISEE ({remaining} REST.)",
+                        $"COUNTER-ECLIPSE! ANCHOR SHATTERED ({remaining} LEFT)",
+                        $"CONTRA-ECLIPSE! ANCLA ROTA ({remaining} REST.)",
+                        $"KONTER-FINSTERNIS! ANKER ZERSTOERT ({remaining} UEBRIG)",
+                        $"CONTRO-ECLISSI! ANCORA SPEZZATA ({remaining} REST.)",
+                        $"CONTRA-ECLIPSE! ANCORA QUEBRADA ({remaining} REST.)")
+                    : CrimsonLoc.Pick6(
+                        $"ANCRE BRISEE ! ({remaining} REST.)",
+                        $"ANCHOR SHATTERED! ({remaining} LEFT)",
+                        $"ANCLA ROTA! ({remaining} REST.)",
+                        $"ANKER ZERSTOERT! ({remaining} UEBRIG)",
+                        $"ANCORA SPEZZATA! ({remaining} REST.)",
+                        $"ANCORA QUEBRADA! ({remaining} REST.)");
                 SpawnFloatLabel(pos + Vector2.up * 1.75f, lbl, gold);
             }
             else
             {
                 _morganaAltarSealed = false;
                 Vector2 altar = WorldConfig.AltarPos;
-                SpawnBurst(altar + Vector2.up * 0.5f, 22, gold);
+                _morganaArenaScene?.TriggerAltarCageShatter(altar);
+
+                SpawnBurst(altar + Vector2.up * 0.5f, 20, gold);
+                SpawnBurst(altar + Vector2.up * 0.5f, 12, cyan);
                 SpawnParticle(altar, Vector2.zero, 0.72f, gold, ParticleKind.PerfectDodgeRing, 2.35f);
+                SpawnParticle(altar, Vector2.zero, 0.88f, amethyst, ParticleKind.PerfectDodgeRing, 3.05f);
+                SpawnParticle(altar, Vector2.zero, 0.78f, gold, ParticleKind.AscensionBeam, 1.55f);
                 _audio?.Play("boss_hit");
                 TriggerShake(0.24f, 0.25f);
                 SpawnFloatLabel(
                     altar + Vector2.up * 2.4f,
-                    CrimsonLoc.Pick("AUTEL LIBERE ! FRAPPE MORGANA !", "ALTAR UNSEALED! STRIKE MORGANA!", "ALTAR LIBERADO! GOLPEA A MORGANA!"),
+                    CrimsonLoc.Pick6(
+                        "AUTEL LIBERE ! FRAPPE MORGANA !",
+                        "ALTAR UNSEALED! STRIKE MORGANA!",
+                        "ALTAR LIBERADO! GOLPEA A MORGANA!",
+                        "ALTAR ENTSIEGELT! TRIFF MORGANA!",
+                        "ALTARE LIBERATO! COLPISCI MORGANA!",
+                        "ALTAR LIBERADO! GOLPEIE MORGANA!"),
                     gold);
                 int minNeed = GetMorganaMinRitualFollowers();
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Autel libere ! Amene {minNeed}+ fideles a l'Autel pour briser le bouclier de Morgana !",
                     $"Altar unsealed! Bring {minNeed}+ followers to the Altar to shatter Morgana's shield!",
-                    $"Altar liberado! Lleva {minNeed}+ fieles al Altar para romper el escudo de Morgana!"));
+                    $"Altar liberado! Lleva {minNeed}+ fieles al Altar para romper el escudo de Morgana!",
+                    $"Altar entsiegelt! Bringe {minNeed}+ Anhaenger zum Altar, um Morganas Schild zu brechen!",
+                    $"Altare liberato! Porta {minNeed}+ fedeli all'Altare per spezzare lo scudo di Morgana!",
+                    $"Altar liberado! Traga {minNeed}+ fieis ao Altar para quebrar o escudo de Morgana!"));
             }
         }
 

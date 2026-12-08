@@ -68,18 +68,18 @@ namespace CrimsonCampus
             int thresh = CalcHunterThreshold(s);
             if (followers < thresh) return 0;
             int excess = followers - thresh;
-            int rawBonus = 1 + excess / 3;
-            return Math.Min(9, rawBonus);
+            int rawBonus = 1 + (excess + 1) / 4;
+            return Math.Min(7, rawBonus);
         }
 
-        // Loups-Garous supplementaires lies a la taille de la meute (+1 toutes les 3 filles au-dessus du seuil Chasseur, cap +8)
+        // Loups-Garous supplementaires lies a la taille de la meute (+1 toutes les 4 filles au-dessus du seuil Chasseur, cap +6)
         public static int CalcPackExtraWerewolves(SaveState s, int followers, bool ignoreEternalNight = false)
         {
             if (s != null && !ignoreEternalNight && s.eternalNightAchieved) return 0;
             int thresh = CalcHunterThreshold(s);
             if (followers <= thresh) return 0;
             int excess = followers - thresh;
-            return Math.Min(8, 1 + (excess - 1) / 3);
+            return Math.Min(6, Math.Max(1, (excess + 1) / 4));
         }
 
         // Bonus progressif de vitesse ennemie lie a la meute (+0.5% par fille des safeStart, cap +12%, amorti en fin de run)
@@ -287,7 +287,7 @@ namespace CrimsonCampus
 
             int highRankBonus = s != null && t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(CrimsonRankBalance.CalcVampireRank(s)) : 0;
             desired += highRankBonus;
-            int finalCap = Math.Min(14 + highRankBonus + enragedBonus, timeCap + powerWolfCap + packWolfBonus + highRankBonus + enragedBonus);
+            int finalCap = Math.Min(10 + highRankBonus + enragedBonus, timeCap + powerWolfCap + packWolfBonus + highRankBonus + enragedBonus);
             return Math.Min(finalCap, desired);
         }
 

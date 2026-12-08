@@ -33,6 +33,13 @@ namespace CrimsonCampus
         private const float SendIntervalSec = 0.055f; // ~18 Hz max sur Bluetooth DualSense
         private const float ColorChangeThresholdSqr = 0.0012f;
 
+        public static void ResetForSession()
+        {
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            MacDeviceLightBridge.ResetForSession();
+#endif
+        }
+
         public static void BindMacController(IntPtr controllerPtr)
         {
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX

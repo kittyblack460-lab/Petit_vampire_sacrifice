@@ -15,6 +15,7 @@ namespace CrimsonCampus
         private RetroSfxPlayer _player;
         private RetroAmbiencePlayer _ambience;
         private RetroMusicPlayer _music;
+        private bool _shuttingDown;
 
         private bool _invisAudioActive;
         private bool _slowMoAudioActive;
@@ -76,6 +77,7 @@ namespace CrimsonCampus
 
         private void Update()
         {
+            if (_shuttingDown) return;
             float udt = Time.unscaledDeltaTime;
             float safeUdt = Mathf.Clamp(udt, 0f, 0.1f);
             float masterVol = Mathf.Clamp01(MasterVolume);
@@ -267,8 +269,18 @@ namespace CrimsonCampus
             return Mathf.Abs(next - target) < 0.001f ? target : next;
         }
 
+        public void BeginShutdown()
+        {
+            if (_shuttingDown) return;
+            _shuttingDown = true;
+            try { _ambience?.Stop(); } catch { }
+            try { _player?.StopAllVoices(); } catch { }
+            try { _music?.Dispose(); } catch { }
+        }
+
         private void OnDestroy()
         {
+            BeginShutdown();
             if (_lowPassFilter != null)
             {
                 try
@@ -294,8 +306,6 @@ namespace CrimsonCampus
                 }
                 _reverbFilter = null;
             }
-            _player?.StopAllVoices();
-            _music?.Dispose();
             _bank?.Dispose();
         }
 
@@ -306,22 +316,27 @@ namespace CrimsonCampus
 
         public void Play(string key, float volumeScale)
         {
-            if (_player == null) return;
-            float masterVol = Mathf.Clamp01(MasterVolume);
-            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
-            _player.SetVolume(sfxVol);
-            _player.SetEnemyAlertBoost(EnemyAlertBoost);
-            _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale);
+            Play(key, volumeScale, 1f);
         }
 
-        public void PlayAt(string key, Vector2 worldPos, float volumeScale = 1f)
+        public void Play(string key, float volumeScale, float pitchMultiplier)
         {
             if (_player == null) return;
             float masterVol = Mathf.Clamp01(MasterVolume);
             float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
             _player.SetVolume(sfxVol);
             _player.SetEnemyAlertBoost(EnemyAlertBoost);
-            _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale, true, worldPos, _listenerPos);
+            _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale, false, default, default, pitchMultiplier);
+        }
+
+        public void PlayAt(string key, Vector2 worldPos, float volumeScale = 1f, float pitchMultiplier = 1f)
+        {
+            if (_player == null) return;
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
+            _player.SetVolume(sfxVol);
+            _player.SetEnemyAlertBoost(EnemyAlertBoost);
+            _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale, true, worldPos, _listenerPos, pitchMultiplier);
         }
     }
 }

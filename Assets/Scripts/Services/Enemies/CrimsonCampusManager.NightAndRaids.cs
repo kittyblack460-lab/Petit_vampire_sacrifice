@@ -89,8 +89,8 @@ namespace CrimsonCampus
                 _currentNightPhase = nextPhase;
             }
 
-            // Pas de Battue pendant le tutoriel initial ou un duel de Boss
-            if (IsTutorialSafePhase() || _bossActive)
+            // Pas de Battue pendant le tutoriel initial, un duel de Boss ou le duel final de Morgana
+            if (IsTutorialSafePhase() || _bossActive || IsMorganaDuelActive())
             {
                 _inquisitionRaidTimeLeft = 0f;
                 return;
@@ -165,6 +165,7 @@ namespace CrimsonCampus
             }
 
             _audio?.Play("raid_horn");
+            _fx?.TriggerRaidStartLightning();
             TelemetryOnRaidStarted(_currentNightPhase, spawned);
             TriggerShake(0.24f, 0.28f);
             _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.26f);
@@ -232,7 +233,7 @@ namespace CrimsonCampus
 
         private void DrawInquisitionRaidBanner(float cx, float y)
         {
-            if (!IsInquisitionRaidActive() || _bossActive || IsPeacefulEternalNightActive()) return;
+            if (!IsInquisitionRaidActive() || _bossActive || IsPeacefulEternalNightActive() || IsMorganaDuelActive()) return;
 
             float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 8.5f);
             float w = 274f;

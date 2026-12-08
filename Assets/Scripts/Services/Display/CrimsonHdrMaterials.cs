@@ -12,9 +12,11 @@ namespace CrimsonCampus
         private static readonly int PropHdrIntensity = Shader.PropertyToID("_HdrIntensity");
 
         private static Shader _emissiveShader;
+        private static Shader _enemyRimShader;
         private static Material _additiveGlowMat;
         private static Material _magicPulseMat;
         private static Material _subtleRimMat;
+        private static Material _enemyRimMat;
 
         private static Shader ResolveShader()
         {
@@ -23,6 +25,24 @@ namespace CrimsonCampus
             if (_emissiveShader == null)
                 _emissiveShader = Shader.Find("Hidden/CrimsonCampus/HdrEmissive");
             return _emissiveShader;
+        }
+
+        private static Shader ResolveEnemyRimShader()
+        {
+            if (_enemyRimShader != null) return _enemyRimShader;
+            _enemyRimShader = Resources.Load<Shader>("GothicArt/Shaders/CrimsonEnemyRim");
+            if (_enemyRimShader == null)
+                _enemyRimShader = Shader.Find("Hidden/CrimsonCampus/EnemyRim");
+            return _enemyRimShader;
+        }
+
+        public static Material EnemyRimHighlight
+        {
+            get
+            {
+                EnsureEnemyRimCreated();
+                return _enemyRimMat;
+            }
         }
 
         public static Material AdditiveGlow
@@ -98,9 +118,27 @@ namespace CrimsonCampus
             if (m != null) sr.sharedMaterial = m;
         }
 
+        private static void EnsureEnemyRimCreated()
+        {
+            if (_enemyRimMat != null) return;
+            Shader sh = ResolveEnemyRimShader();
+            if (sh == null || !sh.isSupported) return;
+            _enemyRimMat = new Material(sh) { name = "CrimsonHdr_EnemyRim", hideFlags = HideFlags.HideAndDontSave };
+            RefreshAll();
+        }
+
+        public static bool ApplyEnemyRim(SpriteRenderer sr)
+        {
+            if (sr == null) return false;
+            Material m = EnemyRimHighlight;
+            if (m == null) return false;
+            sr.sharedMaterial = m;
+            return true;
+        }
+
         public static void RefreshAll()
         {
-            if (_additiveGlowMat == null && _magicPulseMat == null && _subtleRimMat == null)
+            if (_additiveGlowMat == null && _magicPulseMat == null && _subtleRimMat == null && _enemyRimMat == null)
                 return;
 
             bool hdrActive = CrimsonDisplayProfile.IsHdrOutputActive;
@@ -111,6 +149,7 @@ namespace CrimsonCampus
             float glowBoost;
             float magicBoost;
             float rimBoost;
+            float enemyRimBoost;
 
             if (hdrActive)
             {
@@ -120,23 +159,27 @@ namespace CrimsonCampus
                 glowBoost = Mathf.Lerp(1.55f, 2.35f, headroom) * miniLedClamp;
                 magicBoost = Mathf.Lerp(1.80f, 2.85f, headroom) * miniLedClamp;
                 rimBoost = Mathf.Lerp(1.35f, 1.95f, headroom) * miniLedClamp;
+                enemyRimBoost = Mathf.Lerp(1.14f, 1.34f, headroom) * miniLedClamp;
             }
             else if (oled)
             {
                 glowBoost = 1.24f;
                 magicBoost = 1.38f;
                 rimBoost = 1.14f;
+                enemyRimBoost = 1.10f;
             }
             else
             {
                 glowBoost = 1.15f;
                 magicBoost = 1.25f;
                 rimBoost = 1.08f;
+                enemyRimBoost = 1.04f;
             }
 
             if (_additiveGlowMat != null) _additiveGlowMat.SetFloat(PropHdrIntensity, glowBoost);
             if (_magicPulseMat != null) _magicPulseMat.SetFloat(PropHdrIntensity, magicBoost);
             if (_subtleRimMat != null) _subtleRimMat.SetFloat(PropHdrIntensity, rimBoost);
+            if (_enemyRimMat != null) _enemyRimMat.SetFloat(PropHdrIntensity, enemyRimBoost);
         }
     }
 }

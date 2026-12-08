@@ -29,6 +29,7 @@ namespace CrimsonCampus
         private static readonly Color LedFlashSacrificeStart = new Color(1.00f, 0.36f, 0.16f, 1f);
         private static readonly Color LedFlashSacrificeGold = new Color(1.00f, 0.78f, 0.16f, 1f);
         private static readonly Color LedFlashSacrificeBlood = new Color(1.00f, 0.08f, 0.24f, 1f);
+        private static readonly Color LedFlashSacrificeEclipse = new Color(0.76f, 0.28f, 1.00f, 1f);
         private static readonly Color LedFlashDeathPeak = new Color(1.00f, 0.00f, 0.03f, 1f);
         private static readonly Color LedFlashDeathTail = new Color(0.60f, 0.00f, 0.04f, 1f);
         private static readonly Color LedFlashDashViolet = new Color(0.62f, 0.22f, 1.00f, 1f);
@@ -39,6 +40,9 @@ namespace CrimsonCampus
         private float _hapticPulsePhase;
         private float _lastGirlHapticTime = -10f;
         private float _lastGirlLightTime = -10f;
+        private float _hapticAftershockTimer;
+        private float _hapticAftershockStrength;
+        private float _hapticAftershockLowFreq;
 
         private bool CanTriggerEventHaptic()
         {
@@ -108,6 +112,26 @@ namespace CrimsonCampus
             else
             {
                 _hapticPulsePhase = 0f;
+            }
+
+            // Replique haptique differee (paliers de sacrifice 20+ et 30+)
+            if (_hapticAftershockTimer > 0f)
+            {
+                _hapticAftershockTimer -= unscaledDt;
+                if (_hapticAftershockTimer <= 0f)
+                {
+                    _hapticAftershockTimer = 0f;
+                    float afterStrength = _hapticAftershockStrength;
+                    float afterLowFreq = _hapticAftershockLowFreq;
+                    _hapticAftershockStrength = 0f;
+                    _hapticAftershockLowFreq = 0f;
+
+                    if (afterStrength > 0f && CanTriggerEventHaptic())
+                    {
+                        float afterDuration = afterStrength >= 0.65f ? 0.34f : 0.24f;
+                        CrimsonGamepad.TriggerHapticPulse(afterStrength, afterLowFreq, afterDuration, true);
+                    }
+                }
             }
 
             // 1. Mise a jour du retour haptique (vibrations)
@@ -267,17 +291,75 @@ namespace CrimsonCampus
 
         private void TriggerHapticSacrifice(int count)
         {
+            SacrificeImpactProfile profile = SacrificeImpactCalculator.Evaluate(count, false);
+
             if (CrimsonGamepad.LightSupported)
             {
-                // Eclat dore-sang flamboyant au climax du sacrifice
-                float dur = Mathf.Lerp(0.48f, 0.68f, Mathf.Clamp01((count - 1) / 10f));
-                CrimsonGamepad.TriggerLightDualFlash(LedFlashSacrificeGold, LedFlashSacrificeBlood, dur, priority: 3, holdRatio: 0.50f);
+                // Eclat lumineux hierarchise selon le palier de sacrifice (Standard -> 10+ -> 20+ -> 30+)
+                if (profile.Tier == SacrificeImpactTier.Cataclysm30)
+                {
+                    CrimsonGamepad.TriggerLightDualFlash(
+                        LedFlashSacrificeEclipse,
+                        LedFlashSacrificeBlood,
+                        profile.LedDuration,
+                        priority: 4,
+                        holdRatio: 0.62f);
+                }
+                else if (profile.Tier == SacrificeImpactTier.Major20)
+                {
+                    CrimsonGamepad.TriggerLightDualFlash(
+                        LedFlashSacrificeGold,
+                        LedFlashSacrificeBlood,
+                        profile.LedDuration,
+                        priority: 4,
+                        holdRatio: 0.56f);
+                }
+                else if (profile.Tier == SacrificeImpactTier.Grand10)
+                {
+                    CrimsonGamepad.TriggerLightDualFlash(
+                        LedFlashSacrificeGold,
+                        LedFlashSacrificeBlood,
+                        profile.LedDuration,
+                        priority: 3,
+                        holdRatio: 0.52f);
+                }
+                else
+                {
+                    CrimsonGamepad.TriggerLightDualFlash(
+                        LedFlashSacrificeGold,
+                        LedFlashSacrificeBlood,
+                        profile.LedDuration,
+                        priority: 3,
+                        holdRatio: 0.46f);
+                }
             }
 
-            if (!CanTriggerEventHaptic()) return;
-            // Vibration moyenne bien marquee au sacrifice (amplifiee selon la taille de la meute)
-            float strength = Mathf.Lerp(0.56f, 0.70f, Mathf.Clamp01((count - 1) / 10f));
-            CrimsonGamepad.TriggerHapticPulse(strength, 0.42f, 0.26f, true);
+            if (!CanTriggerEventHaptic())
+            {
+                _hapticAftershockTimer = 0f;
+                _hapticAftershockStrength = 0f;
+                _hapticAftershockLowFreq = 0f;
+                return;
+            }
+
+            CrimsonGamepad.TriggerHapticPulse(
+                profile.HapticStrength,
+                profile.HapticLowFreq,
+                profile.HapticDuration,
+                true);
+
+            if (profile.HapticAftershockDelay > 0f && profile.HapticAftershockStrength > 0f)
+            {
+                _hapticAftershockTimer = profile.HapticAftershockDelay;
+                _hapticAftershockStrength = profile.HapticAftershockStrength;
+                _hapticAftershockLowFreq = Mathf.Max(0.14f, profile.HapticLowFreq - 0.06f);
+            }
+            else
+            {
+                _hapticAftershockTimer = 0f;
+                _hapticAftershockStrength = 0f;
+                _hapticAftershockLowFreq = 0f;
+            }
         }
 
         private void TriggerHapticShieldBreak()
@@ -291,6 +373,10 @@ namespace CrimsonCampus
 
         private void TriggerHapticDeath()
         {
+            _hapticAftershockTimer = 0f;
+            _hapticAftershockStrength = 0f;
+            _hapticAftershockLowFreq = 0f;
+
             if (CrimsonGamepad.LightSupported)
             {
                 // Flash rouge sang intense a pleine luminosite a la mort

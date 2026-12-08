@@ -21,6 +21,28 @@ namespace CrimsonCampus
         public float Time;
         public float BloodMoonBlend;
 
+        // Per-frame weather & cataclysm screen overlay snapshot
+        public float WeatherRainDensity;
+        public bool WeatherIsBloodRain;
+        public Color WeatherVeilColor = new Color(0.09f, 0.15f, 0.27f, 1f);
+        public float WeatherVeilAlpha;
+        public float WeatherLightningFlash01;
+        public float CataclysmDarkenTimer;
+        public float CataclysmDarkenDuration;
+
+        internal float GetCataclysmDarken01()
+        {
+            if (CataclysmDarkenTimer <= 0f || CataclysmDarkenDuration <= 0.001f)
+                return 0f;
+            float rem01 = Mathf.Clamp01(CataclysmDarkenTimer / CataclysmDarkenDuration);
+            float elapsed = Mathf.Max(0f, CataclysmDarkenDuration - CataclysmDarkenTimer);
+            float riseDur = Mathf.Min(0.08f, CataclysmDarkenDuration * 0.22f);
+            float rise = riseDur > 0.001f ? Mathf.Clamp01(elapsed / riseDur) : 1f;
+            float riseSmooth = rise * (2f - rise);
+            float fadeSmooth = rem01 * rem01 * (3f - 2f * rem01);
+            return Mathf.Clamp01(riseSmooth * fadeSmooth);
+        }
+
         private readonly Stack<SpriteRenderer> _transientPool = new Stack<SpriteRenderer>();
         private readonly Stack<SpriteRenderer> _ambientPool = new Stack<SpriteRenderer>();
         private Material _defaultSpriteMaterial;
