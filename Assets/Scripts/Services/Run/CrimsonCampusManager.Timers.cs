@@ -89,6 +89,18 @@ namespace CrimsonCampus
                 ref _altarSanctuaryPulse,
                 dt);
             UpdateAltarAscensionVisual(false);
+            float altarCharge01 = Mathf.Clamp01(_altarTimer / 0.65f);
+            _altarGroundMemory?.Tick(dt, altarCharge01);
+            if (_altarEvolution != null && _state != null)
+            {
+                float goalProg = CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood);
+                if (_altarEvolution.Tick(dt, goalProg, IsMorganaDuelActive(), _fx, out int newAltarTier))
+                {
+                    _audio?.Play("altar_tier_up");
+                    string toast = AltarEvolutionService.GetTierLocalizedToast(newAltarTier);
+                    if (!string.IsNullOrEmpty(toast)) ShowToast(toast);
+                }
+            }
             UpdatePassiveBloodTithe(dt);
         }
 

@@ -41,6 +41,9 @@ namespace CrimsonCampus
         public int activeBloodPacts;
         public int pendingBloodPacts;
         public string equippedSuperPowerId = "";
+        public int runAltarMemoryMinor;
+        public int runAltarMemoryMajor;
+        public int runAltarMemoryEclipse;
 
         // --- Etat Permanent (Meta-progression conservee entre les runs) ---
         public int roses;
@@ -51,6 +54,7 @@ namespace CrimsonCampus
         public int bestThreatTier;
         public int bestRank = 1;
         public float bestSurvivalTimeSec;
+        public float bestVictoryRunTimeSec;
         public double lifetimeBlood;
         public int lifetimeGirls;
         public int lifetimeSacrificed;
@@ -230,6 +234,7 @@ namespace CrimsonCampus
             if (runSurvivalTimeSec < 0f || float.IsNaN(runSurvivalTimeSec) || float.IsInfinity(runSurvivalTimeSec)) runSurvivalTimeSec = 0f;
             if (bestSurvivalTimeSec < 0f || float.IsNaN(bestSurvivalTimeSec) || float.IsInfinity(bestSurvivalTimeSec)) bestSurvivalTimeSec = 0f;
             if (bestSurvivalTimeSec < runSurvivalTimeSec) bestSurvivalTimeSec = runSurvivalTimeSec;
+            if (float.IsNaN(bestVictoryRunTimeSec) || float.IsInfinity(bestVictoryRunTimeSec) || bestVictoryRunTimeSec < 0f) bestVictoryRunTimeSec = 0f;
             const int validPactMask = (int)(BloodPactFlags.NoShield | BloodPactFlags.FastDawn | BloodPactFlags.PermanentHunt);
             activeBloodPacts &= validPactMask;
             pendingBloodPacts &= validPactMask;
@@ -257,6 +262,9 @@ namespace CrimsonCampus
                 savedHunterHeat = 0f;
             }
             bloodShieldsLeft = 0;
+            runAltarMemoryMinor = Mathf.Clamp(runAltarMemoryMinor, 0, AltarGroundMemoryService.MaxGroundMarks);
+            runAltarMemoryMajor = Mathf.Clamp(runAltarMemoryMajor, 0, 12);
+            runAltarMemoryEclipse = Mathf.Clamp(runAltarMemoryEclipse, 0, 6);
 
             // Migration retro-compatible de l'Armoire du Chateau
             if (string.IsNullOrEmpty(wardrobeOutfitId))

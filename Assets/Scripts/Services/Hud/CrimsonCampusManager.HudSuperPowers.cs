@@ -631,7 +631,10 @@ namespace CrimsonCampus
             Rect btnR = GUILayoutUtility.GetLastRect();
 
             if (clicked && canEquipClick)
-                EquipSuperPower(sp.Id);
+            {
+                string spId = sp.Id;
+                QueueGrimoireAction(() => EquipSuperPower(spId));
+            }
 
             if (isRepaint)
             {
@@ -663,7 +666,8 @@ namespace CrimsonCampus
                 DrawGrimoireCardFocusHighlight(cardR);
             }
 
-            TrackHudHover(hoverKey, cardR, true, false);
+            bool cardInView = Event.current != null && IsGrimoirePointInViewport(Event.current.mousePosition);
+            TrackHudHover(hoverKey, cardR, cardInView, false);
 
             RegisterSuperPowerHoverCandidate(sp.Id, cardR, isFocused);
             GUILayout.Space(4f);
@@ -747,7 +751,10 @@ namespace CrimsonCampus
                     PriceText = priceTxt,
                     CostProgress01 = (float)(_state.blood / Math.Max(1.0, evo.Cost))
                 }))
-                    BuyPowerEvolution(evo);
+                {
+                    PowerEvolutionDef capturedEvo = evo;
+                    QueueGrimoireAction(() => BuyPowerEvolution(capturedEvo));
+                }
             }
 
             GUILayout.Space(6);
@@ -809,7 +816,10 @@ namespace CrimsonCampus
                 RegisterSuperPowerHoverCandidate(sp.Id, cardR, spFocused);
 
                 if (bought)
-                    BuySuperPower(sp);
+                {
+                    SuperPowerDef capturedSp = sp;
+                    QueueGrimoireAction(() => BuySuperPower(capturedSp));
+                }
             }
         }
     }

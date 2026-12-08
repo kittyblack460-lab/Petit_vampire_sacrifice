@@ -153,7 +153,7 @@ namespace CrimsonCampus
 
             if (_state.eternalNightAchieved && GUI.Button(r, GUIContent.none, GUIStyle.none))
             {
-                _showVictoryOverlay = true;
+                OpenVictoryOverlayModal();
                 _drawerOpen = false;
                 _audio?.Play("click");
             }

@@ -63,7 +63,8 @@ namespace CrimsonCampus
 
             float dangerDist = float.MaxValue;
             bool showDrawerAlert = _drawerOpen && _drawerAnimT > 0.4f && HasCloseCombatDanger(out dangerDist);
-            if (_enemies.Count == 0 && !_bossActive && !showDrawerAlert)
+            bool showMorganaAnchors = _morganaMode == MorganaMode.DuelActive && CountActiveMorganaAnchors() > 0;
+            if (_enemies.Count == 0 && !_bossActive && !showDrawerAlert && !showMorganaAnchors)
                 return;
 
             float drawerEase = EaseOutCubic(_drawerAnimT);
@@ -95,6 +96,16 @@ namespace CrimsonCampus
             {
                 float bossDist = Vector2.Distance(_bossWorldPos, _playerPos);
                 DrawSingleEdgeIndicator(_bossWorldPos, origin, safeBounds, GameCatalog.Hex("#ef1d42"), "threat", bossDist);
+            }
+
+            if (showMorganaAnchors)
+            {
+                for (int i = 0; i < _morganaAnchors.Count; i++)
+                {
+                    MorganaEclipseAnchor a = _morganaAnchors[i];
+                    if (a == null || !a.Active) continue;
+                    DrawAnchorEdgeIndicator(a.Pos, origin, safeBounds, a.PulsePhase);
+                }
             }
 
             if (showDrawerAlert)
@@ -194,6 +205,77 @@ namespace CrimsonCampus
             }
 
             // Chevron directionnel pixel-art pointe vers la menace
+            DrawDirectionalChevron(center, norm, accent);
+        }
+
+        private void DrawAnchorEdgeIndicator(
+            Vector2 worldPos,
+            Vector2 origin,
+            Rect safeBounds,
+            float pulsePhase)
+        {
+            Vector2 uiPt = WorldToUiPoint(worldPos);
+            bool outside = uiPt.x < safeBounds.xMin || uiPt.x > safeBounds.xMax ||
+                           uiPt.y < safeBounds.yMin || uiPt.y > safeBounds.yMax;
+            if (!outside) return;
+
+            Vector2 dir = uiPt - origin;
+            if (dir.sqrMagnitude < 0.001f) return;
+
+            float tMin = float.MaxValue;
+            if (dir.x > 0.0001f) tMin = Mathf.Min(tMin, (safeBounds.xMax - origin.x) / dir.x);
+            else if (dir.x < -0.0001f) tMin = Mathf.Min(tMin, (safeBounds.xMin - origin.x) / dir.x);
+
+            if (dir.y > 0.0001f) tMin = Mathf.Min(tMin, (safeBounds.yMax - origin.y) / dir.y);
+            else if (dir.y < -0.0001f) tMin = Mathf.Min(tMin, (safeBounds.yMin - origin.y) / dir.y);
+
+            if (tMin == float.MaxValue) return;
+
+            Vector2 edgePt = origin + dir * Mathf.Clamp01(tMin);
+            Vector2 norm = dir.normalized;
+            Vector2 center = edgePt - norm * 2f;
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.8f + pulsePhase);
+            Color gold = GameCatalog.Hex("#fde047");
+            Color amethyst = GameCatalog.Hex("#a855f7");
+            Color accent = Color.Lerp(gold, amethyst, 0.28f * (1f - pulse));
+
+            const float size = 28f;
+            Rect box = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
+
+            // Halo dore-amethyste haute visibilite pour reperer l'Orbe d'Eclipse meme hors ecran
+            float pad = 3.5f + pulse * 3.5f;
+            GUI.color = new Color(amethyst.r, amethyst.g, amethyst.b, 0.24f + 0.26f * pulse);
+            GUI.DrawTexture(new Rect(box.x - pad, box.y - pad, box.width + pad * 2f, box.height + pad * 2f), _whiteTex);
+            GUI.color = new Color(gold.r, gold.g, gold.b, 0.45f + 0.35f * pulse);
+            GUI.DrawTexture(new Rect(box.x - 1.5f, box.y - 1.5f, box.width + 3f, box.height + 3f), _whiteTex);
+
+            // Fond obsidienne-violet royal
+            GUI.color = new Color(0.08f, 0.02f, 0.15f, 0.96f);
+            GUI.DrawTexture(box, _whiteTex);
+
+            // Double bordure or + amethyste
+            GUI.color = new Color(gold.r, gold.g, gold.b, 0.96f);
+            GUI.DrawTexture(new Rect(box.x, box.y, box.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(box.x, box.yMax - 1.5f, box.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(box.x, box.y, 1.5f, box.height), _whiteTex);
+            GUI.DrawTexture(new Rect(box.xMax - 1.5f, box.y, 1.5f, box.height), _whiteTex);
+
+            Rect inner = new Rect(box.x + 2f, box.y + 2f, box.width - 4f, box.height - 4f);
+            GUI.color = new Color(amethyst.r, amethyst.g, amethyst.b, 0.92f);
+            GUI.DrawTexture(new Rect(inner.x, inner.y, inner.width, 1f), _whiteTex);
+            GUI.DrawTexture(new Rect(inner.x, inner.yMax - 1f, inner.width, 1f), _whiteTex);
+            GUI.DrawTexture(new Rect(inner.x, inner.y, 1f, inner.height), _whiteTex);
+            GUI.DrawTexture(new Rect(inner.xMax - 1f, inner.y, 1f, inner.height), _whiteTex);
+
+            Texture2D orbIcon = MorganaGothicBarPainter.GetEclipseAnchorIcon();
+            if (orbIcon == null) orbIcon = PixelSpriteFactory.GetUiIcon("moon");
+            if (orbIcon != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(box.x + 6f, box.y + 6f, 16f, 16f), orbIcon);
+            }
+
             DrawDirectionalChevron(center, norm, accent);
         }
 

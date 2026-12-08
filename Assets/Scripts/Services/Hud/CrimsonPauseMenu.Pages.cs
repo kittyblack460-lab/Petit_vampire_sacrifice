@@ -21,7 +21,7 @@ namespace CrimsonCampus
                 ? 514f
                 : (_pausePage == PausePage.Help
                     ? (_pauseHelpTab == 0 ? 506f : 494f)
-                    : (_pauseOptionsTab == 0 ? 416f : (_pauseOptionsTab == 1 ? 452f : (_pauseOptionsTab == 2 ? 498f : 396f))));
+                    : (_pauseOptionsTab == 0 ? 452f : (_pauseOptionsTab == 1 ? 452f : (_pauseOptionsTab == 2 ? 498f : 396f))));
             float w = Mathf.Min(targetW, maxW);
             float h = Mathf.Min(targetH, maxH);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
@@ -512,7 +512,7 @@ namespace CrimsonCampus
             float y = r.y + 96f;
             float btnY = r.yMax - 64f;
             float availForRows = btnY - y - 10f;
-            float stepY = Mathf.Clamp((availForRows - 28f) / 4f, 32f, 40f);
+            float stepY = Mathf.Clamp((availForRows - 28f) / 5f, 32f, 40f);
 
             // 0. Son general (Master)
             DrawAudioSliderRow(
@@ -563,13 +563,31 @@ namespace CrimsonCampus
                 ToggleHapticsSetting();
             }
 
-            // 5 & 6. Reinitialiser audio + Retour
+            // 5. Flag audio : Cascade ascendante lors des sacrifices
+            y += stepY;
+            bool sacrificeCascadeOn = SacrificeAudioCascade.Enabled;
+            GUI.Label(
+                new Rect(x, y, lw, 28f),
+                CrimsonLoc.Pick6(
+                    "Sacrifice ascendant",
+                    "Rising sacrifice SFX",
+                    "Sacrificio ascendente",
+                    "Steigender Opfersound",
+                    "Sacrificio ascendente",
+                    "Sacrificio ascendente"),
+                _boldStyle);
+            if (DrawPauseMenuButton("po_sac_cascade", new Rect(cx, y, 116f, 28f), sacrificeCascadeOn ? T("OUI") : T("NON"), sacrificeCascadeOn ? _btnRedStyle : _btnDarkStyle, 5))
+            {
+                ToggleSacrificeDopamineAudioSetting(true);
+            }
+
+            // 6 & 7. Reinitialiser audio + Retour
             float totalW = r.width - 48f;
             float halfW = (totalW - 12f) * 0.5f;
-            if (DrawPauseMenuButton("po_audio_reset", new Rect(x, btnY, halfW, 34f), T("Reinitialiser audio"), _btnDarkStyle, 5))
+            if (DrawPauseMenuButton("po_audio_reset", new Rect(x, btnY, halfW, 34f), T("Reinitialiser audio"), _btnDarkStyle, 6))
                 ResetAudioSettingsToDefault();
 
-            if (DrawPauseMenuButton("po_audio_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 6))
+            if (DrawPauseMenuButton("po_audio_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 7))
             {
                 _pausePage = PausePage.Main;
                 _pauseFocusIdx = 5;

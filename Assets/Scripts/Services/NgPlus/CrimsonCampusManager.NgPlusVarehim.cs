@@ -296,13 +296,19 @@ namespace CrimsonCampus
             return y + h + 5f;
         }
 
+        private Rect GetNgPlusVarehimCountdownRect()
+        {
+            if (!IsMap1NgPlusVarehimActive() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
+                return Rect.zero;
+            Rect sw = GetMapQuickSwitcherRect();
+            return new Rect(sw.x, sw.yMax + 5f, sw.width, 22f);
+        }
+
         /// <summary>Compact countdown chip below the Map Quick-Switcher when Map 1 NG+ Varehim is active.</summary>
         private void DrawNgPlusVarehimCountdownPill()
         {
-            if (!IsMap1NgPlusVarehimActive() || _isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
-
-            Rect sw = GetMapQuickSwitcherRect();
-            Rect r = new Rect(sw.x, sw.yMax + 5f, sw.width, 22f);
+            Rect r = GetNgPlusVarehimCountdownRect();
+            if (r.width <= 1f) return;
 
             bool locked = IsAltarBlockedByVarehim();
             float secs = locked ? GetVarehimAltarLockTimeLeft() : GetSecondsUntilVarehimAltarLock();

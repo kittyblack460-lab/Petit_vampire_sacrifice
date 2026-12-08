@@ -9,10 +9,18 @@ namespace CrimsonCampus
         // MISES A JOUR DES PROJECTILES, CERCLES, RAYONS, MIRAGES & ONDES DE MORGANA
         // + RESOLUTION D'IMPACT : CONTRE-ECLIPSE / GOD MODE LUDIQUE / MORT
         // =====================================================================
+        private float _morganaLanceTrailCd;
+        private float _morganaBeamSparkCd;
+        private float _morganaBeamActivateFxCd;
+
         private void UpdateMorganaOrbs(float dt)
         {
             bool frozen = IsFreezeSuperActive();
             Vector2 playerCenter = _playerPos + Vector2.up * 0.35f;
+            bool allowDecorative = CrimsonVfxSettings.DecorativeFxEnabled && !frozen;
+            if (_morganaLanceTrailCd > 0f)
+                _morganaLanceTrailCd = Mathf.Max(0f, _morganaLanceTrailCd - dt);
+            int lanceTrailSpawnsThisTick = 0;
 
             for (int i = _morganaOrbs.Count - 1; i >= 0; i--)
             {
@@ -42,7 +50,16 @@ namespace CrimsonCampus
 
                 o.Go.transform.position = new Vector3(o.Pos.x, o.Pos.y, 0f);
                 if (!o.IsLance)
-                    o.Go.transform.Rotate(0f, 0f, dt * 340f);
+                {
+                    o.Go.transform.Rotate(0f, 0f, dt * 360f);
+                }
+                else if (allowDecorative && _morganaLanceTrailCd <= 0f && lanceTrailSpawnsThisTick < 2)
+                {
+                    Vector2 tailOffset = o.Vel.sqrMagnitude > 0.01f ? (-o.Vel.normalized * 0.28f) : Vector2.zero;
+                    Color sparkCol = (i & 1) == 0 ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#fb7185");
+                    SpawnBurst(o.Pos + tailOffset, 1, sparkCol);
+                    lanceTrailSpawnsThisTick++;
+                }
 
                 float hitDist = _dashInvulnTimer > 0f ? (o.HitRadius + 0.38f) : o.HitRadius;
                 if (Vector2.Distance(o.Pos, playerCenter) < hitDist)
@@ -56,6 +73,9 @@ namespace CrimsonCampus
                         return;
                 }
             }
+
+            if (lanceTrailSpawnsThisTick > 0)
+                _morganaLanceTrailCd = 0.045f;
         }
 
         private void UpdateMorganaCurseCircles(float dt)
@@ -94,11 +114,28 @@ namespace CrimsonCampus
                     {
                         c.Detonated = true;
                         GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-                        Color burstCol = c.IsComet ? accent : (_morganaDuelPhase >= 3 ? secondary : primary);
-                        SpawnBurst(c.Pos + Vector2.up * 0.3f, c.IsComet ? 16 : 12, burstCol);
-                        SpawnParticle(c.Pos, Vector2.zero, 0.48f, burstCol, ParticleKind.PerfectDodgeRing, c.IsComet ? 1.65f : 1.35f);
+                        Color crimson = GameCatalog.Hex("#ef1d42");
+                        if (c.IsComet)
+                        {
+                            // Impact de comete : pilier vertical AscensionBeam + eclat or/cramoisi
+                            SpawnParticle(c.Pos, Vector2.zero, 0.58f, accent, ParticleKind.AscensionBeam, 1.55f);
+                            SpawnBurst(c.Pos + Vector2.up * 0.35f, 16, accent);
+                            SpawnBurst(c.Pos + Vector2.up * 0.25f, 10, secondary);
+                            SpawnParticle(c.Pos, Vector2.zero, 0.52f, crimson, ParticleKind.PerfectDodgeRing, 1.78f);
+                            if (CrimsonVfxSettings.ScreenShakeEnabled)
+                                TriggerShake(0.16f, 0.16f);
+                        }
+                        else
+                        {
+                            // Detonation de cercle maudit : double onde cramoisi-violet riche
+                            Color burstCol = _morganaDuelPhase >= 3 ? secondary : primary;
+                            SpawnBurst(c.Pos + Vector2.up * 0.30f, 12, burstCol);
+                            SpawnBurst(c.Pos + Vector2.up * 0.25f, 6, crimson);
+                            SpawnParticle(c.Pos, Vector2.zero, 0.50f, burstCol, ParticleKind.PerfectDodgeRing, 1.42f);
+                            if (CrimsonVfxSettings.DecorativeFxEnabled)
+                                SpawnParticle(c.Pos, Vector2.zero, 0.38f, crimson, ParticleKind.PerfectDodgeRing, 0.96f);
+                        }
                         _audio?.PlayAt("morgana_curse_boom", c.Pos);
-                        if (c.IsComet) TriggerShake(0.16f, 0.16f);
                     }
 
                     float at = Mathf.Clamp01((c.Elapsed - c.WarningDuration) / Mathf.Max(0.05f, c.ActiveDuration));
@@ -130,6 +167,14 @@ namespace CrimsonCampus
             Vector2 origin = _morganaPos + Vector2.up * 0.55f;
             Vector2 playerCenter = _playerPos + Vector2.up * 0.35f;
 
+            if (_morganaBeamSparkCd > 0f)
+                _morganaBeamSparkCd = Mathf.Max(0f, _morganaBeamSparkCd - worldDt);
+            if (_morganaBeamActivateFxCd > 0f)
+                _morganaBeamActivateFxCd = Mathf.Max(0f, _morganaBeamActivateFxCd - worldDt);
+
+            bool anyActiveBeam = false;
+            bool activatedThisTick = false;
+
             for (int i = _morganaEclipseBeams.Count - 1; i >= 0; i--)
             {
                 MorganaEclipseBeam b = _morganaEclipseBeams[i];
@@ -139,6 +184,7 @@ namespace CrimsonCampus
                     continue;
                 }
 
+                bool wasActive = b.Elapsed >= b.WarnDuration;
                 if (!frozen)
                 {
                     b.Elapsed += bossDt > 0f ? bossDt : worldDt;
@@ -146,6 +192,11 @@ namespace CrimsonCampus
                 }
 
                 bool active = b.Elapsed >= b.WarnDuration;
+                if (!wasActive && active)
+                    activatedThisTick = true;
+                if (active)
+                    anyActiveBeam = true;
+
                 float total = b.WarnDuration + b.ActiveDuration;
                 if (active && !frozen)
                     b.BaseAngle += b.AngularSpeed * (bossDt > 0f ? bossDt : worldDt);
@@ -160,15 +211,16 @@ namespace CrimsonCampus
                 if (!active)
                 {
                     float wt = Mathf.Clamp01(b.Elapsed / Mathf.Max(0.05f, b.WarnDuration));
-                    visualW = Mathf.Lerp(0.10f, 0.26f, wt);
-                    alpha = 0.30f + 0.35f * Mathf.Abs(Mathf.Sin(wt * 22f));
+                    visualW = Mathf.Lerp(0.10f, 0.28f, wt);
+                    alpha = 0.32f + 0.38f * Mathf.Abs(Mathf.Sin(wt * 22f));
                 }
                 else
                 {
                     float at = Mathf.Clamp01((b.Elapsed - b.WarnDuration) / Mathf.Max(0.05f, b.ActiveDuration));
                     float fadeOut = at > 0.85f ? (1f - (at - 0.85f) / 0.15f) : 1f;
-                    visualW = b.Width * (0.92f + 0.12f * Mathf.Sin(_morganaAnimT * 24f)) * fadeOut;
-                    alpha = 0.86f * fadeOut;
+                    float activateFlare = at < 0.08f ? Mathf.Lerp(1.38f, 1.0f, at / 0.08f) : 1.0f;
+                    visualW = b.Width * activateFlare * (0.92f + 0.12f * Mathf.Sin(_morganaAnimT * 24f)) * fadeOut;
+                    alpha = 0.88f * fadeOut;
                 }
 
                 b.Go.transform.position = new Vector3(mid.x, mid.y, 0f);
@@ -184,8 +236,8 @@ namespace CrimsonCampus
                 {
                     b.CoreGo.transform.position = new Vector3(mid.x, mid.y, 0f);
                     b.CoreGo.transform.rotation = Quaternion.Euler(0f, 0f, deg);
-                    b.CoreGo.transform.localScale = new Vector3(b.Length, Mathf.Max(0.02f, visualW * 0.42f), 1f);
-                    b.CoreSr.color = new Color(accent.r, accent.g, accent.b, active ? alpha : alpha * 0.7f);
+                    b.CoreGo.transform.localScale = new Vector3(b.Length, Mathf.Max(0.02f, visualW * 0.44f), 1f);
+                    b.CoreSr.color = new Color(accent.r, accent.g, accent.b, active ? alpha : alpha * 0.72f);
                 }
 
                 if (active && b.HitCooldown <= 0f && !frozen)
@@ -207,11 +259,30 @@ namespace CrimsonCampus
                     _morganaEclipseBeams.RemoveAt(i);
                 }
             }
+
+            // Flash d'activation synchronise + etincelles regulieres au foyer des rayons
+            if (activatedThisTick && _morganaBeamActivateFxCd <= 0f)
+            {
+                _morganaBeamActivateFxCd = 0.35f;
+                Color flareCol = _morganaDuelPhase >= 3 ? secondary : primary;
+                SpawnBurst(origin, 12, accent);
+                SpawnParticle(_morganaPos, Vector2.zero, 0.48f, flareCol, ParticleKind.PerfectDodgeRing, 1.65f);
+                if (CrimsonVfxSettings.ScreenShakeEnabled)
+                    TriggerShake(0.14f, 0.15f);
+            }
+            else if (anyActiveBeam && !frozen && CrimsonVfxSettings.DecorativeFxEnabled && _morganaBeamSparkCd <= 0f)
+            {
+                _morganaBeamSparkCd = 0.11f;
+                SpawnBurst(origin, 2, accent);
+            }
         }
 
         private void UpdateMorganaMirages(float bossDt, float worldDt)
         {
-            GetMorganaThemeColors(out Color primary, out _, out _);
+            GetMorganaThemeColors(out Color primary, out _, out Color accent);
+            Color spectralTint = Color.Lerp(primary, GameCatalog.Hex("#38bdf8"), 0.44f);
+            bool phase3Awakened = _morganaDuelPhase >= 3;
+
             for (int i = _morganaMirages.Count - 1; i >= 0; i--)
             {
                 MorganaMirage m = _morganaMirages[i];
@@ -227,15 +298,20 @@ namespace CrimsonCampus
                 m.Go.transform.position = new Vector3(m.Pos.x, m.Pos.y + hover, 0f);
                 if (m.Sr != null)
                 {
-                    m.Sr.sprite = MorganaMageSprite.GetSprite(_morganaAnimFrame);
+                    MorganaAnimPose pose = m.FireCooldown <= 0.45f ? MorganaAnimPose.SpellCast : MorganaAnimPose.IdleHover;
+                    m.Sr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, _morganaAnimFrame, phase3Awakened);
                     m.Sr.flipX = _playerPos.x < m.Pos.x;
-                    m.Sr.color = new Color(primary.r, primary.g, primary.b, 0.72f * fade);
+                    float shimmer = 0.64f + 0.14f * Mathf.Sin(_morganaAnimT * 9.0f + m.Index * 2.4f);
+                    Color tint = pose == MorganaAnimPose.SpellCast
+                        ? Color.Lerp(spectralTint, accent, 0.25f)
+                        : spectralTint;
+                    m.Sr.color = new Color(tint.r, tint.g, tint.b, shimmer * fade);
                 }
                 if (m.AuraGo != null && m.AuraSr != null)
                 {
                     m.AuraGo.transform.position = new Vector3(m.Pos.x, m.Pos.y + 0.35f + hover * 0.5f, 0f);
-                    m.AuraGo.transform.Rotate(0f, 0f, worldDt * 75f);
-                    m.AuraSr.color = new Color(primary.r, primary.g, primary.b, 0.48f * fade);
+                    m.AuraGo.transform.Rotate(0f, 0f, worldDt * 82f);
+                    m.AuraSr.color = new Color(spectralTint.r, spectralTint.g, spectralTint.b, 0.52f * fade);
                 }
 
                 if (bossDt > 0f)
@@ -255,14 +331,16 @@ namespace CrimsonCampus
                             float ang = baseAng + frac * spread * Mathf.Deg2Rad;
                             SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), _morganaIsNgPlusDuel ? 11.4f : 10.4f, false);
                         }
-                        _audio?.PlayAt("boss_seraphina_orb", m.Pos);
+                        if (CrimsonVfxSettings.DecorativeFxEnabled)
+                            SpawnBurst(origin, 4, spectralTint);
+                        _audio?.PlayAt("morgana_orb_cast", m.Pos);
                         m.FireCooldown = _morganaIsNgPlusDuel ? 2.15f : 2.75f;
                     }
                 }
 
                 if (m.LifeLeft <= 0f)
                 {
-                    SpawnBurst(m.Pos + Vector2.up * 0.5f, 8, primary);
+                    SpawnBurst(m.Pos + Vector2.up * 0.5f, 8, spectralTint);
                     if (m.Go != null) Destroy(m.Go);
                     if (m.AuraGo != null) Destroy(m.AuraGo);
                     _morganaMirages.RemoveAt(i);
@@ -355,7 +433,13 @@ namespace CrimsonCampus
             SpawnBurst(target, 14, GameCatalog.Hex("#fde047"));
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 2.1f,
-                CrimsonLoc.Pick($"CONTRE-ECLIPSE ! +{bonusTotal} FIDELES", $"COUNTER-ECLIPSE! +{bonusTotal} FOLLOWERS", $"CONTRA-ECLIPSE! +{bonusTotal} FIELES"),
+                CrimsonLoc.Pick6(
+                    $"CONTRE-ECLIPSE ! +{bonusTotal} FIDELES",
+                    $"COUNTER-ECLIPSE! +{bonusTotal} FOLLOWERS",
+                    $"CONTRA-ECLIPSE! +{bonusTotal} FIELES",
+                    $"KONTER-FINSTERNIS! +{bonusTotal} ANHAENGER",
+                    $"CONTRO-ECLISSI! +{bonusTotal} FEDELI",
+                    $"CONTRA-ECLIPSE! +{bonusTotal} FIEIS"),
                 GameCatalog.Hex("#fde047"));
         }
 
@@ -379,13 +463,20 @@ namespace CrimsonCampus
                     _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
             }
 
-            TriggerShake(0.20f, 0.22f);
+            if (CrimsonVfxSettings.ScreenShakeEnabled)
+                TriggerShake(0.20f, 0.22f);
             int dispersed = DisperseFollowersByMorganaHit(UnityEngine.Random.Range(2, 4));
             if (dispersed > 0)
             {
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 2.2f,
-                    CrimsonLoc.Pick($"ECLIPSE ! -{dispersed} FIDELES", $"ECLIPSE! -{dispersed} FOLLOWERS", $"ECLIPSE! -{dispersed} FIELES"),
+                    CrimsonLoc.Pick6(
+                        $"ECLIPSE ! -{dispersed} FIDELES",
+                        $"ECLIPSE! -{dispersed} FOLLOWERS",
+                        $"ECLIPSE! -{dispersed} FIELES",
+                        $"FINSTERNIS! -{dispersed} ANHAENGER",
+                        $"ECLISSI! -{dispersed} FEDELI",
+                        $"ECLIPSE! -{dispersed} FIEIS"),
                     GameCatalog.Hex("#fb7185"));
             }
         }

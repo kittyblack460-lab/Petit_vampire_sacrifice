@@ -116,7 +116,7 @@ namespace CrimsonCampus
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
             if (girls > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar)
             {
-                return Mathf.Min(6, baseMax + 1 + (girls - 6) / 4);
+                return Mathf.Min(5, baseMax + 1 + (girls - 6) / 5);
             }
             return baseMax;
         }

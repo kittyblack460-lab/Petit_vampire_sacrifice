@@ -104,6 +104,8 @@ namespace CrimsonCampus
 
         private void CloseDrawerAndMerchant()
         {
+            if (_drawerOpen)
+                _drawerClosedThisFrame = true;
             _drawerOpen = false;
             ResetGrimoireHoldState();
         }

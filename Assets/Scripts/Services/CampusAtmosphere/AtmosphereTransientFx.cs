@@ -20,8 +20,8 @@ namespace CrimsonCampus
             _cueFx = new CueFxService(ctx);
         }
 
-        public void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0)
-            => _afterimages.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, sortingOrder);
+        public void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0, Vector3? scale = null, float rotZ = 0f, Color? endTint = null)
+            => _afterimages.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, sortingOrder, scale, rotZ, endTint);
 
         public void SpawnSoulWisp(Vector2 startPos, Vector2 targetPos, Color tint)
             => _soulWisps.SpawnSoulWisp(startPos, targetPos, tint);

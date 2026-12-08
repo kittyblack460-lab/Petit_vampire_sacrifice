@@ -750,6 +750,8 @@ namespace CrimsonCampus
                 : (isHunter ? (isElite ? hunterHuntDuration + 5f : hunterHuntDuration)
                 : (isAlpha ? werewolfHuntDuration + 6f : werewolfHuntDuration)))));
 
+            EnemySpotlightRig spotlightRig = EnemySpotlightService.AttachForEnemy(go.transform, kind.ToString(), isRaidUnit, sr);
+
             _enemies.Add(new EnemyEntity
             {
                 Kind = kind,
@@ -761,8 +763,10 @@ namespace CrimsonCampus
                 IceBlockSr = iceSr,
                 AimLineSr = aimLineSr,
                 PowerCrestSr = powerCrestSr,
+                SpotlightRig = spotlightRig,
                 VisualPowerTier = initialPowerTier,
                 Pos = spawnPos,
+                PrevPos = spawnPos,
                 LifeLeft = lifeOverride > 0f ? lifeOverride : defaultLife,
                 LungeTimer = IsTutorialEnemiesMode() ? 4.5f : (isWolfBoss ? 2.1f : (isAlpha ? 2.4f : 3.0f)),
                 AttackTimer = isHound ? 0f : (isExorcist ? 1.8f : 2.2f),

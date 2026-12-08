@@ -90,7 +90,6 @@ namespace CrimsonCampus
             _morganaBannerTimer = 1.2f;
             _morganaOrbCooldown = 0.65f;
             _morganaCurseCooldown = 0.90f;
-            _morganaSummonCooldown = 0.70f;
             ClearMorganaEclipseAnchors();
             _morganaAltarSealed = false;
 
@@ -253,7 +252,7 @@ namespace CrimsonCampus
 
         public Sprite GetMorganaDemoPortraitSprite(int frame)
         {
-            return MorganaMageSprite.GetSprite(frame);
+            return MorganaDuelSpriteAtlas.GetSprite(MorganaAnimPose.IdleHover, frame, false);
         }
 
         public void GetMorganaDemoHudState(

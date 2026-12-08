@@ -217,14 +217,14 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Pendant le duel final contre Morgana, seuls ses sbires invoques chassent sur le campus
+            // Pendant le duel final contre Morgana, zero ennemi classique ou invoque n'est autorise
             if (IsMorganaDuelActive())
             {
                 _hunterHeat = 0f;
-                UpdateHolyWaterZones(dt);
+                if (_enemies.Count > 0) ClearEnemies();
+                if (_holyWaterZones.Count > 0) ClearHolyWaterZones();
+                if (_projectiles.Count > 0) ClearProjectiles();
                 UpdateSolarSpotlights(dt, 0);
-                int duelThreatTier = Math.Max(2, _morganaDuelPhase);
-                UpdateActiveEnemies(dt, GetTotalGirls(), duelThreatTier, varehimDt);
                 return;
             }
 

@@ -163,7 +163,8 @@ namespace CrimsonCampus
             if (Event.current == null || Event.current.type != EventType.Repaint) return;
             if (string.IsNullOrEmpty(upgradeId)) return;
 
-            bool hovered = cardR.height > 2f && cardR.Contains(Event.current.mousePosition);
+            Vector2 mp = Event.current.mousePosition;
+            bool hovered = cardR.height > 2f && IsGrimoirePointInViewport(mp) && cardR.Contains(mp);
             if (hovered)
             {
                 _nextSpiderPreviewId = upgradeId;

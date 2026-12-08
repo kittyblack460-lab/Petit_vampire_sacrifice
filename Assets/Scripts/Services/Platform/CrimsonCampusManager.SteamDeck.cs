@@ -72,17 +72,12 @@ namespace CrimsonCampus
 
         private void OnApplicationQuit()
         {
-            CrimsonGamepad.ShutdownHaptics();
-            CrimsonGamepad.ShutdownLight();
-            if (_state != null)
-            {
-                SaveGame(false);
-            }
-            PlayerPrefs.Save();
+            PerformFinalShutdownCleanup();
         }
 
         private void HandleExternalSuspendOrOverlay()
         {
+            if (_isQuitting || _pendingSafeQuit) return;
             CrimsonGamepad.StopHaptics();
             if (_state != null)
             {

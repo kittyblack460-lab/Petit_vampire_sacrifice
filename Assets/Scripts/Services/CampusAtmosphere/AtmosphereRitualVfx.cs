@@ -16,25 +16,31 @@ namespace CrimsonCampus
 
         private readonly AtmosphereContext _ctx;
         private readonly AtmosphereTransientFx _fx;
+        private readonly AtmosphereSacrificeTierVfx _tierVfx;
 
         public AtmosphereRitualVfx(AtmosphereContext ctx, AtmosphereTransientFx fx)
         {
             _ctx = ctx;
             _fx = fx;
+            _tierVfx = new AtmosphereSacrificeTierVfx(ctx, fx);
         }
 
         public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar)
         {
             _ctx.EnsureContainers();
-            int clamped = Mathf.Clamp(count, 1, 16);
-            float scaleBoost = 1f + Mathf.Min(0.45f, clamped * 0.03f) + (atAltar ? 0.24f : 0f);
+            SacrificeImpactProfile profile = SacrificeImpactCalculator.Evaluate(count, atAltar);
+            float scaleBoost = profile.ScaleBoost;
+            int tierIndex = (int)profile.Tier;
+            int rawCount = profile.RawCount;
+            float ringScale = Mathf.Min(scaleBoost, 2.25f);
+            float bloomScale = Mathf.Min(scaleBoost, 2.15f);
 
             // Layer 1: Staggered crimson, gold, and ruby-violet shockwaves
-            _fx.SpawnRing(center, "sac_crimson", Crimson, 96, 0.50f, 8.4f * scaleBoost, 0.62f, 0f, 5150, 32f);
-            _fx.SpawnRing(center, "sac_gold", Gold, 96, 0.40f, 6.6f * scaleBoost, 0.58f, 0.06f, 5151, -46f);
-            if (atAltar || clamped >= 3)
+            _fx.SpawnRing(center, "sac_crimson", Crimson, 96, 0.50f, 8.4f * ringScale, 0.62f, 0f, 5150, 32f);
+            _fx.SpawnRing(center, "sac_gold", Gold, 96, 0.40f, 6.6f * ringScale, 0.58f, 0.06f, 5151, -46f);
+            if (atAltar || rawCount >= 3)
             {
-                _fx.SpawnRing(center, "sac_ruby", RubyViolet, 96, 0.30f, 4.9f * scaleBoost, 0.54f, 0.13f, 5152, 62f);
+                _fx.SpawnRing(center, "sac_ruby", RubyViolet, 96, 0.30f, 4.9f * ringScale, 0.54f, 0.13f, 5152, 62f);
             }
 
             // Layer 2: Central radiant bloom + crisp pixel-art impact flash
@@ -45,8 +51,8 @@ namespace CrimsonCampus
                 Vector2.zero,
                 0f,
                 1.2f,
-                5.6f * scaleBoost,
-                7.2f * scaleBoost,
+                5.6f * bloomScale,
+                7.2f * bloomScale,
                 0f,
                 PixelDraw.Alpha(bloomCol, 0.86f),
                 PixelDraw.Alpha(Crimson, 0f),
@@ -60,8 +66,8 @@ namespace CrimsonCampus
                 Vector2.zero,
                 0f,
                 0.6f,
-                3.4f * scaleBoost,
-                4.2f * scaleBoost,
+                3.4f * bloomScale,
+                4.2f * bloomScale,
                 120f,
                 new Color(1f, 0.96f, 0.90f, 0.92f),
                 PixelDraw.Alpha(Crimson, 0f),
@@ -70,7 +76,8 @@ namespace CrimsonCampus
             );
 
             // Layer 3: Swirling blood vortex droplets spiraling inward into the ritual core
-            int vortexCount = Mathf.Clamp(6 + clamped / 2, 6, 12);
+            int vortexBase = Mathf.Clamp(5 + rawCount / 3 + tierIndex, 5, 8 + tierIndex);
+            int vortexCount = CrimsonVfxSettings.ScaleCount(vortexBase, 3);
             for (int i = 0; i < vortexCount; i++)
             {
                 float startAng = (i / (float)vortexCount) * Mathf.PI * 2f + Random.Range(-0.2f, 0.2f);
@@ -100,7 +107,10 @@ namespace CrimsonCampus
             }
 
             // Layer 4: Rising orbiting arcane gothic rune fragments
-            int runeCount = atAltar ? Mathf.Clamp(6 + clamped / 2, 6, 12) : Mathf.Clamp(4 + clamped / 3, 4, 8);
+            int runeBase = atAltar
+                ? Mathf.Clamp(4 + rawCount / 4 + tierIndex, 4, 7 + tierIndex)
+                : Mathf.Clamp(3 + rawCount / 4 + tierIndex, 3, 6 + tierIndex);
+            int runeCount = CrimsonVfxSettings.ScaleCount(runeBase, 2);
             for (int i = 0; i < runeCount; i++)
             {
                 float ang = (i / (float)runeCount) * Mathf.PI * 2f;
@@ -132,7 +142,8 @@ namespace CrimsonCampus
             }
 
             // Layer 5: Crimson blood splash droplets arcing outward with gravity
-            int dropCount = Mathf.Clamp(6 + clamped / 2, 6, 14);
+            int dropBase = Mathf.Clamp(5 + rawCount / 3 + tierIndex, 5, 8 + tierIndex);
+            int dropCount = CrimsonVfxSettings.ScaleCount(dropBase, 3);
             for (int i = 0; i < dropCount; i++)
             {
                 float ang = Random.Range(0f, Mathf.PI * 2f);
@@ -161,7 +172,8 @@ namespace CrimsonCampus
             }
 
             // Layer 6: Ascending 3-stage heat ember fountain (white-hot -> flame -> crimson ash)
-            int emberCount = Mathf.Clamp(8 + clamped, 10, 22);
+            int emberBase = Mathf.Clamp(7 + rawCount / 2 + tierIndex * 2, 7, 10 + tierIndex * 2);
+            int emberCount = CrimsonVfxSettings.ScaleCount(emberBase, 4);
             for (int i = 0; i < emberCount; i++)
             {
                 float ang = Random.Range(0f, Mathf.PI * 2f);
@@ -193,7 +205,8 @@ namespace CrimsonCampus
             }
 
             // Layer 7: Ascending golden & rose star glints
-            int sparkCount = Mathf.Clamp(6 + clamped / 2, 8, 16);
+            int sparkBase = Mathf.Clamp(5 + rawCount / 3 + tierIndex, 5, 8 + tierIndex);
+            int sparkCount = CrimsonVfxSettings.ScaleCount(sparkBase, 3);
             for (int i = 0; i < sparkCount; i++)
             {
                 float ang = (i / (float)sparkCount) * Mathf.PI * 2f + Random.Range(-0.2f, 0.2f);
@@ -221,6 +234,12 @@ namespace CrimsonCampus
                 sp.MidColor = sCol;
                 sp.EndColor = PixelDraw.Alpha(sCol, 0f);
                 _fx.AddTransientParticle(sp);
+            }
+
+            // Layer 8: Tier-specific climax escalation (Grand 10 / Major 20 / Cataclysm 30+)
+            if (profile.Tier >= SacrificeImpactTier.Grand10)
+            {
+                _tierVfx.SpawnTierEscalation(center, profile);
             }
         }
 

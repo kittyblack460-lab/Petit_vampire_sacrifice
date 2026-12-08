@@ -18,7 +18,7 @@ namespace CrimsonCampus
             _ctx = ctx;
         }
 
-        internal void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0)
+        internal void SpawnAfterimage(Sprite sprite, Vector3 worldPos, bool flipX, Color tint, float duration = 0.24f, int sortingOrder = 0, Vector3? scale = null, float rotZ = 0f, Color? endTint = null)
         {
             if (sprite == null) return;
             _ctx.EnsureContainers();
@@ -31,19 +31,20 @@ namespace CrimsonCampus
                 _afterimages.RemoveAt(0);
             }
 
+            Vector3 initScale = scale ?? Vector3.one;
             int resolvedOrder = sortingOrder == 0 ? Mathf.RoundToInt(-worldPos.y * 100f) - 2 : sortingOrder;
             SpriteRenderer sr = _ctx.AcquireTransientRenderer("Afterimage", sprite, resolvedOrder);
             sr.transform.position = worldPos;
-            sr.transform.localRotation = Quaternion.identity;
-            sr.transform.localScale = Vector3.one;
+            sr.transform.localRotation = Mathf.Abs(rotZ) > 0.01f ? Quaternion.Euler(0f, 0f, rotZ) : Quaternion.identity;
+            sr.transform.localScale = initScale;
             sr.flipX = flipX;
             sr.color = tint;
 
             AfterimageFx fx = _pool.Count > 0 ? _pool.Pop() : new AfterimageFx();
             fx.Sr = sr;
             fx.StartColor = tint;
-            fx.MidColor = Color.Lerp(tint, ShadowViolet, 0.58f);
-            fx.StartScale = Vector3.one;
+            fx.MidColor = endTint ?? Color.Lerp(tint, ShadowViolet, 0.58f);
+            fx.StartScale = initScale;
             float clampedDur = Mathf.Max(0.05f, duration);
             fx.Life = clampedDur;
             fx.MaxLife = clampedDur;

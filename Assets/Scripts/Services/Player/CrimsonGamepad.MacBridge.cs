@@ -53,6 +53,36 @@ namespace CrimsonCampus
 
             private static bool _initTried;
             private static bool _available;
+            private static volatile bool _shutdownLocked;
+
+            public static void ResetForSession()
+            {
+                _shutdownLocked = false;
+            }
+
+            public static void Shutdown()
+            {
+                if (_shutdownLocked) return;
+                _shutdownLocked = true;
+                if (!_available || _clsGCController == IntPtr.Zero || _selSetShouldMonitorBackgroundEvents == IntPtr.Zero)
+                    return;
+
+                IntPtr pool = objc_autoreleasePoolPush();
+                try
+                {
+                    if (MsgByteIntPtr(_clsGCController, _selRespondsToSelector, _selSetShouldMonitorBackgroundEvents) != 0)
+                    {
+                        MsgVoidByte(_clsGCController, _selSetShouldMonitorBackgroundEvents, 0);
+                    }
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    objc_autoreleasePoolPop(pool);
+                }
+            }
 
             private static IntPtr _clsGCController;
             private static IntPtr _selControllers;
@@ -153,6 +183,7 @@ namespace CrimsonCampus
                 isPlayStation = false;
                 activeController = IntPtr.Zero;
 
+                if (_shutdownLocked) return false;
                 if (!_initTried) EnsureInit();
                 if (!_available || _clsGCController == IntPtr.Zero) return false;
 

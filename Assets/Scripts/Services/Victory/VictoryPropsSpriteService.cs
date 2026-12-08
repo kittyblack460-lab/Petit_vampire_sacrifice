@@ -15,14 +15,19 @@ namespace CrimsonCampus
     internal static class VictoryPropsSpriteService
     {
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        private static Texture2D _castleTex;
+        private static readonly Sprite[] CastleRiseSlices = new Sprite[24];
+        private const int CastleTexW = 96;
+        private const int CastleTexH = 100;
+        private const float CastlePpu = 13.5f;
 
         public static Sprite GetGothicCastleSprite()
         {
             const string key = "victory_gothic_vampire_castle";
             if (Cache.TryGetValue(key, out Sprite cached)) return cached;
 
-            const int W = 96;
-            const int H = 100;
+            const int W = CastleTexW;
+            const int H = CastleTexH;
             Texture2D tex = PixelDraw.CreateBlank(W, H);
 
             Color stoneDark = PixelDraw.Hex("#140d1c");
@@ -87,7 +92,135 @@ namespace CrimsonCampus
             PixelDraw.SetPx(tex, 68, 35, gold);
 
             PixelDraw.AddPixelOutline(tex, OutlineCol, 2);
-            Sprite sp = PixelDraw.ToSprite(tex, 13.5f, new Vector2(0.5f, 0.04f));
+            Sprite sp = PixelDraw.ToSprite(tex, CastlePpu, new Vector2(0.5f, 0.04f));
+            _castleTex = tex;
+            Cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>
+        /// Returns one of 24 pre-cached vertical emergence slices from the top of the Gothic Castle texture.
+        /// Pivoted at the bottom of the visible slice so spires break through the ground fissure first with zero vertical squash.
+        /// </summary>
+        public static Sprite GetGothicCastleRiseSlice(float progress01)
+        {
+            if (_castleTex == null)
+                GetGothicCastleSprite();
+
+            float p = Mathf.Clamp(progress01, 0.04f, 1f);
+            int step = Mathf.Clamp(Mathf.RoundToInt(p * 24f), 1, 24);
+            Sprite cached = CastleRiseSlices[step - 1];
+            if (cached != null) return cached;
+
+            int visH = Mathf.Clamp(Mathf.RoundToInt(CastleTexH * step / 24f), 4, CastleTexH);
+            Sprite slice = Sprite.Create(
+                _castleTex,
+                new Rect(0, CastleTexH - visH, CastleTexW, visH),
+                new Vector2(0.5f, 0.04f),
+                CastlePpu,
+                0,
+                SpriteMeshType.FullRect);
+            CastleRiseSlices[step - 1] = slice;
+            return slice;
+        }
+
+        /// <summary>
+        /// 96x100 overlay sprite with warm radiant gold glowing windows, rose window, and open golden-crimson archway.
+        /// </summary>
+        public static Sprite GetGothicCastleWindowsGlowSprite()
+        {
+            const string key = "victory_gothic_castle_windows_glow";
+            if (Cache.TryGetValue(key, out Sprite cached)) return cached;
+
+            Texture2D tex = PixelDraw.CreateBlank(CastleTexW, CastleTexH);
+
+            Color haloSoft = new Color(0.992f, 0.878f, 0.278f, 0.28f); // soft #fde047 outer bloom
+            Color glowGold = PixelDraw.Hex("#fde047");
+            Color coreWarm = PixelDraw.Hex("#fff8dc");
+            Color archHalo = new Color(0.98f, 0.38f, 0.28f, 0.34f);     // warm golden-crimson arch spill
+            Color archGold = new Color(0.992f, 0.84f, 0.32f, 0.92f);
+            Color muntin = new Color(0.28f, 0.12f, 0.08f, 0.55f);
+
+            // Flanking left & right tower windows (matching DrawCastleTower coordinates)
+            DrawGlowingCastleWindow(tex, 14, 48, haloSoft, glowGold, coreWarm);
+            DrawGlowingCastleWindow(tex, 78, 48, haloSoft, glowGold, coreWarm);
+
+            // Central keep upper & mid windows
+            DrawGlowingCastleWindow(tex, 46, 58, haloSoft, glowGold, coreWarm);
+
+            // Grand stained-glass rose window at (48, 48)
+            PixelDraw.FillCircle(tex, 48f, 48f, 8.6f, haloSoft);
+            PixelDraw.FillCircle(tex, 48f, 48f, 5.6f, glowGold);
+            PixelDraw.FillCircle(tex, 48f, 48f, 3.2f, coreWarm);
+            PixelDraw.FillRect(tex, 47, 43, 2, 10, muntin);
+            PixelDraw.FillRect(tex, 43, 47, 10, 2, muntin);
+
+            // Open golden-crimson archway gate at base center (x=41..55, y=4..23 + arch)
+            PixelDraw.FillRect(tex, 38, 4, 20, 21, archHalo);
+            PixelDraw.FillCircle(tex, 48f, 23f, 9.6f, archHalo);
+            PixelDraw.FillRect(tex, 41, 4, 14, 19, archGold);
+            PixelDraw.FillCircle(tex, 48f, 22f, 7.0f, archGold);
+            PixelDraw.FillRect(tex, 44, 4, 8, 16, coreWarm);
+            PixelDraw.FillCircle(tex, 48f, 19f, 4.1f, coreWarm);
+
+            // Flanking gate torches & golden spire finial glints
+            PixelDraw.FillCircle(tex, 37f, 14f, 2.2f, haloSoft);
+            PixelDraw.SetPx(tex, 37, 14, coreWarm);
+            PixelDraw.FillCircle(tex, 58f, 14f, 2.2f, haloSoft);
+            PixelDraw.SetPx(tex, 58, 14, coreWarm);
+
+            PixelDraw.FillRect(tex, 16, 82, 1, 3, glowGold);
+            PixelDraw.FillRect(tex, 80, 82, 1, 3, glowGold);
+            PixelDraw.FillRect(tex, 48, 97, 1, 3, coreWarm);
+
+            Sprite sp = PixelDraw.ToSprite(tex, CastlePpu, new Vector2(0.5f, 0.04f));
+            Cache[key] = sp;
+            return sp;
+        }
+
+        private static void DrawGlowingCastleWindow(Texture2D tex, int x, int y, Color halo, Color glow, Color core)
+        {
+            PixelDraw.FillRect(tex, x - 2, y - 2, 8, 11, halo);
+            PixelDraw.FillRect(tex, x, y, 4, 7, glow);
+            PixelDraw.FillRect(tex, x + 1, y + 1, 2, 5, core);
+            PixelDraw.SetPx(tex, x + 1, y + 7, glow);
+            PixelDraw.SetPx(tex, x + 2, y + 7, glow);
+        }
+
+        /// <summary>
+        /// Soft 20x16 pixel-art stone dust puff (muted slate-lilac) for the castle ground fissure eruption.
+        /// </summary>
+        public static Sprite GetStoneDustPuffSprite()
+        {
+            const string key = "victory_stone_dust_puff";
+            if (Cache.TryGetValue(key, out Sprite cached)) return cached;
+
+            const int W = 20;
+            const int H = 16;
+            Texture2D tex = PixelDraw.CreateBlank(W, H);
+
+            Color edgeSoft = new Color(0.420f, 0.357f, 0.478f, 0.42f); // soft #6b5b7a edge
+            Color dustMid = new Color(0.420f, 0.357f, 0.478f, 0.84f);  // #6b5b7a
+            Color dustHi = new Color(0.612f, 0.549f, 0.659f, 0.88f);   // #9c8ca8
+            Color dustCrest = new Color(0.745f, 0.690f, 0.788f, 0.72f);
+
+            // Soft outer billow silhouette
+            PixelDraw.FillCircle(tex, 6.0f, 6.2f, 4.6f, edgeSoft);
+            PixelDraw.FillCircle(tex, 13.8f, 6.4f, 4.4f, edgeSoft);
+            PixelDraw.FillCircle(tex, 10.0f, 9.2f, 5.4f, edgeSoft);
+
+            // Core slate-lilac dust lobes
+            PixelDraw.FillCircle(tex, 6.2f, 6.4f, 3.4f, dustMid);
+            PixelDraw.FillCircle(tex, 13.6f, 6.6f, 3.3f, dustMid);
+            PixelDraw.FillCircle(tex, 10.0f, 8.6f, 4.2f, dustMid);
+
+            // Upper highlight billow puffs
+            PixelDraw.FillCircle(tex, 7.2f, 8.4f, 2.5f, dustHi);
+            PixelDraw.FillCircle(tex, 12.2f, 9.0f, 2.6f, dustHi);
+            PixelDraw.FillCircle(tex, 9.8f, 10.4f, 2.4f, dustHi);
+            PixelDraw.FillCircle(tex, 9.5f, 11.2f, 1.4f, dustCrest);
+
+            Sprite sp = PixelDraw.ToSprite(tex, 20f, new Vector2(0.5f, 0.40f));
             Cache[key] = sp;
             return sp;
         }

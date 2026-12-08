@@ -17,7 +17,22 @@ namespace CrimsonCampus
         private int _grimoireFrameActionCursor;
         private float _grimoireViewH;
         private bool _grimoireAutoScrollPending;
+        private bool _drawerClosedThisFrame;
+        private bool _blockWorldMouseUntilRelease;
+        private Action _pendingGrimoireAction;
         private GUIStyle _currencyCaptionStyle;
+
+        private void QueueGrimoireAction(Action action)
+        {
+            if (_pendingGrimoireAction == null && action != null)
+                _pendingGrimoireAction = action;
+        }
+
+        private bool IsGrimoirePointInViewport(Vector2 mp)
+        {
+            return mp.x >= 0f && mp.x <= GetDrawerWidth() - 16f
+                && mp.y >= _shopScroll.y && mp.y <= _shopScroll.y + _grimoireViewH;
+        }
 
         // Etat d'achat repete en maintenant clique (toutes les 0.125s)
         private string _mouseHoldBtnId;
@@ -50,6 +65,8 @@ namespace CrimsonCampus
 
         private void OpenGrimoireTab(int tab, int subTab = 0)
         {
+            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
+                return;
             if (IsPlayerClimbingOrDropping())
             {
                 ShowToast(CrimsonLoc.Pick(
@@ -154,7 +171,8 @@ namespace CrimsonCampus
                 GUI.enabled = prevEn && enabled;
                 rawClicked = GUILayout.Button(label, style, options);
                 Rect clickR = GUILayoutUtility.GetLastRect();
-                if (rawClicked && bloodyFx && Event.current != null)
+                bool duplicateHoldRelease = allowHoldRepeat && _mouseHoldBtnId == id && _mouseHoldConsumedClick;
+                if (rawClicked && !duplicateHoldRelease && bloodyFx && Event.current != null)
                 {
                     Vector2 uiPos = GuiLocalToUiPoint(new Vector2(clickR.x, clickR.y));
                     SpawnHudBloodBurst(new Rect(uiPos.x, uiPos.y, clickR.width, clickR.height), 7);
@@ -442,7 +460,7 @@ namespace CrimsonCampus
             GUI.color = prev;
         }
 
-        private int DrawSubTabBar(string idPrefix, int active, string[] labels, bool[] dots = null, int[] counts = null)
+        private void DrawSubTabBar(string idPrefix, int active, Action<int> onSelect, string[] labels, bool[] dots = null, int[] counts = null)
         {
             bool isRepaint = Event.current != null && Event.current.type == EventType.Repaint;
             GUILayout.BeginHorizontal();
@@ -457,11 +475,15 @@ namespace CrimsonCampus
                 {
                     if (active != i)
                     {
-                        active = i;
-                        _shopScroll.y = 0f;
-                        _grimoireFocusIdx = 0;
-                        _grimoireAutoFocusFirstAffordable = true;
-                        ResetGrimoireHoldState();
+                        int chosen = i;
+                        QueueGrimoireAction(() =>
+                        {
+                            onSelect?.Invoke(chosen);
+                            _shopScroll.y = 0f;
+                            _grimoireFocusIdx = 0;
+                            _grimoireAutoFocusFirstAffordable = true;
+                            ResetGrimoireHoldState();
+                        });
                     }
                 }
                 Rect r = GUILayoutUtility.GetLastRect();
@@ -496,12 +518,12 @@ namespace CrimsonCampus
             }
             GUILayout.EndHorizontal();
             GUILayout.Space(5);
-            return active;
         }
 
         private void DrawRightPanel(float x, float y, float w, float h)
         {
             EnsureGrimoireHeaderStyles();
+            _pendingGrimoireAction = null;
 
             // Quick-close sur clic gauche hors du tiroir dans la zone jouable
             if (_drawerOpen && _drawerAnimT > 0.7f && !_showConfirmModal && !_paused && !_isDead
@@ -509,15 +531,27 @@ namespace CrimsonCampus
             {
                 Vector2 mp = Event.current.mousePosition;
                 Rect firstAscR = GetFirstAscensionIndicatorRect();
+                Rect tutoR = GetTutorialOverlayRect();
+                Rect tipR = GetTutorialContextTipRect();
+                Rect varehimR = GetNgPlusVarehimCountdownRect();
+                Rect godR = GetGodModeBadgeRect();
                 if (mp.x < x - 2f
                     && !GetMinimapRect().Contains(mp)
                     && !GetTopLeftHudRect().Contains(mp)
                     && !GetRankMiniBarRect().Contains(mp)
                     && !GetBloodGoalBarRect().Contains(mp)
                     && !(firstAscR.width > 1f && firstAscR.Contains(mp))
-                    && !GetSurvivalTimerRect().Contains(mp))
+                    && !GetSurvivalTimerRect().Contains(mp)
+                    && !GetMapQuickSwitcherRect().Contains(mp)
+                    && !(varehimR.width > 1f && varehimR.Contains(mp))
+                    && !(godR.width > 1f && godR.Contains(mp))
+                    && !GetBottomDockRect().Contains(mp)
+                    && !(HasAnySuperPowerOwned() && GetSuperPowersDockRect().Contains(mp))
+                    && !(tutoR.width > 1f && tutoR.Contains(mp))
+                    && !(tipR.width > 1f && tipR.Contains(mp)))
                 {
                     CloseDrawerAndMerchant();
+                    _blockWorldMouseUntilRelease = true;
                     Event.current.Use();
                     return;
                 }
@@ -541,7 +575,7 @@ namespace CrimsonCampus
             string shopLbl = shopCnt > 0 ? $"{T("BOUTIQUE")} ({shopCnt})" : T("BOUTIQUE");
             Rect tabShopR = new Rect(tx, tabY, tabW, 28f);
             if (DrawCleanButton("tab_shop", tabShopR, shopLbl, _activeTab == GrimoireTabShop ? _tabActiveStyle : _tabInactiveStyle, GameCatalog.Hex("#a81c35")))
-                SwitchMainTab(GrimoireTabShop);
+                QueueGrimoireAction(() => SwitchMainTab(GrimoireTabShop));
             if (_activeTab == GrimoireTabShop)
                 DrawGrimoireActiveTabHighlight(tabShopR, false);
             tx += tabW + gap;
@@ -559,7 +593,7 @@ namespace CrimsonCampus
             Color prevT = GUI.color;
             if (!seleneUnlocked) GUI.color = new Color(0.70f, 0.64f, 0.74f, 0.88f);
             if (DrawCleanButton("tab_eternal", tabEternalR, eternalLbl, eternalStyle, GameCatalog.Hex("#a81c35")))
-                SwitchMainTab(GrimoireTabEternal);
+                QueueGrimoireAction(() => SwitchMainTab(GrimoireTabEternal));
             GUI.color = prevT;
             if (_activeTab == GrimoireTabEternal && seleneUnlocked)
             {
@@ -572,7 +606,7 @@ namespace CrimsonCampus
             }
 
             if (DrawCleanButton("btn_close", new Rect(x + w - closeW - 10f, tabY, closeW, 28f), "X", _tabInactiveStyle, GameCatalog.Hex("#e5d5dc")))
-                CloseDrawerAndMerchant();
+                QueueGrimoireAction(() => { CloseDrawerAndMerchant(); _blockWorldMouseUntilRelease = true; });
 
             // 2. Trois cartouches sarcophage distinctes des monnaies (Sang, Charme, Roses)
             float curY = y + topInset + 33f;
@@ -652,6 +686,12 @@ namespace CrimsonCampus
             GUILayout.EndScrollView();
             GUILayout.EndArea();
             CommitSpiderPreviewFrame();
+
+            // Execute toute mutation d'etat (achat, changement d'onglet, pacte) APRES EndArea
+            // pour garantir que le nombre de controles GUILayout reste identique entre Layout et Repaint.
+            Action deferredAction = _pendingGrimoireAction;
+            _pendingGrimoireAction = null;
+            deferredAction?.Invoke();
 
             _grimoireActionCount = _grimoireFrameActionCursor;
             if (_grimoireActionCount > 0)

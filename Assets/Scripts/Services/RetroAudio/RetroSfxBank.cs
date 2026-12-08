@@ -200,6 +200,36 @@ namespace CrimsonCampus
                 RetroUiSfxSynth.CreateClickClip("click_0", 0),
                 RetroUiSfxSynth.CreateClickClip("click_1", 1));
 
+            // SFX paliers de sacrifice (10 / 20 / 30+), cascade ascendante, orage et eveil de l'Autel
+            Register("sacrifice_chime_low",
+                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeLowClip("sacrifice_chime_low_0", 0),
+                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeLowClip("sacrifice_chime_low_1", 1));
+            Register("sacrifice_chime_mid",
+                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeMidClip("sacrifice_chime_mid_0", 0),
+                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeMidClip("sacrifice_chime_mid_1", 1));
+            Register("sacrifice_chime_high",
+                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeHighClip("sacrifice_chime_high_0", 0),
+                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeHighClip("sacrifice_chime_high_1", 1));
+            Register("sacrifice_boom_10",
+                RetroWeatherAndTierSfxSynth.CreateSacrificeBoom10Clip("sacrifice_boom_10_0", 0),
+                RetroWeatherAndTierSfxSynth.CreateSacrificeBoom10Clip("sacrifice_boom_10_1", 1));
+            Register("sacrifice_boom_20",
+                RetroWeatherAndTierSfxSynth.CreateSacrificeBoom20Clip("sacrifice_boom_20_0", 0),
+                RetroWeatherAndTierSfxSynth.CreateSacrificeBoom20Clip("sacrifice_boom_20_1", 1));
+            Register("sacrifice_boom_30",
+                RetroWeatherAndTierSfxSynth.CreateSacrificeBoom30Clip("sacrifice_boom_30_0", 0),
+                RetroWeatherAndTierSfxSynth.CreateSacrificeBoom30Clip("sacrifice_boom_30_1", 1));
+            Register("weather_thunder",
+                RetroWeatherAndTierSfxSynth.CreateWeatherThunderClip("weather_thunder_0", 0),
+                RetroWeatherAndTierSfxSynth.CreateWeatherThunderClip("weather_thunder_1", 1));
+            Register("altar_tier_up", RetroWeatherAndTierSfxSynth.CreateAltarTierUpClip("altar_tier_up"));
+
+            // SFX dedies a la cinematique de victoire & couronnement
+            Register("victory_eclipse_shatter", RetroVictorySfxSynth.CreateVictoryEclipseShatterClip("victory_eclipse_shatter"));
+            Register("victory_castle_rumble", RetroVictorySfxSynth.CreateVictoryCastleRumbleClip("victory_castle_rumble"));
+            Register("victory_coronation_fanfare", RetroVictorySfxSynth.CreateVictoryCoronationFanfareClip("victory_coronation_fanfare"));
+            Register("victory_overlay_chime", RetroVictorySfxSynth.CreateVictoryOverlayChimeClip("victory_overlay_chime"));
+
             // Ambiance nocturne gothique procedurale (boucle 10s sans clic)
             AmbienceClip = RetroAmbienceSynth.CreateNocturnalAmbienceClip("nocturnal_ambience");
         }

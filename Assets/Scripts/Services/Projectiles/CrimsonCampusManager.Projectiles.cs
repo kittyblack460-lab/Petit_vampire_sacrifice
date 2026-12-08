@@ -166,28 +166,20 @@ namespace CrimsonCampus
                     {
                         haloSr.enabled = true;
                         if (p.Sr != null) haloSr.sortingOrder = p.Sr.sortingOrder + 1;
-                        haloSr.transform.Rotate(0f, 0f, Time.unscaledDeltaTime * (cracking ? 120f : 42f));
-                        if (cracking)
-                        {
-                            float flash = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (24f + crackT * 16f) + i * 1.9f);
-                            haloSr.color = Color.Lerp(new Color(0.80f, 0.96f, 1f, 0.85f), Color.white, 0.35f + 0.65f * flash * crackT);
-                        }
+                        haloSr.transform.localRotation = Quaternion.identity;
+
+                        float shimmer = 0.78f + 0.14f * Mathf.Sin(Time.unscaledTime * 2.4f + i * 1.1f);
+                        float pulse01 = GetFreezeCrackPulse01();
+                        Color baseHalo = new Color(0.84f, 0.97f, 1f, shimmer);
+                        if (pulse01 > 0.001f)
+                            haloSr.color = Color.Lerp(baseHalo, Color.white, 0.65f * pulse01);
+                        else if (cracking)
+                            haloSr.color = Color.Lerp(baseHalo, new Color(0.94f, 0.99f, 1f, 0.94f), 0.35f * crackT);
                         else
-                        {
-                            float shimmer = 0.72f + 0.22f * Mathf.Sin(Time.unscaledTime * 6.5f + i * 1.4f);
-                            haloSr.color = new Color(0.84f, 0.97f, 1f, shimmer);
-                        }
+                            haloSr.color = baseHalo;
                     }
 
-                    if (cracking)
-                    {
-                        float j = Mathf.Sin(Time.unscaledTime * (38f + crackT * 24f) + i * 2.3f) * (0.015f + 0.04f * crackT);
-                        p.Go.transform.position = new Vector3(p.Pos.x + j, p.Pos.y, 0f);
-                    }
-                    else
-                    {
-                        p.Go.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
-                    }
+                    p.Go.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
                     continue;
                 }
                 if (p.Sr != null && p.Sr.color != Color.white)

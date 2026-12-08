@@ -231,6 +231,8 @@ namespace CrimsonCampus
                     if (s == null) continue;
                     CreateTiledSurface(worldRoot.transform, string.IsNullOrEmpty(s.Name) ? ("Surface_" + i) : s.Name,
                         s.Center, s.Size, s.SurfaceKind, s.Tint, s.SortingOrder);
+                    if (s.SurfaceKind == "water_pond")
+                        _fx.RegisterPuddleAnchor(new PuddleAnchor(s.Center, s.Size.x * 0.40f, s.Size.y * 0.40f, true));
                 }
             }
 
@@ -282,6 +284,8 @@ namespace CrimsonCampus
                     osr.sprite = EnvironmentSpriteAtlas.GetRectObstacleSprite(obs);
                     bool isFlatWater = obs.VisualKind == "pond";
                     osr.sortingOrder = isFlatWater ? -9984 : (Mathf.RoundToInt(-obs.Bounds.y * 100f) + obs.SortingOrderOffset);
+                    if (isFlatWater)
+                        _fx.RegisterPuddleAnchor(new PuddleAnchor(obs.Bounds.center, obs.Bounds.width * 0.40f, obs.Bounds.height * 0.40f, true));
                 }
             }
 
@@ -404,6 +408,14 @@ namespace CrimsonCampus
                     {
                         _fx.RegisterBrazierPoint(p.Pos + Vector2.up * 0.8f);
                     }
+                    else if (p.Kind == "ground_puddle")
+                    {
+                        _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 0.95f, 0.55f, false));
+                    }
+                    else if (p.Kind == "fountain")
+                    {
+                        _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 1.15f, 0.75f, true));
+                    }
 
                     if (p.HasWarmGlow)
                     {
@@ -523,6 +535,18 @@ namespace CrimsonCampus
             _altarChargeSr.sprite = PixelSpriteFactory.GetRingSprite("altar_charge", 64, new Color(0.95f, 0.15f, 0.25f, 0.18f), GameCatalog.Hex("#f2cc72"), 3f);
             _altarChargeSr.sortingOrder = -9974;
             _altarChargeSr.enabled = false;
+
+            float initBloodProg = _state != null ? CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood) : 0f;
+            bool initMorganaDuel = IsMorganaDuelActive();
+            _altarEvolution = new AltarEvolutionService();
+            _altarEvolution.Bind(altarGo.transform, altarBaseSr, altarGlowSr, altarScale, initBloodProg, initMorganaDuel);
+
+            _altarGroundMemory = new AltarGroundMemoryService();
+            _altarGroundMemory.Initialize(parent);
+            if (_state != null && (_state.runAltarMemoryMinor > 0 || _state.runAltarMemoryMajor > 0 || _state.runAltarMemoryEclipse > 0))
+            {
+                _altarGroundMemory.RebuildFromSave(map.AltarPos, _state.runAltarMemoryMinor, _state.runAltarMemoryMajor, _state.runAltarMemoryEclipse);
+            }
         }
 
         private void SpawnWorldTree(Transform parent, string name, int climbIndex, Vector2 pos, int style, bool registerClimbable)

@@ -1,98 +1,61 @@
-# Crimson Campus — Guide agent (Unity 2D)
+# Vampire Ascension — Référence technique & architecture
 
-## Le jeu
-Jeu Unity 2D pixel art 100 % procédural (aucun asset importé, aucun emoji). Tu es un vampire sur un campus : tu charmes des étudiantes, elles te suivent en meute, tu les sacrifies à l'Autel Cramoisi pour du sang et des améliorations.
+> Guide opérationnel agents (build Mac mini, invariants, GitHub) : `CLAUDE.md` · Spécificités Steam Deck : `STEAM_DECK.md`.
 
-- `Assets/Scripts/CrimsonCampusManager.cs` : moteur (namespace `CrimsonCampus`), IA, dash, sacrifice, ennemis, UI en `OnGUI`. À attacher seul sur un GameObject `CrimsonCampusGame`.
-- `Assets/Scripts/CrimsonData.cs` : données (campus, étudiantes, boutique, sauvegarde).
-- `Assets/Scripts/PixelSpriteFactory.cs` : sprites générés en code.
-- `Assets/Scripts/RetroAudioManager.cs` : synthé audio 8-bit.
-- `Assets/Editor/CrimsonCI.cs` : méthodes CI (`Compile`, `RunSmokeTest`, `BuildMac`). Crée la scène `Assets/Scenes/Main.unity` à la volée.
-- `tools/mini_unity.sh` : orchestration MacBook → Mac mini.
-- `tools/version.sh` : gestion simple des versions, essais (branches) et retours arrière sur GitHub (`https://github.com/kittyblack460-lab/Petit_vampire_sacrifice`).
+## Identité & environnement
+- **Titre** : **Vampire Ascension** (dépôt local `CrimsonCampus_Unity2D`, GitHub `https://github.com/kittyblack460-lab/Petit_vampire_sacrifice`).
+- **Bundle ID** : `com.crimsoncampus.game` (invariant — conserve les sauvegardes `PlayerPrefs`).
+- **Moteur** : Unity `6000.3.0f1` (macOS, Linux/Steam Deck, Windows 10/11, WebGL) + Unity `2021.3 LTS` (export natif Windows 8).
+- **Direction technique** : jeu 2D pixel art & audio 100 % procéduraux, zéro emoji dans le jeu/UI, localisation en **6 langues** (`CrimsonLoc`).
 
-Mécaniques : Dash Chauve-Souris (invincible), Clin d'œil (onde de charme), Sacrifice de la meute, Chasseur de Vampire (6+ fidèles), Loups-Garous (300+ sang non dépensé), mort définitive.
+## Architecture du code
+- **4 `MonoBehaviour` uniquement** :
+  - `CrimsonCampusManager` (`partial class`, namespace `CrimsonCampus`) : point d'entrée unique sur le GameObject `CrimsonCampusGame`.
+  - `RetroAudioManager` : synthétiseur audio 8-bit procédural.
+  - `CampusAtmosphereController` : ambiance, éclairages et cycle visuel.
+  - `CrimsonHdrPostProcess` : post-traitement HDR / OLED / Ultrawide.
+- **Scène générée** : `Assets/Scenes/Main.unity` est reconstruite à la volée par `Assets/Editor/CrimsonCI.cs` (exclue de Git ; ni scène manuelle ni `ProjectSettings/` versionnés).
+- **Organisation (~359 fichiers `.cs`)** : 14 façades/contrôleurs à la racine d'`Assets/Scripts/` + 37 sous-dossiers dans `Assets/Scripts/Services/` regroupés en 6 blocs :
+  1. **Gameplay cœur (10)** : `Player`, `Followers`, `Enemies`, `Ritual`, `Projectiles`, `Economy`, `Progression`, `Run`, `Camera`, `Effects`.
+  2. **Mécaniques majeures (6)** : `Morgana`, `NgPlus`, `SuperPowers`, `TreeClimb`, `Merchants`, `Boss` *(héritage désactivé)*.
+  3. **UI & Narration (7)** : `Hud`, `Wardrobe`, `Tutorial`, `Landing`, `Story`, `Victory`, `Splash`.
+  4. **Rendu, Sprites & Monde (7)** : `World`, `PixelSprite`, `CharacterSpriteAtlas`, `EnvironmentSprites`, `BossSprites`, `VfxSpriteAtlas`, `CampusAtmosphere`.
+  5. **Audio (1)** : `RetroAudio`.
+  6. **Données, Plateforme & Ops (6)** : `CrimsonData`, `CrimsonBalance`, `Display`, `Platform`, `Save`, `Telemetry`.
+- **Éléments retirés / remplacés** : `Services/Mystery/` a été supprimé ; les 5 boss/sceaux de `Services/Boss/` sont désactivés au profit de la jauge **10T Sang** + **Duel Final contre Morgana**.
+- **Règle de modularité** : limite stricte **< 1 000 lignes** par fichier `.cs` ; ajouter toute nouveauté dans `Assets/Scripts/Services/<domaine>/`.
 
-### Commandes
-| Action | Clavier / souris | Manette |
-|---|---|---|
-| Déplacer | ZQSD / WASD / flèches / clic gauche maintenu | Stick gauche |
-| Dash | Shift ou clic droit | B, LB, RB |
-| Clin d'œil | Espace / E | A |
-| Sacrifice | F | X, Y |
-| Recommencer (mort) | R / Entrée | A, Start |
+## État actuel du gameplay
+- **Boucle & fin de run** : charmer des étudiantes en meute et les sacrifier jusqu'à **10T Sang** → **Duel Final contre Morgana** (3 phases, 6 sceaux en Normal / 12 en NG+, cinématique de couronnement + livre illustré 4 pages).
+- **Cartes & New Game+** : 4 cartes jouables (**Campus Cramoisi** + 3 cartes NG+ : **Cloître**, **Ruelles**, **Bal**) et 2 compagnons NG+ (**Nightmare**, **Escorte 3 Chauves-Souris**).
+- **3 monnaies explicites** :
+  - **Sang** (run) : achats `Boutique` et offrandes.
+  - **Charme** (palier d'attraction) : débloque les archétypes d'étudiantes.
+  - **Roses Éternelles** (permanentes) : reliques méta de l'onglet `Éternel`.
+- **Grimoire** : 2 onglets (`Boutique` / `Éternel`), ouvrant en ralenti `MenuSlowMotionScale = 0.02f`.
+- **Pouvoirs actifs & Super-Pouvoirs** :
+  - Verrouillés au départ (`CrimsonCampusManager.Player.cs`) : **Baiser de Charme** (`90 Sang`) et **Dash Chauve-Souris** (`160 Sang`), chacun doté d'une évolution (*Onde Hypnotique+*, *Double Dash*) ; le charme passif par aura reste actif dès le début.
+  - **3 Super-Pouvoirs `[X]`** : *Invisibilité*, *Temps Ralenti*, *Gel Glacial*.
+- **Armoire du Château** : 6 catégories, 44 cosmétiques déblocables + 3 presets.
+- **Contenu & équilibrage** : 10 archétypes d'étudiantes + cliques, 14 reliques méta, 8 types d'ennemis avec télégraphes et équilibrages meute/Varehim, Mode God, tutoriel interactif en 10 étapes (`CrimsonTutorial.cs`).
 
-Entrées via l'Input Manager classique (`Input.GetAxisRaw("Horizontal"/"Vertical")`, `KeyCode.JoystickButtonN`). Player Settings → Active Input Handling doit être « Old » ou « Both ». La numérotation des boutons peut varier selon la manette sur macOS.
+## Systèmes transverses & outils
+- **Rendu HDR / OLED / Ultrawide** : shaders dans `Assets/Resources/GothicArt/Shaders/`, `ColorSpace.Gamma` par défaut en CI ; HUD `OnGUI` responsive Retina via `HudScale.cs`.
+- **Manette, haptique & Steam Deck** : couche multi-OS `CrimsonGamepad` (Apple `GameController.framework` sur macOS, repli Input Manager/XInput), haptique multi-plateforme (CoreHaptics / XInput / WebGL), LED DualSense, profil Steam Deck (`CrimsonSteamDeck`, voir `STEAM_DECK.md`).
+- **Audio 100 % procédural** : musique adaptative 3 paliers (96 / 112 / 128 BPM, Sol mineur harmonique) et **71 SFX** vérifiés par `CrimsonAudioAudit` (correspondance 1:1 `RetroSfxBank` + `RetroAudioMixConfig`).
+- **Sauvegarde hybride** : `PlayerPrefs` (`v4`) + fichier atomique `crimson_save.json`, migré et validé dans `SaveState.EnsureValid()`.
+- **Outils hors Unity** : générateurs d'assets `tools/*.mjs`, analyse de télémétrie `tools/analyze_runs.py`, versionnage `tools/version.sh`, orchestration CI `tools/mini_unity.sh`.
 
-## Règle d'or
-MacBook = source du code. Mac mini = exécution. **Ne jamais lancer Unity sur l'arbre de travail local** : toujours sur une copie jetable sur le mini.
+## Commandes CI & builds (`tools/mini_unity.sh`)
+Toute exécution Unity se fait sur le Mac mini (`mac-1.home`) dans une copie jetable (`/tmp/cc_<id>`), sortie sur `/Volumes/T7 Stockage/CrimsonCampus/<id>/` rapatriée automatiquement vers `Builds/mini_<id>/` :
 
-## Compilation / test / build sur le Mac mini
-```
-tools/mini_unity.sh compile   # compile seulement
-tools/mini_unity.sh test      # smoke test : 8 s de Play, report.json {passed}
-tools/mini_unity.sh build     # .app + .dmg (hdiutil)
-```
-Ce que fait le script :
-1. Lit `~/.config/crimsoncampus/config.json` (hors Git : `user`, `host`, `hostKeyAlias`, `fastHost`, `t7`, `unity`).
-2. Vérifie SSH (`StrictHostKeyChecking=yes`, clé `~/.ssh/mini_ed25519`) et que le T7 est monté. T7 absent/plein → arrêt, pas de repli sur le disque interne.
-3. `rsync` de l'instantané local (modifs non commitées incluses, sans `Library/Temp/Builds/.git`) vers `/tmp/cc_<id>` sur le mini (chemin court : socket Unity ≤ 104 caractères).
-4. Lance Unity 6000.3.0f1 en batchmode, `-executeMethod CrimsonCI.<méthode>`, journal sur le T7.
-5. **Rapatrie** `<T7>/CrimsonCampus/<id>/` vers `Builds/mini_<id>/` sur le MacBook (via `ssh … tar -cf - | tar -xf -`).
-6. Supprime la copie jetable `/tmp/cc_<id>`.
-
-Succès = code de sortie 0 (+ `report.json` `passed:true` pour `test`). En cas d'échec : `grep "error CS" Builds/mini_<id>/unity.log`.
-
-### Accès au mini
-- Alias SSH `mini` (`~/.ssh/config`) : `192.168.1.20`, utilisateur `maximeprebeg`, `HostKeyAlias 192.168.1.20`. `ssh mini hostname` → `mac-1.home`.
-- IP en DHCP : si elle change, retrouver via `dns-sd -G v4 Macmini-de-Maxime.local` ou `arp -a`, puis mettre à jour config + `~/.ssh/config`. Ne jamais accepter une clé d'hôte inconnue sans vérifier l'empreinte (`SHA256:UbaCr5v0dK+zu8aX1kmXXeq1+bQhkRxGCB2Jwge8hM8`).
-- `fastHost` vide sur ce MacBook M4 (pont Thunderbolt 10.77.0.x branché sur le M5 seulement).
-- Stockage : `/Volumes/T7 Stockage/CrimsonCampus/<id>` (logs, builds). Unity : `/Applications/Unity/Unity-6000.3.0f1/Unity.app/Contents/MacOS/Unity`.
-- Peu de RAM : max 4 Unity en parallèle, espacés de 30 s. Pas d'écran physique (virtuel ~1240x700).
-
-### Rapatrier à la main
-```
-ssh mini "tar -C '/Volumes/T7 Stockage/CrimsonCampus/<id>' -cf - ." | tar -xf - -C Builds/mini_<id>
-```
-(`rsync` vers `~/Downloads` échoue depuis un shell lancé hors sandbox : « Operation not permitted » ; utiliser `tar`.)
-
-Lancer un build sur le mini : `ssh mini "open '/Volumes/T7 Stockage/CrimsonCampus/<id>/CrimsonCampus.app'"`. Si le player ne démarre pas sur le mini, lancer le `.app` rapatrié sur le MacBook.
-
-## Pièges
-- Le smoke test ne vérifie que l'absence d'exception venant de `CrimsonCampus`/`Assets/Scripts` (les exceptions internes de l'éditeur sont ignorées). Les lambdas sont perdus au rechargement de domaine : utiliser `SessionState` + `[InitializeOnLoadMethod]`.
-- Compilation OK ≠ gameplay OK. Manette non testable sur le mini.
-- `.dmg` non signé / non notarisé (confirmation Gatekeeper au 1er lancement).
-- Si une tâche paraît « perdue », relire le journal avant de conclure.
-- Fin de travail : supprimer les copies jetables ; garder les rapports.
-
-## GitHub, versions & branches (mode simple pour la créatrice)
-
-Dépôt GitHub : `https://github.com/kittyblack460-lab/Petit_vampire_sacrifice`
-
-### Règle de communication (très important)
-La créatrice du jeu ne connaît pas Git ni GitHub. Quand elle demande quelque chose :
-- **Zéro jargon Git** : ne jamais lui demander d'exécuter une commande Git ni parler de `commit`, `branch`, `merge`, `rebase`, `HEAD`, `tag`, `stash` ou `SHA` (sauf si Maxime demande les détails techniques).
-- **Vocabulaire simple à utiliser avec elle** :
-  - `main` = **la version officielle du jeu**
-  - branche `idee/<nom>` = **un essai / un brouillon** (sans risque pour le jeu qui marche)
-  - commit + push = **une sauvegarde sur GitHub**
-  - tag `vX.Y.Z` = **une version numérotée** (à laquelle on peut toujours revenir)
-  - rollback = **revenir à une ancienne version** (toujours avec copie de secours automatique : rien n'est jamais perdu)
-- **Réflexe de sécurité** : avant toute grosse modification ou nouvelle idée, ouvrir un essai isolé (`tools/version.sh try <nom>`) et la rassurer en une phrase (*« Je garde la version actuelle bien au chaud pendant qu'on fait cet essai »*). Quand elle valide le résultat, lui proposer simplement d'enregistrer une nouvelle version officielle (`vX.Y.Z`) sur GitHub.
-- **Retour en arrière facile** : si elle veut revenir à une version d'avant, lui lister les versions en français clair (`tools/version.sh list` + `CHANGELOG.md`), exécuter `tools/version.sh rollback <vX.Y.Z>`, puis proposer de reconstruire le `.dmg` (`tools/mini_unity.sh build`).
-
-### Commandes `tools/version.sh`
 ```bash
-tools/version.sh status                         # État actuel (version officielle vs essai, modifs)
-tools/version.sh list                           # Liste des versions numérotées (vX.Y.Z) et essais
-tools/version.sh try <nom-court>                # Crée/ouvre une branche d'essai idee/<nom-court>
-tools/version.sh save "<message>"               # Sauvegarde + push sur GitHub (branche courante)
-tools/version.sh release <vX.Y.Z> "<résumé>"    # Valide sur main, met à jour VERSION, tag + push
-tools/version.sh rollback <vX.Y.Z>              # Sauvegarde auto + restaure main à <vX.Y.Z> + push
-tools/version.sh discard                        # Archive l'essai courant et revient sur main
+tools/mini_unity.sh compile              # Compilation C# uniquement (CrimsonCI.Compile)
+tools/mini_unity.sh test                 # Smoke test 8 s Play mode + CrimsonAudioAudit → report.json {passed:true}
+tools/mini_unity.sh build                # macOS : Vampire Ascension.app (re-signé ad-hoc) + VampireAscension.dmg
+tools/mini_unity.sh build_linux          # Linux x86_64 (alias : steamdeck)
+tools/mini_unity.sh build_windows        # Windows x64 (alias : proton)
+tools/mini_unity.sh build_win8_exe       # Windows 8 natif via Unity 2021.3 LTS
+tools/mini_unity.sh build_win8_portable  # WebGL portable (alias : build_webgl)
 ```
-
-### Règles Git strictes
-- **Jamais de perte de travail** : interdit d'utiliser `git push --force` sur `main` ou `git reset --hard` sans branche de secours `sauvegarde/...` préalable.
-- Mettre à jour `CHANGELOG.md` (résumé simple en français) à chaque nouvelle version `vX.Y.Z`.
-- Ne jamais versionner `Builds/`, `Library/`, `Temp/`, `.local/`, `SoundtrackPrototypes/*.wav` (garder les `.mjs`), ni `~/.config/crimsoncampus/config.json`.
+- **Modes démo & exports éditeur** : `demo`, `ascension_demo`, `superpowers_demo`, `landing_demo`, `spider_demo`, `aura_showcase`, `gameover_demo`, `morgana_demo`, `monsters_export`, `audit_capture`, `wardrobe_preview` (`Assets/Editor/CrimsonCI*.cs`).

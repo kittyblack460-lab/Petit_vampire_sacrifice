@@ -316,7 +316,8 @@ namespace CrimsonCampus
             if (isRepaint && cardR.height > 4f && isSelected)
                 DrawGrimoireCardFocusHighlight(cardR);
 
-            TrackHudHover(hoverKey, cardR, true, false);
+            bool cardInView = Event.current != null && IsGrimoirePointInViewport(Event.current.mousePosition);
+            TrackHudHover(hoverKey, cardR, cardInView, false);
 
             if (!spec.IsDone && !string.IsNullOrEmpty(spec.PreviewId))
             {
@@ -507,7 +508,8 @@ namespace CrimsonCampus
                     DrawTutorialInlineHighlight(cardR, btnR);
             }
 
-            TrackHudHover(hoverKey, cardR, true, false);
+            bool cardInView = Event.current != null && IsGrimoirePointInViewport(Event.current.mousePosition);
+            TrackHudHover(hoverKey, cardR, cardInView, false);
 
             if (!string.IsNullOrEmpty(spec.PreviewId))
             {

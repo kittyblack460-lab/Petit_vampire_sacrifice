@@ -5,19 +5,23 @@ namespace CrimsonCampus
 {
     /// <summary>
     /// Real-time world VFX service for the in-game victory climax ("La lune s'est revelee"):
-    /// spawns 10 cascading blood-red sky beams with pulsing crimson ground pools &amp; lunar rune halos,
-    /// concentric scarlet shockwaves expanding from the player and Altar, and rising red light embers.
+    /// spawns 6 well-spaced sky beams (1 moonlit silver-gold hero spotlight + 5 soft royal amethyst-crimson
+    /// flanking beams), gold-and-silver shockwaves, and rising golden/lunar light embers.
     /// </summary>
     internal sealed class VictoryBeamVfxService
     {
         private const int GroundPoolSortingOrder = -9965;
         private const int GroundRuneSortingOrder = -9962;
         private const int ShockwaveSortingOrder = -9955;
-        private const int SkyBeamSortingOrder = 5615;
-        private const int RisingEmberSortingOrder = 5625;
+        private const int SkyBeamSortingOrder = 5560;
+        private const int RisingEmberSortingOrder = 5602;
+
+        private static Sprite _volumetricBeamSprite;
 
         private sealed class BeamSite
         {
+            public bool IsHero;
+            public Color BaseTint;
             public Vector2 Pos;
             public float DelaySec;
             public float BaseScale;
@@ -79,20 +83,20 @@ namespace CrimsonCampus
             _emberAccum = 0f;
             _active = true;
 
-            Sprite poolSprite = VfxSpriteAtlas.GetCrimsonGroundPoolSprite();
-            Sprite beamSprite = VfxSpriteAtlas.GetCrimsonSkyBeamSprite();
+            Sprite poolSprite = VfxSpriteAtlas.GetSoftGlowSprite("victory_royal_pool_white", Color.white, 64);
+            Sprite beamSprite = GetVolumetricBeamSprite();
             Sprite runeSprite = PixelSpriteFactory.GetRingSprite(
-                "victory_crimson_rune_ring",
+                "victory_royal_rune_ring",
                 64,
-                new Color(0.95f, 0.12f, 0.26f, 0.08f),
-                new Color(1.00f, 0.42f, 0.48f, 0.92f),
-                2.6f);
+                new Color(0.96f, 0.88f, 0.64f, 0.05f),
+                new Color(1.00f, 0.94f, 0.76f, 0.86f),
+                2.4f);
             Sprite waveSprite = PixelSpriteFactory.GetRingSprite(
-                "victory_crimson_shockwave",
+                "victory_royal_shockwave",
                 64,
-                new Color(0.92f, 0.08f, 0.22f, 0.05f),
-                new Color(1.00f, 0.26f, 0.36f, 0.96f),
-                3.2f);
+                new Color(0.96f, 0.92f, 0.76f, 0.04f),
+                new Color(1.00f, 0.96f, 0.84f, 0.92f),
+                2.8f);
 
             float halfH = cam != null ? cam.orthographicSize : 8.5f;
             float halfW = halfH * (cam != null ? cam.aspect : 1.77f);
@@ -100,62 +104,71 @@ namespace CrimsonCampus
                 ? new Vector2(cam.transform.position.x, cam.transform.position.y)
                 : playerPos;
 
-            // 10 cascading beams covering the player, Altar (if nearby), and visible campus floor
+            // 6 well-spaced beams: 1 moonlit silver-gold hero spotlight + 5 royal amethyst-crimson flanking beams
             List<Vector2> positions = BuildBeamPositions(playerPos, altarPos, viewCenter, halfW, halfH);
             for (int i = 0; i < positions.Count; i++)
             {
+                bool isHero = (i == 0);
                 Vector2 p = positions[i];
-                float delay = i == 0 ? 0.0f : Mathf.Min(1.18f, 0.07f + i * 0.115f);
-                float baseScale = i == 0 ? 1.48f : UnityEngine.Random.Range(0.92f, 1.32f);
-                float tiltDeg = i == 0 ? 0f : UnityEngine.Random.Range(-10.5f, 10.5f);
+                float delay = isHero ? 0.0f : Mathf.Min(0.95f, 0.12f + i * 0.14f);
+                float baseScale = isHero ? 1.38f : UnityEngine.Random.Range(0.90f, 1.18f);
+                float tiltDeg = isHero ? 0f : UnityEngine.Random.Range(-8.5f, 8.5f);
+                Color baseTint = isHero
+                    ? new Color(1.00f, 0.94f, 0.78f, 1f)
+                    : Color.Lerp(
+                        new Color(0.56f, 0.18f, 0.62f, 1f),
+                        new Color(0.82f, 0.16f, 0.38f, 1f),
+                        (i % 2 == 0) ? 0.38f : 0.68f);
 
                 BeamSite site = new BeamSite
                 {
+                    IsHero = isHero,
+                    BaseTint = baseTint,
                     Pos = p,
                     DelaySec = delay,
                     BaseScale = baseScale,
                     TiltDeg = tiltDeg,
                     SwayPhase = i * 1.37f,
-                    SwaySpeed = 1.8f + (i % 4) * 0.35f,
+                    SwaySpeed = 1.6f + (i % 4) * 0.30f,
                     ImpactFired = false
                 };
 
-                site.PoolGo = new GameObject("CrimsonGroundPool_" + i);
+                site.PoolGo = new GameObject("VictoryGroundPool_" + i);
                 site.PoolGo.transform.SetParent(_root, false);
                 site.PoolGo.transform.position = new Vector3(p.x, p.y, 0f);
                 site.PoolSr = site.PoolGo.AddComponent<SpriteRenderer>();
                 site.PoolSr.sprite = poolSprite;
                 site.PoolSr.sortingOrder = GroundPoolSortingOrder;
-                site.PoolSr.color = new Color(1f, 1f, 1f, 0f);
+                site.PoolSr.color = new Color(baseTint.r, baseTint.g, baseTint.b, 0f);
 
-                site.RuneGo = new GameObject("CrimsonGroundRune_" + i);
+                site.RuneGo = new GameObject("VictoryGroundRune_" + i);
                 site.RuneGo.transform.SetParent(_root, false);
                 site.RuneGo.transform.position = new Vector3(p.x, p.y, 0f);
                 site.RuneSr = site.RuneGo.AddComponent<SpriteRenderer>();
                 site.RuneSr.sprite = runeSprite;
                 site.RuneSr.sortingOrder = GroundRuneSortingOrder;
-                site.RuneSr.color = new Color(1f, 0.60f, 0.66f, 0f);
+                site.RuneSr.color = new Color(baseTint.r, baseTint.g, baseTint.b, 0f);
                 CrimsonHdrMaterials.ApplyMagicPulse(site.RuneSr);
 
-                site.BeamGo = new GameObject("CrimsonSkyBeam_" + i);
+                site.BeamGo = new GameObject("VictorySkyBeam_" + i);
                 site.BeamGo.transform.SetParent(_root, false);
                 site.BeamGo.transform.position = new Vector3(p.x, p.y - 0.12f, 0f);
                 site.BeamSr = site.BeamGo.AddComponent<SpriteRenderer>();
                 site.BeamSr.sprite = beamSprite;
                 site.BeamSr.sortingOrder = SkyBeamSortingOrder;
-                site.BeamSr.color = new Color(1f, 1f, 1f, 0f);
+                site.BeamSr.color = new Color(baseTint.r, baseTint.g, baseTint.b, 0f);
                 CrimsonHdrMaterials.ApplyGlow(site.BeamSr);
 
                 _beams.Add(site);
             }
 
-            // 3 concentric scarlet shockwaves from the player + 1 from the Altar if on/near screen
-            AddShockwave(playerPos, 0.00f, 1.35f, 11.5f, new Color(1.00f, 0.24f, 0.36f, 0.92f), waveSprite);
-            AddShockwave(playerPos, 0.45f, 1.65f, 15.0f, new Color(0.95f, 0.14f, 0.28f, 0.85f), waveSprite);
-            AddShockwave(playerPos, 1.15f, 1.85f, 18.5f, new Color(0.98f, 0.72f, 0.42f, 0.78f), waveSprite);
+            // 3 concentric gold-and-silver shockwaves from the player + 1 from the Altar if on/near screen
+            AddShockwave(playerPos, 0.00f, 1.35f, 11.5f, new Color(0.99f, 0.86f, 0.44f, 0.58f), waveSprite);
+            AddShockwave(playerPos, 0.45f, 1.65f, 15.0f, new Color(0.92f, 0.95f, 1.00f, 0.50f), waveSprite);
+            AddShockwave(playerPos, 1.15f, 1.85f, 18.5f, new Color(0.95f, 0.80f, 0.45f, 0.46f), waveSprite);
             if (Vector2.Distance(altarPos, playerPos) > 2.2f && Vector2.Distance(altarPos, viewCenter) < halfW * 1.45f)
             {
-                AddShockwave(altarPos, 0.24f, 1.55f, 12.0f, new Color(1.00f, 0.30f, 0.38f, 0.82f), waveSprite);
+                AddShockwave(altarPos, 0.24f, 1.55f, 12.0f, new Color(0.96f, 0.91f, 0.72f, 0.44f), waveSprite);
             }
         }
 
@@ -172,51 +185,64 @@ namespace CrimsonCampus
                 float age = _elapsed - b.DelaySec;
                 if (age < 0f)
                 {
-                    if (b.PoolSr != null) b.PoolSr.color = new Color(1f, 1f, 1f, 0f);
-                    if (b.RuneSr != null) b.RuneSr.color = new Color(1f, 0.65f, 0.70f, 0f);
-                    if (b.BeamSr != null) b.BeamSr.color = new Color(1f, 1f, 1f, 0f);
+                    if (b.PoolSr != null) b.PoolSr.color = new Color(b.BaseTint.r, b.BaseTint.g, b.BaseTint.b, 0f);
+                    if (b.RuneSr != null) b.RuneSr.color = new Color(b.BaseTint.r, b.BaseTint.g, b.BaseTint.b, 0f);
+                    if (b.BeamSr != null) b.BeamSr.color = new Color(b.BaseTint.r, b.BaseTint.g, b.BaseTint.b, 0f);
                     continue;
                 }
 
                 if (!b.ImpactFired)
                 {
                     b.ImpactFired = true;
-                    SpawnEmberBurst(b.Pos, 5);
+                    SpawnEmberBurst(b.Pos, b.IsHero ? 6 : 4);
                 }
 
                 float slamT = Mathf.Clamp01(age / 0.24f);
                 float slamEase = 1f - Mathf.Pow(1f - slamT, 3f);
                 float impactFlash = Mathf.Exp(-age * 5.2f);
                 float pulse = 0.84f + 0.16f * Mathf.Sin(_elapsed * (b.SwaySpeed * 2.1f) + b.SwayPhase);
-                float flicker = 0.90f + 0.10f * Mathf.Sin(_elapsed * 16.5f + b.SwayPhase * 2.3f);
+                float flicker = 0.92f + 0.08f * Mathf.Sin(_elapsed * 14.5f + b.SwayPhase * 2.3f);
 
                 if (b.PoolGo != null && b.PoolSr != null)
                 {
-                    float px = b.BaseScale * (0.45f + 0.68f * slamEase) * (0.94f + 0.08f * pulse);
-                    float py = px * 0.78f;
+                    float px = b.BaseScale * (0.85f + 1.15f * slamEase) * (0.94f + 0.08f * pulse);
+                    float py = px * 0.68f;
                     b.PoolGo.transform.localScale = new Vector3(px, py, 1f);
-                    float pAlpha = Mathf.Clamp01((0.76f * slamEase + 0.24f * impactFlash) * pulse) * masterAlpha;
-                    b.PoolSr.color = new Color(1f, 0.92f + 0.08f * impactFlash, 0.92f + 0.08f * impactFlash, pAlpha);
+                    float pAlpha = b.IsHero
+                        ? Mathf.Clamp01((0.30f * slamEase + 0.06f * impactFlash) * pulse) * masterAlpha
+                        : Mathf.Clamp01((0.24f * slamEase + 0.08f * impactFlash) * pulse) * masterAlpha;
+                    b.PoolSr.color = new Color(b.BaseTint.r, b.BaseTint.g, b.BaseTint.b, pAlpha);
                 }
 
                 if (b.RuneGo != null && b.RuneSr != null)
                 {
                     float rScale = b.BaseScale * (0.55f + 0.62f * slamEase) * (0.95f + 0.07f * Mathf.Sin(_elapsed * 3.8f + b.SwayPhase));
                     b.RuneGo.transform.localScale = new Vector3(rScale * 1.12f, rScale * 0.64f, 1f);
-                    b.RuneGo.transform.Rotate(0f, 0f, dt * (i % 2 == 0 ? 48f : -42f));
-                    float rAlpha = Mathf.Clamp01((0.54f + 0.36f * impactFlash) * slamEase) * masterAlpha;
-                    b.RuneSr.color = new Color(1.00f, 0.56f + 0.35f * impactFlash, 0.60f + 0.30f * impactFlash, rAlpha);
+                    b.RuneGo.transform.Rotate(0f, 0f, dt * (i % 2 == 0 ? 44f : -38f));
+                    float rAlpha = b.IsHero
+                        ? Mathf.Clamp01((0.34f + 0.14f * impactFlash) * slamEase) * masterAlpha
+                        : Mathf.Clamp01((0.24f + 0.10f * impactFlash) * slamEase) * masterAlpha;
+                    Color runeCol = b.IsHero
+                        ? new Color(1.00f, 0.94f, 0.76f, rAlpha)
+                        : new Color(
+                            Mathf.Lerp(b.BaseTint.r, 0.96f, 0.35f),
+                            Mathf.Lerp(b.BaseTint.g, 0.80f, 0.35f),
+                            Mathf.Lerp(b.BaseTint.b, 0.88f, 0.35f),
+                            rAlpha);
+                    b.RuneSr.color = runeCol;
                 }
 
                 if (b.BeamGo != null && b.BeamSr != null)
                 {
-                    float widthScale = b.BaseScale * (0.68f + 0.48f * impactFlash) * (0.92f + 0.12f * flicker);
-                    float heightScale = Mathf.Lerp(2.4f, 1.55f, slamEase) * (1.28f + 0.14f * b.BaseScale);
-                    float swayDeg = b.TiltDeg + Mathf.Sin(_elapsed * b.SwaySpeed + b.SwayPhase) * 2.4f;
+                    float widthScale = b.BaseScale * (0.64f + 0.36f * impactFlash) * (0.94f + 0.08f * flicker);
+                    float heightScale = Mathf.Lerp(2.3f, 1.52f, slamEase) * (1.24f + 0.14f * b.BaseScale);
+                    float swayDeg = b.TiltDeg + Mathf.Sin(_elapsed * b.SwaySpeed + b.SwayPhase) * 2.1f;
                     b.BeamGo.transform.localScale = new Vector3(widthScale, heightScale, 1f);
                     b.BeamGo.transform.rotation = Quaternion.Euler(0f, 0f, swayDeg);
-                    float bAlpha = Mathf.Clamp01((0.68f * slamEase + 0.32f * impactFlash) * flicker) * masterAlpha;
-                    b.BeamSr.color = new Color(1f, 0.88f + 0.12f * impactFlash, 0.90f + 0.10f * impactFlash, bAlpha);
+                    float bAlpha = b.IsHero
+                        ? Mathf.Clamp01((0.46f * slamEase + 0.14f * impactFlash) * flicker) * masterAlpha
+                        : Mathf.Clamp01((0.26f * slamEase + 0.08f * impactFlash) * flicker) * masterAlpha;
+                    b.BeamSr.color = new Color(b.BaseTint.r, b.BaseTint.g, b.BaseTint.b, bAlpha);
                 }
             }
 
@@ -321,11 +347,11 @@ namespace CrimsonCampus
         private void SpawnEmberBurst(Vector2 center, int count)
         {
             if (_root == null) return;
-            Sprite emberSprite = VfxSpriteAtlas.GetSoftGlowSprite("victory_ember_glow", new Color(1f, 0.24f, 0.34f, 0.95f), 24);
+            Sprite emberSprite = VfxSpriteAtlas.GetSoftGlowSprite("victory_ember_white", new Color(1f, 1f, 1f, 0.95f), 24);
             for (int i = 0; i < count; i++)
             {
                 Vector2 offset = new Vector2(UnityEngine.Random.Range(-1.45f, 1.45f), UnityEngine.Random.Range(-0.55f, 0.45f));
-                GameObject go = new GameObject("CrimsonEmber");
+                GameObject go = new GameObject("VictoryEmber");
                 go.transform.SetParent(_root, false);
                 Vector2 pos = center + offset;
                 go.transform.position = new Vector3(pos.x, pos.y, 0f);
@@ -333,10 +359,16 @@ namespace CrimsonCampus
                 sr.sprite = emberSprite;
                 sr.sortingOrder = RisingEmberSortingOrder;
 
-                bool goldAccent = UnityEngine.Random.value < 0.22f;
-                Color tint = goldAccent
-                    ? new Color(1.00f, 0.82f, 0.44f, 0.88f)
-                    : new Color(1.00f, 0.22f, 0.34f, 0.92f);
+                float roll = UnityEngine.Random.value;
+                Color tint;
+                if (roll < 0.30f)
+                    tint = new Color(0.992f, 0.878f, 0.278f, 0.88f); // #fde047 warm bright gold
+                else if (roll < 0.60f)
+                    tint = new Color(0.949f, 0.800f, 0.447f, 0.86f); // #f2cc72 antique royal gold
+                else if (roll < 0.80f)
+                    tint = new Color(0.94f, 0.96f, 1.00f, 0.82f);    // moonlit silver
+                else
+                    tint = new Color(0.84f, 0.26f, 0.54f, 0.80f);    // royal amethyst-crimson
 
                 _embers.Add(new RisingEmber
                 {
@@ -344,7 +376,7 @@ namespace CrimsonCampus
                     Vel = new Vector2(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(2.4f, 5.2f)),
                     Age = 0f,
                     MaxLife = UnityEngine.Random.Range(0.75f, 1.55f),
-                    Scale = UnityEngine.Random.Range(0.24f, 0.56f),
+                    Scale = UnityEngine.Random.Range(0.24f, 0.54f),
                     Tint = tint,
                     Go = go,
                     Sr = sr
@@ -352,26 +384,66 @@ namespace CrimsonCampus
             }
         }
 
+        private static Sprite GetVolumetricBeamSprite()
+        {
+            if (_volumetricBeamSprite != null) return _volumetricBeamSprite;
+
+            const int w = 64;
+            const int h = 160;
+            Texture2D tex = PixelDraw.CreateBlank(w, h, FilterMode.Bilinear);
+
+            for (int y = 0; y < h; y++)
+            {
+                float tUp = (y + 0.5f) / h;
+                float baseFade = Mathf.Clamp01(tUp / 0.08f);
+                float topFade = Mathf.Pow(Mathf.Clamp01((1f - tUp) / 0.88f), 0.72f);
+                float vFade = baseFade * (0.18f + 0.82f * topFade);
+                float halfW = Mathf.Lerp(w * 0.24f, w * 0.44f, Mathf.Pow(tUp, 0.85f));
+
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Abs((x + 0.5f) - w * 0.5f);
+                    float nx = dx / Mathf.Max(1f, halfW);
+                    if (nx >= 1f) continue;
+
+                    float edgeSoft = Mathf.Pow(1f - nx * nx, 1.9f);
+                    float coreBeam = Mathf.Exp(-nx * nx * 11.0f);
+                    float groundBloom = Mathf.Exp(-tUp * 4.5f) * Mathf.Exp(-nx * nx * 3.5f);
+                    float lum = Mathf.Clamp01(0.78f + 0.22f * (coreBeam + groundBloom * 0.5f));
+                    float alpha = Mathf.Clamp01((edgeSoft * 0.60f + coreBeam * 0.52f + groundBloom * 0.30f) * vFade);
+                    tex.SetPixel(x, y, new Color(lum, lum, lum, alpha));
+                }
+            }
+
+            _volumetricBeamSprite = PixelDraw.ToSprite(tex, 16f, new Vector2(0.5f, 0.04f));
+            return _volumetricBeamSprite;
+        }
+
         private static List<Vector2> BuildBeamPositions(Vector2 playerPos, Vector2 altarPos, Vector2 viewCenter, float halfW, float halfH)
         {
-            List<Vector2> pts = new List<Vector2>(10);
+            const int targetCount = 6;
+            List<Vector2> pts = new List<Vector2>(targetCount);
             pts.Add(playerPos);
 
-            if (Vector2.Distance(altarPos, playerPos) > 2.6f && Vector2.Distance(altarPos, viewCenter) < halfW * 1.25f)
+            if (Vector2.Distance(altarPos, playerPos) > 3.2f && Vector2.Distance(altarPos, viewCenter) < halfW * 1.25f)
                 pts.Add(altarPos);
 
-            float spanX = Mathf.Max(6.5f, halfW * 0.86f);
-            float spanY = Mathf.Max(4.2f, halfH * 0.78f);
-            int targetCount = 10;
+            float spanX = Mathf.Max(6.5f, halfW * 0.84f);
+            float spanY = Mathf.Max(4.2f, halfH * 0.76f);
+            int flankNeeded = targetCount - pts.Count;
 
-            for (int i = pts.Count; i < targetCount; i++)
+            for (int k = 0; k < flankNeeded; k++)
             {
-                float ringIndex = i - 1;
-                float ang = ringIndex * 2.39996f + UnityEngine.Random.Range(-0.22f, 0.22f);
-                float radFrac = Mathf.Lerp(0.38f, 0.96f, (ringIndex % 4) / 3f);
+                float ang = (k / (float)Mathf.Max(1, flankNeeded)) * Mathf.PI * 2f + 0.32f + UnityEngine.Random.Range(-0.18f, 0.18f);
+                float radFrac = Mathf.Lerp(0.64f, 0.90f, (k % 2 == 0) ? 0.25f : 0.85f);
                 Vector2 cand = new Vector2(
                     viewCenter.x + Mathf.Cos(ang) * spanX * radFrac,
                     viewCenter.y + Mathf.Sin(ang) * spanY * radFrac);
+
+                Vector2 away = cand - playerPos;
+                if (away.magnitude < 3.6f)
+                    cand = playerPos + (away.sqrMagnitude > 0.01f ? away.normalized : new Vector2(Mathf.Cos(ang), Mathf.Sin(ang))) * 3.8f;
+
                 cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.2f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.2f);
                 cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.2f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.2f);
                 pts.Add(cand);

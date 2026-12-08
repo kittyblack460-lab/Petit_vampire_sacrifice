@@ -182,8 +182,8 @@ namespace CrimsonCampus
             const float panelH = 236f;
             float alpha = EaseOutCubic(_spPreviewAlpha);
             float drawerEase = EaseOutCubic(_drawerAnimT);
-            float drawerLeft = Mathf.Lerp(UiW + 16f, UiW - GetDrawerWidth() - 10f, drawerEase);
-            float px = Mathf.Clamp(drawerLeft - panelW - 10f, 10f, Mathf.Max(10f, UiW - panelW - 10f));
+            float drawerLeft = Mathf.Lerp(HudRight + 16f, HudRight - GetDrawerWidth() - 10f, drawerEase);
+            float px = Mathf.Clamp(drawerLeft - panelW - 10f, HudLeft + 10f, Mathf.Max(HudLeft + 10f, HudRight - panelW - 10f));
             float py = Mathf.Clamp(_spPreviewAnchorUiY - panelH * 0.5f, 12f, Mathf.Max(12f, UiH - panelH - 12f));
             float slideX = (1f - alpha) * 12f;
 

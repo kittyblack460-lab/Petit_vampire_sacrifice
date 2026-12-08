@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -27,6 +29,9 @@ namespace CrimsonCampus
         private readonly AudioSource _gameOverSource;
         private Task<float[]> _gameOverSynthTask;
         private AudioClip _gameOverClip;
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+        private readonly CancellationTokenSource _synthCts = new CancellationTokenSource();
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         private int _webglSynthStage;
@@ -65,11 +70,12 @@ namespace CrimsonCampus
             _webglNextSynthTime = Time.unscaledTime + 0.15f;
 #else
             // Synthese hors thread principal : palier 0 (96 BPM) d'abord pour un demarrage instantane,
-            // puis paliers 112 BPM, 128 BPM et Requiem en parallele juste apres.
-            _tierTasks[0] = Task.Run(() => RetroMusicSynth.SynthesizeV3WaltzPcm(0));
-            _tierTasks[1] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(1));
-            _tierTasks[2] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(2));
-            _gameOverSynthTask = _tierTasks[0].ContinueWith(_ => RetroGameOverMusicSynth.SynthesizeGameOverRequiemPcm());
+            // puis paliers 112 BPM, 128 BPM et Requiem en parallele juste apres (annulables proprement a la fermeture).
+            CancellationToken ct = _synthCts.Token;
+            _tierTasks[0] = Task.Run(() => RetroMusicSynth.SynthesizeV3WaltzPcm(0, ct), ct);
+            _tierTasks[1] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(1, ct), ct, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            _tierTasks[2] = _tierTasks[0].ContinueWith(_ => RetroMusicSynth.SynthesizeV3WaltzPcm(2, ct), ct, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            _gameOverSynthTask = _tierTasks[0].ContinueWith(_ => RetroGameOverMusicSynth.SynthesizeGameOverRequiemPcm(ct), ct, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
 #endif
         }
 
@@ -421,7 +427,53 @@ namespace CrimsonCampus
 
         public void Dispose()
         {
+            if (_disposed) return;
             _disposed = true;
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            try
+            {
+                _synthCts.Cancel();
+            }
+            catch
+            {
+            }
+
+            List<Task> pending = null;
+            for (int t = 0; t < TierCount; t++)
+            {
+                if (_tierTasks[t] != null && !_tierTasks[t].IsCompleted)
+                {
+                    if (pending == null) pending = new List<Task>(4);
+                    pending.Add(_tierTasks[t]);
+                }
+                _tierTasks[t] = null;
+            }
+            if (_gameOverSynthTask != null && !_gameOverSynthTask.IsCompleted)
+            {
+                if (pending == null) pending = new List<Task>(1);
+                pending.Add(_gameOverSynthTask);
+            }
+            _gameOverSynthTask = null;
+
+            bool allCompleted = true;
+            if (pending != null && pending.Count > 0)
+            {
+                try
+                {
+                    // Courte attente cooperative pour eviter les threads ThreadPool actifs pendant la fermeture Mono
+                    allCompleted = Task.WaitAll(pending.ToArray(), 180);
+                }
+                catch
+                {
+                    allCompleted = false;
+                }
+            }
+
+            if (allCompleted)
+            {
+                try { _synthCts.Dispose(); } catch { }
+            }
+#endif
             for (int t = 0; t < TierCount; t++)
                 StopAndDestroy(ref _tierClips[t], _tierSources[t]);
             StopAndDestroy(ref _gameOverClip, _gameOverSource);

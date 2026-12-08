@@ -48,17 +48,27 @@ namespace CrimsonCampus
 
         public void SpawnInvisDecoyFade(Sprite sprite, Vector3 worldPos, bool flipX) => _superPower.SpawnInvisDecoyFade(sprite, worldPos, flipX);
 
+        public void SpawnInvisRematerializeConverge(Vector2 targetPos) => _superPower.SpawnInvisRematerializeConverge(targetPos);
+
+        public void SpawnInvisExitBurst(Vector2 pos) => _superPower.SpawnInvisExitBurst(pos);
+
         public void SpawnConfusionCue(Vector2 pos) => _superPower.SpawnConfusionCue(pos);
 
         public void SpawnChronoWave(Vector2 center, bool isEnter) => _superPower.SpawnChronoWave(center, isEnter);
+
+        public void SpawnChronoAmbientMote(Vector2 pos) => _superPower.SpawnChronoAmbientMote(pos);
 
         public void SpawnChronoGhostTrail(Sprite sprite, Vector3 worldPos, bool flipX, bool isProjectile = false)
             => _superPower.SpawnChronoGhostTrail(sprite, worldPos, flipX, isProjectile);
 
         public void SpawnFrostWave(Vector2 center) => _superPower.SpawnFrostWave(center);
 
+        public void SpawnFrostCrystalImpact(Vector2 pos, bool isBoss = false) => _superPower.SpawnFrostCrystalImpact(pos, isBoss);
+
+        public void SpawnFrostCrackChip(Vector2 pos, int count = 2) => _superPower.SpawnFrostCrackChip(pos, count);
+
         public void SpawnFrostCrystalFlake(Vector2 pos, bool nearPlayer = false) => _superPower.SpawnFrostCrystalFlake(pos, nearPlayer);
 
-        public void SpawnIceShardsBurst(Vector2 pos, int count = 10) => _superPower.SpawnIceShardsBurst(pos, count);
+        public void SpawnIceShardsBurst(Vector2 pos, int count = 10, bool includeRing = true) => _superPower.SpawnIceShardsBurst(pos, count, includeRing);
     }
 }

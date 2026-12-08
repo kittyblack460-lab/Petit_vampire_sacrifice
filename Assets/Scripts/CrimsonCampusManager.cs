@@ -41,8 +41,8 @@ namespace CrimsonCampus
         public int followerRedStartCount = 3;
         [Tooltip("Nombre de femmes pour atteindre l'intensite sanglante maximale.")]
         public int followerRedMaxCount = 16;
-        [Range(0f, 1f)] public float followerRedVignetteMaxAlpha = 0.22f;
-        [Range(0f, 0.55f)] public float followerRedWashMaxAlpha = 0.06f;
+        [Range(0f, 1f)] public float followerRedVignetteMaxAlpha = 0.11f;
+        [Range(0f, 0.55f)] public float followerRedWashMaxAlpha = 0.03f;
 
         // Etat global
         private SaveState _state;
@@ -86,12 +86,18 @@ namespace CrimsonCampus
         private float _altarSanctuaryPulse;
         private float _altarRepelFxCooldown;
         private bool _altarShowingAscension;
+        private AltarEvolutionService _altarEvolution;
+        private AltarGroundMemoryService _altarGroundMemory;
 
         // Camera & effets de choc / rouge meute
         private float _shakeTimer;
         private float _shakeIntensity;
         private float _crimsonFlashAlpha;
         private float _followerRedIntensity;
+        private float _sacrificeHitstopLeft;
+        private float _sacrificeHitstopScale = 1f;
+        private float _sacrificeAftershockTimer;
+        private float _sacrificeAftershockIntensity;
 
         // Mort & Recommencement
         private bool _isDead;
@@ -165,11 +171,13 @@ namespace CrimsonCampus
         {
             _audio = gameObject.AddComponent<RetroAudioManager>();
             _fx = gameObject.AddComponent<CampusAtmosphereController>();
+            _fx.OnLightningTriggered = () => _audio?.Play("weather_thunder");
             _whiteTex = PixelSpriteFactory.CreateBlankTex(2, 2);
             for (int i = 0; i < 4; i++) _whiteTex.SetPixel(i % 2, i / 2, Color.white);
             _whiteTex.Apply();
 
             InitSteamDeckPlatform();
+            InitQuitLifecycleHooks();
             CrimsonDisplayProfile.Initialize();
             InitSettings();
             CrimsonGamepad.Initialize();
@@ -238,19 +246,22 @@ namespace CrimsonCampus
         private void OnDisable()
         {
             Time.timeScale = 1f;
-            CrimsonGamepad.StopHaptics();
-            CrimsonGamepad.ClearLightFlash();
+            if (!_isQuitting)
+            {
+                CrimsonGamepad.StopHaptics();
+                CrimsonGamepad.ClearLightFlash();
+            }
         }
 
         private void OnDestroy()
         {
-            Time.timeScale = 1f;
-            CrimsonGamepad.ShutdownHaptics();
-            CrimsonGamepad.ShutdownLight();
+            DisposeQuitLifecycleHooks();
+            PerformFinalShutdownCleanup();
         }
 
         private void LateUpdate()
         {
+            if (_isQuitting) return;
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
         }
 
@@ -261,9 +272,36 @@ namespace CrimsonCampus
 
         private void UpdateMenuTimeScale()
         {
-            float target = IsMenuSlowMotionActive() ? MenuSlowMotionScale : 1f;
+            bool menuSlow = IsMenuSlowMotionActive();
+            if (menuSlow)
+                _sacrificeHitstopLeft = 0f;
+            float target = menuSlow ? MenuSlowMotionScale : 1f;
             if (!Mathf.Approximately(Time.timeScale, target))
                 Time.timeScale = target;
+        }
+
+        private void TriggerSacrificeHitstop(float duration, float scale)
+        {
+            if (!CrimsonVfxSettings.ScreenShakeEnabled || duration <= 0f || IsMenuSlowMotionActive()) return;
+            _sacrificeHitstopLeft = Mathf.Max(_sacrificeHitstopLeft, duration);
+            _sacrificeHitstopScale = Mathf.Clamp(scale, 0.05f, 1f);
+        }
+
+        private AtmosphereFrameState BuildAtmosphereFrameState(bool inMenuSlowMo = false)
+        {
+            float bloodProg = _state != null ? CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood) : 0f;
+            float morganaProx = CalcMorganaProximity01(bloodProg);
+            string mapId = _activeMap != null ? _activeMap.Id : (_state != null ? _state.selectedMapId : "classic");
+            return new AtmosphereFrameState(
+                _currentNightPhase,
+                IsInquisitionRaidActive(),
+                _state != null && _state.moonTimeLeft > 0f,
+                _state != null && _state.eternalNightAchieved,
+                bloodProg,
+                morganaProx,
+                IsMorganaDuelActive(),
+                mapId,
+                inMenuSlowMo);
         }
 
         private void TickRunSurvivalTimer(float deltaSec)
@@ -281,6 +319,8 @@ namespace CrimsonCampus
         // =====================================================================
         private void Update()
         {
+            if (ProcessPendingQuitIfRequested())
+                return;
             if (HandleSystemQuitAndWindowShortcuts())
                 return;
             CrimsonDisplayProfile.Tick();
@@ -351,7 +391,8 @@ namespace CrimsonCampus
                 if (_paused && _playerGo != null && _cam != null && _state != null)
                 {
                     float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
-                    TickRunSurvivalTimer(slowDt);
+                    if (!IsMorganaIntroLocked())
+                        TickRunSurvivalTimer(slowDt);
                     _pointerTarget = null;
                     _playerMoving = false;
                     UpdateAuraVisual(slowDt);
@@ -361,7 +402,7 @@ namespace CrimsonCampus
                     UpdateSacrificeAnimations(slowDt);
                     UpdateParticlesAndLabels(slowDt);
                     UpdateCamera(slowDt);
-                    _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f || _state.eternalNightAchieved);
+                    _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(true));
                 }
                 return;
             }
@@ -400,7 +441,7 @@ namespace CrimsonCampus
                 UpdateParticlesAndLabels(udt * 0.48f);
                 HandleDeathScreenGamepadInput();
                 UpdateCamera(udt);
-                _fx?.Tick(udt * 0.35f, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                _fx?.Tick(udt * 0.35f, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(false));
                 return;
             }
 
@@ -420,15 +461,11 @@ namespace CrimsonCampus
                 _altarMoonOfferHolding = false;
                 _playerVelocity = Vector2.zero;
                 _prevPlayerPosForVel = _playerPos;
-                if (!_showConfirmModal && !_modalClosedThisFrame &&
-                    (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.A) || PadDown(PadButton.B) || PadDown(PadButton.Start)))
-                {
-                    _showVictoryOverlay = false;
-                    _state.victoryModalDismissed = true;
-                    SaveGame(false);
-                }
+                float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
+                UpdateVictoryOverlay(udt);
+                HandleVictoryOverlayInput();
                 UpdateCamera(dt);
-                _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), true);
+                _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(false));
                 return;
             }
 
@@ -443,7 +480,7 @@ namespace CrimsonCampus
                 UpdateRoamingGirls(slowDt);
                 UpdateParticlesAndLabels(slowDt);
                 UpdateCamera(slowDt);
-                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(true));
                 return;
             }
 
@@ -459,7 +496,7 @@ namespace CrimsonCampus
                 UpdateRoamingGirls(slowDt);
                 UpdateParticlesAndLabels(slowDt);
                 UpdateCamera(slowDt);
-                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(true));
                 return;
             }
             if (_mapSelectorClosedThisFrame)
@@ -482,7 +519,7 @@ namespace CrimsonCampus
                 UpdateRoamingGirls(slowDt);
                 UpdateParticlesAndLabels(slowDt);
                 UpdateCamera(slowDt);
-                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f);
+                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(true));
                 return;
             }
             if (_wardrobeClosedThisFrame)
@@ -498,47 +535,58 @@ namespace CrimsonCampus
             if (!_state.eternalNightAchieved)
                 _state.totalPlayTimeSec += dt;
 
-            // Ouverture / fermeture & navigation du Grimoire : ralenti x0.02, bloque deplacement & raccourcis gameplay
-            bool wasDrawerOpen = _drawerOpen;
-            bool drawerInputHandled = HandleDrawerMenuInput();
-            UpdateMenuTimeScale();
-            if (drawerInputHandled || _drawerOpen || wasDrawerOpen)
+            bool morganaIntroLocked = IsMorganaIntroLocked();
+            if (morganaIntroLocked)
             {
-                _altarMoonOfferHolding = false;
-                _playerVelocity = Vector2.zero;
-                _prevPlayerPosForVel = _playerPos;
-                float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
-                TickRunSurvivalTimer(slowDt);
-                UpdateRunTelemetry(slowDt, true);
-                _pointerTarget = null;
-                _playerMoving = false;
-                UpdateTimers(slowDt);
-                UpdateAuraVisual(slowDt);
-                RefreshPlayerSprite();
-                UpdateSpawning(slowDt);
-                UpdateRoamingGirls(slowDt);
-                UpdateFollowersFormation(slowDt);
-                UpdateCompanions(slowDt);
-                UpdateSacrificeAnimations(slowDt);
-                UpdateThreatsAndEnemies(slowDt);
-                UpdateNgPlusSystems(slowDt, slowDt);
-                UpdateBossSystem(slowDt);
-                UpdateCampusMerchants(slowDt);
-                UpdateMorganaAntagonist(slowDt, slowDt);
-                UpdateEternalMoon(slowDt);
-                UpdateBloodGoal(slowDt);
-                UpdateMissions(slowDt);
-                UpdateProgressiveUnlocks();
-                UpdateTutorial(slowDt, true);
-                UpdateParticlesAndLabels(slowDt);
-                UpdateCamera(slowDt);
-                _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f || _state.eternalNightAchieved);
-                return;
+                _drawerOpen = false;
+                ResetGrimoireHoldState();
+                UpdateMenuTimeScale();
+            }
+            else
+            {
+                // Ouverture / fermeture & navigation du Grimoire : ralenti x0.02, bloque deplacement & raccourcis gameplay
+                bool wasDrawerOpen = _drawerOpen;
+                bool drawerInputHandled = HandleDrawerMenuInput();
+                UpdateMenuTimeScale();
+                if (drawerInputHandled || _drawerOpen || wasDrawerOpen)
+                {
+                    _altarMoonOfferHolding = false;
+                    _playerVelocity = Vector2.zero;
+                    _prevPlayerPosForVel = _playerPos;
+                    float slowDt = Mathf.Min(0.08f, Time.unscaledDeltaTime * MenuSlowMotionScale);
+                    TickRunSurvivalTimer(slowDt);
+                    UpdateRunTelemetry(slowDt, true);
+                    _pointerTarget = null;
+                    _playerMoving = false;
+                    UpdateTimers(slowDt);
+                    UpdateAuraVisual(slowDt);
+                    RefreshPlayerSprite();
+                    UpdateSpawning(slowDt);
+                    UpdateRoamingGirls(slowDt);
+                    UpdateFollowersFormation(slowDt);
+                    UpdateCompanions(slowDt);
+                    UpdateSacrificeAnimations(slowDt);
+                    UpdateThreatsAndEnemies(slowDt);
+                    UpdateNgPlusSystems(slowDt, slowDt);
+                    UpdateBossSystem(slowDt);
+                    UpdateCampusMerchants(slowDt);
+                    UpdateMorganaAntagonist(slowDt, slowDt);
+                    UpdateEternalMoon(slowDt);
+                    UpdateBloodGoal(slowDt);
+                    UpdateMissions(slowDt);
+                    UpdateProgressiveUnlocks();
+                    UpdateTutorial(slowDt, true);
+                    UpdateParticlesAndLabels(slowDt);
+                    UpdateCamera(slowDt);
+                    _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(true));
+                    return;
+                }
             }
 
-            TickRunSurvivalTimer(dt);
+            if (!morganaIntroLocked)
+                TickRunSurvivalTimer(dt);
             UpdateRunTelemetry(dt, false);
-            if (!IsAscensionAnimActive())
+            if (!IsAscensionAnimActive() && !morganaIntroLocked)
                 HandleShortcuts();
             UpdateTimers(dt);
             UpdateAscensionAnimation(dt);
@@ -549,25 +597,45 @@ namespace CrimsonCampus
             _playerVelocity = dt > 0.0001f ? (_playerPos - _prevPlayerPosForVel) / dt : Vector2.zero;
             _prevPlayerPosForVel = _playerPos;
             UpdateSuperPowers(dt);
-            float worldDt = dt * GetSuperWorldTimeScale();
-            UpdateSpawning(worldDt);
-            UpdateRoamingGirls(worldDt);
-            UpdateFollowersFormation(worldDt);
+            float udtPlay = Mathf.Min(0.06f, Time.unscaledDeltaTime);
+            float hitstopMult = 1f;
+            if (_sacrificeHitstopLeft > 0f)
+            {
+                hitstopMult = _sacrificeHitstopScale;
+                _sacrificeHitstopLeft = Mathf.Max(0f, _sacrificeHitstopLeft - udtPlay);
+            }
+            if (_sacrificeAftershockTimer > 0f)
+            {
+                _sacrificeAftershockTimer = Mathf.Max(0f, _sacrificeAftershockTimer - udtPlay);
+                if (_sacrificeAftershockTimer <= 0f)
+                    TriggerShake(0.28f, _sacrificeAftershockIntensity);
+            }
+            float worldDt = dt * GetSuperWorldTimeScale() * hitstopMult;
+            if (!morganaIntroLocked)
+                UpdateSpawning(worldDt);
+            UpdateRoamingGirls(morganaIntroLocked ? worldDt * 0.15f : worldDt);
+            UpdateFollowersFormation(morganaIntroLocked ? worldDt * 0.15f : worldDt);
             UpdateCompanions(dt);
             UpdateSacrificeAnimations(dt);
             UpdateThreatsAndEnemies(worldDt, dt);
-            UpdateNgPlusSystems(worldDt, dt);
-            UpdateBossSystem(worldDt);
-            UpdateCampusMerchants(worldDt);
+            if (!morganaIntroLocked)
+            {
+                UpdateNgPlusSystems(worldDt, dt);
+                UpdateBossSystem(worldDt);
+                UpdateCampusMerchants(worldDt);
+            }
             UpdateMorganaAntagonist(worldDt, dt);
-            UpdateEternalMoon(dt);
-            UpdateBloodGoal(dt);
-            UpdateMissions(dt);
-            UpdateProgressiveUnlocks();
-            UpdateTutorial(dt);
+            if (!morganaIntroLocked)
+            {
+                UpdateEternalMoon(dt);
+                UpdateBloodGoal(dt);
+                UpdateMissions(dt);
+                UpdateProgressiveUnlocks();
+                UpdateTutorial(dt);
+            }
             UpdateParticlesAndLabels(dt);
             UpdateCamera(dt);
-            _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), _state.moonTimeLeft > 0f || _state.eternalNightAchieved);
+            _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(false));
 
             _saveAccum += dt;
             if (_saveAccum >= 6f)
@@ -582,6 +650,7 @@ namespace CrimsonCampus
 
         private void HandleShortcuts()
         {
+            if (IsMorganaIntroLocked()) return;
             if (TryHandleTreeClimbInput())
             {
                 _altarMoonOfferHolding = false;
@@ -633,6 +702,7 @@ namespace CrimsonCampus
 
         private void OnGUI()
         {
+            if (_isQuitting) return;
             InitStyles();
 
             if (_onSplashScreen)
@@ -701,7 +771,6 @@ namespace CrimsonCampus
             // Rendu plein cadre cinematographique pendant le climax de victoire "La lune s'est revelee"
             if (IsVictorySequenceActive())
             {
-                DrawWorldLabels();
                 DrawVictorySequenceHud();
                 GUI.matrix = prevMatrix;
                 return;
@@ -715,59 +784,69 @@ namespace CrimsonCampus
                 GUI.color = new Color(oledHudBright, oledHudBright, oledHudBright, 1f);
 
             ResetTutorialFrameRects();
-            if (!_isDead)
+            bool morganaIntroCinematic = IsMorganaIntroLocked();
+            if (!_isDead && !_showVictoryOverlay)
             {
-                DrawWorldLabels();
-                DrawTreeClimbHud();
-                DrawMinimalTopLeftStats();
-                DrawTopLeftRankBar();
-                DrawBloodGoalCursorBar();
-                DrawFirstSelfSacrificeIndicator();
-                DrawMissionHudTracker();
-                DrawRankUpBanner();
-                DrawFirstAscensionReadyBanner();
-                DrawMinimalTopRightTools();
+                if (!morganaIntroCinematic)
+                {
+                    DrawWorldLabels();
+                    DrawTreeClimbHud();
+                    DrawMinimalTopLeftStats();
+                    DrawTopLeftRankBar();
+                    DrawBloodGoalCursorBar();
+                    DrawFirstSelfSacrificeIndicator();
+                    DrawMissionHudTracker();
+                    DrawRankUpBanner();
+                    DrawFirstAscensionReadyBanner();
+                    DrawMinimalTopRightTools();
+                }
                 if (_bossActive) DrawBossHealthBar();
                 else if (IsMorganaDuelActive()) DrawMorganaDuelBar();
                 else DrawMinimalThreatPill();
                 DrawMorganaHud();
-                DrawMinimalBottomDock();
-                BeginSuperPowerHoverFrame();
-                DrawSuperPowersDock();
-                DrawTutorialOverlay();
-
-                if (_drawerAnimT > 0.005f)
+                if (!morganaIntroCinematic)
                 {
-                    float shopW = GetDrawerWidth();
-                    float slideX = Mathf.Lerp(HudRight + 16f, HudRight - shopW - 10f, EaseOutCubic(_drawerAnimT));
-                    DrawRightPanel(slideX, 10f, shopW, UiH - 20f);
+                    DrawMinimalBottomDock();
+                    BeginSuperPowerHoverFrame();
+                    DrawSuperPowersDock();
+                    DrawTutorialOverlay();
+
+                    if (_drawerAnimT > 0.005f)
+                    {
+                        float shopW = GetDrawerWidth();
+                        float slideX = Mathf.Lerp(HudRight + 16f, HudRight - shopW - 10f, EaseOutCubic(_drawerAnimT));
+                        DrawRightPanel(slideX, 10f, shopW, UiH - 20f);
+                    }
+
+                    DrawSuperPowerHoverPreviewOverlay();
+                    DrawTutorialHudHighlights();
+
+                    DrawEnemyEdgeIndicators();
                 }
 
-                DrawSuperPowerHoverPreviewOverlay();
-                DrawTutorialHudHighlights();
-
-                DrawEnemyEdgeIndicators();
-
                 // Toasts discrets animes (glissement depuis la gauche de la zone sure + fondu)
-                for (int i = 0; i < _toasts.Count; i++)
+                if (!morganaIntroCinematic)
                 {
-                    float age = 2.6f - _toasts[i].time;
-                    float slideIn = EaseOutCubic(Mathf.Clamp01(age * 4.5f));
-                    float fadeOut = Mathf.Clamp01(_toasts[i].time * 1.4f);
-                    float tx = Mathf.Lerp(HudLeft - 260f, HudLeft + 14f, slideIn);
-                    GUI.color = new Color(1f, 1f, 1f, slideIn * fadeOut * 0.92f);
-                    Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, HudSafeW * 0.36f), 30f);
-                    GUI.Box(tr, _toasts[i].msg, _cardStyle);
-                    // Liseret sanglant anime sur le bord gauche du toast
-                    GUI.color = new Color(0.92f, 0.10f, 0.24f, slideIn * fadeOut * 0.9f);
-                    GUI.DrawTexture(new Rect(tr.x, tr.y + 2f, 3f, tr.height - 4f), _whiteTex);
+                    for (int i = 0; i < _toasts.Count; i++)
+                    {
+                        float age = 2.6f - _toasts[i].time;
+                        float slideIn = EaseOutCubic(Mathf.Clamp01(age * 4.5f));
+                        float fadeOut = Mathf.Clamp01(_toasts[i].time * 1.4f);
+                        float tx = Mathf.Lerp(HudLeft - 260f, HudLeft + 14f, slideIn);
+                        GUI.color = new Color(1f, 1f, 1f, slideIn * fadeOut * 0.92f);
+                        Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, HudSafeW * 0.36f), 30f);
+                        GUI.Box(tr, _toasts[i].msg, _cardStyle);
+                        // Liseret sanglant anime sur le bord gauche du toast
+                        GUI.color = new Color(0.92f, 0.10f, 0.24f, slideIn * fadeOut * 0.9f);
+                        GUI.DrawTexture(new Rect(tr.x, tr.y + 2f, 3f, tr.height - 4f), _whiteTex);
+                    }
                 }
                 GUI.color = Color.white;
             }
 
             GUI.color = prevHudTint;
             GUI.enabled = wasEnabled;
-            if (!_isDead)
+            if (!_isDead && !morganaIntroCinematic && !_showVictoryOverlay)
             {
                 bool prevPillEnabled = GUI.enabled;
                 if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal) GUI.enabled = false;

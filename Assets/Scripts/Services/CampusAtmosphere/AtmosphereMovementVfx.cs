@@ -82,10 +82,10 @@ namespace CrimsonCampus
         {
             _ctx.EnsureContainers();
             Vector2 dir = dashDir.sqrMagnitude > 0.001f ? dashDir.normalized : Vector2.down;
-            int batCount = isStart ? 6 : 4;
-            int dustCount = isStart ? 5 : 3;
-            int featherCount = isStart ? 6 : 4;
-            int streakCount = isStart ? 5 : 3;
+            int batCount = CrimsonVfxSettings.ScaleCount(isStart ? 6 : 4, 1);
+            int dustCount = CrimsonVfxSettings.ScaleCount(isStart ? 5 : 3, 1);
+            int featherCount = CrimsonVfxSettings.ScaleCount(isStart ? 6 : 4, 1);
+            int streakCount = CrimsonVfxSettings.ScaleCount(isStart ? 5 : 3, 1);
 
             Color flashCol = isStart ? VioletFlash : CrimsonFlash;
             Vector2 burstCenter = pos + Vector2.up * 0.45f;

@@ -73,14 +73,20 @@ namespace CrimsonCampus
                 GameCatalog.Hex("#fde047"));
         }
 
+        private Rect GetGodModeBadgeRect()
+        {
+            if (!_godModeEnabled || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
+                return Rect.zero;
+            Rect sw = GetMapQuickSwitcherRect();
+            float topY = sw.yMax + (IsMap1NgPlusVarehimActive() ? 32f : 5f);
+            return new Rect(sw.x, topY, sw.width, 22f);
+        }
+
         /// <summary>Discreet golden indicator below the right-hand HUD pills when God Mode is active.</summary>
         private void DrawGodModeBadgePill()
         {
-            if (!_godModeEnabled || _isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
-
-            Rect sw = GetMapQuickSwitcherRect();
-            float topY = sw.yMax + (IsMap1NgPlusVarehimActive() ? 32f : 5f);
-            Rect r = new Rect(sw.x, topY, sw.width, 22f);
+            Rect r = GetGodModeBadgeRect();
+            if (r.width <= 1f) return;
 
             float pulse = 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 4.5f);
             Color prev = GUI.color;

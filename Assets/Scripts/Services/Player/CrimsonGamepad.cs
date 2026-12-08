@@ -98,6 +98,7 @@ namespace CrimsonCampus
 
         public static void UpdateHaptics(float unscaledDt)
         {
+            if (_shuttingDown) return;
             CrimsonGamepadHaptics.Tick(unscaledDt);
         }
 
@@ -128,6 +129,7 @@ namespace CrimsonCampus
 
         public static void UpdateLight(float unscaledDt)
         {
+            if (_shuttingDown) return;
             CrimsonGamepadLight.Tick(unscaledDt);
         }
 
@@ -159,17 +161,41 @@ namespace CrimsonCampus
         private static bool _hasPadLT;
         private static bool _hasPadRT;
 
+        private static bool _shuttingDown;
+
         public static void Initialize()
         {
+            _shuttingDown = false;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            MacGameControllerBridge.ResetForSession();
             MacGameControllerBridge.EnsureInit();
 #endif
+            CrimsonGamepadHaptics.ResetForSession();
+            CrimsonGamepadLight.ResetForSession();
             RefreshLegacyProfile(true);
             EnsureOptionalAxesChecked();
         }
 
+        public static void BeginShutdown()
+        {
+            if (_shuttingDown) return;
+            _shuttingDown = true;
+            CrimsonGamepadHaptics.Shutdown();
+            CrimsonGamepadLight.Shutdown();
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            MacGameControllerBridge.Shutdown();
+#endif
+            IsConnected = false;
+            UsingNativeMacGC = false;
+            MoveVector = Vector2.zero;
+            RightStick = Vector2.zero;
+            AnyButtonDownThisFrame = false;
+            AnyInputThisFrame = false;
+        }
+
         public static void Poll()
         {
+            if (_shuttingDown) return;
             if (_lastPolledFrame == Time.frameCount) return;
             _lastPolledFrame = Time.frameCount;
 

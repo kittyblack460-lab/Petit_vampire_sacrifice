@@ -15,6 +15,47 @@ namespace CrimsonCampus
 
         private float _baseCamOrthoSize;
         private float _drawerCamBlend;
+        private float _sacZoomTimer;
+        private float _sacZoomDuration;
+        private float _sacZoomFactor = 1f;
+
+        private void TriggerSacrificeCameraZoomPunch(float targetFactor, float duration)
+        {
+            if (!CrimsonVfxSettings.ScreenShakeEnabled || duration <= 0f || targetFactor >= 0.999f) return;
+            _sacZoomFactor = Mathf.Min(_sacZoomTimer > 0f ? _sacZoomFactor : 1f, Mathf.Clamp(targetFactor, 0.85f, 0.999f));
+            _sacZoomDuration = Mathf.Max(_sacZoomTimer, duration);
+            _sacZoomTimer = _sacZoomDuration;
+        }
+
+        private float GetSacrificeCameraZoomFactor(float udt)
+        {
+            if (_sacZoomTimer <= 0f || _sacZoomDuration <= 0.001f)
+            {
+                _sacZoomTimer = 0f;
+                _sacZoomFactor = 1f;
+                return 1f;
+            }
+            _sacZoomTimer = Mathf.Max(0f, _sacZoomTimer - udt);
+            float t = 1f - (_sacZoomTimer / _sacZoomDuration);
+            float weight;
+            if (t < 0.22f)
+            {
+                float p = t / 0.22f;
+                weight = p * (2f - p);
+            }
+            else
+            {
+                float r = (t - 0.22f) / 0.78f;
+                float inv = 1f - r;
+                weight = inv * inv * (1f + 0.35f * r);
+            }
+            if (_sacZoomTimer <= 0f)
+            {
+                _sacZoomFactor = 1f;
+                return 1f;
+            }
+            return Mathf.Lerp(1f, _sacZoomFactor, Mathf.Clamp01(weight));
+        }
 
         private void UpdateCamera(float dt)
         {
@@ -56,6 +97,7 @@ namespace CrimsonCampus
                 float victoryZoom = GetVictoryCameraZoomFactor();
                 float superZoom = GetSuperPowerCameraZoomFactor();
                 float morganaZoom = GetMorganaCameraZoomFactor();
+                float sacZoom = GetSacrificeCameraZoomFactor(udt);
 
                 // En mode Etendu Equilibre, compense legerement le zoom vertical sur 21:9 -> 32:9
                 // pour preserver la lisibilite des sprites et limiter la vue hors clotures
@@ -66,9 +108,11 @@ namespace CrimsonCampus
                     uwZoomFactor = Mathf.Lerp(1f, 0.86f, uwT);
                 }
 
-                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom * morganaZoom;
+                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom * morganaZoom * sacZoom;
                 float orthoLerp;
-                if (drawerTransition || IsAscensionAnimActive() || _isDead || IsVictorySequenceActive())
+                if (Mathf.Abs(sacZoom - 1f) > 0.002f)
+                    orthoLerp = Mathf.Min(1f, udt * 10f);
+                else if (drawerTransition || IsAscensionAnimActive() || _isDead || IsVictorySequenceActive())
                     orthoLerp = Mathf.Min(1f, udt * 8.5f);
                 else if (IsSlowMoSuperActive() || Mathf.Abs(superZoom - 1f) > 0.002f || IsMorganaDuelActive())
                     orthoLerp = Mathf.Min(1f, udt * 6.5f);
@@ -110,7 +154,7 @@ namespace CrimsonCampus
             }
 
             Vector3 cur = _cam.transform.position;
-            float posLerp = (drawerTransition || _isDead)
+            float posLerp = (drawerTransition || _isDead || IsMorganaIntroLocked())
                 ? Mathf.Min(1f, Mathf.Max(dt * 8f, udt * 11f))
                 : Mathf.Min(1f, dt * 8f);
             Vector3 next = Vector3.Lerp(cur, new Vector3(tx, ty, -10f), posLerp);

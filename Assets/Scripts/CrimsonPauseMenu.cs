@@ -96,6 +96,7 @@ namespace CrimsonCampus
             _hapticsEnabled = PlayerPrefs.GetInt(PrefHaptics, 1) == 1;
             CrimsonGamepad.HapticsEnabled = _hapticsEnabled;
             CrimsonVfxSettings.Initialize();
+            SacrificeAudioCascade.Initialize();
             InitTeddyVarehimFlag();
             InitGodModeFlag();
 
@@ -356,9 +357,35 @@ namespace CrimsonCampus
             _enemyAlertBoost = GetEnemyAlertBoostMultiplier();
             if (_audio != null) _audio.EnemyAlertBoost = _enemyAlertBoost;
             PlayerPrefs.SetInt(PrefEnemyAlertBoost, 0);
+            SacrificeAudioCascade.SetEnabled(true);
             PlayerPrefs.Save();
             PlayAudioPreviewChime();
             ShowToast(T("Audio reinitialise a 100%."));
+        }
+
+        private void ToggleSacrificeDopamineAudioSetting(bool playPreview)
+        {
+            bool enabled = SacrificeAudioCascade.Toggle();
+            if (playPreview && _sfxVolume > 0.001f)
+            {
+                if (enabled) _audio?.Play("sacrifice_chime_mid", 0.92f, 1.498f);
+                else _audio?.Play("click");
+            }
+            ShowToast(enabled
+                ? CrimsonLoc.Pick6(
+                    "Cascade sonore de sacrifice ACTIVEE.",
+                    "Rising sacrifice audio ON.",
+                    "Audio ascendente de sacrificio ACTIVADO.",
+                    "Steigender Opfersound AKTIVIERT.",
+                    "Audio sacrificio ascendente ATTIVATO.",
+                    "Audio ascendente de sacrificio ATIVADO.")
+                : CrimsonLoc.Pick6(
+                    "Cascade sonore de sacrifice DESACTIVEE (son classique).",
+                    "Rising sacrifice audio OFF (classic sound).",
+                    "Audio ascendente de sacrificio DESACTIVADO (sonido clasico).",
+                    "Steigender Opfersound DEAKTIVIERT (klassischer Sound).",
+                    "Audio sacrificio ascendente DISATTIVATO (suono classico).",
+                    "Audio ascendente de sacrificio DESATIVADO (som classico)."));
         }
 
         private void ToggleEnemyAlertBoostSetting(bool playPreview)
@@ -401,7 +428,7 @@ namespace CrimsonCampus
                 case PausePage.Main: return 9;
                 case PausePage.Help: return (_pauseHelpTab == 1 && CanReplayVictoryInPause()) ? 3 : 2;
                 case PausePage.Options:
-                    if (_pauseOptionsTab == 0) return 7;
+                    if (_pauseOptionsTab == 0) return 8;
                     if (_pauseOptionsTab == 1) return 7;
                     if (_pauseOptionsTab == 2) return GetPauseHdrTabItemCount();
                     return 5;
@@ -592,6 +619,10 @@ namespace CrimsonCampus
                 {
                     ToggleHapticsSetting();
                 }
+                else if (idx == 5)
+                {
+                    ToggleSacrificeDopamineAudioSetting(true);
+                }
             }
             else if (_pauseOptionsTab == 1)
             {
@@ -713,8 +744,9 @@ namespace CrimsonCampus
                     else if (_pauseFocusIdx == 2) ToggleMusicMute();
                     else if (_pauseFocusIdx == 3) ToggleEnemyAlertBoostSetting(true);
                     else if (_pauseFocusIdx == 4) ToggleHapticsSetting();
-                    else if (_pauseFocusIdx == 5) ResetAudioSettingsToDefault();
-                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
+                    else if (_pauseFocusIdx == 5) ToggleSacrificeDopamineAudioSetting(true);
+                    else if (_pauseFocusIdx == 6) ResetAudioSettingsToDefault();
+                    else if (_pauseFocusIdx == 7) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
                 }
                 else if (_pauseOptionsTab == 1)
                 {
@@ -793,18 +825,16 @@ namespace CrimsonCampus
 
         private void QuitGameImmediatelyWithSave()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
             if (CanSaveCurrentAliveRun())
                 CaptureAliveRunSnapshotToState();
             if (_state != null)
                 SaveGame(false);
             PlayerPrefs.Save();
-            CrimsonGamepad.ShutdownHaptics();
-            CrimsonGamepad.ShutdownLight();
-#if UNITY_WEBGL && !UNITY_EDITOR
             if (!_onLandingScreen && !_isDead)
                 SaveAliveRunAndReturnToLanding();
 #else
-            Application.Quit();
+            ExecuteSafeApplicationQuit();
 #endif
         }
 
@@ -851,12 +881,12 @@ namespace CrimsonCampus
                         "Tu partida actual se guardara. Podras retomarla al pulsar CONTINUAR."),
                     () =>
                     {
+#if UNITY_WEBGL && !UNITY_EDITOR
                         CaptureAliveRunSnapshotToState();
                         SaveGame(false);
-#if UNITY_WEBGL && !UNITY_EDITOR
                         SaveAliveRunAndReturnToLanding();
 #else
-                        Application.Quit();
+                        RequestSafeQuitFromUi();
 #endif
                     });
                 return;
@@ -867,14 +897,14 @@ namespace CrimsonCampus
                 T("Ta progression est sauvegardee automatiquement."),
                 () =>
                 {
-                    SaveGame(false);
 #if UNITY_WEBGL && !UNITY_EDITOR
+                    SaveGame(false);
                     ShowToast(CrimsonLoc.Pick(
                         "Sauvegarde OK ! Fermez l'onglet et la fenetre noire pour quitter.",
                         "Saved! Close this tab and the console window to exit.",
                         "Guardado! Cierra la pestana y la ventana consola para salir."));
 #else
-                    Application.Quit();
+                    RequestSafeQuitFromUi();
 #endif
                 });
         }

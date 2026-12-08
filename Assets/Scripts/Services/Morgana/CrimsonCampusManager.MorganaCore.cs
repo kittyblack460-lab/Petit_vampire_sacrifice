@@ -107,7 +107,7 @@ namespace CrimsonCampus
         private const float MorganaTauntCastSec = 1.55f;
         private const float MorganaTauntHoldSec = 4.35f;
         private const float MorganaTauntTotalSec = 5.05f;
-        private const float MorganaDuelIntroSec = 3.00f;
+        private const float MorganaDuelIntroSec = 10.00f;
         private const float MorganaPhase2TransSec = 2.20f;
         private const float MorganaPhase3TransSec = 2.50f;
         private const float MorganaDuelDefeatSec = 2.80f;
@@ -118,6 +118,7 @@ namespace CrimsonCampus
         private MorganaMode _morganaMode = MorganaMode.Inactive;
         private GameObject _morganaAntagGo;
         private SpriteRenderer _morganaAntagSr;
+        private SpriteRenderer _morganaContrastHaloSr;
         private GameObject _morganaPortalGo;
         private SpriteRenderer _morganaPortalSr;
         private GameObject _morganaAntagAuraGo;
@@ -157,7 +158,6 @@ namespace CrimsonCampus
         private float _morganaOrbitAngle;
         private float _morganaOrbCooldown;
         private float _morganaCurseCooldown;
-        private float _morganaSummonCooldown;
         private float _morganaTeleportCooldown;
         private float _morganaTeleportTelegraphLeft;
         private Vector2 _morganaTeleportTarget;
@@ -210,6 +210,14 @@ namespace CrimsonCampus
         private bool IsMorganaBlockingVictory()
         {
             return IsMorganaDuelActive() || (_state != null && _state.morganaFinalDuelPending && !_state.eternalNightAchieved);
+        }
+
+        private float CalcMorganaProximity01(float bloodGoalProgress01)
+        {
+            if (IsMorganaDuelActive()) return 1f;
+            float tauntFloor = _state != null ? Mathf.Clamp01(_state.morganaTauntStage * 0.24f) : 0f;
+            float tauntSpike = _morganaMode == MorganaMode.CampusTaunt ? 0.35f : 0f;
+            return Mathf.Clamp01(Mathf.Max(bloodGoalProgress01, tauntFloor) + tauntSpike);
         }
 
         private int GetMorganaMinRitualFollowers()
@@ -340,31 +348,29 @@ namespace CrimsonCampus
 
         private float GetMorganaCameraZoomFactor()
         {
-            float target = 0f;
+            float targetOffset = 0f;
             if (IsMorganaDuelActive())
             {
-                if (_morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition)
-                    target = 0.45f;
+                if (_morganaMode == MorganaMode.DuelIntro)
+                    targetOffset = GetMorganaIntroCameraZoomOffset();
+                else if (_morganaMode == MorganaMode.PhaseTransition)
+                    targetOffset = 0.072f;
                 else if (_morganaMode == MorganaMode.DuelDefeat)
-                    target = 0.25f;
+                    targetOffset = 0.04f;
                 else
-                    target = 1.0f;
+                    targetOffset = 0.16f;
             }
             float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
-            _morganaCameraZoomBlend = Mathf.Lerp(_morganaCameraZoomBlend, target, Mathf.Min(1f, udt * 3.8f));
-            if (Mathf.Abs(_morganaCameraZoomBlend - target) < 0.002f) _morganaCameraZoomBlend = target;
-            return Mathf.Lerp(1f, 1.16f, _morganaCameraZoomBlend);
+            _morganaCameraZoomBlend = Mathf.Lerp(_morganaCameraZoomBlend, targetOffset, Mathf.Min(1f, udt * 4.5f));
+            if (Mathf.Abs(_morganaCameraZoomBlend - targetOffset) < 0.002f) _morganaCameraZoomBlend = targetOffset;
+            return 1f + _morganaCameraZoomBlend;
         }
 
         private Vector2 GetMorganaCameraFocusPos(Vector2 defaultPos)
         {
             if (!IsMorganaDuelActive()) return defaultPos;
             if (_morganaMode == MorganaMode.DuelIntro)
-            {
-                float t = Mathf.Clamp01(_morganaModeElapsed / MorganaDuelIntroSec);
-                float focusW = t < 0.72f ? EaseOutCubic(Mathf.Clamp01(t / 0.26f)) : (1f - EaseOutCubic((t - 0.72f) / 0.28f));
-                return Vector2.Lerp(defaultPos, Vector2.Lerp(WorldConfig.AltarPos, _morganaPos, 0.65f), focusW * 0.85f);
-            }
+                return GetMorganaIntroCameraFocusPos(defaultPos);
             if (_morganaMode == MorganaMode.PhaseTransition)
             {
                 float t = Mathf.Clamp01(_morganaModeElapsed / Mathf.Max(0.1f, _morganaTransitionDuration));
@@ -436,7 +442,6 @@ namespace CrimsonCampus
             _morganaOrbitAngle = Mathf.PI * 0.5f;
             _morganaOrbCooldown = 1.4f;
             _morganaCurseCooldown = 2.8f;
-            _morganaSummonCooldown = 2.5f;
             _morganaTeleportCooldown = 5.5f;
             _morganaTeleportTelegraphLeft = 0f;
             _morganaBeamCooldown = 3.2f;
@@ -465,6 +470,7 @@ namespace CrimsonCampus
             _morganaBannerSub = "";
             _morganaBannerTimer = 0f;
             _morganaBannerDuration = 1f;
+            ResetMorganaIntroAndGhostState();
         }
 
         private void ClearMorganaHazardsOnlyForVictory()
@@ -475,6 +481,7 @@ namespace CrimsonCampus
             _morganaDialogueTimer = 0f;
             _morganaBannerTimer = 0f;
             _morganaEclipseBlend = 0f;
+            ResetMorganaIntroAndGhostState();
         }
 
         private void DestroyMorganaVisuals()
@@ -486,6 +493,7 @@ namespace CrimsonCampus
             if (_morganaTeleportMarkerGo != null) Destroy(_morganaTeleportMarkerGo);
             _morganaAntagGo = null;
             _morganaAntagSr = null;
+            _morganaContrastHaloSr = null;
             _morganaPortalGo = null;
             _morganaPortalSr = null;
             _morganaAntagAuraGo = null;
@@ -589,7 +597,10 @@ namespace CrimsonCampus
             {
                 _morganaAntagGo = new GameObject("MorganaAntagonist");
                 _morganaAntagSr = _morganaAntagGo.AddComponent<SpriteRenderer>();
-                _morganaAntagSr.sprite = MorganaMageSprite.GetSprite(0);
+                _morganaAntagSr.sprite = withShieldCrystals
+                    ? MorganaDuelSpriteAtlas.GetSprite(GetCurrentMorganaAnimPose(), 0, _morganaDuelPhase >= 3)
+                    : MorganaMageSprite.GetSprite(0);
+                _morganaContrastHaloSr = EnemySpotlightService.AttachMorganaHalo(_morganaAntagGo.transform);
             }
             _morganaAntagGo.transform.position = new Vector3(pos.x, pos.y, 0f);
 
@@ -603,18 +614,13 @@ namespace CrimsonCampus
         {
             DestroyMorganaShieldCrystals();
             GetMorganaThemeColors(out Color primary, out _, out Color accent);
-            Sprite orbSprite = PixelSpriteFactory.GetRingSprite(
-                "morgana_shield_crystal_" + _morganaThemeScenario,
-                24,
-                primary,
-                accent,
-                2.6f);
+            Sprite orbSprite = MorganaAnchorSprites.GetShieldCrystalSprite(_morganaThemeScenario.ToString(), primary, accent);
 
             int maxSeals = Mathf.Max(1, _morganaShieldMaxSeals);
             for (int i = 0; i < maxSeals; i++)
             {
                 GameObject cGo = new GameObject("MorganaShieldCrystal_" + i);
-                cGo.transform.localScale = Vector3.one * (_morganaIsNgPlusDuel ? 0.44f : 0.54f);
+                cGo.transform.localScale = Vector3.one * (_morganaIsNgPlusDuel ? 0.58f : 0.70f);
                 SpriteRenderer cSr = cGo.AddComponent<SpriteRenderer>();
                 cSr.sprite = orbSprite;
                 cSr.sortingOrder = 5480;
@@ -641,6 +647,8 @@ namespace CrimsonCampus
                 _morganaDialogueTimer = Mathf.Max(0f, _morganaDialogueTimer - udt);
             if (_morganaBannerTimer > 0f)
                 _morganaBannerTimer = Mathf.Max(0f, _morganaBannerTimer - udt);
+            if (_morganaSealDamageGhostTimer > 0f)
+                _morganaSealDamageGhostTimer = Mathf.Max(0f, _morganaSealDamageGhostTimer - udt);
 
             if (_morganaHitFlashTimer > 0f)
                 _morganaHitFlashTimer = Mathf.Max(0f, _morganaHitFlashTimer - uiDt);
@@ -668,7 +676,7 @@ namespace CrimsonCampus
                 return;
 
             _morganaAnimT += uiDt;
-            _morganaAnimFrame = ((int)(_morganaAnimT * 3.2f)) & 1;
+            _morganaAnimFrame = ((int)(_morganaAnimT * 6.0f)) & 3;
 
             switch (_morganaMode)
             {
@@ -681,6 +689,12 @@ namespace CrimsonCampus
                 case MorganaMode.DuelDefeat:
                     UpdateMorganaFinalDuel(worldDt, uiDt);
                     break;
+            }
+
+            if (IsMorganaVisibleInWorld() && _morganaContrastHaloSr != null)
+            {
+                GetMorganaThemeColors(out Color haloPrimary, out _, out _);
+                EnemySpotlightService.UpdateMorganaHalo(_morganaContrastHaloSr, Time.time, haloPrimary, _morganaEclipseBlend);
             }
         }
 

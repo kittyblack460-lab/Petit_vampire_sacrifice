@@ -130,7 +130,7 @@ namespace CrimsonCampus
 
                 float oldPitch = Mathf.Max(0.25f, src.pitch);
                 float basePitch = _voices[i].BasePitch > 0.01f ? _voices[i].BasePitch : 1f;
-                float newPitch = Mathf.Clamp(basePitch * _globalPitchMultiplier, 0.42f, 2.25f);
+                float newPitch = Mathf.Clamp(basePitch * _globalPitchMultiplier, 0.42f, 2.50f);
                 src.pitch = newPitch;
                 if (_voices[i].EndTime > now)
                 {
@@ -189,7 +189,8 @@ namespace CrimsonCampus
             float volumeScale = 1f,
             bool spatial = false,
             Vector2 worldPos = default,
-            Vector2 listenerPos = default)
+            Vector2 listenerPos = default,
+            float pitchMultiplier = 1f)
         {
             if (!soundEnabled)
             {
@@ -265,9 +266,10 @@ namespace CrimsonCampus
             float pitchJitter = _rng.NextSigned() * profile.PitchJitter;
             float volJitter = 1f + _rng.NextSigned() * profile.VolJitter;
 
-            float basePitch = Mathf.Clamp(comboPitchMult * (1f + pitchJitter), 0.72f, 2.15f);
+            float safePitchMult = Mathf.Clamp(pitchMultiplier, 0.50f, 2.40f);
+            float basePitch = Mathf.Clamp(comboPitchMult * safePitchMult * (1f + pitchJitter), 0.65f, 2.45f);
             float appliedGlobalPitch = profile.IgnoreGlobalPitch ? 1f : _globalPitchMultiplier;
-            float finalPitch = Mathf.Clamp(basePitch * appliedGlobalPitch, 0.42f, 2.25f);
+            float finalPitch = Mathf.Clamp(basePitch * appliedGlobalPitch, 0.42f, 2.50f);
 
             float busGain = RetroAudioMixConfig.GetBusGain(profile.Bus);
             float clampedScale = Mathf.Clamp(volumeScale, 0.05f, 2.0f);

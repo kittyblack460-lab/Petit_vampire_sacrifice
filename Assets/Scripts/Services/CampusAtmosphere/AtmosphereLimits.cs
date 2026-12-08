@@ -14,5 +14,8 @@ namespace CrimsonCampus
         public const int MaxSoulWisps = 32;
         public const int MaxCueFx = 32;
         public const int MaxPoolSize = 320;
+        public const int MaxRainDrops = 96;
+        public const int MaxGroundSplashes = 56;
+        public const int MaxPuddleRipples = 28;
     }
 }
