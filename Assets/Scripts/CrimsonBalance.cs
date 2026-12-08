@@ -84,6 +84,7 @@ namespace CrimsonCampus
         public static float CalcAdaptiveWolfSpeed(float nonMoonPlayerSpeed, bool isAlpha, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(nonMoonPlayerSpeed, isAlpha, threatTier, rank, survivalTimeSec, packSpeedBonus);
         public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec, packSpeedBonus);
         public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec, packSpeedBonus);
+        public static float CalcVarehimSpeed(SaveState s, float nonMoonPlayerSpeed, bool bloodMoonFrenzy) => CrimsonThreatBalance.CalcVarehimSpeed(s, nonMoonPlayerSpeed, bloodMoonFrenzy);
         public static float CalcWolfLeapSpeedMult(bool isAlpha, float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTimeSec);
         public static float CalcWolfLeapTelegraphSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapTelegraphSec(survivalTimeSec);
         public static float CalcWolfLeapCooldownSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapCooldownSec(survivalTimeSec);

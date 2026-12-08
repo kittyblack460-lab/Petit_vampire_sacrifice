@@ -182,7 +182,8 @@ namespace CrimsonCampus
                 {
                     g.Moving = false;
                     float effectiveCharmTime = g.Type.CharmTime * (g.IsTeddyBearGirl ? TeddyCharmTimeMultiplier : 1f);
-                    g.CharmProgress += (dt / effectiveCharmTime) * charmSpeed;
+                    float effectiveCharmSpeed = g.IsTeddyBearGirl ? Mathf.Min(1f, charmSpeed) : charmSpeed;
+                    g.CharmProgress += (dt / effectiveCharmTime) * effectiveCharmSpeed;
                     if (UnityEngine.Random.value < dt * 5f)
                         SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, g.IsTeddyBearGirl ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#fda4af"), ParticleKind.Heart, 0.6f);
                     if (UnityEngine.Random.value < dt * 7f)
@@ -197,7 +198,10 @@ namespace CrimsonCampus
                 else
                 {
                     if (g.CharmProgress > 0f)
-                        g.CharmProgress = Mathf.Max(0f, g.CharmProgress - dt * 0.20f);
+                    {
+                        float decay = g.IsTeddyBearGirl ? TeddyCharmDecayRate : 0.20f;
+                        g.CharmProgress = Mathf.Max(0f, g.CharmProgress - dt * decay);
+                    }
 
                     if (attractActive)
                     {

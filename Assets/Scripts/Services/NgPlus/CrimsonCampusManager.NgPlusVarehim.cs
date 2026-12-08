@@ -231,7 +231,10 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Countdown to next 60-second awakening
+            // Countdown to next awakening (paused while a chase Varehim is already active)
+            if (HasActiveVarehim())
+                return;
+
             _varehimAltarCycleTimer += realDt;
             float left = VarehimAltarIntervalSec - _varehimAltarCycleTimer;
             if (!_varehimAltarPreWarnSent && left <= VarehimAltarPreWarnSec && left > 0f)
