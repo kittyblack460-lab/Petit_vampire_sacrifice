@@ -3,12 +3,13 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Visual 3-section Wardrobe Panel:
-    /// - Tab 0: TRAJES (visual grid of actual gothic outfit icons)
-    /// - Tab 1: ACCESORIOS (visual grid of bat necklace, gothic glasses, gothic hats, royal crown)
-    /// - Tab 2: PEINADO (visual grid of hairstyles + circular hair color selector underneath)
-    /// Clicking any unlocked item equips it immediately on the vampire standing on the pedestal;
-    /// clicking a locked item lets you try it on as a preview and shows its unlock requirement.
+    /// Visual 4-tab Castle Wardrobe Panel:
+    /// - Tab 0: TENUES (8 outfits, 3-column grid)
+    /// - Tab 1: ACCESSOIRES (3 stacked cumulative slots: TETE, VISAGE, COU)
+    /// - Tab 2: COIFFURE (5 hairstyles + 8 circular hair color swatches)
+    /// - Tab 3: YEUX & AURA (7 vampiric eye colors + 6 gothic aura tints)
+    /// Includes golden NEW badges per tab and per item, Presets + Surprise bar,
+    /// focused Item Details + Blood/Objective progression bar, and Landing/Pause footer.
     /// </summary>
     public partial class CrimsonCampusManager
     {
@@ -22,7 +23,7 @@ namespace CrimsonCampus
             GUI.color = new Color(0.07f, 0.03f, 0.10f, 0.92f);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), _whiteTex);
 
-            // Subtle warm flickering torchlight spill along the left edge closest to the castle chamber
+            // Warm flickering torchlight spill along the left edge next to the castle stage
             Texture2D radialGlow = WardrobeCastleBackdrop.GetRadialLightTexture();
             if (radialGlow != null)
             {
@@ -38,153 +39,436 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(w - 1.5f, 0f, 1.5f, h), _whiteTex);
             GUI.color = Color.white;
 
-            // 3 Main Section Tabs: TRAJES | ACCESORIOS | PEINADO
-            float tabY = 14f;
-            float tabGap = 8f;
-            float tabW = (w - 32f - tabGap * 2f) / 3f;
+            // 1. Four Main Section Tabs: [LB/L1] TENUES | ACCESSOIRES | COIFFURE | YEUX & AURA [RB/R1]
+            bool showPadBadges = WardrobeGamepadBadges.ShouldShowGamepadBadges(_usingGamepad);
+            float tabY = 10f;
+            float tabH = 32f;
+            float tabGap = 5f;
+            float shoulderSlotW = showPadBadges ? 26f : 0f;
+            float tabsStartX = 14f + (showPadBadges ? shoulderSlotW + 4f : 0f);
+            float tabsAvailW = w - 28f - (showPadBadges ? (shoulderSlotW + 4f) * 2f : 0f);
+            float tabW = (tabsAvailW - tabGap * 3f) / 4f;
             string[] tabLabels =
             {
                 CrimsonLoc.Pick("TENUES", "OUTFITS", "TRAJES"),
                 CrimsonLoc.Pick("ACCESSOIRES", "ACCESSORIES", "ACCESORIOS"),
-                CrimsonLoc.Pick("COIFFURE", "HAIRSTYLE", "PEINADO")
+                CrimsonLoc.Pick("COIFFURE", "HAIRSTYLE", "PEINADO"),
+                CrimsonLoc.Pick("YEUX & AURA", "EYES & AURA", "OJOS Y AURA")
             };
 
-            for (int i = 0; i < 3; i++)
+            if (showPadBadges)
             {
-                Rect tr = new Rect(16f + i * (tabW + tabGap), tabY, tabW, 34f);
+                float bh = 16f;
+                Rect lbR = new Rect(14f, tabY + (tabH - bh) * 0.5f, shoulderSlotW, bh);
+                Rect rbR = new Rect(w - 14f - shoulderSlotW, tabY + (tabH - bh) * 0.5f, shoulderSlotW, bh);
+                WardrobeGamepadBadges.DrawBadge(lbR, WardrobeGamepadBadges.BadgeKind.LB, _whiteTex);
+                WardrobeGamepadBadges.DrawBadge(rbR, WardrobeGamepadBadges.BadgeKind.RB, _whiteTex);
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                Rect tr = new Rect(tabsStartX + i * (tabW + tabGap), tabY, tabW, tabH);
                 if (DrawBloodyButton($"wd_tab_{i}", tr, tabLabels[i], _wardrobeTab == i ? _tabActiveStyle : _tabInactiveStyle))
                 {
-                    if (_wardrobeTab != i)
-                    {
-                        _wardrobeTab = i;
-                        _wardrobeFocusIdx = GetActiveWardrobeItemIndex(i);
-                        _wardrobeFocusInColors = false;
-                        if (i == 2) _wardrobeColorFocusIdx = GetActiveWardrobeHairColorIndex();
-                        _wardrobeScroll = Vector2.zero;
-                        _audio?.Play("click");
-                    }
+                    SwitchWardrobeTab(i);
                 }
                 if (_wardrobeTab == i)
                     DrawLandingStyleFocusGlow(tr, GameCatalog.Hex("#e11d48"), 0.72f);
+
+                int unseenTab = GetWardrobeUnseenInTab(i);
+                if (unseenTab > 0)
+                    DrawWardrobeTabNewBadge(tr, unseenTab);
             }
 
-            // Bottom action bar height + optional circular Hair Color bar inside PEINADO tab
-            float footerH = 48f;
-            float colorTrayH = _wardrobeTab == 2 ? 84f : 0f;
-            float gridY = tabY + 44f;
-            float gridH = Mathf.Max(140f, h - gridY - footerH - colorTrayH - 12f);
+            // 2. Presets (1 / 2 / 3 / Save) & Surprise bar
+            float presetsY = tabY + tabH + 6f;
+            float presetsH = 32f;
+            Rect presetsR = new Rect(14f, presetsY, w - 28f, presetsH);
+            DrawWardrobePresetsBar(presetsR);
+
+            // 3. Layout bottom blocks (Footer + Details Bar + optional Hair Colors tray)
+            float footerH = 42f;
+            float detailsH = 68f;
+            float colorTrayH = _wardrobeTab == 2 ? 78f : 0f;
+            float gridY = presetsR.yMax + 6f;
+            float detailsY = h - footerH - detailsH - 4f;
+            float colorTrayY = detailsY - colorTrayH - (_wardrobeTab == 2 ? 6f : 0f);
+            float gridBottom = _wardrobeTab == 2 ? (colorTrayY - 6f) : (detailsY - 6f);
+            float gridH = Mathf.Max(110f, gridBottom - gridY);
 
             Rect gridViewport = new Rect(14f, gridY, w - 28f, gridH);
-            DrawWardrobeVisualGrid(gridViewport);
+            if (_wardrobeTab == 0) DrawWardrobeOutfitsGrid(gridViewport);
+            else if (_wardrobeTab == 1) DrawWardrobeAccessoriesScroll(gridViewport);
+            else if (_wardrobeTab == 2) DrawWardrobeHairStylesGrid(gridViewport);
+            else DrawWardrobeEyesAndAuraScroll(gridViewport);
 
             if (_wardrobeTab == 2)
             {
-                Rect colorTrayR = new Rect(14f, gridViewport.yMax + 8f, w - 28f, colorTrayH - 6f);
+                Rect colorTrayR = new Rect(14f, colorTrayY, w - 28f, colorTrayH);
                 DrawWardrobeHairColorCircles(colorTrayR);
             }
 
-            // Bottom buttons: Back to Pause / Keep Playing
-            float footY = h - footerH + 6f;
-            float actBtnW = (w - 42f) * 0.5f;
-            string backLbl = CrimsonLoc.Pick("RETOUR PAUSE", "BACK TO PAUSE", "VOLVER A PAUSA");
-            string playLbl = CrimsonLoc.Pick("JOUER", "PLAY", "SEGUIR JUGANDO");
-            if (_usingGamepad)
+            // 4. Focused Item Details & Progression bar
+            Rect detailsR = new Rect(14f, detailsY, w - 28f, detailsH);
+            DrawWardrobeDetailsBar(detailsR);
+
+            // 5. Footer action button(s): Back to Title (from Landing) or Back to Pause / Play
+            float footY = h - footerH + 4f;
+            if (_wardrobeReturnToLanding)
             {
-                backLbl = $"[{CrimsonGamepadLabels.CancelShort()}] {backLbl}";
-                playLbl = $"[{CrimsonGamepadLabels.StartShort()}] {playLbl}";
+                float backW = Mathf.Clamp(w * 0.56f, 210f, 320f);
+                string backTitleLbl = CrimsonLoc.Pick("RETOUR ACCUEIL", "BACK TO TITLE", "VOLVER AL INICIO");
+                if (DrawWardrobeBadgeButton("wd_back_landing", new Rect((w - backW) * 0.5f, footY, backW, 34f), backTitleLbl, _btnRedStyle,
+                    showPadBadges, WardrobeGamepadBadges.BadgeKind.East, false, false))
+                {
+                    CloseWardrobeModal(resumeGameDirectly: false);
+                    GUI.EndGroup();
+                    return;
+                }
             }
-            if (DrawBloodyButton("wd_back_pause", new Rect(16f, footY, actBtnW, 34f), backLbl, _btnDarkStyle))
+            else
             {
-                CloseWardrobeModal(resumeGameDirectly: false);
-                GUI.EndGroup();
-                return;
-            }
-            if (DrawBloodyButton("wd_resume_play", new Rect(26f + actBtnW, footY, actBtnW, 34f), playLbl, _btnRedStyle))
-            {
-                CloseWardrobeModal(resumeGameDirectly: true);
-                GUI.EndGroup();
-                return;
+                float actBtnW = (w - 38f) * 0.5f;
+                string backLbl = CrimsonLoc.Pick("RETOUR PAUSE", "BACK TO PAUSE", "VOLVER A PAUSA");
+                string playLbl = CrimsonLoc.Pick("JOUER", "PLAY", "SEGUIR JUGANDO");
+                if (DrawWardrobeBadgeButton("wd_back_pause", new Rect(14f, footY, actBtnW, 34f), backLbl, _btnDarkStyle,
+                    showPadBadges, WardrobeGamepadBadges.BadgeKind.East, false, false))
+                {
+                    CloseWardrobeModal(resumeGameDirectly: false);
+                    GUI.EndGroup();
+                    return;
+                }
+                if (DrawWardrobeBadgeButton("wd_resume_play", new Rect(24f + actBtnW, footY, actBtnW, 34f), playLbl, _btnRedStyle,
+                    showPadBadges, WardrobeGamepadBadges.BadgeKind.Start, false, false))
+                {
+                    CloseWardrobeModal(resumeGameDirectly: true);
+                    GUI.EndGroup();
+                    return;
+                }
             }
 
             GUI.EndGroup();
         }
 
-        private void DrawWardrobeVisualGrid(Rect viewport)
+        private void DrawWardrobeTabNewBadge(Rect tabR, int unseenCount)
         {
-            int count = GetWardrobeTabItemCount(_wardrobeTab);
+            string txt = unseenCount == 1 ? "NEW" : (unseenCount > 9 ? "+9" : ("+" + unseenCount));
+            float bw = unseenCount == 1 ? 30f : 24f;
+            float bh = 13f;
+            Rect br = new Rect(tabR.xMax - bw + 2f, tabR.y - 4f, bw, bh);
+            DrawWardrobeNewPill(br, txt);
+        }
+
+        private void DrawWardrobeNewPill(Rect r, string text)
+        {
+            float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 5.2f);
+            GUI.color = PixelDraw.Hex("#3b1a07");
+            GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), _whiteTex);
+            GUI.color = Color.Lerp(GameCatalog.Hex("#d99a26"), GameCatalog.Hex("#fde047"), pulse * 0.65f);
+            GUI.DrawTexture(r, _whiteTex);
+            GUI.color = PixelDraw.Hex("#18070d");
+            GUI.Label(r, text, new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 8 });
+            GUI.color = Color.white;
+        }
+
+        private void DrawWardrobeOutfitsGrid(Rect viewport)
+        {
+            int count = WardrobeCatalog.Outfits.Length;
             const int cols = 3;
-            float gap = 10f;
+            float gap = 8f;
             int rows = Mathf.CeilToInt(count / (float)cols);
-            float tileH = _wardrobeTab == 2 ? 126f : 122f;
+            float tileH = 114f;
             float contentH = rows * (tileH + gap) + 4f;
             bool hasScroll = contentH > viewport.height;
             float innerW = viewport.width - (hasScroll ? 18f : 4f);
             float tileW = Mathf.Floor((innerW - gap * (cols - 1)) / cols);
 
-            if (hasScroll && _wardrobeHoverLocked && !(_wardrobeTab == 2 && _wardrobeFocusInColors) && count > 0)
+            if (hasScroll && _wardrobeHoverLocked && count > 0)
             {
                 int focusRow = Mathf.Clamp(_wardrobeFocusIdx, 0, count - 1) / cols;
-                float focusTop = focusRow * (tileH + gap);
-                float focusBot = focusTop + tileH + 4f;
-                if (focusTop < _wardrobeScroll.y) _wardrobeScroll.y = focusTop;
-                else if (focusBot > _wardrobeScroll.y + viewport.height) _wardrobeScroll.y = focusBot - viewport.height;
+                ScrollWardrobeIntoView(viewport.height, focusRow * (tileH + gap), tileH + 4f);
             }
 
             _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, contentH));
             for (int i = 0; i < count; i++)
             {
+                WardrobeOutfitDef o = WardrobeCatalog.Outfits[i];
                 int col = i % cols;
                 int row = i / cols;
                 Rect tileR = new Rect(col * (tileW + gap) + 2f, row * (tileH + gap) + 2f, tileW, tileH);
-                DrawWardrobeVisualTile(tileR, _wardrobeTab, i);
+
+                bool unlocked = WardrobeCatalog.IsOutfitUnlocked(_state, o);
+                bool equipped = _state.wardrobeOutfitId == o.Id && string.IsNullOrEmpty(_wardrobePreviewOutfitId);
+                bool tryingLocked = _wardrobePreviewOutfitId == o.Id;
+                bool unseen = unlocked && WardrobeCatalog.IsItemUnseen(_state, WardrobeCatalog.MakeItemKey("outfit:", o.Id));
+                string lockBadge = unlocked ? "" : WardrobeCatalog.GetOutfitLockText(o);
+                Texture2D iconTex = WardrobeItemIconService.GetOutfitThumbnail(o.Id);
+
+                if (DrawWardrobeTileCard(tileR, o.GetName(), iconTex, unlocked, equipped, tryingLocked,
+                    o.IsLegendary, unseen, lockBadge, 0, i, 74f))
+                {
+                    SelectWardrobeOutfit(i);
+                }
             }
             GUI.EndScrollView();
         }
 
-        private void DrawWardrobeVisualTile(Rect r, int tab, int idx)
+        private void DrawWardrobeAccessoriesScroll(Rect viewport)
         {
-            string label;
-            Texture2D iconTex;
-            bool unlocked;
-            bool equipped;
-            bool tryingLocked;
-            bool isLegendary = false;
-            string lockBadge = "";
+            const int cols = 4;
+            float gap = 6f;
+            float headerH = 22f;
+            float sectionGap = 8f;
+            float tileH = 88f;
 
-            if (tab == 0)
+            WardrobeAccessoryDef[][] groups =
             {
-                WardrobeOutfitDef o = WardrobeCatalog.Outfits[idx];
-                label = o.GetName();
-                iconTex = WardrobeItemIconService.GetOutfitThumbnail(o.Id);
-                unlocked = WardrobeCatalog.IsOutfitUnlocked(_state, o);
-                equipped = _state.wardrobeOutfitId == o.Id && string.IsNullOrEmpty(_wardrobePreviewOutfitId);
-                tryingLocked = _wardrobePreviewOutfitId == o.Id;
-                isLegendary = o.IsLegendary;
-                if (!unlocked) lockBadge = WardrobeCatalog.GetOutfitLockText(o);
-            }
-            else if (tab == 1)
+                WardrobeCatalog.GetAccessoriesForSlot(WardrobeAccessorySlot.Head),
+                WardrobeCatalog.GetAccessoriesForSlot(WardrobeAccessorySlot.Face),
+                WardrobeCatalog.GetAccessoriesForSlot(WardrobeAccessorySlot.Neck)
+            };
+
+            float[] sectionTops = new float[3];
+            float totalH = 2f;
+            for (int s = 0; s < 3; s++)
             {
-                WardrobeAccessoryDef a = WardrobeCatalog.Accessories[idx];
-                label = a.GetName();
-                iconTex = WardrobeItemIconService.GetAccessoryThumbnail(a.Id);
-                unlocked = WardrobeCatalog.IsAccessoryUnlocked(_state, a);
-                equipped = _state.wardrobeAccessoryId == a.Id && string.IsNullOrEmpty(_wardrobePreviewAccessoryId);
-                tryingLocked = _wardrobePreviewAccessoryId == a.Id;
-                isLegendary = a.UnlockKind == WardrobeUnlockKind.VampireKingStory;
-                if (!unlocked) lockBadge = WardrobeCatalog.GetAccessoryLockText(a);
-            }
-            else
-            {
-                WardrobeHairStyleDef hs = WardrobeCatalog.HairStyles[idx];
-                label = hs.GetName();
-                iconTex = WardrobeItemIconService.GetHairStyleThumbnail(hs.Id, GetEffectivePreviewHairColorId());
-                unlocked = WardrobeCatalog.IsHairStyleUnlocked(_state, hs);
-                equipped = _state.wardrobeHairStyleId == hs.Id && string.IsNullOrEmpty(_wardrobePreviewHairStyleId);
-                tryingLocked = _wardrobePreviewHairStyleId == hs.Id;
-                if (!unlocked) lockBadge = WardrobeCatalog.FormatBloodShort(hs.RequiredLifetimeBlood);
+                sectionTops[s] = totalH;
+                int rows = Mathf.CeilToInt(groups[s].Length / (float)cols);
+                totalH += headerH + 4f + rows * (tileH + gap) + sectionGap;
             }
 
-            // Mouse hover focus tracking
+            bool hasScroll = totalH > viewport.height;
+            float innerW = viewport.width - (hasScroll ? 18f : 4f);
+            float tileW = Mathf.Floor((innerW - gap * (cols - 1) - 4f) / cols);
+
+            if (hasScroll && _wardrobeHoverLocked)
+            {
+                int fSec = Mathf.Clamp(_wardrobeFocusSubSection, 0, 2);
+                int fIdx = Mathf.Clamp(_wardrobeFocusIdx, 0, groups[fSec].Length - 1);
+                int fRow = fIdx / cols;
+                float top = sectionTops[fSec] + headerH + 4f + fRow * (tileH + gap);
+                ScrollWardrobeIntoView(viewport.height, top - headerH, tileH + headerH + 8f);
+            }
+
+            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            for (int s = 0; s < 3; s++)
+            {
+                WardrobeAccessorySlot slot = (WardrobeAccessorySlot)s;
+                WardrobeAccessoryDef[] defs = groups[s];
+                float y = sectionTops[s];
+
+                string eqId = WardrobeCatalog.GetEquippedAccessoryForSlot(_state, slot);
+                string eqName = WardrobeCatalog.FindAccessory(eqId).GetName();
+                DrawWardrobeSectionHeader(new Rect(2f, y, innerW - 4f, headerH), WardrobeCatalog.GetSlotLabel(slot), eqName);
+
+                float gridTop = y + headerH + 4f;
+                string prevId = GetPreviewAccessoryForSlot(slot);
+
+                for (int i = 0; i < defs.Length; i++)
+                {
+                    WardrobeAccessoryDef a = defs[i];
+                    int col = i % cols;
+                    int row = i / cols;
+                    Rect tileR = new Rect(2f + col * (tileW + gap), gridTop + row * (tileH + gap), tileW, tileH);
+
+                    bool unlocked = WardrobeCatalog.IsAccessoryUnlocked(_state, a);
+                    bool equipped = eqId == a.Id && string.IsNullOrEmpty(prevId);
+                    bool tryingLocked = prevId == a.Id;
+                    bool isLegendary = a.UnlockKind == WardrobeUnlockKind.VampireKingStory;
+                    bool unseen = unlocked && a.Id != WardrobeCatalog.DefaultAccessoryId
+                        && WardrobeCatalog.IsItemUnseen(_state, WardrobeCatalog.MakeItemKey("acc:", a.Id));
+                    string lockBadge = unlocked ? "" : WardrobeCatalog.GetAccessoryLockText(a);
+                    Texture2D iconTex = WardrobeStyleIconService.GetAccessoryThumbnail(a.Id);
+
+                    if (DrawWardrobeTileCard(tileR, a.GetName(), iconTex, unlocked, equipped, tryingLocked,
+                        isLegendary, unseen, lockBadge, s, i, 50f))
+                    {
+                        SelectWardrobeAccessory(slot, i);
+                    }
+                }
+            }
+            GUI.EndScrollView();
+        }
+
+        private void DrawWardrobeHairStylesGrid(Rect viewport)
+        {
+            int count = WardrobeCatalog.HairStyles.Length;
+            const int cols = 3;
+            float gap = 8f;
+            int rows = Mathf.CeilToInt(count / (float)cols);
+            float tileH = 114f;
+            float contentH = rows * (tileH + gap) + 4f;
+            bool hasScroll = contentH > viewport.height;
+            float innerW = viewport.width - (hasScroll ? 18f : 4f);
+            float tileW = Mathf.Floor((innerW - gap * (cols - 1)) / cols);
+
+            if (hasScroll && _wardrobeHoverLocked && _wardrobeFocusSubSection == 0 && count > 0)
+            {
+                int focusRow = Mathf.Clamp(_wardrobeFocusIdx, 0, count - 1) / cols;
+                ScrollWardrobeIntoView(viewport.height, focusRow * (tileH + gap), tileH + 4f);
+            }
+
+            string hairCol = GetEffectivePreviewHairColorId();
+            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, contentH));
+            for (int i = 0; i < count; i++)
+            {
+                WardrobeHairStyleDef hs = WardrobeCatalog.HairStyles[i];
+                int col = i % cols;
+                int row = i / cols;
+                Rect tileR = new Rect(col * (tileW + gap) + 2f, row * (tileH + gap) + 2f, tileW, tileH);
+
+                bool unlocked = WardrobeCatalog.IsHairStyleUnlocked(_state, hs);
+                bool equipped = _state.wardrobeHairStyleId == hs.Id && string.IsNullOrEmpty(_wardrobePreviewHairStyleId);
+                bool tryingLocked = _wardrobePreviewHairStyleId == hs.Id;
+                bool unseen = unlocked && WardrobeCatalog.IsItemUnseen(_state, WardrobeCatalog.MakeItemKey("hair:", hs.Id));
+                string lockBadge = unlocked ? "" : WardrobeCatalog.FormatBloodShort(hs.RequiredLifetimeBlood);
+                Texture2D iconTex = WardrobeItemIconService.GetHairStyleThumbnail(hs.Id, hairCol);
+
+                if (DrawWardrobeTileCard(tileR, hs.GetName(), iconTex, unlocked, equipped, tryingLocked,
+                    false, unseen, lockBadge, 0, i, 72f))
+                {
+                    SelectWardrobeHairStyle(i);
+                }
+            }
+            GUI.EndScrollView();
+        }
+
+        private void DrawWardrobeEyesAndAuraScroll(Rect viewport)
+        {
+            float gap = 7f;
+            float headerH = 22f;
+            float sectionGap = 10f;
+
+            const int eyeCols = 4;
+            int eyeCount = WardrobeCatalog.EyeColors.Length;
+            int eyeRows = Mathf.CeilToInt(eyeCount / (float)eyeCols);
+            float eyeTileH = 88f;
+
+            const int auraCols = 3;
+            int auraCount = WardrobeCatalog.AuraColors.Length;
+            int auraRows = Mathf.CeilToInt(auraCount / (float)auraCols);
+            float auraTileH = 92f;
+
+            float eyeTop = 2f;
+            float auraTop = eyeTop + headerH + 4f + eyeRows * (eyeTileH + gap) + sectionGap;
+            float totalH = auraTop + headerH + 4f + auraRows * (auraTileH + gap) + 4f;
+
+            bool hasScroll = totalH > viewport.height;
+            float innerW = viewport.width - (hasScroll ? 18f : 4f);
+            float eyeTileW = Mathf.Floor((innerW - gap * (eyeCols - 1) - 4f) / eyeCols);
+            float auraTileW = Mathf.Floor((innerW - gap * (auraCols - 1) - 4f) / auraCols);
+
+            if (hasScroll && _wardrobeHoverLocked)
+            {
+                if (_wardrobeFocusSubSection == 0)
+                {
+                    int fRow = Mathf.Clamp(_wardrobeFocusIdx, 0, eyeCount - 1) / eyeCols;
+                    ScrollWardrobeIntoView(viewport.height, eyeTop + fRow * (eyeTileH + gap), eyeTileH + headerH + 8f);
+                }
+                else
+                {
+                    int fRow = Mathf.Clamp(_wardrobeFocusIdx, 0, auraCount - 1) / auraCols;
+                    ScrollWardrobeIntoView(viewport.height, auraTop + fRow * (auraTileH + gap), auraTileH + headerH + 8f);
+                }
+            }
+
+            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+
+            // Sub-section 0: Eye Colors
+            string eyeTitle = CrimsonLoc.Pick("COULEUR DES YEUX", "EYE COLOR", "COLOR DE OJOS");
+            string curEyeName = WardrobeCatalog.FindEyeColor(_state.wardrobeEyeColorId).GetName();
+            DrawWardrobeSectionHeader(new Rect(2f, eyeTop, innerW - 4f, headerH), eyeTitle, curEyeName);
+
+            float eyeGridY = eyeTop + headerH + 4f;
+            for (int i = 0; i < eyeCount; i++)
+            {
+                WardrobeEyeColorDef e = WardrobeCatalog.EyeColors[i];
+                int col = i % eyeCols;
+                int row = i / eyeCols;
+                Rect tileR = new Rect(2f + col * (eyeTileW + gap), eyeGridY + row * (eyeTileH + gap), eyeTileW, eyeTileH);
+
+                bool unlocked = WardrobeCatalog.IsEyeColorUnlocked(_state, e);
+                bool equipped = _state.wardrobeEyeColorId == e.Id && string.IsNullOrEmpty(_wardrobePreviewEyeColorId);
+                bool tryingLocked = _wardrobePreviewEyeColorId == e.Id;
+                bool unseen = unlocked && WardrobeCatalog.IsItemUnseen(_state, WardrobeCatalog.MakeItemKey("eye:", e.Id));
+                string lockBadge = unlocked ? "" : WardrobeCatalog.FormatBloodShort(e.RequiredLifetimeBlood);
+                Texture2D iconTex = WardrobeStyleIconService.GetEyeColorThumbnail(e.Id, e.DarkHex, e.MidHex, e.HiHex);
+
+                if (DrawWardrobeTileCard(tileR, e.GetName(), iconTex, unlocked, equipped, tryingLocked,
+                    false, unseen, lockBadge, 0, i, 48f))
+                {
+                    SelectWardrobeEyeColor(i);
+                }
+            }
+
+            // Sub-section 1: Aura Tints
+            string auraTitle = CrimsonLoc.Pick("TEINTE D'AURA", "AURA TINT", "COLOR DE AURA");
+            string curAuraName = WardrobeCatalog.FindAuraColor(_state.wardrobeAuraColorId).GetName();
+            DrawWardrobeSectionHeader(new Rect(2f, auraTop, innerW - 4f, headerH), auraTitle, curAuraName);
+
+            float auraGridY = auraTop + headerH + 4f;
+            for (int i = 0; i < auraCount; i++)
+            {
+                WardrobeAuraColorDef a = WardrobeCatalog.AuraColors[i];
+                int col = i % auraCols;
+                int row = i / auraCols;
+                Rect tileR = new Rect(2f + col * (auraTileW + gap), auraGridY + row * (auraTileH + gap), auraTileW, auraTileH);
+
+                bool unlocked = WardrobeCatalog.IsAuraColorUnlocked(_state, a);
+                bool equipped = _state.wardrobeAuraColorId == a.Id && string.IsNullOrEmpty(_wardrobePreviewAuraColorId);
+                bool tryingLocked = _wardrobePreviewAuraColorId == a.Id;
+                bool unseen = unlocked && WardrobeCatalog.IsItemUnseen(_state, WardrobeCatalog.MakeItemKey("aura:", a.Id));
+                string lockBadge = unlocked ? "" : WardrobeCatalog.FormatBloodShort(a.RequiredLifetimeBlood);
+                Texture2D iconTex = WardrobeStyleIconService.GetAuraColorThumbnail(a.Id, a.PrimaryHex, a.SecondaryHex);
+
+                if (DrawWardrobeTileCard(tileR, a.GetName(), iconTex, unlocked, equipped, tryingLocked,
+                    false, unseen, lockBadge, 1, i, 52f))
+                {
+                    SelectWardrobeAuraColor(i);
+                }
+            }
+
+            GUI.EndScrollView();
+        }
+
+        private void ScrollWardrobeIntoView(float viewportH, float itemTop, float itemH)
+        {
+            float itemBot = itemTop + itemH;
+            if (itemTop < _wardrobeScroll.y) _wardrobeScroll.y = Mathf.Max(0f, itemTop);
+            else if (itemBot > _wardrobeScroll.y + viewportH) _wardrobeScroll.y = Mathf.Max(0f, itemBot - viewportH);
+        }
+
+        private void DrawWardrobeSectionHeader(Rect r, string title, string equippedName)
+        {
+            GUI.color = new Color(0.11f, 0.04f, 0.16f, 0.86f);
+            GUI.DrawTexture(r, _whiteTex);
+            GUI.color = new Color(0.86f, 0.66f, 0.36f, 0.35f);
+            GUI.DrawTexture(new Rect(r.x, r.yMax - 1f, r.width, 1f), _whiteTex);
+
+            GUI.color = GameCatalog.Hex("#f2cc72");
+            GUI.Label(new Rect(r.x + 8f, r.y, r.width * 0.50f, r.height), title,
+                new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 10 });
+
+            GUI.color = new Color(0.84f, 0.78f, 0.92f, 0.86f);
+            GUI.Label(new Rect(r.x + r.width * 0.45f, r.y, r.width * 0.55f - 8f, r.height), equippedName,
+                new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleRight, fontSize = 10 });
+            GUI.color = Color.white;
+        }
+
+        private bool DrawWardrobeTileCard(
+            Rect r,
+            string label,
+            Texture2D iconTex,
+            bool unlocked,
+            bool equipped,
+            bool tryingLocked,
+            bool isLegendary,
+            bool isUnseen,
+            string lockBadge,
+            int subSection,
+            int idx,
+            float maxIconSz)
+        {
             if (!_usingGamepad && Event.current != null && Event.current.type == EventType.Repaint)
             {
                 Vector2 mp = Event.current.mousePosition;
@@ -195,14 +479,14 @@ namespace CrimsonCampus
                 }
                 if (!_wardrobeHoverLocked && r.Contains(mp))
                 {
-                    _wardrobeFocusInColors = false;
+                    _wardrobeFocusZone = WardrobeFocusZone.Grid;
+                    _wardrobeFocusSubSection = subSection;
                     _wardrobeFocusIdx = idx;
                 }
             }
 
-            bool focused = !(_wardrobeTab == 2 && _wardrobeFocusInColors) && _wardrobeFocusIdx == idx;
+            bool focused = IsWardrobeGridFocused() && _wardrobeFocusSubSection == subSection && _wardrobeFocusIdx == idx;
 
-            // Tile surface
             Color bg = equipped
                 ? new Color(0.26f, 0.08f, 0.16f, 0.96f)
                 : (tryingLocked
@@ -213,15 +497,16 @@ namespace CrimsonCampus
             GUI.color = bg;
             GUI.DrawTexture(r, _whiteTex);
 
-            // Tile border
             Color border = equipped
                 ? GameCatalog.Hex("#f59e0b")
                 : (tryingLocked
                     ? GameCatalog.Hex("#fb7185")
-                    : (isLegendary
-                        ? new Color(0.95f, 0.72f, 0.25f, unlocked ? 0.82f : 0.48f)
-                        : (focused ? GameCatalog.Hex("#e11d48") : new Color(0.55f, 0.40f, 0.65f, 0.30f))));
-            float bw = (equipped || focused || tryingLocked) ? 2f : 1f;
+                    : (isUnseen
+                        ? GameCatalog.Hex("#facc15")
+                        : (isLegendary
+                            ? new Color(0.95f, 0.72f, 0.25f, unlocked ? 0.82f : 0.48f)
+                            : (focused ? GameCatalog.Hex("#e11d48") : new Color(0.55f, 0.40f, 0.65f, 0.30f)))));
+            float bw = (equipped || focused || tryingLocked || isUnseen) ? 2f : 1f;
             GUI.color = border;
             GUI.DrawTexture(new Rect(r.x, r.y, r.width, bw), _whiteTex);
             GUI.DrawTexture(new Rect(r.x, r.yMax - bw, r.width, bw), _whiteTex);
@@ -229,10 +514,10 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(r.xMax - bw, r.y, bw, r.height), _whiteTex);
             GUI.color = Color.white;
 
-            // Subtle inner dark pedestal glow behind the item icon
-            float iconAreaH = r.height - 34f;
-            float iconSz = Mathf.Min(r.width - 20f, iconAreaH - 6f, 78f);
-            Rect iconR = new Rect(r.x + (r.width - iconSz) * 0.5f, r.y + 8f + (iconAreaH - iconSz) * 0.45f, iconSz, iconSz);
+            float textReserve = unlocked ? 24f : 30f;
+            float iconAreaH = r.height - textReserve - 6f;
+            float iconSz = Mathf.Min(r.width - 14f, iconAreaH, maxIconSz);
+            Rect iconR = new Rect(r.x + (r.width - iconSz) * 0.5f, r.y + 6f + (iconAreaH - iconSz) * 0.45f, iconSz, iconSz);
             if (iconTex != null)
             {
                 GUI.color = unlocked ? Color.white : new Color(0.75f, 0.70f, 0.82f, 0.52f);
@@ -240,19 +525,17 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
-            // Top-right mini badge for Game+ Legendary or Equipped check
-            if (equipped)
+            if (isUnseen)
             {
-                Rect eqR = new Rect(r.xMax - 24f, r.y + 4f, 20f, 16f);
-                GUI.color = new Color(0.95f, 0.72f, 0.18f, 0.92f);
-                GUI.DrawTexture(eqR, _whiteTex);
-                GUI.color = PixelDraw.Hex("#140812");
-                GUI.Label(eqR, "OK", new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 9 });
-                GUI.color = Color.white;
+                string newLbl = r.width >= 112f
+                    ? CrimsonLoc.Pick("NOUVEAU", "NEW", "NUEVO")
+                    : "NEW";
+                float nw = newLbl.Length > 4 ? 50f : 30f;
+                DrawWardrobeNewPill(new Rect(r.x + 4f, r.y + 4f, nw, 13f), newLbl);
             }
             else if (isLegendary)
             {
-                Rect legR = new Rect(r.x + 4f, r.y + 4f, 44f, 14f);
+                Rect legR = new Rect(r.x + 4f, r.y + 4f, 42f, 13f);
                 GUI.color = new Color(0.85f, 0.58f, 0.10f, unlocked ? 0.88f : 0.48f);
                 GUI.DrawTexture(legR, _whiteTex);
                 GUI.color = PixelDraw.Hex("#140812");
@@ -260,41 +543,51 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
-            // Short title (or lock pill when locked) along bottom of tile
+            if (equipped)
+            {
+                Rect eqR = new Rect(r.xMax - 22f, r.y + 4f, 18f, 14f);
+                GUI.color = new Color(0.95f, 0.72f, 0.18f, 0.92f);
+                GUI.DrawTexture(eqR, _whiteTex);
+                GUI.color = PixelDraw.Hex("#140812");
+                GUI.Label(eqR, "OK", new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 8 });
+                GUI.color = Color.white;
+            }
+
+            int titleFs = r.width < 110f ? 9 : 10;
             if (unlocked)
             {
                 GUI.color = equipped ? GameCatalog.Hex("#fde047") : Color.white;
-                GUI.Label(new Rect(r.x + 4f, r.yMax - 24f, r.width - 8f, 20f), label,
-                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
+                GUI.Label(new Rect(r.x + 3f, r.yMax - 21f, r.width - 6f, 18f), label,
+                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = titleFs });
             }
             else
             {
                 GUI.color = new Color(0.78f, 0.72f, 0.84f, 0.88f);
-                GUI.Label(new Rect(r.x + 4f, r.yMax - 30f, r.width - 8f, 14f), label,
-                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 10 });
+                GUI.Label(new Rect(r.x + 3f, r.yMax - 28f, r.width - 6f, 13f), label,
+                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = titleFs });
                 GUI.color = isLegendary ? GameCatalog.Hex("#fbbf24") : GameCatalog.Hex("#fb7185");
-                GUI.Label(new Rect(r.x + 4f, r.yMax - 16f, r.width - 8f, 14f), lockBadge,
-                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 9 });
+                GUI.Label(new Rect(r.x + 3f, r.yMax - 15f, r.width - 6f, 13f), lockBadge,
+                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 8 });
             }
             GUI.color = Color.white;
 
-            // Click anywhere on the visual tile to equip (or preview if locked)!
             if (Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0 && r.Contains(Event.current.mousePosition))
             {
-                _wardrobeFocusInColors = false;
+                _wardrobeFocusZone = WardrobeFocusZone.Grid;
+                _wardrobeFocusSubSection = subSection;
                 _wardrobeFocusIdx = idx;
-                SelectWardrobeItem(tab, idx);
                 Event.current.Use();
+                return true;
             }
+            return false;
         }
 
         private void DrawWardrobeHairColorCircles(Rect r)
         {
             int count = WardrobeCatalog.HairColors.Length;
-            bool trayFocused = _wardrobeTab == 2 && _wardrobeFocusInColors;
+            bool trayFocused = IsWardrobeGridFocused() && _wardrobeTab == 2 && _wardrobeFocusSubSection == 1;
             int focusedColIdx = count > 0 ? Mathf.Clamp(_wardrobeColorFocusIdx, 0, count - 1) : 0;
 
-            // Dark velvet tray behind the color circles
             GUI.color = trayFocused
                 ? new Color(0.12f, 0.04f, 0.15f, 0.94f)
                 : new Color(0.05f, 0.02f, 0.08f, 0.88f);
@@ -322,42 +615,51 @@ namespace CrimsonCampus
                 : WardrobeCatalog.FindHairColor(activeColId);
             bool displayLocked = !WardrobeCatalog.IsHairColorUnlocked(_state, displayDef);
 
-            // Header line: "COULEUR DE CHEVEUX" + active/focused color name
             string leftTitle = CrimsonLoc.Pick("COULEUR DE CHEVEUX", "HAIR COLOR", "COLOR DE CABELLO");
-            if (_usingGamepad)
-            {
-                leftTitle = trayFocused
-                    ? $"{leftTitle}  [{CrimsonGamepadLabels.Confirm()}]"
-                    : $"{leftTitle}  [{CrimsonGamepadLabels.North()}]";
-            }
             GUI.color = trayFocused ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(r.x + 12f, r.y + 4f, r.width * 0.56f, 18f),
+            GUI.Label(new Rect(r.x + 12f, r.y + 3f, r.width * 0.56f, 18f),
                 leftTitle,
-                new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 11 });
+                new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 10 });
 
             GUI.color = displayLocked ? GameCatalog.Hex("#fb7185") : Color.white;
             string rightTag = displayLocked
                 ? $"{displayDef.GetName()} ({WardrobeCatalog.FormatBloodShort(displayDef.RequiredLifetimeBlood)})"
                 : displayDef.GetName();
-            GUI.Label(new Rect(r.x + r.width * 0.45f, r.y + 4f, r.width * 0.55f - 12f, 18f), rightTag,
-                new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleRight, fontSize = 11 });
+            GUI.Label(new Rect(r.x + r.width * 0.45f, r.y + 3f, r.width * 0.55f - 12f, 18f), rightTag,
+                new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleRight, fontSize = 10 });
             GUI.color = Color.white;
 
-            // Row of 8 clickable & gamepad-navigable circular hair color swatches!
             float availW = r.width - 24f;
-            float circleSz = Mathf.Clamp(Mathf.Min(38f, (availW - (count - 1) * 8f) / count), 28f, 40f);
+            float circleSz = Mathf.Clamp(Mathf.Min(36f, (availW - (count - 1) * 8f) / count), 26f, 38f);
             float gap = count > 1 ? Mathf.Min(14f, (availW - circleSz * count) / (count - 1)) : 0f;
             float rowW = circleSz * count + gap * (count - 1);
             float startX = r.x + (r.width - rowW) * 0.5f;
-            float cy = r.y + 26f + Mathf.Max(0f, (r.height - 30f - circleSz) * 0.5f);
+            float cy = r.y + 24f + Mathf.Max(0f, (r.height - 28f - circleSz) * 0.5f);
 
             for (int i = 0; i < count; i++)
             {
                 WardrobeHairColorDef hc = WardrobeCatalog.HairColors[i];
                 bool unlocked = WardrobeCatalog.IsHairColorUnlocked(_state, hc);
                 bool selected = activeColId == hc.Id;
+                bool unseen = unlocked && WardrobeCatalog.IsItemUnseen(_state, WardrobeCatalog.MakeItemKey("haircol:", hc.Id));
                 bool circleFocused = trayFocused && focusedColIdx == i;
                 Rect cr = new Rect(startX + i * (circleSz + gap), cy, circleSz, circleSz);
+
+                if (!_usingGamepad && Event.current != null && Event.current.type == EventType.Repaint)
+                {
+                    Vector2 mp = Event.current.mousePosition;
+                    if ((mp - _wardrobeLastMousePos).sqrMagnitude >= 4f)
+                    {
+                        _wardrobeLastMousePos = mp;
+                        _wardrobeHoverLocked = false;
+                    }
+                    if (!_wardrobeHoverLocked && cr.Contains(mp))
+                    {
+                        _wardrobeFocusZone = WardrobeFocusZone.Grid;
+                        _wardrobeFocusSubSection = 1;
+                        _wardrobeColorFocusIdx = i;
+                    }
+                }
 
                 if (circleFocused)
                 {
@@ -376,13 +678,169 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
                 GUI.DrawTexture(cr, circleTex, ScaleMode.ScaleToFit, true);
 
+                if (unseen)
+                {
+                    DrawWardrobeNewPill(new Rect(cr.xMax - 18f, cr.y - 3f, 22f, 11f), "NEW");
+                }
+
                 if (Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0 && cr.Contains(Event.current.mousePosition))
                 {
-                    _wardrobeFocusInColors = true;
+                    _wardrobeFocusZone = WardrobeFocusZone.Grid;
+                    _wardrobeFocusSubSection = 1;
                     _wardrobeColorFocusIdx = i;
                     SelectWardrobeHairColor(i);
                     Event.current.Use();
                 }
+            }
+        }
+
+        private void SelectWardrobeOutfit(int index)
+        {
+            if (_state == null || index < 0 || index >= WardrobeCatalog.Outfits.Length) return;
+            WardrobeOutfitDef def = WardrobeCatalog.Outfits[index];
+            if (!WardrobeCatalog.IsOutfitUnlocked(_state, def))
+            {
+                _wardrobePreviewOutfitId = def.Id;
+                _wardrobePreviewLockReason = $"{def.GetName()}  -  {WardrobeCatalog.GetOutfitLockText(def)}";
+                _wardrobeEquipFlash = 0.35f;
+                _audio?.Play("click");
+                return;
+            }
+            _state.wardrobeOutfitId = def.Id;
+            MarkWardrobeItemSeen(WardrobeCatalog.MakeItemKey("outfit:", def.Id));
+            _wardrobePreviewOutfitId = null;
+            RefreshWardrobeLockBanner();
+            OnWardrobeEquipSuccess();
+        }
+
+        private void SelectWardrobeAccessory(WardrobeAccessorySlot slot, int indexInSlot)
+        {
+            if (_state == null) return;
+            WardrobeAccessoryDef[] defs = WardrobeCatalog.GetAccessoriesForSlot(slot);
+            if (indexInSlot < 0 || indexInSlot >= defs.Length) return;
+            WardrobeAccessoryDef def = defs[indexInSlot];
+            if (!WardrobeCatalog.IsAccessoryUnlocked(_state, def))
+            {
+                SetPreviewAccessoryForSlot(slot, def.Id);
+                _wardrobePreviewLockReason = $"{def.GetName()}  -  {WardrobeCatalog.GetAccessoryLockText(def)}";
+                _wardrobeEquipFlash = 0.35f;
+                _audio?.Play("click");
+                return;
+            }
+            WardrobeCatalog.SetEquippedAccessoryForSlot(_state, slot, def.Id);
+            if (def.Id != WardrobeCatalog.DefaultAccessoryId)
+                MarkWardrobeItemSeen(WardrobeCatalog.MakeItemKey("acc:", def.Id));
+            SetPreviewAccessoryForSlot(slot, null);
+            RefreshWardrobeLockBanner();
+            OnWardrobeEquipSuccess();
+        }
+
+        private void SelectWardrobeHairStyle(int index)
+        {
+            if (_state == null || index < 0 || index >= WardrobeCatalog.HairStyles.Length) return;
+            WardrobeHairStyleDef def = WardrobeCatalog.HairStyles[index];
+            if (!WardrobeCatalog.IsHairStyleUnlocked(_state, def))
+            {
+                _wardrobePreviewHairStyleId = def.Id;
+                _wardrobePreviewLockReason = $"{def.GetName()}  -  {WardrobeCatalog.FormatBloodShort(def.RequiredLifetimeBlood)}";
+                _wardrobeEquipFlash = 0.35f;
+                _audio?.Play("click");
+                return;
+            }
+            _state.wardrobeHairStyleId = def.Id;
+            MarkWardrobeItemSeen(WardrobeCatalog.MakeItemKey("hair:", def.Id));
+            _wardrobePreviewHairStyleId = null;
+            RefreshWardrobeLockBanner();
+            OnWardrobeEquipSuccess();
+        }
+
+        private void SelectWardrobeHairColor(int colorIndex)
+        {
+            if (_state == null || colorIndex < 0 || colorIndex >= WardrobeCatalog.HairColors.Length) return;
+            WardrobeHairColorDef def = WardrobeCatalog.HairColors[colorIndex];
+            if (!WardrobeCatalog.IsHairColorUnlocked(_state, def))
+            {
+                _wardrobePreviewHairColorId = def.Id;
+                _wardrobePreviewLockReason = $"{def.GetName()}  -  {WardrobeCatalog.FormatBloodShort(def.RequiredLifetimeBlood)}";
+                _wardrobeEquipFlash = 0.35f;
+                _audio?.Play("click");
+                return;
+            }
+            _state.wardrobeHairColorId = def.Id;
+            MarkWardrobeItemSeen(WardrobeCatalog.MakeItemKey("haircol:", def.Id));
+            _wardrobePreviewHairColorId = null;
+            RefreshWardrobeLockBanner();
+            OnWardrobeEquipSuccess();
+        }
+
+        private void SelectWardrobeEyeColor(int index)
+        {
+            if (_state == null || index < 0 || index >= WardrobeCatalog.EyeColors.Length) return;
+            WardrobeEyeColorDef def = WardrobeCatalog.EyeColors[index];
+            if (!WardrobeCatalog.IsEyeColorUnlocked(_state, def))
+            {
+                _wardrobePreviewEyeColorId = def.Id;
+                _wardrobePreviewLockReason = $"{def.GetName()}  -  {WardrobeCatalog.FormatBloodShort(def.RequiredLifetimeBlood)}";
+                _wardrobeEquipFlash = 0.35f;
+                _audio?.Play("click");
+                return;
+            }
+            _state.wardrobeEyeColorId = def.Id;
+            MarkWardrobeItemSeen(WardrobeCatalog.MakeItemKey("eye:", def.Id));
+            _wardrobePreviewEyeColorId = null;
+            RefreshWardrobeLockBanner();
+            OnWardrobeEquipSuccess();
+        }
+
+        private void SelectWardrobeAuraColor(int index)
+        {
+            if (_state == null || index < 0 || index >= WardrobeCatalog.AuraColors.Length) return;
+            WardrobeAuraColorDef def = WardrobeCatalog.AuraColors[index];
+            if (!WardrobeCatalog.IsAuraColorUnlocked(_state, def))
+            {
+                _wardrobePreviewAuraColorId = def.Id;
+                _wardrobePreviewLockReason = $"{def.GetName()}  -  {WardrobeCatalog.FormatBloodShort(def.RequiredLifetimeBlood)}";
+                _wardrobeEquipFlash = 0.35f;
+                _audio?.Play("click");
+                return;
+            }
+            _state.wardrobeAuraColorId = def.Id;
+            MarkWardrobeItemSeen(WardrobeCatalog.MakeItemKey("aura:", def.Id));
+            _wardrobePreviewAuraColorId = null;
+            RefreshWardrobeLockBanner();
+            OnWardrobeEquipSuccess();
+        }
+
+        private void OnWardrobeEquipSuccess()
+        {
+            _wardrobeEquipFlash = 0.95f;
+            _wardrobeStageAnim?.TriggerEquipBurst();
+            RefreshWardrobePlayerVisuals();
+            RefreshWardrobeActivePresetMatch();
+            TriggerHapticOptionConfirm();
+            _audio?.Play("mystery_chime");
+        }
+
+        private void ActivateFocusedWardrobeItem()
+        {
+            if (_wardrobeTab == 0)
+            {
+                SelectWardrobeOutfit(_wardrobeFocusIdx);
+            }
+            else if (_wardrobeTab == 1)
+            {
+                WardrobeAccessorySlot slot = (WardrobeAccessorySlot)Mathf.Clamp(_wardrobeFocusSubSection, 0, 2);
+                SelectWardrobeAccessory(slot, _wardrobeFocusIdx);
+            }
+            else if (_wardrobeTab == 2)
+            {
+                if (_wardrobeFocusSubSection == 1) SelectWardrobeHairColor(_wardrobeColorFocusIdx);
+                else SelectWardrobeHairStyle(_wardrobeFocusIdx);
+            }
+            else
+            {
+                if (_wardrobeFocusSubSection == 1) SelectWardrobeAuraColor(_wardrobeFocusIdx);
+                else SelectWardrobeEyeColor(_wardrobeFocusIdx);
             }
         }
     }

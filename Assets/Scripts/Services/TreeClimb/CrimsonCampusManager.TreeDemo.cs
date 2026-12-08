@@ -28,7 +28,7 @@ namespace CrimsonCampus
             {
                 _state.blood = 500.0;
                 _state.tutorialCompleted = true;
-                _state.tutorialStep = 5;
+                _state.tutorialStep = TutorialTotalSteps;
             }
 
             // Pick a central, scenic climbable tree (Tree 12 near plaza/library)

@@ -39,7 +39,7 @@ namespace CrimsonCampus
             {
                 _state.blood = 25000.0;
                 _state.tutorialCompleted = true;
-                _state.tutorialStep = 6;
+                _state.tutorialStep = TutorialTotalSteps;
                 _state.eternalNightAchieved = false;
                 _state.repGlamour = 6;
                 _state.repBoots = 2;

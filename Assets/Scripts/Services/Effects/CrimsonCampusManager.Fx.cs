@@ -36,6 +36,7 @@ namespace CrimsonCampus
             _audio.Play("pulse");
             TriggerHapticCharmPulse();
             NotifyHudSlotTriggered(1);
+            NotifyTutorialCharmPulseUsed();
 
             bool wavePlus = HasCharmWavePlus();
             float pulseRange = GetCharmAuraRadius() * 1.95f * (wavePlus ? 1.50f : 1.0f);
@@ -47,6 +48,7 @@ namespace CrimsonCampus
                 SpawnParticle(_playerPos + Vector2.up * 0.4f, Vector2.zero, 0.50f, GameCatalog.Hex("#ec4899"), ParticleKind.PerfectDodgeRing, 1.15f);
             }
             OnBossCharmPulseTriggered(_playerPos, pulseRange);
+            OnMorganaCharmPulseTriggered(_playerPos);
 
             for (int i = _roamingGirls.Count - 1; i >= 0; i--)
             {

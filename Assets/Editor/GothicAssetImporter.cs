@@ -79,7 +79,8 @@ namespace CrimsonCampus.Editor
                 || assetPath.Contains("lunge_telegraph")
                 || assetPath.Contains("threat_skull_aura")
                 || assetPath.Contains("Resources/GothicArt/Splash/");
-            bool isVampLayer = assetPath.Contains("/Characters/vamp_");
+            bool isVampLayer = assetPath.Contains("/Characters/vamp_")
+                || assetPath.Contains("landing_title_crest");
 
             imp.wrapMode = isTile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             imp.filterMode = isSmoothFx ? FilterMode.Bilinear : FilterMode.Point;

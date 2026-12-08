@@ -470,7 +470,12 @@ namespace CrimsonCampus
                     if (isSel)
                         DrawGrimoireActiveTabHighlight(r, false);
 
-                    if (idPrefix == "shop_sub" && i == 1 && !isSel && ShouldDrawTutorialOverlay() && _state.tutorialStep == 5)
+                    if (idPrefix == "shop_sub" && i == 0 && !isSel && ShouldDrawTutorialOverlay()
+                        && (_state.tutorialStep == (int)TutorialStep.UnlockDash
+                            || (_state.tutorialStep == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked())))
+                        DrawTutorialSpotlightFrame(r, GameCatalog.Hex("#c084fc"), false, false);
+
+                    if (idPrefix == "shop_sub" && i == 1 && !isSel && ShouldDrawTutorialOverlay() && _state.tutorialStep == (int)TutorialStep.UpgradeLook)
                         DrawTutorialSpotlightFrame(r, GameCatalog.Hex("#fb7185"), false, false);
 
                     if (cnt > 0)

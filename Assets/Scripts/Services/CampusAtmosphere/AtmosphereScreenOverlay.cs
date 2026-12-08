@@ -36,7 +36,10 @@ namespace CrimsonCampus
             float invisTimeLeft = 0f,
             float slowMoTimeLeft = 0f,
             float freezeTimeLeft = 0f,
-            float victoryDaylightIntensity = 0f)
+            float victoryDaylightIntensity = 0f,
+            int morganaEclipsePhase = 0,
+            float morganaEclipseIntensity = 0f,
+            Color? morganaEclipseTint = null)
         {
             EnsureOverlayTextures();
 
@@ -118,6 +121,35 @@ namespace CrimsonCampus
                     float edgeAlpha = (0.24f + 0.18f * pulse) * moonIntensity * ovScale;
                     GUI.color = new Color(0.90f, 0.09f, 0.24f, edgeAlpha);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
+                }
+            }
+
+            // 2a. Filtre d'Eclipse progressif pendant le Duel Final contre Morgana (Phase 1 / 2 / 3 & theme de carte)
+            if (morganaEclipsePhase > 0 && morganaEclipseIntensity > 0.005f)
+            {
+                float ecl = Mathf.Clamp01(morganaEclipseIntensity);
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (morganaEclipsePhase >= 3 ? 5.2f : 3.2f));
+                Color tint = morganaEclipseTint ?? new Color(0.66f, 0.33f, 0.97f, 1f);
+                float phaseDark = morganaEclipsePhase >= 3 ? 0.17f : (morganaEclipsePhase == 2 ? 0.12f : 0.07f);
+
+                if (_flatWhiteTex != null && decorativeVfx)
+                {
+                    Color darkWash = Color.Lerp(new Color(0.05f, 0.01f, 0.10f, 1f), tint, 0.28f);
+                    GUI.color = new Color(darkWash.r, darkWash.g, darkWash.b, (phaseDark + 0.03f * pulse) * ecl * ovScale);
+                    GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
+                }
+
+                if (_edgeGlowTex != null)
+                {
+                    float rimBase = morganaEclipsePhase >= 3 ? 0.42f : (morganaEclipsePhase == 2 ? 0.30f : 0.22f);
+                    GUI.color = new Color(tint.r, tint.g, tint.b, (rimBase + 0.14f * pulse) * ecl * ovScale);
+                    GUI.DrawTexture(edgeScreen, _edgeGlowTex, ScaleMode.StretchToFill);
+                }
+
+                if (morganaEclipsePhase >= 3 && _chronoRingTex != null && decorativeVfx)
+                {
+                    GUI.color = new Color(tint.r, tint.g, tint.b, (0.16f + 0.10f * pulse) * ecl * ovScale);
+                    GUI.DrawTexture(edgeScreen, _chronoRingTex, ScaleMode.StretchToFill);
                 }
             }
 

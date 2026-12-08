@@ -5,13 +5,22 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         // =====================================================================
-        // RENDU VISUEL DU TUTORIEL ("SHOW, DON'T TELL" : ICONES, FLECHES & SPOTLIGHTS)
+        // RENDU VISUEL DU TUTORIEL ("SHOW, DON'T TELL" : WIDGETS ANIMES & SPOTLIGHTS)
         // =====================================================================
         private struct TutorialFlowNode
         {
             public string IconKey;
             public string Label;
             public Color Accent;
+        }
+
+        private struct TutorialStepVisual
+        {
+            public TutorialPromptAction PromptAction;
+            public string ActionVerb;
+            public Vector2? WorldHintDir;
+            public Color Accent;
+            public string FallbackIconKey;
         }
 
         // Rects UI enregistres a chaque frame pour les spotlights pulsants
@@ -23,6 +32,7 @@ namespace CrimsonCampus
         private GUIStyle _tutorialFlowLabelStyle;
         private GUIStyle _tutorialArrowCharStyle;
         private GUIStyle _tutorialStepTagStyle;
+        private GUIStyle _tutorialProfileTagStyle;
 
         private void EnsureTutorialVisualStyles()
         {
@@ -57,6 +67,15 @@ namespace CrimsonCampus
                 padding = new RectOffset(0, 0, 0, 0),
                 margin = new RectOffset(0, 0, 0, 0)
             };
+
+            _tutorialProfileTagStyle = new GUIStyle(_keyStyle)
+            {
+                fontSize = 9,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false,
+                padding = new RectOffset(0, 0, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0)
+            };
         }
 
         private void ResetTutorialFrameRects()
@@ -79,7 +98,13 @@ namespace CrimsonCampus
 
         private bool TutorialStepHasIconFlow(int step)
         {
-            return step == 1 || step == 2 || step == 3 || step == 5 || step == 6 || step == 7;
+            return step >= (int)TutorialStep.CharmGirl && step < TutorialTotalSteps;
+        }
+
+        private bool TutorialStepHasMiniDiorama(int step)
+        {
+            return step == (int)TutorialStep.SacrificeAtAltar
+                || step == (int)TutorialStep.AscendAtAltar;
         }
 
         private Rect GetTutorialOverlayRect()
@@ -90,17 +115,21 @@ namespace CrimsonCampus
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
             Rect dock = GetBottomDockRect();
             float slide = EaseOutCubic(Mathf.Clamp01(_tutorialStepAnimT));
+            bool hasDiorama = TutorialStepHasMiniDiorama(step);
             bool hasFlow = TutorialStepHasIconFlow(step);
 
+            InputPromptProfile profile = CrimsonInputPrompt.Resolve(_usingGamepad, GamepadVectorDiagram.PreviewStyleMode);
+            bool isPad = profile != InputPromptProfile.KeyboardMouse;
+
             float shopW = GetDrawerWidth();
-            float availW = Mathf.Lerp(UiW - 24f, Mathf.Max(280f, UiW - shopW - 26f), EaseOutCubic(_drawerAnimT));
-            float targetW = hasFlow
-                ? (_usingGamepad ? 410f : 386f)
-                : (_usingGamepad ? 336f : 292f);
+            float availW = Mathf.Lerp(UiW - 24f, Mathf.Max(296f, UiW - shopW - 26f), EaseOutCubic(_drawerAnimT));
+            float targetW = hasDiorama
+                ? (isPad ? 496f : 484f)
+                : (hasFlow
+                    ? (isPad ? 488f : 476f)
+                    : (isPad ? 386f : 368f));
             float pillW = Mathf.Min(targetW, availW);
-            float pillH = hasFlow
-                ? (_usingGamepad ? 82f : 76f)
-                : (_usingGamepad ? 48f : 42f);
+            float pillH = hasDiorama ? 148f : (hasFlow ? 94f : 64f);
 
             float cx = dock.x + dock.width * 0.5f;
             float px = Mathf.Clamp(cx - pillW * 0.5f, 12f, Mathf.Max(12f, UiW - shopW * EaseOutCubic(_drawerAnimT) - pillW - 14f));
@@ -111,29 +140,38 @@ namespace CrimsonCampus
         private bool CanShowReplayNextButton(int step)
         {
             if (_state == null || !_state.tutorialStarterGiftsGranted) return false;
-            if (step == 5 && !HasAffordableSexy() && !HasAffordableRepeatable()) return true;
-            if (step == 6 && CrimsonBalance.CalcRunPrestigePoints(_state, true, false) < 1) return true;
-            if (step == 7 && !HasAffordableMetaUpgrade()) return true;
+            if (step == (int)TutorialStep.UnlockDash && !IsDashUnlocked() && _state.blood < BatDashUnlockCost) return true;
+            if (step == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked() && _state.blood < CharmPulseUnlockCost) return true;
+            if (step == (int)TutorialStep.ClimbTree && (_climbableTrees == null || _climbableTrees.Count == 0)) return true;
+            if (step == (int)TutorialStep.UpgradeLook && !HasAffordableSexy() && !HasAffordableRepeatable()) return true;
+            if (step == (int)TutorialStep.AscendAtAltar && CrimsonBalance.CalcRunPrestigePoints(_state, IsPlayerAtAltar(), false) < 1) return true;
+            if (step == (int)TutorialStep.BuyRelic && !HasAffordableMetaUpgrade()) return true;
             return false;
         }
 
         private void DrawTutorialOverlay()
         {
             if (!ShouldDrawTutorialOverlay())
+            {
+                DrawTutorialContextTip();
                 return;
+            }
 
             if (!_stylesInit) InitStyles();
             EnsureTutorialVisualStyles();
 
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            GetTutorialBadge(step, out string iconKey, out string keyBadge, out string actionVerb, out Color accent, out int padHighlightMask);
+            InputPromptProfile profile = CrimsonInputPrompt.Resolve(_usingGamepad, GamepadVectorDiagram.PreviewStyleMode);
+            TutorialStepVisual vis = GetTutorialStepVisual(step, profile);
 
             float slide = EaseOutCubic(Mathf.Clamp01(_tutorialStepAnimT));
+            bool hasDiorama = TutorialStepHasMiniDiorama(step);
             bool hasFlow = TutorialStepHasIconFlow(step);
             Rect r = GetTutorialOverlayRect();
             if (r.width <= 1f || r.height <= 1f) return;
 
             Color prev = GUI.color;
+            Color accent = vis.Accent;
             float pulse = 0.70f + 0.30f * Mathf.Sin(Time.unscaledTime * 6f);
 
             // Halo subtil autour du panneau pour attirer l'oeil sans encombrer l'ecran
@@ -147,43 +185,99 @@ namespace CrimsonCampus
             GUI.color = new Color(accent.r, accent.g, accent.b, pulse * slide);
             GUI.DrawTexture(new Rect(r.x + 2f, r.y + 3f, 3f, r.height - 6f), _whiteTex);
 
-            float actionRowY = r.y + 4f;
-            float actionRowH = r.height - 12f;
+            // Pastille profil detecte + numero d'etape + bouton discret [x] en haut a droite
+            string profileTag = CrimsonInputPrompt.GetShortTag(profile);
+            float closeX = r.xMax - 27f;
+            float stepTagX = closeX - 36f;
+            float profTagW = Mathf.Clamp(profileTag.Length * 6.2f + 10f, 32f, 56f);
+            float profTagX = stepTagX - profTagW - 4f;
 
-            // Ligne 1 : Bandeau visuel d'icones [Icone] -> [Icone] (zero paragraphe)
-            if (hasFlow)
-            {
-                Rect flowR = new Rect(r.x + 10f, r.y + 5f, r.width - 54f, 28f);
-                DrawTutorialIconFlowStrip(step, flowR, accent, slide);
+            Rect profPillR = new Rect(profTagX, r.y + 8f, profTagW, 15f);
+            GUI.color = new Color(0.08f, 0.03f, 0.11f, 0.84f * slide);
+            GUI.DrawTexture(profPillR, _whiteTex);
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.45f * slide);
+            GUI.DrawTexture(new Rect(profPillR.x, profPillR.yMax - 1f, profPillR.width, 1f), _whiteTex);
+            GUI.color = new Color(0.90f, 0.84f, 0.92f, 0.86f * slide);
+            GUI.Label(profPillR, profileTag, _tutorialProfileTagStyle);
 
-                // Fin separateur horizontal
-                GUI.color = new Color(accent.r, accent.g, accent.b, 0.25f * slide);
-                GUI.DrawTexture(new Rect(r.x + 10f, r.y + 34f, r.width - 20f, 1f), _whiteTex);
+            GUI.color = new Color(0.84f, 0.76f, 0.86f, 0.78f * slide);
+            GUI.Label(new Rect(stepTagX, r.y + 7f, 33f, 16f), $"{step + 1}/{TutorialTotalSteps}", _tutorialStepTagStyle);
 
-                actionRowY = r.y + 36f;
-                actionRowH = r.yMax - 8f - actionRowY;
-            }
-
-            // Numero d'etape discret en haut a droite avant le bouton [x]
-            GUI.color = new Color(0.84f, 0.76f, 0.86f, 0.75f * slide);
-            GUI.Label(new Rect(r.xMax - 64f, r.y + 6f, 34f, 16f), $"{step + 1}/{TutorialTotalSteps}", _tutorialStepTagStyle);
-
-            // Bouton discret [x] pour passer le tutoriel
             GUI.color = new Color(1f, 1f, 1f, 0.85f * slide);
-            if (GUI.Button(new Rect(r.xMax - 27f, r.y + 6f, 21f, 20f), "x", _btnDarkStyle))
+            if (GUI.Button(new Rect(closeX, r.y + 6f, 21f, 20f), "x", _btnDarkStyle))
             {
                 SkipTutorial();
                 GUI.color = prev;
                 return;
             }
 
+            float actionRowY = r.y + 6f;
+            float actionRowH = 48f;
+
+            // Ligne 1 : Mini-Diorama pixel-art anime (etapes Sacrifice & Ascension) OU Bandeau d'icones
+            if (hasDiorama)
+            {
+                float hdrW = Mathf.Max(100f, profTagX - (r.x + 16f));
+                Rect hdrIconR = new Rect(r.x + 10f, r.y + 6f, 16f, 16f);
+                bool isAscend = step == (int)TutorialStep.AscendAtAltar;
+                DrawTutorialSpriteIcon(isAscend ? "rose_anim" : "sacrifice", hdrIconR, slide);
+
+                string hdrTitle = isAscend
+                    ? CrimsonLoc.Pick("ASCENSION -> ROSES -> +FORT", "ASCEND -> ROSES -> +POWER", "ASCENSION -> ROSAS -> +PODER")
+                    : CrimsonLoc.Pick("MEUTE -> AUTEL -> SANG", "PACK -> ALTAR -> BLOOD", "CHICAS -> ALTAR -> SANGRE");
+                Rect hdrLblR = new Rect(hdrIconR.xMax + 5f, r.y + 5f, Mathf.Max(60f, hdrW - 22f), 18f);
+                DrawShadowedLabel(hdrLblR, hdrTitle, _tutorialFlowLabelStyle, new Color(accent.r, accent.g, accent.b, slide), 0.84f * slide);
+
+                Rect dioramaR = new Rect(r.x + 10f, r.y + 26f, r.width - 20f, 68f);
+                bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
+                VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+                bool hasHair = _state != null && _state.upgrades.Contains("hair");
+                bool hasEyes = _state != null && _state.upgrades.Contains("eyes");
+                bool hasFangs = _state != null && _state.upgrades.Contains("fangs");
+                bool hasCape = _state != null && _state.upgrades.Contains("cape");
+                bool hasRose = _state != null && _state.upgrades.Contains("rose");
+                bool hasWings = _state != null && _state.upgrades.Contains("wings");
+                if (isAscend)
+                {
+                    TutorialMiniDioramaPainter.DrawAscensionDiorama(
+                        dioramaR, _whiteTex, _boldStyle, _smallStyle, appearance,
+                        hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, hasKingRegalia, slide);
+                }
+                else
+                {
+                    TutorialMiniDioramaPainter.DrawSacrificeDiorama(
+                        dioramaR, _whiteTex, _boldStyle, _smallStyle, appearance,
+                        hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, hasKingRegalia, slide);
+                }
+
+                // Fin separateur horizontal
+                GUI.color = new Color(accent.r, accent.g, accent.b, 0.28f * slide);
+                GUI.DrawTexture(new Rect(r.x + 10f, r.y + 96f, r.width - 20f, 1f), _whiteTex);
+
+                actionRowY = r.y + 97f;
+                actionRowH = Mathf.Max(42f, r.yMax - 8f - actionRowY);
+            }
+            else if (hasFlow)
+            {
+                float flowRight = Mathf.Max(r.x + 120f, profTagX - 6f);
+                Rect flowR = new Rect(r.x + 10f, r.y + 5f, flowRight - (r.x + 10f), 28f);
+                DrawTutorialIconFlowStrip(step, flowR, accent, slide);
+
+                // Fin separateur horizontal
+                GUI.color = new Color(accent.r, accent.g, accent.b, 0.25f * slide);
+                GUI.DrawTexture(new Rect(r.x + 10f, r.y + 35f, r.width - 20f, 1f), _whiteTex);
+
+                actionRowY = r.y + 37f;
+                actionRowH = Mathf.Max(46f, r.yMax - 9f - actionRowY);
+            }
+
             // Anti-blocage discret en mode Rejouer le tutoriel
             bool showReplayNext = CanShowReplayNextButton(step);
-            float rightReserve = showReplayNext ? 56f : (hasFlow ? 10f : 32f);
+            float rightReserve = showReplayNext ? 58f : (hasFlow ? 10f : (r.xMax - profTagX + 8f));
             if (showReplayNext)
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.95f * slide);
-                Rect nextR = new Rect(r.xMax - 52f, actionRowY + (actionRowH - 22f) * 0.5f, 44f, 22f);
+                Rect nextR = new Rect(r.xMax - 54f, actionRowY + (actionRowH - 22f) * 0.5f, 46f, 22f);
                 if (GUI.Button(nextR, "OK >", _btnGoldStyle))
                 {
                     if (step >= TutorialTotalSteps - 1) CompleteTutorial();
@@ -193,29 +287,32 @@ namespace CrimsonCampus
                 }
             }
 
-            // Ligne 2 : Manette animee / Icone + Touche + Verbe ultra-court
-            float textLeftX = r.x + 36f;
-            if (_usingGamepad && padHighlightMask != 0)
+            // Ligne 2 : Widget vectoriel SDF anime + Verbe d'action court
+            Rect promptArea = new Rect(r.x + 10f, actionRowY, Mathf.Min(164f, r.width * 0.44f), actionRowH);
+            float usedW = TutorialInputPromptWidget.DrawAnimatedPrompt(
+                promptArea,
+                vis.PromptAction,
+                profile,
+                accent,
+                slide,
+                vis.WorldHintDir);
+
+            float textLeftX;
+            if (usedW > 1f)
             {
-                float padH = Mathf.Min(34f, actionRowH + 2f);
-                float padW = padH * (68f / 38f);
-                GamepadVectorDiagram.DrawMiniAnimatedGamepad(
-                    new Rect(r.x + 9f, actionRowY + (actionRowH - padH) * 0.5f, padW, padH),
-                    padHighlightMask,
-                    slide);
-                textLeftX = r.x + 14f + padW;
+                textLeftX = promptArea.x + usedW + 8f;
             }
             else
             {
-                DrawTutorialSpriteIcon(iconKey, new Rect(r.x + 11f, actionRowY + (actionRowH - 20f) * 0.5f, 20f, 20f), slide);
+                DrawTutorialSpriteIcon(vis.FallbackIconKey, new Rect(r.x + 11f, actionRowY + (actionRowH - 22f) * 0.5f, 22f, 22f), slide);
+                textLeftX = r.x + 38f;
             }
 
-            string line = string.IsNullOrEmpty(keyBadge) ? actionVerb : $"[{keyBadge}]  {actionVerb}";
-            Rect textR = new Rect(textLeftX, actionRowY + (actionRowH - 22f) * 0.5f, Mathf.Max(60f, r.xMax - textLeftX - rightReserve), 22f);
-            DrawShadowedLabel(textR, line, _boldStyle, new Color(accent.r, accent.g, accent.b, slide), 0.86f * slide);
+            Rect textR = new Rect(textLeftX, actionRowY + (actionRowH - 24f) * 0.5f, Mathf.Max(60f, r.xMax - textLeftX - rightReserve), 24f);
+            DrawShadowedLabel(textR, vis.ActionVerb, _boldStyle, new Color(accent.r, accent.g, accent.b, slide), 0.86f * slide);
 
-            // Barre de progression fine en bas (jauge mouvement a l'etape 0, 9 segments ensuite)
-            if (step == 0)
+            // Barre de progression fine en bas (jauge mouvement a l'etape 0, 10 segments ensuite)
+            if (step == (int)TutorialStep.Move)
             {
                 float frac = Mathf.Clamp01(_tutorialMoveAccum / TutorialMoveTarget);
                 Rect barR = new Rect(r.x + 10f, r.yMax - 6f, r.width - 20f, 3f);
@@ -247,10 +344,15 @@ namespace CrimsonCampus
         private void DrawTutorialIconFlowStrip(int step, Rect area, Color accent, float alpha)
         {
             TutorialFlowNode[] nodes = GetTutorialFlowNodes(step);
+            DrawTutorialFlowNodesStrip(nodes, area, accent, alpha);
+        }
+
+        private void DrawTutorialFlowNodesStrip(TutorialFlowNode[] nodes, Rect area, Color accent, float alpha)
+        {
             if (nodes == null || nodes.Length == 0) return;
 
-            float arrowW = 14f;
-            float iconS = 20f;
+            float arrowW = 13f;
+            float iconS = 19f;
             float slotW = (area.width - arrowW * (nodes.Length - 1)) / nodes.Length;
             float cy = area.y + area.height * 0.5f;
 
@@ -266,10 +368,10 @@ namespace CrimsonCampus
                 GUI.color = new Color(nodes[i].Accent.r, nodes[i].Accent.g, nodes[i].Accent.b, 0.55f * alpha);
                 GUI.DrawTexture(new Rect(nodeR.x, nodeR.yMax - 1.5f, nodeR.width, 1.5f), _whiteTex);
 
-                Rect icR = new Rect(nodeR.x + 4f, cy - iconS * 0.5f, iconS, iconS);
+                Rect icR = new Rect(nodeR.x + 3f, cy - iconS * 0.5f, iconS, iconS);
                 DrawTutorialSpriteIcon(nodes[i].IconKey, icR, alpha);
 
-                Rect lblR = new Rect(icR.xMax + 3f, nodeR.y, Mathf.Max(20f, nodeR.xMax - (icR.xMax + 5f)), nodeR.height);
+                Rect lblR = new Rect(icR.xMax + 3f, nodeR.y, Mathf.Max(18f, nodeR.xMax - (icR.xMax + 4f)), nodeR.height);
                 DrawShadowedLabel(
                     lblR,
                     nodes[i].Label,
@@ -280,7 +382,7 @@ namespace CrimsonCampus
                 // Fleche animee vers l'etape suivante
                 if (i < nodes.Length - 1)
                 {
-                    float bounce = Mathf.Sin(Time.unscaledTime * 6f - i * 1.1f) * 1.8f;
+                    float bounce = Mathf.Sin(Time.unscaledTime * 6f - i * 1.1f) * 1.6f;
                     GUI.color = new Color(accent.r, accent.g, accent.b, (0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 6f)) * alpha);
                     GUI.Label(new Rect(nodeR.xMax + bounce, nodeR.y, arrowW, nodeR.height), ">", _tutorialArrowCharStyle);
                 }
@@ -290,24 +392,24 @@ namespace CrimsonCampus
 
         private TutorialFlowNode[] GetTutorialFlowNodes(int step)
         {
-            switch (step)
+            switch ((TutorialStep)step)
             {
-                case 1:
+                case TutorialStep.CharmGirl:
                     return new[]
                     {
                         new TutorialFlowNode { IconKey = "heart", Label = CrimsonLoc.Pick("Approche", "Approach", "Acercate"), Accent = GameCatalog.Hex("#ff8095") },
                         new TutorialFlowNode { IconKey = "girl_sprite", Label = CrimsonLoc.Pick("Charme !", "Charmed!", "Encantada!"), Accent = GameCatalog.Hex("#fde047") }
                     };
 
-                case 2:
+                case TutorialStep.SacrificeAtAltar:
                     return new[]
                     {
                         new TutorialFlowNode { IconKey = "girl_sprite", Label = CrimsonLoc.Pick("Meute", "Pack", "Chica"), Accent = GameCatalog.Hex("#ff8095") },
                         new TutorialFlowNode { IconKey = "sacrifice", Label = T("Autel"), Accent = GameCatalog.Hex("#f2cc72") },
-                        new TutorialFlowNode { IconKey = "blood_anim", Label = "+50% " + T("Sang"), Accent = GameCatalog.Hex("#ff4563") }
+                        new TutorialFlowNode { IconKey = "blood_anim", Label = CrimsonLoc.Pick("+50% / Chasse", "+50% / Repels", "+50% / Aleja"), Accent = GameCatalog.Hex("#ff4563") }
                     };
 
-                case 3:
+                case TutorialStep.UnlockDash:
                     return new[]
                     {
                         new TutorialFlowNode { IconKey = "blood_anim", Label = T("Sang"), Accent = GameCatalog.Hex("#ff4563") },
@@ -315,7 +417,30 @@ namespace CrimsonCampus
                         new TutorialFlowNode { IconKey = "bat", Label = "Dash", Accent = GameCatalog.Hex("#c084fc") }
                     };
 
-                case 5:
+                case TutorialStep.UseDash:
+                    return new[]
+                    {
+                        new TutorialFlowNode { IconKey = "bat", Label = CrimsonLoc.Pick("Chauve-Souris", "Bat Form", "Murcielago"), Accent = GameCatalog.Hex("#c084fc") },
+                        new TutorialFlowNode { IconKey = "shield", Label = CrimsonLoc.Pick("Invincible !", "Invincible!", "Invencible!"), Accent = GameCatalog.Hex("#fde047") }
+                    };
+
+                case TutorialStep.CharmKiss:
+                    return new[]
+                    {
+                        new TutorialFlowNode { IconKey = "blood_anim", Label = T("Sang"), Accent = GameCatalog.Hex("#ff4563") },
+                        new TutorialFlowNode { IconKey = "heart", Label = CrimsonLoc.Pick("Baiser", "Kiss", "Beso"), Accent = GameCatalog.Hex("#ff8095") },
+                        new TutorialFlowNode { IconKey = "charm_plus", Label = CrimsonLoc.Pick("Onde Charme !", "Charm Wave!", "Onda Encanto!"), Accent = GameCatalog.Hex("#fde047") }
+                    };
+
+                case TutorialStep.ClimbTree:
+                    return new[]
+                    {
+                        new TutorialFlowNode { IconKey = "tree_sprite", Label = CrimsonLoc.Pick("Arbre", "Tree", "Arbol"), Accent = GameCatalog.Hex("#34d399") },
+                        new TutorialFlowNode { IconKey = "hourglass", Label = CrimsonLoc.Pick("Refuge 2s", "Refuge 2s", "Refugio 2s"), Accent = GameCatalog.Hex("#a7f3d0") },
+                        new TutorialFlowNode { IconKey = "wolf", Label = CrimsonLoc.Pick("Ennemis fuient", "Foes flee", "Huyen"), Accent = GameCatalog.Hex("#fde047") }
+                    };
+
+                case TutorialStep.UpgradeLook:
                     return new[]
                     {
                         new TutorialFlowNode { IconKey = "blood_anim", Label = T("Sang"), Accent = GameCatalog.Hex("#ff4563") },
@@ -323,20 +448,19 @@ namespace CrimsonCampus
                         new TutorialFlowNode { IconKey = "star", Label = "+" + T("Charme"), Accent = GameCatalog.Hex("#fde047") }
                     };
 
-                case 6:
+                case TutorialStep.AscendAtAltar:
                     return new[]
                     {
-                        new TutorialFlowNode { IconKey = "ascend", Label = CrimsonLoc.Pick("Toi-meme", "Yourself", "Tu mismo"), Accent = GameCatalog.Hex("#fb7185") },
-                        new TutorialFlowNode { IconKey = "rose_anim", Label = "+2 " + T("Roses"), Accent = GameCatalog.Hex("#f2cc72") },
-                        new TutorialFlowNode { IconKey = "crown", Label = CrimsonLoc.Pick("+Fort !", "Stronger!", "+Fuerte!"), Accent = GameCatalog.Hex("#fde047") }
+                        new TutorialFlowNode { IconKey = "threat", Label = CrimsonLoc.Pick("Mort = Perdu", "Death = Lost", "Muerte = Fin"), Accent = GameCatalog.Hex("#fb7185") },
+                        new TutorialFlowNode { IconKey = "rose_anim", Label = CrimsonLoc.Pick("Ascension = +2 Roses", "Ascend = +2 Roses", "Ascender = +2 Rosas"), Accent = GameCatalog.Hex("#f2cc72") }
                     };
 
-                case 7:
+                case TutorialStep.BuyRelic:
                     return new[]
                     {
                         new TutorialFlowNode { IconKey = "rose_anim", Label = T("Roses"), Accent = GameCatalog.Hex("#f2cc72") },
                         new TutorialFlowNode { IconKey = "crown", Label = T("RELIQUES"), Accent = GameCatalog.Hex("#fde047") },
-                        new TutorialFlowNode { IconKey = "star", Label = CrimsonLoc.Pick("Garde !", "Keep!", "Guarda!"), Accent = GameCatalog.Hex("#86efac") }
+                        new TutorialFlowNode { IconKey = "blood_anim", Label = CrimsonLoc.Pick("Obj: 10T Sang", "Goal: 10T Blood", "Meta: 10T Sangre"), Accent = GameCatalog.Hex("#86efac") }
                     };
 
                 default:
@@ -356,6 +480,17 @@ namespace CrimsonCampus
             if (iconKey == "rose_anim")
             {
                 HudEternalRosePainter.DrawAnimatedRose(r, _whiteTex, alpha, _rosesPopT, true, 0.25f);
+                GUI.color = prev;
+                return;
+            }
+            if (iconKey == "tree_sprite")
+            {
+                Sprite sp = EnvironmentSpriteAtlas.GetTreeSprite(0);
+                if (sp != null && sp.texture != null)
+                {
+                    GUI.color = new Color(1f, 1f, 1f, alpha);
+                    GUI.DrawTexture(r, sp.texture, ScaleMode.ScaleToFit);
+                }
                 GUI.color = prev;
                 return;
             }
@@ -408,143 +543,232 @@ namespace CrimsonCampus
             GUI.color = prev;
         }
 
-        private void GetTutorialBadge(int step, out string iconKey, out string keyBadge, out string actionVerb, out Color accent, out int padHighlightMask)
+        private Vector2? ComputeTutorialWorldHintDir(Vector2? targetOpt)
         {
-            string moveKb = CrimsonLoc.Pick("ZQSD", "WASD", "WASD");
-            switch (step)
+            if (!targetOpt.HasValue) return null;
+            Vector2 d = targetOpt.Value - _playerPos;
+            if (d.sqrMagnitude < 0.04f) return null;
+            return d.normalized;
+        }
+
+        private TutorialStepVisual GetTutorialStepVisual(int step, InputPromptProfile profile)
+        {
+            bool isPad = profile != InputPromptProfile.KeyboardMouse;
+            TutorialStepVisual vis = new TutorialStepVisual
             {
-                case 0:
-                    iconKey = "boots";
-                    keyBadge = _usingGamepad ? "STICK" : moveKb;
-                    actionVerb = T("Bouger");
-                    accent = GameCatalog.Hex("#f5e6e8");
-                    padHighlightMask = 1;
+                PromptAction = TutorialPromptAction.None,
+                ActionVerb = "",
+                WorldHintDir = null,
+                Accent = GameCatalog.Hex("#f5e6e8"),
+                FallbackIconKey = "star"
+            };
+
+            switch ((TutorialStep)step)
+            {
+                case TutorialStep.Move:
+                    vis.PromptAction = TutorialPromptAction.Move;
+                    vis.ActionVerb = T("Bouger");
+                    vis.Accent = GameCatalog.Hex("#f5e6e8");
+                    vis.FallbackIconKey = "boots";
                     break;
 
-                case 1:
-                    iconKey = "heart";
-                    keyBadge = _usingGamepad ? "STICK" : moveKb;
-                    actionVerb = CrimsonLoc.Pick("Approche 1 fille", "Approach 1 girl", "Acercate a 1 chica");
-                    accent = GameCatalog.Hex("#ff8095");
-                    padHighlightMask = 1;
+                case TutorialStep.CharmGirl:
+                    vis.PromptAction = TutorialPromptAction.Move;
+                    vis.ActionVerb = CrimsonLoc.Pick("Approche 1 fille", "Approach 1 girl", "Acercate a 1 chica");
+                    vis.WorldHintDir = ComputeTutorialWorldHintDir(FindNearestCharmableGirlPos());
+                    vis.Accent = GameCatalog.Hex("#ff8095");
+                    vis.FallbackIconKey = "heart";
                     break;
 
-                case 2:
-                    iconKey = "sacrifice";
+                case TutorialStep.SacrificeAtAltar:
+                    vis.FallbackIconKey = "sacrifice";
                     if (GetTotalGirls() <= 0)
                     {
-                        keyBadge = _usingGamepad ? "STICK" : moveKb;
-                        actionVerb = CrimsonLoc.Pick("Charme 1 fille", "Charm 1 girl", "Encanta 1 chica");
-                        accent = GameCatalog.Hex("#ff8095");
-                        padHighlightMask = 1;
-                    }
-                    else
-                    {
-                        keyBadge = "";
-                        actionVerb = IsPlayerAtAltar()
-                            ? CrimsonLoc.Pick("Sacrifice au centre !", "Sacrificing at center!", "Sacrificando en el centro!")
-                            : CrimsonLoc.Pick("Va a l'Autel (centre)", "Go to Altar (center)", "Ve al Altar (centro)");
-                        accent = GameCatalog.Hex("#f2cc72");
-                        padHighlightMask = 1;
-                    }
-                    break;
-
-                case 3:
-                    iconKey = "bat";
-                    if (_drawerOpen && _activeTab == GrimoireTabShop && _shopSubTab == 0)
-                    {
-                        keyBadge = _usingGamepad ? CrimsonGamepadLabels.Confirm() : "";
-                        actionVerb = CrimsonLoc.Pick("Achete Dash", "Buy Dash", "Compra Dash") + $" ({GameCatalog.FormatNumber(BatDashUnlockCost)})";
-                        padHighlightMask = 2;
-                    }
-                    else if (_state != null && _state.blood >= BatDashUnlockCost)
-                    {
-                        keyBadge = GetActionHint("grimoire");
-                        actionVerb = CrimsonLoc.Pick("Grimoire -> Dash", "Grimoire -> Dash", "Grimorio -> Dash");
-                        padHighlightMask = 16;
-                    }
-                    else
-                    {
-                        keyBadge = "";
-                        actionVerb = CrimsonLoc.Pick("Autel -> Sang -> Dash", "Altar -> Blood -> Dash", "Altar -> Sangre -> Dash");
-                        padHighlightMask = 1;
-                    }
-                    accent = GameCatalog.Hex("#c084fc");
-                    break;
-
-                case 4:
-                    iconKey = "bat";
-                    keyBadge = _usingGamepad ? GetActionHint("dash") : "SHIFT";
-                    actionVerb = CrimsonLoc.Pick("Teste le Dash !", "Try Dash!", "Prueba el Dash!");
-                    accent = GameCatalog.Hex("#c084fc");
-                    padHighlightMask = 4;
-                    break;
-
-                case 5:
-                    iconKey = "vampire_look";
-                    if (_drawerOpen && _activeTab == GrimoireTabShop)
-                    {
-                        keyBadge = _usingGamepad ? CrimsonGamepadLabels.Confirm() : "";
-                        actionVerb = _shopSubTab == 1
-                            ? CrimsonLoc.Pick("Achete 1 Look !", "Buy 1 Look!", "Compra 1 Estilo!")
-                            : CrimsonLoc.Pick("Onglet LOOK -> Achete", "LOOK Tab -> Buy", "Pestana ESTILO -> Compra");
-                        padHighlightMask = 2;
-                    }
-                    else
-                    {
-                        keyBadge = GetActionHint("grimoire");
-                        actionVerb = CrimsonLoc.Pick("Optimise ton Vampire", "Upgrade your Vampire", "Mejora tu Vampiro");
-                        padHighlightMask = 16;
-                    }
-                    accent = GameCatalog.Hex("#fb7185");
-                    break;
-
-                case 6:
-                    iconKey = "rose_anim";
-                    if (_drawerOpen && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0)
-                    {
-                        keyBadge = _usingGamepad ? CrimsonGamepadLabels.Confirm() : "";
-                        actionVerb = CrimsonLoc.Pick("Clique SE SACRIFIER !", "Click SACRIFICE!", "Pulsa SACRIFICARSE!");
-                        padHighlightMask = 2;
-                    }
-                    else if (_drawerOpen)
-                    {
-                        keyBadge = _usingGamepad ? CrimsonGamepadLabels.RightBumper() : "";
-                        actionVerb = CrimsonLoc.Pick("Onglet ETERNEL -> Ascend", "ETERNAL Tab -> Ascend", "Pestana ETERNO -> Ascender");
-                        padHighlightMask = 4;
+                        vis.PromptAction = TutorialPromptAction.Move;
+                        vis.ActionVerb = CrimsonLoc.Pick("Charme 1 fille", "Charm 1 girl", "Encanta 1 chica");
+                        vis.WorldHintDir = ComputeTutorialWorldHintDir(FindNearestCharmableGirlPos());
+                        vis.Accent = GameCatalog.Hex("#ff8095");
                     }
                     else if (IsPlayerAtAltar())
                     {
-                        keyBadge = GetActionHint("grimoire");
-                        actionVerb = CrimsonLoc.Pick("Grimoire -> Se Sacrifier", "Grimoire -> Ascend", "Grimorio -> Ascender");
-                        padHighlightMask = 16;
+                        vis.PromptAction = TutorialPromptAction.Sacrifice;
+                        vis.ActionVerb = CrimsonLoc.Pick("Sacrifie a l'Autel !", "Sacrifice at Altar!", "Sacrifica en el Altar!");
+                        vis.Accent = GameCatalog.Hex("#f2cc72");
                     }
                     else
                     {
-                        keyBadge = _usingGamepad ? "STICK" : moveKb;
-                        actionVerb = CrimsonLoc.Pick("Autel -> Ascension", "Altar -> Ascension", "Altar -> Ascension");
-                        padHighlightMask = 1;
+                        vis.PromptAction = TutorialPromptAction.Move;
+                        vis.ActionVerb = CrimsonLoc.Pick("Va a l'Autel (centre)", "Go to Altar (center)", "Ve al Altar (centro)");
+                        vis.WorldHintDir = ComputeTutorialWorldHintDir(WorldConfig.AltarPos);
+                        vis.Accent = GameCatalog.Hex("#f2cc72");
                     }
-                    accent = GameCatalog.Hex("#f2cc72");
+                    break;
+
+                case TutorialStep.UnlockDash:
+                    vis.FallbackIconKey = "bat";
+                    vis.Accent = GameCatalog.Hex("#c084fc");
+                    if (_drawerOpen && _activeTab == GrimoireTabShop && _shopSubTab == 0)
+                    {
+                        vis.PromptAction = TutorialPromptAction.Confirm;
+                        vis.ActionVerb = CrimsonLoc.Pick("Achete Dash", "Buy Dash", "Compra Dash") + $" ({GameCatalog.FormatNumber(BatDashUnlockCost)})";
+                    }
+                    else if (_drawerOpen && _activeTab == GrimoireTabShop)
+                    {
+                        vis.PromptAction = TutorialPromptAction.SubTabSwitch;
+                        vis.ActionVerb = CrimsonLoc.Pick("Onglet Pouvoirs -> Dash", "Powers Tab -> Dash", "Pestana Poderes -> Dash");
+                    }
+                    else if (_drawerOpen)
+                    {
+                        vis.PromptAction = TutorialPromptAction.TabSwitch;
+                        vis.ActionVerb = CrimsonLoc.Pick("Onglet Boutique -> Dash", "Shop Tab -> Dash", "Pestana Tienda -> Dash");
+                    }
+                    else if (_state != null && _state.blood >= BatDashUnlockCost)
+                    {
+                        vis.PromptAction = TutorialPromptAction.OpenGrimoire;
+                        vis.ActionVerb = CrimsonLoc.Pick("Grimoire -> Dash", "Grimoire -> Dash", "Grimorio -> Dash");
+                    }
+                    else
+                    {
+                        vis.PromptAction = TutorialPromptAction.Move;
+                        vis.ActionVerb = CrimsonLoc.Pick("Autel -> Sang -> Dash", "Altar -> Blood -> Dash", "Altar -> Sangre -> Dash");
+                        vis.WorldHintDir = ComputeTutorialWorldHintDir(GetTotalGirls() > 0 ? (Vector2?)WorldConfig.AltarPos : FindNearestCharmableGirlPos());
+                    }
+                    break;
+
+                case TutorialStep.UseDash:
+                    vis.PromptAction = TutorialPromptAction.Dash;
+                    vis.ActionVerb = CrimsonLoc.Pick("Teste le Dash !", "Try Dash!", "Prueba el Dash!");
+                    vis.Accent = GameCatalog.Hex("#c084fc");
+                    vis.FallbackIconKey = "bat";
+                    break;
+
+                case TutorialStep.CharmKiss:
+                    vis.FallbackIconKey = "charm_plus";
+                    vis.Accent = GameCatalog.Hex("#ff8095");
+                    if (!IsCharmPulseUnlocked())
+                    {
+                        if (_drawerOpen && _activeTab == GrimoireTabShop && _shopSubTab == 0)
+                        {
+                            vis.PromptAction = TutorialPromptAction.Confirm;
+                            vis.ActionVerb = CrimsonLoc.Pick("Achete Baiser", "Buy Charm Kiss", "Compra Beso") + $" ({GameCatalog.FormatNumber(CharmPulseUnlockCost)})";
+                        }
+                        else if (_drawerOpen && _activeTab == GrimoireTabShop)
+                        {
+                            vis.PromptAction = TutorialPromptAction.SubTabSwitch;
+                            vis.ActionVerb = CrimsonLoc.Pick("Onglet Pouvoirs -> Baiser", "Powers Tab -> Kiss", "Pestana Poderes -> Beso");
+                        }
+                        else if (_drawerOpen)
+                        {
+                            vis.PromptAction = TutorialPromptAction.TabSwitch;
+                            vis.ActionVerb = CrimsonLoc.Pick("Onglet Boutique -> Baiser", "Shop Tab -> Kiss", "Pestana Tienda -> Beso");
+                        }
+                        else if (_state != null && _state.blood >= CharmPulseUnlockCost)
+                        {
+                            vis.PromptAction = TutorialPromptAction.OpenGrimoire;
+                            vis.ActionVerb = CrimsonLoc.Pick("Grimoire -> Baiser", "Grimoire -> Charm Kiss", "Grimorio -> Beso");
+                        }
+                        else
+                        {
+                            vis.PromptAction = TutorialPromptAction.Move;
+                            vis.ActionVerb = CrimsonLoc.Pick("Autel -> Sang -> Baiser", "Altar -> Blood -> Kiss", "Altar -> Sangre -> Beso");
+                            vis.WorldHintDir = ComputeTutorialWorldHintDir(GetTotalGirls() > 0 ? (Vector2?)WorldConfig.AltarPos : FindNearestCharmableGirlPos());
+                        }
+                    }
+                    else
+                    {
+                        vis.PromptAction = TutorialPromptAction.CharmKiss;
+                        vis.ActionVerb = CrimsonLoc.Pick("Lance l'Onde de Charme !", "Cast Charm Wave!", "Lanza Onda de Encanto!");
+                    }
+                    break;
+
+                case TutorialStep.ClimbTree:
+                {
+                    vis.FallbackIconKey = "tree_sprite";
+                    vis.Accent = GameCatalog.Hex("#34d399");
+                    ClimbableTreeNode nearestTree = FindNearestClimbableTree(_playerPos, 999f, out float treeDist);
+                    if (nearestTree != null && treeDist <= TreeClimbInteractRadius)
+                    {
+                        vis.PromptAction = TutorialPromptAction.ClimbTree;
+                        vis.ActionVerb = CrimsonLoc.Pick("Grimpe dans l'arbre !", "Climb the tree!", "Sube al arbol!");
+                    }
+                    else
+                    {
+                        vis.PromptAction = TutorialPromptAction.Move;
+                        vis.ActionVerb = CrimsonLoc.Pick("Approche d'un arbre", "Approach a tree", "Acercate a un arbol");
+                        vis.WorldHintDir = nearestTree != null ? ComputeTutorialWorldHintDir(nearestTree.Pos) : null;
+                    }
+                    break;
+                }
+
+                case TutorialStep.UpgradeLook:
+                    vis.FallbackIconKey = "vampire_look";
+                    vis.Accent = GameCatalog.Hex("#fb7185");
+                    if (_drawerOpen && _activeTab == GrimoireTabShop && _shopSubTab == 1)
+                    {
+                        vis.PromptAction = TutorialPromptAction.Confirm;
+                        vis.ActionVerb = CrimsonLoc.Pick("Achete 1 Look !", "Buy 1 Look!", "Compra 1 Estilo!");
+                    }
+                    else if (_drawerOpen && _activeTab == GrimoireTabShop)
+                    {
+                        vis.PromptAction = TutorialPromptAction.SubTabSwitch;
+                        vis.ActionVerb = CrimsonLoc.Pick("Onglet LOOK -> Achete", "LOOK Tab -> Buy", "Pestana ESTILO -> Compra");
+                    }
+                    else if (_drawerOpen)
+                    {
+                        vis.PromptAction = TutorialPromptAction.TabSwitch;
+                        vis.ActionVerb = CrimsonLoc.Pick("Onglet Boutique -> LOOK", "Shop Tab -> LOOK", "Pestana Tienda -> ESTILO");
+                    }
+                    else
+                    {
+                        vis.PromptAction = TutorialPromptAction.OpenGrimoire;
+                        vis.ActionVerb = CrimsonLoc.Pick("Optimise ton Vampire", "Upgrade your Vampire", "Mejora tu Vampiro");
+                    }
+                    break;
+
+                case TutorialStep.AscendAtAltar:
+                    vis.FallbackIconKey = "rose_anim";
+                    vis.Accent = GameCatalog.Hex("#f2cc72");
+                    if (_drawerOpen && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0)
+                    {
+                        vis.PromptAction = TutorialPromptAction.Confirm;
+                        vis.ActionVerb = isPad
+                            ? CrimsonLoc.Pick("Valide SE SACRIFIER !", "Confirm SACRIFICE!", "Confirma SACRIFICARSE!")
+                            : CrimsonLoc.Pick("SE SACRIFIER (Ascension) !", "SACRIFICE (Ascend)!", "SACRIFICARSE (Ascender)!");
+                    }
+                    else if (_drawerOpen)
+                    {
+                        vis.PromptAction = TutorialPromptAction.TabSwitch;
+                        vis.ActionVerb = CrimsonLoc.Pick("Onglet ETERNEL -> Ascension", "ETERNAL Tab -> Ascend", "Pestana ETERNO -> Ascender");
+                    }
+                    else
+                    {
+                        vis.PromptAction = TutorialPromptAction.OpenGrimoire;
+                        vis.ActionVerb = CrimsonLoc.Pick("Grimoire -> Se Sacrifier", "Grimoire -> Ascend", "Grimorio -> Ascender");
+                    }
                     break;
 
                 default:
-                    iconKey = "rose_anim";
+                    vis.FallbackIconKey = "rose_anim";
+                    vis.Accent = GameCatalog.Hex("#fde047");
                     if (_drawerOpen && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0)
                     {
-                        keyBadge = _usingGamepad ? CrimsonGamepadLabels.Confirm() : "";
-                        actionVerb = CrimsonLoc.Pick("Achete 1 Relique (Roses) !", "Buy 1 Relic (Roses)!", "Compra 1 Reliquia (Rosas)!");
-                        padHighlightMask = 2;
+                        vis.PromptAction = TutorialPromptAction.Confirm;
+                        vis.ActionVerb = CrimsonLoc.Pick("Achete 1 Relique (Roses) !", "Buy 1 Relic (Roses)!", "Compra 1 Reliquia (Rosas)!");
+                    }
+                    else if (_drawerOpen)
+                    {
+                        vis.PromptAction = TutorialPromptAction.TabSwitch;
+                        vis.ActionVerb = CrimsonLoc.Pick("Onglet ETERNEL -> Reliques", "ETERNAL Tab -> Relics", "Pestana ETERNO -> Reliquias");
                     }
                     else
                     {
-                        keyBadge = GetActionHint("grimoire");
-                        actionVerb = CrimsonLoc.Pick("ETERNEL -> Reliques", "ETERNAL -> Relics", "ETERNO -> Reliquias");
-                        padHighlightMask = 16;
+                        vis.PromptAction = TutorialPromptAction.OpenGrimoire;
+                        vis.ActionVerb = CrimsonLoc.Pick("ETERNEL -> Reliques", "ETERNAL -> Relics", "ETERNO -> Reliquias");
                     }
-                    accent = GameCatalog.Hex("#fde047");
                     break;
             }
+
+            return vis;
         }
 
         // =====================================================================
@@ -556,21 +780,26 @@ namespace CrimsonCampus
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
 
             bool wantGrimoireOpen =
-                (step == 3 && !IsDashUnlocked() && _state.blood >= BatDashUnlockCost)
-                || (step == 5 && (HasAffordableSexy() || HasAffordableRepeatable()))
-                || (step == 6 && IsPlayerAtAltar())
-                || (step == 7 && HasAffordableMetaUpgrade());
+                (step == (int)TutorialStep.UnlockDash && !IsDashUnlocked() && _state.blood >= BatDashUnlockCost)
+                || (step == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost)
+                || (step == (int)TutorialStep.UpgradeLook && (HasAffordableSexy() || HasAffordableRepeatable()))
+                || step == (int)TutorialStep.AscendAtAltar
+                || (step == (int)TutorialStep.BuyRelic && HasAffordableMetaUpgrade());
 
             if (wantGrimoireOpen && !_drawerOpen && _tutorialRectGrimoireBtn.width > 4f)
             {
-                Color c = (step == 6 || step == 7) ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#ff8095");
+                Color c = (step == (int)TutorialStep.AscendAtAltar || step == (int)TutorialStep.BuyRelic)
+                    ? GameCatalog.Hex("#fde047")
+                    : GameCatalog.Hex("#ff8095");
                 DrawTutorialSpotlightFrame(_tutorialRectGrimoireBtn, c, false, true);
                 return;
             }
 
             if (_drawerOpen)
             {
-                if ((step == 6 || step == 7) && _activeTab != GrimoireTabEternal && _tutorialRectEternalTab.width > 4f)
+                if ((step == (int)TutorialStep.AscendAtAltar || step == (int)TutorialStep.BuyRelic)
+                    && _activeTab != GrimoireTabEternal
+                    && _tutorialRectEternalTab.width > 4f)
                 {
                     DrawTutorialSpotlightFrame(_tutorialRectEternalTab, GameCatalog.Hex("#fde047"), true, false);
                 }
@@ -581,9 +810,10 @@ namespace CrimsonCampus
         {
             if (!ShouldDrawTutorialOverlay() || !canBuy || string.IsNullOrEmpty(id)) return false;
             int step = _state.tutorialStep;
-            if (step == 3 && id == "bat_dash") return true;
-            if (step == 5 && (id == "hair" || id == "eyes" || id == "rep_glamour")) return true;
-            if (step == 7 && id.StartsWith("meta_")) return true;
+            if (step == (int)TutorialStep.UnlockDash && id == "bat_dash") return true;
+            if (step == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked() && id == "charm_pulse") return true;
+            if (step == (int)TutorialStep.UpgradeLook && (id == "hair" || id == "eyes" || id == "rep_glamour")) return true;
+            if (step == (int)TutorialStep.BuyRelic && id.StartsWith("meta_")) return true;
             return false;
         }
 
@@ -594,7 +824,10 @@ namespace CrimsonCampus
 
         private bool IsTutorialHighlightAscendButton()
         {
-            return ShouldDrawTutorialOverlay() && _state.tutorialStep == 6 && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0;
+            return ShouldDrawTutorialOverlay()
+                && _state.tutorialStep == (int)TutorialStep.AscendAtAltar
+                && _activeTab == GrimoireTabEternal
+                && _prestigeSubTab == 0;
         }
 
         private void DrawTutorialInlineHighlight(Rect cardR, Rect btnR)

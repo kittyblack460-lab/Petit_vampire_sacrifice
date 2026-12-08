@@ -45,7 +45,7 @@ namespace CrimsonCampus
                 _state.blood = CrimsonBalance.BloodGoalTarget;
                 _state.runBlood = CrimsonBalance.BloodGoalTarget;
                 _state.tutorialCompleted = true;
-                _state.tutorialStep = 8;
+                _state.tutorialStep = TutorialTotalSteps;
                 _state.eternalNightAchieved = false;
                 _state.morganaTauntStage = 3;
                 _state.morganaFinalDuelPending = true;
@@ -82,22 +82,25 @@ namespace CrimsonCampus
             RefreshPlayerSprite();
             UpdateAuraVisual(0f);
 
-            // 6 estudiantes encantadas alrededor del vampiro para el primer gran sacrificio (-2 sellos!)
-            SpawnDemoFollowersAroundPlayer(6);
-            for (int i = 0; i < 8; i++) SpawnRoamingGirl();
-
             // Arranca el Duelo Final de Morgana justo al norte del Altar Carmesi
             TryStartMorganaFinalDuel();
-            // Acelera un poco la entrada para que la accion comience enseguida en el GIF
-            _morganaModeElapsed = 1.25f;
+            // Avance rapide de la cinematique d'intro pour la demo editeur
+            _morganaMode = MorganaMode.DuelActive;
+            _morganaModeElapsed = 0f;
+            _morganaBannerTimer = 1.2f;
             _morganaOrbCooldown = 0.65f;
             _morganaCurseCooldown = 0.90f;
             _morganaSummonCooldown = 0.70f;
+            ClearMorganaEclipseAnchors();
+            _morganaAltarSealed = false;
+
+            SpawnDemoFollowersAroundPlayer(GetMorganaCritRitualFollowers());
+            for (int i = 0; i < 8; i++) SpawnRoamingGirl();
 
             if (_cam != null)
             {
                 _baseCamOrthoSize = 7.4f;
-                _cam.orthographicSize = 7.2f;
+                _cam.orthographicSize = 7.8f;
                 Vector2 focus = WorldConfig.AltarPos + new Vector2(0f, 1.95f);
                 _cam.transform.position = new Vector3(focus.x, focus.y, -10f);
             }
@@ -128,36 +131,27 @@ namespace CrimsonCampus
             _isDead = false;
             _paused = false;
             _drawerOpen = false;
-            _dashInvulnTimer = Mathf.Max(_dashInvulnTimer, 0.25f); // Protege la coreografia de la demo
+            _dashInvulnTimer = Mathf.Max(_dashInvulnTimer, 0.25f);
 
-            // Trayectoria coreografiada del vampiro alrededor del Altar Carmesi
             Vector2 desiredPos;
             if (simElapsed < 1.35f)
-            {
                 desiredPos = Vector2.Lerp(WorldConfig.AltarPos + new Vector2(-2.2f, -2.1f), WorldConfig.AltarPos + new Vector2(2.6f, -1.6f), simElapsed / 1.35f);
-            }
             else if (simElapsed < 2.25f)
-            {
                 desiredPos = Vector2.Lerp(WorldConfig.AltarPos + new Vector2(2.6f, -1.6f), WorldConfig.AltarPos + new Vector2(0.1f, -0.4f), (simElapsed - 1.35f) / 0.90f);
-            }
             else if (simElapsed < 4.15f)
             {
                 float a = (simElapsed - 2.25f) / 1.90f;
                 desiredPos = WorldConfig.AltarPos + new Vector2(Mathf.Sin(a * Mathf.PI * 1.4f) * -3.8f, -1.8f + Mathf.Cos(a * Mathf.PI) * 1.1f);
             }
             else if (simElapsed < 5.10f)
-            {
                 desiredPos = Vector2.Lerp(WorldConfig.AltarPos + new Vector2(-3.2f, -1.8f), WorldConfig.AltarPos + new Vector2(0.0f, -0.35f), (simElapsed - 4.15f) / 0.95f);
-            }
             else if (simElapsed < 6.15f)
             {
                 float a = (simElapsed - 5.10f) / 1.05f;
                 desiredPos = WorldConfig.AltarPos + new Vector2(Mathf.Sin(a * Mathf.PI) * 3.1f, -1.35f + (1f - Mathf.Sin(a * Mathf.PI)) * 0.9f);
             }
             else
-            {
                 desiredPos = WorldConfig.AltarPos + new Vector2(0f, -0.4f);
-            }
 
             Vector2 prevPos = _playerPos;
             _playerPos = Vector2.Lerp(_playerPos, desiredPos, Mathf.Min(1f, dt * 6.5f));
@@ -171,7 +165,6 @@ namespace CrimsonCampus
             if (_playerGo != null)
                 _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
 
-            // Eventos dramaticos del duelo
             if (!_morganaDemoDash1 && simElapsed >= 1.30f)
             {
                 _morganaDemoDash1 = true;
@@ -183,6 +176,9 @@ namespace CrimsonCampus
             if (!_morganaDemoSac1 && simElapsed >= 2.15f)
             {
                 _morganaDemoSac1 = true;
+                ClearMorganaEclipseAnchors();
+                _morganaAltarSealed = false;
+                _morganaMode = MorganaMode.DuelActive;
                 _playerPos = WorldConfig.AltarPos + new Vector2(0f, -0.35f);
                 SacrificeCrowd(true);
             }
@@ -190,7 +186,7 @@ namespace CrimsonCampus
             if (!_morganaDemoRefill2 && simElapsed >= 3.55f)
             {
                 _morganaDemoRefill2 = true;
-                SpawnDemoFollowersAroundPlayer(4);
+                SpawnDemoFollowersAroundPlayer(GetMorganaCritRitualFollowers());
                 _morganaCurseCooldown = 0.05f;
             }
 
@@ -205,6 +201,9 @@ namespace CrimsonCampus
             if (!_morganaDemoSac2 && simElapsed >= 4.65f)
             {
                 _morganaDemoSac2 = true;
+                ClearMorganaEclipseAnchors();
+                _morganaAltarSealed = false;
+                _morganaMode = MorganaMode.DuelActive;
                 _playerPos = WorldConfig.AltarPos + new Vector2(0f, -0.35f);
                 SacrificeCrowd(true);
             }
@@ -212,7 +211,7 @@ namespace CrimsonCampus
             if (!_morganaDemoRefill3 && simElapsed >= 5.60f)
             {
                 _morganaDemoRefill3 = true;
-                SpawnDemoFollowersAroundPlayer(4);
+                SpawnDemoFollowersAroundPlayer(GetMorganaCritRitualFollowers());
                 _morganaOrbCooldown = 0.05f;
                 _morganaCurseCooldown = 0.10f;
             }
@@ -220,6 +219,9 @@ namespace CrimsonCampus
             if (!_morganaDemoSac3 && simElapsed >= 6.15f)
             {
                 _morganaDemoSac3 = true;
+                ClearMorganaEclipseAnchors();
+                _morganaAltarSealed = false;
+                _morganaMode = MorganaMode.DuelActive;
                 _playerPos = WorldConfig.AltarPos + new Vector2(0f, -0.35f);
                 SacrificeCrowd(true);
             }
@@ -266,7 +268,7 @@ namespace CrimsonCampus
             out int animFrame)
         {
             shieldsLeft = _morganaShieldSeals;
-            shieldsMax = MorganaShieldMaxSeals;
+            shieldsMax = _morganaShieldMaxSeals;
             phase = _morganaDuelPhase;
             defeated = _morganaMode == MorganaMode.DuelDefeat || (_state != null && _state.eternalNightAchieved);
             hitFlash = _morganaHitFlashTimer;

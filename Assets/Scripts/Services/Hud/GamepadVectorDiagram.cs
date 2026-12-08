@@ -40,13 +40,15 @@ namespace CrimsonCampus
             public float MaxRadius;
         }
 
-        // 0 = Auto (selon manette), 1 = Xbox, 2 = PlayStation
+        // 0 = Auto (selon manette), 1 = Xbox, 2 = PlayStation, 3 = Steam Deck
         public static int PreviewStyleMode;
 
         private static GUIStyle _glyphStyle;
+        private static GUIStyle _glyphSmallStyle;
         private static GUIStyle _calloutTitleStyle;
         private static GUIStyle _calloutSubStyle;
         private static GUIStyle _btnTagStyle;
+        private static GUIStyle _btnTagSmallStyle;
         private static GUIStyle _demoBadgeStyle;
 
         private static readonly float[] PressT = new float[(int)DiagBtn.Count];
@@ -63,11 +65,14 @@ namespace CrimsonCampus
         private static int _clickedCardId = -1;
         private static float _clickedCardTimer;
 
+        public static InputPromptProfile ResolveGamepadProfile()
+        {
+            return CrimsonInputPrompt.ResolveGamepadOnly(PreviewStyleMode);
+        }
+
         public static bool ResolvePlayStationStyle()
         {
-            if (PreviewStyleMode == 2) return true;
-            if (PreviewStyleMode == 1) return false;
-            return CrimsonGamepad.IsPlayStation;
+            return ResolveGamepadProfile() == InputPromptProfile.PlayStation;
         }
 
         public static void ResetAnimationState()
@@ -101,6 +106,14 @@ namespace CrimsonCampus
             };
             _glyphStyle.normal.textColor = Color.white;
 
+            _glyphSmallStyle = new GUIStyle(boldRef)
+            {
+                fontSize = 9,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false
+            };
+            _glyphSmallStyle.normal.textColor = Color.white;
+
             _calloutTitleStyle = new GUIStyle(boldRef)
             {
                 fontSize = 12,
@@ -120,6 +133,13 @@ namespace CrimsonCampus
             _btnTagStyle = new GUIStyle(boldRef)
             {
                 fontSize = 10,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false
+            };
+
+            _btnTagSmallStyle = new GUIStyle(boldRef)
+            {
+                fontSize = 8,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false
             };
@@ -145,30 +165,32 @@ namespace CrimsonCampus
             });
         }
 
-        private static Vector2 GetAnchorFor(DiagBtn b)
+        private static Vector2 GetAnchorFor(DiagBtn b, InputPromptProfile profile)
         {
+            DiagramAnchors a = GetAnchors(profile);
             switch (b)
             {
-                case DiagBtn.LT: return AnchorLT;
-                case DiagBtn.RT: return AnchorRT;
-                case DiagBtn.LB: return AnchorLB;
-                case DiagBtn.RB: return AnchorRB;
-                case DiagBtn.LStick: return AnchorLStick;
+                case DiagBtn.LT: return a.LT;
+                case DiagBtn.RT: return a.RT;
+                case DiagBtn.LB: return a.LB;
+                case DiagBtn.RB: return a.RB;
+                case DiagBtn.LStick: return a.LStick;
                 case DiagBtn.DpadUp:
                 case DiagBtn.DpadRight:
                 case DiagBtn.DpadDown:
-                case DiagBtn.DpadLeft: return AnchorDpad;
-                case DiagBtn.Select: return AnchorSelect;
-                case DiagBtn.Start: return AnchorStart;
-                case DiagBtn.Y: return AnchorY;
-                case DiagBtn.X: return AnchorX;
-                case DiagBtn.B: return AnchorB;
-                default: return AnchorA;
+                case DiagBtn.DpadLeft: return a.Dpad;
+                case DiagBtn.Select: return a.Select;
+                case DiagBtn.Start: return a.Start;
+                case DiagBtn.Y: return a.Y;
+                case DiagBtn.X: return a.X;
+                case DiagBtn.B: return a.B;
+                default: return a.A;
             }
         }
 
-        private static Color GetColorFor(DiagBtn b, bool isPs)
+        private static Color GetColorFor(DiagBtn b, InputPromptProfile profile)
         {
+            bool isPs = profile == InputPromptProfile.PlayStation;
             switch (b)
             {
                 case DiagBtn.LT:
@@ -201,7 +223,11 @@ namespace CrimsonCampus
             double pulseCost)
         {
             EnsureStyles(boldStyle, smallStyle);
-            bool isPs = ResolvePlayStationStyle();
+            InputPromptProfile profile = ResolveGamepadProfile();
+            DiagramAnchors anchors = GetAnchors(profile);
+            bool isPs = profile == InputPromptProfile.PlayStation;
+            bool isDeck = profile == InputPromptProfile.SteamDeck;
+            bool useL1R1 = isPs || isDeck;
             bool isRepaint = Event.current != null && Event.current.type == EventType.Repaint;
             float now = Time.unscaledTime;
 
@@ -211,7 +237,7 @@ namespace CrimsonCampus
             float basePadX = area.x + (area.width - padW) * 0.5f;
             float basePadY = area.y + (area.height - padH) * 0.5f + 12f;
 
-            float topW = 152f;
+            float topW = Mathf.Min(isPs ? 178f : 162f, area.width * 0.44f);
             float topH = 34f;
             float topY = area.y + 2f;
             Rect selBox = new Rect(basePadX + padW * 0.5f - topW - 8f, topY, topW, topH);
@@ -221,8 +247,9 @@ namespace CrimsonCampus
             float lx = area.x + 2f;
             float cardH = 40f;
             Rect lbBox = new Rect(lx, basePadY - 4f, sideW, cardH);
-            Rect lsBox = new Rect(lx, basePadY + padH * 0.36f, sideW, cardH);
-            Rect dpBox = new Rect(lx, basePadY + padH * 0.72f, sideW, cardH);
+            // Sur DualSense le D-Pad est en haut-gauche et le Stick gauche en bas-centre : on inverse les cartes pour eviter les croisements
+            Rect lsBox = new Rect(lx, basePadY + padH * (isPs ? 0.72f : 0.36f), sideW, cardH);
+            Rect dpBox = new Rect(lx, basePadY + padH * (isPs ? 0.36f : 0.72f), sideW, cardH);
 
             float rx = area.xMax - sideW - 2f;
             float rCardH = 35f;
@@ -234,10 +261,28 @@ namespace CrimsonCampus
             Rect bBox = new Rect(rx, rStartY + (rCardH + rGap) * 3f, sideW, rCardH);
             Rect aBox = new Rect(rx, rStartY + (rCardH + rGap) * 4f, sideW, rCardH);
 
-            // Detection survol / clic sur les 10 cartes
+            // Flottement doux + micro-recul tactile de la coque SVG
+            float floatY = Mathf.Sin(now * 2.3f) * 2.4f;
+            Rect padR = new Rect(
+                basePadX + _shellNudge.x,
+                basePadY + floatY + _shellNudge.y,
+                padW,
+                padH);
+
+            // Zone cliquable du pave tactile DualSense sur la coque
+            Rect psTouchpadHit = new Rect(0f, 0f, 0f, 0f);
+            if (anchors.HasTouchpad)
+            {
+                Vector2 tpPt = ToRectPt(padR, anchors.Select);
+                float tpW = 96f * (padW / TexW);
+                float tpH = 46f * (padH / TexH);
+                psTouchpadHit = new Rect(tpPt.x - tpW * 0.5f, tpPt.y - tpH * 0.5f, tpW, tpH);
+            }
+
+            // Detection survol / clic sur les 10 cartes (+ pave tactile DualSense cliquable)
             Vector2 mp = Event.current != null ? Event.current.mousePosition : new Vector2(-9999f, -9999f);
             int curHover = -1;
-            if (selBox.Contains(mp)) curHover = 0;
+            if (selBox.Contains(mp) || (anchors.HasTouchpad && psTouchpadHit.Contains(mp))) curHover = 0;
             else if (stBox.Contains(mp)) curHover = 1;
             else if (lbBox.Contains(mp)) curHover = 2;
             else if (lsBox.Contains(mp)) curHover = 3;
@@ -253,7 +298,7 @@ namespace CrimsonCampus
             {
                 _clickedCardId = curHover;
                 _clickedCardTimer = 0.45f;
-                SpawnCardClickRipple(curHover, isPs);
+                SpawnCardClickRipple(curHover, profile);
             }
 
             // 2. Lecture entrees live (Manette + Clavier)
@@ -265,7 +310,7 @@ namespace CrimsonCampus
             int activeTourStep = -1;
             if (isRepaint)
             {
-                StepDiagramAnimation(now, live, liveStick, anyLiveInput, isPs, out demoModeActive, out activeTourStep);
+                StepDiagramAnimation(now, live, liveStick, anyLiveInput, profile, out demoModeActive, out activeTourStep);
             }
             else
             {
@@ -274,28 +319,27 @@ namespace CrimsonCampus
                     activeTourStep = Mathf.FloorToInt((_idleTourClock - 1.2f) / 1.85f) % 8;
             }
 
-            // Flottement doux + micro-recul tactile de la coque SVG
-            float floatY = Mathf.Sin(now * 2.3f) * 2.4f;
-            Rect padR = new Rect(
+            // Recalcul apres mise a jour eventuelle de _shellNudge
+            padR = new Rect(
                 basePadX + _shellNudge.x,
                 basePadY + floatY + _shellNudge.y,
                 padW,
                 padH);
 
             // 4. Dessin de la manette SVG multi-couches animee
-            DrawAnimatedSvgController(padR, isPs, now, whiteTex);
+            DrawAnimatedSvgController(padR, profile, now, whiteTex);
 
             // Ancres absolues alignees sur la coque flottante
-            Vector2 pLB = ToRectPt(padR, AnchorLB);
-            Vector2 pRB = ToRectPt(padR, AnchorRB);
-            Vector2 pLS = ToRectPt(padR, AnchorLStick);
-            Vector2 pDP = ToRectPt(padR, AnchorDpad);
-            Vector2 pSel = ToRectPt(padR, AnchorSelect);
-            Vector2 pSt = ToRectPt(padR, AnchorStart);
-            Vector2 pY = ToRectPt(padR, AnchorY);
-            Vector2 pX = ToRectPt(padR, AnchorX);
-            Vector2 pB = ToRectPt(padR, AnchorB);
-            Vector2 pA = ToRectPt(padR, AnchorA);
+            Vector2 pLB = ToRectPt(padR, anchors.LB);
+            Vector2 pRB = ToRectPt(padR, anchors.RB);
+            Vector2 pLS = ToRectPt(padR, anchors.LStick);
+            Vector2 pDP = ToRectPt(padR, anchors.Dpad);
+            Vector2 pSel = ToRectPt(padR, anchors.Select);
+            Vector2 pSt = ToRectPt(padR, anchors.Start);
+            Vector2 pY = ToRectPt(padR, anchors.Y);
+            Vector2 pX = ToRectPt(padR, anchors.X);
+            Vector2 pB = ToRectPt(padR, anchors.B);
+            Vector2 pA = ToRectPt(padR, anchors.A);
 
             // Intensites d'activation (0..1) par carte (combinant live, survol et demo auto)
             float actSel = Mathf.Max(PressT[(int)DiagBtn.Select], _hoveredCardId == 0 ? 0.9f : 0f);
@@ -312,10 +356,10 @@ namespace CrimsonCampus
             float actB = Mathf.Max(PressT[(int)DiagBtn.B], _hoveredCardId == 8 ? 0.9f : 0f);
             float actA = Mathf.Max(PressT[(int)DiagBtn.A], _hoveredCardId == 9 ? 0.9f : 0f);
 
-            string lblLB = isPs ? "L1" : "LB";
-            string lblRB = isPs ? "R1" : "RB";
-            string lblSel = isPs ? "PAD" : "SEL";
-            string lblSt = isPs ? "OPT" : "ST";
+            string lblLB = useL1R1 ? "L1/L2" : "LB/LT";
+            string lblRB = useL1R1 ? "R1/R2" : "RB/RT";
+            string lblSel = isPs ? "PAVE TACTILE" : "VIEW";
+            string lblSt = isPs ? "OPTIONS" : "MENU";
             string lblY = isPs ? "TRI" : "Y";
             string lblX = isPs ? CrimsonLoc.Pick("CAR", "SQR", "CUA") : "X";
             string lblB = isPs ? "O" : "B";
@@ -329,10 +373,10 @@ namespace CrimsonCampus
                 ? CrimsonLoc.Pick("Baiser / OK", "Kiss / OK", "Beso / OK")
                 : CrimsonLoc.Pick($"Baiser ({GameCatalog.FormatNumber(pulseCost)} Sang)", $"Kiss ({GameCatalog.FormatNumber(pulseCost)} Blood)", $"Beso ({GameCatalog.FormatNumber(pulseCost)} Sangre)");
 
-            Color colY = GetColorFor(DiagBtn.Y, isPs);
-            Color colX = GetColorFor(DiagBtn.X, isPs);
-            Color colB = GetColorFor(DiagBtn.B, isPs);
-            Color colA = GetColorFor(DiagBtn.A, isPs);
+            Color colY = GetColorFor(DiagBtn.Y, profile);
+            Color colX = GetColorFor(DiagBtn.X, profile);
+            Color colB = GetColorFor(DiagBtn.B, profile);
+            Color colA = GetColorFor(DiagBtn.A, profile);
             Color goldCol = GameCatalog.Hex("#f2cc72");
             Color stickCol = GameCatalog.Hex("#f5e6e8");
             Color dpadCol = GameCatalog.Hex("#67e8f9");
@@ -340,8 +384,13 @@ namespace CrimsonCampus
             Texture2D dotTex = GetCircleTex();
 
             // 5. Lignes vectorielles animees + impulsions lumineuses
-            DrawLeaderLine(new Vector2(pSel.x, selBox.yMax), pSel, goldCol, actSel, now, whiteTex, dotTex);
-            DrawLeaderLine(new Vector2(pSt.x, stBox.yMax), pSt, goldCol, actSt, now, whiteTex, dotTex);
+            Vector2 selLineTo = isPs
+                ? ToRectPt(padR, new Vector2(anchors.Select.x - 0.055f, anchors.Select.y - 0.045f))
+                : pSel;
+            Vector2 selLineFrom = new Vector2(Mathf.Clamp(selLineTo.x, selBox.x + 14f, selBox.xMax - 12f), selBox.yMax);
+            Vector2 stLineFrom = new Vector2(Mathf.Clamp(pSt.x, stBox.x + 12f, stBox.xMax - 14f), stBox.yMax);
+            DrawLeaderLine(selLineFrom, selLineTo, goldCol, actSel, now, whiteTex, dotTex);
+            DrawLeaderLine(stLineFrom, pSt, goldCol, actSt, now, whiteTex, dotTex);
 
             DrawElbowLine(new Vector2(lbBox.xMax, lbBox.center.y), pLB, dashCol, actLB, now, whiteTex, dotTex);
             DrawElbowLine(new Vector2(lsBox.xMax, lsBox.center.y), pLS, stickCol, actLS, now, whiteTex, dotTex);
@@ -434,7 +483,7 @@ namespace CrimsonCampus
             return stick;
         }
 
-        private static void SpawnCardClickRipple(int cardId, bool isPs)
+        private static void SpawnCardClickRipple(int cardId, InputPromptProfile profile)
         {
             DiagBtn btn = DiagBtn.A;
             switch (cardId)
@@ -450,7 +499,7 @@ namespace CrimsonCampus
                 case 8: btn = DiagBtn.B; break;
                 case 9: btn = DiagBtn.A; break;
             }
-            SpawnRipple(GetAnchorFor(btn), GetColorFor(btn, isPs), 30f, 0.58f);
+            SpawnRipple(GetAnchorFor(btn, profile), GetColorFor(btn, profile), 30f, 0.58f);
             _crestFlash = 0.85f;
         }
 
@@ -459,7 +508,7 @@ namespace CrimsonCampus
             bool[] live,
             Vector2 liveStick,
             bool anyLiveInput,
-            bool isPs,
+            InputPromptProfile profile,
             out bool demoModeActive,
             out int activeTourStep)
         {
@@ -502,7 +551,7 @@ namespace CrimsonCampus
                 if (activeTourStep != _lastTourStep)
                 {
                     _lastTourStep = activeTourStep;
-                    SpawnTourStepRipple(activeTourStep, isPs);
+                    SpawnTourStepRipple(activeTourStep, profile);
                 }
 
                 if (pressWindow)
@@ -519,7 +568,7 @@ namespace CrimsonCampus
                 if (isDown && !PrevPressed[i] && (anyLiveInput || interactiveCard >= 0))
                 {
                     DiagBtn b = (DiagBtn)i;
-                    SpawnRipple(GetAnchorFor(b), GetColorFor(b, isPs), b == DiagBtn.LStick ? 30f : 24f, 0.55f);
+                    SpawnRipple(GetAnchorFor(b, profile), GetColorFor(b, profile), b == DiagBtn.LStick ? 30f : 24f, 0.55f);
                     _crestFlash = Mathf.Max(_crestFlash, 0.75f);
                 }
                 PrevPressed[i] = isDown;
@@ -530,7 +579,7 @@ namespace CrimsonCampus
                 if (PressT[i] > 0.05f)
                 {
                     DiagBtn b = (DiagBtn)i;
-                    Vector2 a = GetAnchorFor(b);
+                    Vector2 a = GetAnchorFor(b, profile);
                     nudgeTarget.x += (a.x - 0.5f) * PressT[i] * 3.4f;
                     nudgeTarget.y += (a.y < 0.25f ? 1.8f : 0.7f) * PressT[i];
                 }
@@ -616,7 +665,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static void SpawnTourStepRipple(int step, bool isPs)
+        private static void SpawnTourStepRipple(int step, InputPromptProfile profile)
         {
             DiagBtn b = DiagBtn.A;
             switch (step)
@@ -630,7 +679,7 @@ namespace CrimsonCampus
                 case 6: b = DiagBtn.Select; break;
                 case 7: b = DiagBtn.Start; break;
             }
-            SpawnRipple(GetAnchorFor(b), GetColorFor(b, isPs), 28f, 0.65f);
+            SpawnRipple(GetAnchorFor(b, profile), GetColorFor(b, profile), 28f, 0.65f);
             _crestFlash = 0.55f;
         }
     }

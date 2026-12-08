@@ -186,6 +186,8 @@ namespace CrimsonCampus
 
                 if (!IsPointBlocked(nx, _playerPos.y, 0.45f)) _playerPos.x = nx;
                 if (!IsPointBlocked(_playerPos.x, ny, 0.45f)) _playerPos.y = ny;
+                ClampPlayerInsideMorganaArena();
+                TryBreakMorganaAnchorsByDash(_playerPos);
 
                 _dashTrailAccum += dt;
                 if (_dashTrailAccum >= 0.035f)
@@ -258,6 +260,7 @@ namespace CrimsonCampus
 
                 if (!IsPointBlocked(nx, _playerPos.y, 0.55f)) _playerPos.x = nx;
                 if (!IsPointBlocked(_playerPos.x, ny, 0.55f)) _playerPos.y = ny;
+                ClampPlayerInsideMorganaArena();
 
                 float targetAngle = Mathf.Atan2(move.y, move.x);
                 float diff = Mathf.DeltaAngle(_facingAngle * Mathf.Rad2Deg, targetAngle * Mathf.Rad2Deg) * Mathf.Deg2Rad;
@@ -350,7 +353,33 @@ namespace CrimsonCampus
             }
             else
             {
-                _auraSr.color = Color.white;
+                string auraId = _state != null ? _state.wardrobeAuraColorId : null;
+                if (string.IsNullOrEmpty(auraId) || auraId == WardrobeCatalog.DefaultAuraColorId)
+                {
+                    _auraSr.color = Color.white;
+                }
+                else
+                {
+                    WardrobeAuraColorDef auraDef = WardrobeCatalog.FindAuraColor(auraId);
+                    if (auraDef != null
+                        && auraDef.Id != WardrobeCatalog.DefaultAuraColorId
+                        && WardrobeCatalog.IsAuraColorUnlocked(_state, auraDef))
+                    {
+                        Color primary = PixelDraw.Hex(auraDef.PrimaryHex);
+                        Color sec = PixelDraw.Hex(auraDef.SecondaryHex);
+                        float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.6f);
+                        Color tint = Color.Lerp(primary, sec, wave * 0.35f);
+                        _auraSr.color = new Color(
+                            Mathf.Lerp(1f, tint.r, 0.85f),
+                            Mathf.Lerp(1f, tint.g, 0.85f),
+                            Mathf.Lerp(1f, tint.b, 0.85f),
+                            0.96f);
+                    }
+                    else
+                    {
+                        _auraSr.color = Color.white;
+                    }
+                }
             }
             UpdateBloodShieldVisual(dt);
         }

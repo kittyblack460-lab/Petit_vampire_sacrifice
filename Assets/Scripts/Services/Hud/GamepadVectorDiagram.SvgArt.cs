@@ -475,7 +475,7 @@ namespace CrimsonCampus
             return _rubyGemTex;
         }
 
-        private static Texture2D GetPsTriangleTex()
+        public static Texture2D GetPsTriangleTex()
         {
             if (_psTriangleTex != null) return _psTriangleTex;
             const int s = 40;
@@ -499,7 +499,7 @@ namespace CrimsonCampus
             return _psTriangleTex;
         }
 
-        private static Texture2D GetPsSquareTex()
+        public static Texture2D GetPsSquareTex()
         {
             if (_psSquareTex != null) return _psSquareTex;
             const int s = 40;
@@ -521,7 +521,7 @@ namespace CrimsonCampus
             return _psSquareTex;
         }
 
-        private static Texture2D GetPsCircleTex()
+        public static Texture2D GetPsCircleTex()
         {
             if (_psCircleTex != null) return _psCircleTex;
             const int s = 40;
@@ -542,7 +542,7 @@ namespace CrimsonCampus
             return _psCircleTex;
         }
 
-        private static Texture2D GetPsCrossTex()
+        public static Texture2D GetPsCrossTex()
         {
             if (_psCrossTex != null) return _psCrossTex;
             const int s = 40;

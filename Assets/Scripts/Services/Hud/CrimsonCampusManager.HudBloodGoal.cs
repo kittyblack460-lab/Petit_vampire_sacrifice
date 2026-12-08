@@ -110,11 +110,7 @@ namespace CrimsonCampus
 
             if (!_isDead && !_state.eternalNightAchieved && !IsVictorySequenceActive() && _state.runBlood >= CrimsonBalance.BloodGoalTarget)
             {
-                if (isExtraMap)
-                {
-                    TriggerExtraMapSpellBreakVictory();
-                }
-                else if (!IsMorganaDuelActive())
+                if (!IsMorganaDuelActive())
                 {
                     TryStartMorganaFinalDuel();
                 }

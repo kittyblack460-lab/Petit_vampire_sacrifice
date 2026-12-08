@@ -265,7 +265,7 @@ namespace CrimsonCampus
             float y = r.y + 90f;
 
             Color prev = GUI.color;
-            // Statut live de detection manette + selecteur de style SVG (Auto / Xbox / PS)
+            // Statut live de detection manette + selecteur de style SVG (Auto / Xbox / PS / Deck)
             Rect padBox = new Rect(x, y, w, 26f);
             GUI.Box(padBox, GUIContent.none, _cardStyle);
             string badge = CrimsonSteamDeck.GetPlatformBadge();
@@ -287,15 +287,20 @@ namespace CrimsonCampus
                     "Keyboard & Controller — Press any key or hover any control to animate it",
                     "Teclado y Mando — Pulsa una tecla o pasa sobre un control para animarlo");
             GUI.color = CrimsonGamepad.IsConnected ? GameCatalog.Hex("#86efac") : GameCatalog.Hex("#d8c2ce");
-            GUI.Label(new Rect(padBox.x + 10f, padBox.y + 3f, padBox.width - 122f, 20f), padStatus, _smallStyle);
+            GUI.Label(new Rect(padBox.x + 10f, padBox.y + 3f, padBox.width - 134f, 20f), padStatus, _smallStyle);
 
-            string styleLbl = GamepadVectorDiagram.PreviewStyleMode == 0
-                ? (GamepadVectorDiagram.ResolvePlayStationStyle() ? "SVG: PS" : "SVG: XBOX")
-                : (GamepadVectorDiagram.PreviewStyleMode == 1 ? "SVG: XBOX" : "SVG: PS");
-            GUI.color = Color.white;
-            if (GUI.Button(new Rect(padBox.xMax - 104f, padBox.y + 3f, 98f, 20f), styleLbl, _btnDarkStyle))
+            string styleLbl;
+            switch (GamepadVectorDiagram.PreviewStyleMode)
             {
-                GamepadVectorDiagram.PreviewStyleMode = (GamepadVectorDiagram.PreviewStyleMode + 1) % 3;
+                case 1: styleLbl = "SVG: XBOX"; break;
+                case 2: styleLbl = "SVG: PS"; break;
+                case 3: styleLbl = "SVG: DECK"; break;
+                default: styleLbl = "AUTO: " + CrimsonInputPrompt.GetShortTag(GamepadVectorDiagram.ResolveGamepadProfile()); break;
+            }
+            GUI.color = Color.white;
+            if (GUI.Button(new Rect(padBox.xMax - 116f, padBox.y + 3f, 110f, 20f), styleLbl, _btnDarkStyle))
+            {
+                GamepadVectorDiagram.PreviewStyleMode = (GamepadVectorDiagram.PreviewStyleMode + 1) % 4;
                 _audio?.Play("click");
             }
             GUI.color = prev;

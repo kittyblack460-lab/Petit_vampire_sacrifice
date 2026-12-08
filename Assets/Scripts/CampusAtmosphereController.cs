@@ -138,7 +138,10 @@ namespace CrimsonCampus
             float invisTimeLeft = 0f,
             float slowMoTimeLeft = 0f,
             float freezeTimeLeft = 0f,
-            float victoryDaylightIntensity = 0f)
+            float victoryDaylightIntensity = 0f,
+            int morganaEclipsePhase = 0,
+            float morganaEclipseIntensity = 0f,
+            Color? morganaEclipseTint = null)
         {
             _overlay.DrawScreenOverlay(
                 bloodMoonActive,
@@ -156,7 +159,10 @@ namespace CrimsonCampus
                 invisTimeLeft,
                 slowMoTimeLeft,
                 freezeTimeLeft,
-                victoryDaylightIntensity);
+                victoryDaylightIntensity,
+                morganaEclipsePhase,
+                morganaEclipseIntensity,
+                morganaEclipseTint);
         }
 
         // =====================================================================

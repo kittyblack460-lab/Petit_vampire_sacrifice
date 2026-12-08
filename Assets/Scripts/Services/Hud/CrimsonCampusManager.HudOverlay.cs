@@ -82,8 +82,9 @@ namespace CrimsonCampus
             bool bossReady = IsCurrentSealReadyForBoss();
             bool firstSelfSacReady = IsFirstSelfSacrificeReady();
             bool altarBlocked = IsAltarBlockedByVarehim();
+            bool morganaAltarBlocked = IsAltarBlockedByMorgana();
 
-            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || altarBlocked || distAltar < 10f)
+            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || altarBlocked || morganaAltarBlocked || IsMorganaDuelActive() || distAltar < 10f)
             {
                 Vector3 altarScreen = _cam.WorldToScreenPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                 if (altarScreen.z > 0)
@@ -98,6 +99,42 @@ namespace CrimsonCampus
                             $"VAREHIM EVEILLE : AUTEL BLOQUE ({secs}s)",
                             $"AWAKENED VAREHIM: ALTAR SEALED ({secs}s)",
                             $"VAREHIM DESPIERTO: ALTAR BLOQUEADO ({secs}s)");
+                    }
+                    else if (IsMorganaDuelActive())
+                    {
+                        int anchors = CountActiveMorganaAnchors();
+                        if (_morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition)
+                        {
+                            txt = CrimsonLoc.Pick("AUTEL SCELLE - MORGANA INVULNERABLE", "ALTAR SEALED - MORGANA INVULNERABLE", "ALTAR SELLADO - MORGANA INVULNERABLE");
+                        }
+                        else if (anchors > 0 || _morganaAltarSealed)
+                        {
+                            txt = CrimsonLoc.Pick(
+                                $"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !",
+                                $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!",
+                                $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!");
+                            highlightGold = true;
+                        }
+                        else
+                        {
+                            int eff = GetMorganaEffectiveRitualFollowers();
+                            int minNeed = GetMorganaMinRitualFollowers();
+                            if (eff >= minNeed)
+                            {
+                                txt = CrimsonLoc.Pick(
+                                    $"FRAPPE MORGANA ! [{GetActionHint("sacrifice")}] ({eff} FIDELES)",
+                                    $"STRIKE MORGANA! [{GetActionHint("sacrifice")}] ({eff} FOLLOWERS)",
+                                    $"GOLPEA A MORGANA! [{GetActionHint("sacrifice")}] ({eff} FIELES)");
+                                highlightGold = true;
+                            }
+                            else
+                            {
+                                txt = CrimsonLoc.Pick(
+                                    $"AUTEL LIBERE : CORTEGE {eff} / {minNeed}",
+                                    $"ALTAR OPEN: COVEN {eff} / {minNeed}",
+                                    $"ALTAR LIBRE: SEQUITO {eff} / {minNeed}");
+                            }
+                        }
                     }
                     else if (atAltar && girls > 0)
                     {

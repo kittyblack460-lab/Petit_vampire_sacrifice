@@ -20,7 +20,7 @@ namespace CrimsonCampus
                 _state.lifetimeSacrificed >= 1
                 || _state.blood >= 60.0
                 || _state.runBlood >= 60.0
-                || _state.tutorialStep >= 3
+                || _state.tutorialStep >= (int)TutorialStep.UnlockDash
                 || _state.tutorialCompleted
                 || _state.totalRuns > 0
                 || _state.semesters > 0);
@@ -34,7 +34,7 @@ namespace CrimsonCampus
                 || (_state.upgrades != null && _state.upgrades.Count > 0)
                 || _state.repGlamour > 0
                 || _state.completedStoryMissions > 0
-                || _state.tutorialStep >= 5
+                || _state.tutorialStep >= (int)TutorialStep.UpgradeLook
                 || _state.tutorialCompleted
                 || _state.totalRuns > 0
                 || _state.semesters > 0);

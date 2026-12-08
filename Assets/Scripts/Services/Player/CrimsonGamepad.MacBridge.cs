@@ -64,6 +64,7 @@ namespace CrimsonCampus
             private static IntPtr _selProductCategory;
             private static IntPtr _selUtf8String;
             private static IntPtr _selLeftThumbstick;
+            private static IntPtr _selRightThumbstick;
             private static IntPtr _selDpad;
             private static IntPtr _selXAxis;
             private static IntPtr _selYAxis;
@@ -107,6 +108,7 @@ namespace CrimsonCampus
                     _selProductCategory = sel_registerName("productCategory");
                     _selUtf8String = sel_registerName("UTF8String");
                     _selLeftThumbstick = sel_registerName("leftThumbstick");
+                    _selRightThumbstick = sel_registerName("rightThumbstick");
                     _selDpad = sel_registerName("dpad");
                     _selXAxis = sel_registerName("xAxis");
                     _selYAxis = sel_registerName("yAxis");
@@ -143,9 +145,10 @@ namespace CrimsonCampus
                 }
             }
 
-            public static bool TryPoll(bool[] buttons, out Vector2 move, out string name, out bool isPlayStation, out IntPtr activeController)
+            public static bool TryPoll(bool[] buttons, out Vector2 move, out Vector2 rightStick, out string name, out bool isPlayStation, out IntPtr activeController)
             {
                 move = Vector2.zero;
+                rightStick = Vector2.zero;
                 name = "";
                 isPlayStation = false;
                 activeController = IntPtr.Zero;
@@ -167,6 +170,7 @@ namespace CrimsonCampus
                         currentCtrl = MsgIntPtr(_clsGCController, _selCurrent);
 
                     Vector2 bestMove = Vector2.zero;
+                    Vector2 bestRight = Vector2.zero;
                     bool foundAnyGamepad = false;
                     IntPtr fallbackCtrl = IntPtr.Zero;
                     IntPtr hapticCtrl = IntPtr.Zero;
@@ -214,6 +218,9 @@ namespace CrimsonCampus
                             buttons[(int)PadButton.Select] |= bSelect;
 
                             Vector2 stick = ApplyDeadzone(ReadDirectionPad(ext, _selLeftThumbstick), 0.18f);
+                            Vector2 rstick = _selRightThumbstick != IntPtr.Zero
+                                ? ApplyDeadzone(ReadDirectionPad(ext, _selRightThumbstick), 0.22f)
+                                : Vector2.zero;
                             Vector2 dpadRaw = ReadDirectionPad(ext, _selDpad);
                             Vector2 dpad = ApplyDeadzone(dpadRaw, 0.35f);
 
@@ -229,9 +236,11 @@ namespace CrimsonCampus
                             Vector2 combined = dpad.sqrMagnitude > stick.sqrMagnitude ? dpad : stick;
                             if (combined.sqrMagnitude > bestMove.sqrMagnitude)
                                 bestMove = combined;
+                            if (rstick.sqrMagnitude > bestRight.sqrMagnitude)
+                                bestRight = rstick;
 
                             bool ctrlHadInput = bA || bB || bX || bY || bLB || bRB || bLT || bRT || bStart || bSelect
-                                || dpUp || dpDown || dpLeft || dpRight || combined.sqrMagnitude > 0.04f;
+                                || dpUp || dpDown || dpLeft || dpRight || combined.sqrMagnitude > 0.04f || rstick.sqrMagnitude > 0.04f;
                             if (ctrlHadInput && inputCtrl == IntPtr.Zero)
                             {
                                 inputCtrl = ctrl;
@@ -284,6 +293,7 @@ namespace CrimsonCampus
                     }
 
                     move = bestMove;
+                    rightStick = bestRight;
                     return foundAnyGamepad;
                 }
                 catch
@@ -338,7 +348,7 @@ namespace CrimsonCampus
                 IntPtr btn = MsgIntPtr(pad, triggerSel);
                 if (btn == IntPtr.Zero) return false;
                 if (MsgByte(btn, _selIsPressed) != 0) return true;
-                return MsgFloat(btn, _selValue) > 0.45f;
+                return MsgFloat(btn, _selValue) > 0.25f;
             }
 
             private static Vector2 ReadDirectionPad(IntPtr pad, IntPtr dpadSel)

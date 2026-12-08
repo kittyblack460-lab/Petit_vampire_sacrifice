@@ -57,11 +57,13 @@ namespace CrimsonCampus
         private static readonly bool[] PrevButtons = new bool[(int)PadButton.Count];
 
         public static Vector2 MoveVector { get; private set; }
+        public static Vector2 RightStick { get; private set; }
         public static bool IsConnected { get; private set; }
         public static bool UsingNativeMacGC { get; private set; }
         public static string ConnectedName { get; private set; } = "";
         public static GamepadFamily Family { get; private set; } = GamepadFamily.Generic;
         public static bool IsPlayStation => Family == GamepadFamily.PlayStation;
+        public static bool IsSteamDeck => Family == GamepadFamily.SteamDeck;
         public static bool AnyButtonDownThisFrame { get; private set; }
         public static bool AnyInputThisFrame { get; private set; }
         public static bool HapticsSupported => CrimsonGamepadHaptics.IsSupported;
@@ -178,6 +180,7 @@ namespace CrimsonCampus
             }
 
             MoveVector = Vector2.zero;
+            RightStick = Vector2.zero;
             AnyButtonDownThisFrame = false;
             AnyInputThisFrame = false;
             UsingNativeMacGC = false;
@@ -190,7 +193,7 @@ namespace CrimsonCampus
             bool polledNative = false;
             IntPtr activeMacController = IntPtr.Zero;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-            if (MacGameControllerBridge.TryPoll(CurButtons, out Vector2 gcMove, out string gcName, out bool gcIsPlayStation, out activeMacController))
+            if (MacGameControllerBridge.TryPoll(CurButtons, out Vector2 gcMove, out Vector2 gcRight, out string gcName, out bool gcIsPlayStation, out activeMacController))
             {
                 polledNative = true;
                 UsingNativeMacGC = true;
@@ -198,6 +201,7 @@ namespace CrimsonCampus
                 ConnectedName = string.IsNullOrEmpty(gcName) ? "Manette macOS" : gcName;
                 Family = gcIsPlayStation ? GamepadFamily.PlayStation : DetectFamily(ConnectedName);
                 MoveVector = gcMove;
+                RightStick = gcRight;
             }
 #endif
             CrimsonGamepadHaptics.BindMacController(polledNative ? activeMacController : IntPtr.Zero);
@@ -218,7 +222,7 @@ namespace CrimsonCampus
                 }
             }
 
-            if (MoveVector.sqrMagnitude > 0.04f)
+            if (MoveVector.sqrMagnitude > 0.04f || RightStick.sqrMagnitude > 0.04f)
             {
                 AnyInputThisFrame = true;
             }
@@ -290,30 +294,69 @@ namespace CrimsonCampus
 
         private static bool IsPlayStationName(string lower)
         {
-            return lower.Contains("dualshock") || lower.Contains("dualsense") || lower.Contains("sony") ||
-                   lower.Contains("playstation") || lower.Contains("wireless controller") || lower.Contains("ps4") || lower.Contains("ps5");
+            if (lower.Contains("dualshock") || lower.Contains("dualsense") || lower.Contains("sony") ||
+                lower.Contains("playstation") || lower.Contains("ps4") || lower.Contains("ps5"))
+                return true;
+
+            // DualShock 4 / DualSense Bluetooth s'annonce souvent "Wireless Controller",
+            // sans jamais confondre avec "Xbox Wireless Controller" ni un pad Nintendo sans fil.
+            if (lower.Contains("wireless controller") &&
+                !lower.Contains("xbox") && !lower.Contains("x-box") && !lower.Contains("microsoft") &&
+                !lower.Contains("nintendo") && !lower.Contains("switch"))
+                return true;
+
+            return false;
+        }
+
+        private static bool IsExplicitSteamDeckName(string lower)
+        {
+            return lower.Contains("steam deck") || lower.Contains("steam virtual") ||
+                   lower.Contains("valve") || lower.Contains("neptune") || lower.Contains("galileo");
+        }
+
+        private static bool IsSteamDeckVirtualXboxPad(string lower)
+        {
+            // Sur SteamOS (evdev) et Proton (XInput), le pad integre du Steam Deck apparait souvent
+            // comme un pad virtuel Xbox 360 ("Microsoft X-Box 360 pad", "Controller (XBOX 360 For Windows)"),
+            // tandis qu'une vraie manette Xbox One / Series / Wireless / Elite dockee porte ces mentions.
+            bool explicitExternalXbox = lower.Contains("xbox one") || lower.Contains("x-box one") ||
+                                        lower.Contains("series") || lower.Contains("wireless") ||
+                                        lower.Contains("elite");
+            if (explicitExternalXbox)
+                return false;
+
+            return lower.Contains("360") || lower == "xinput" || lower.Contains("xinput controller");
         }
 
         private static GamepadFamily DetectFamily(string name)
         {
-            if (CrimsonSteamDeck.IsSteamDeck && (string.IsNullOrWhiteSpace(name) ||
-                name.IndexOf("steam", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                name.IndexOf("valve", StringComparison.OrdinalIgnoreCase) >= 0))
-                return GamepadFamily.SteamDeck;
-
             if (string.IsNullOrWhiteSpace(name))
-                return GamepadFamily.Generic;
+                return CrimsonSteamDeck.IsSteamDeck ? GamepadFamily.SteamDeck : GamepadFamily.Generic;
 
             string lower = name.ToLowerInvariant();
+
+            // Priorite 1 : PlayStation explicite (garantit PS4/PS5 meme sur un Steam Deck docke)
             if (IsPlayStationName(lower))
                 return GamepadFamily.PlayStation;
+
+            // Priorite 2 : Steam Deck explicite
+            if (IsExplicitSteamDeckName(lower))
+                return GamepadFamily.SteamDeck;
+
+            // Priorite 3 : Xbox explicite (hors pad virtuel Xbox 360/XInput integre du Steam Deck)
             if (lower.Contains("xbox") || lower.Contains("x-box") || lower.Contains("xinput") || lower.Contains("microsoft"))
+            {
+                if (CrimsonSteamDeck.IsSteamDeck && IsSteamDeckVirtualXboxPad(lower))
+                    return GamepadFamily.SteamDeck;
                 return GamepadFamily.Xbox;
+            }
+
+            // Priorite 4 : Nintendo
             if (lower.Contains("nintendo") || lower.Contains("switch") || lower.Contains("pro controller") || lower.Contains("joy-con"))
                 return GamepadFamily.Nintendo;
-            if (lower.Contains("steam") || lower.Contains("valve"))
-                return GamepadFamily.SteamDeck;
-            return GamepadFamily.Generic;
+
+            // Repli : Steam Deck si l'hote est un Steam Deck, sinon generique
+            return CrimsonSteamDeck.IsSteamDeck ? GamepadFamily.SteamDeck : GamepadFamily.Generic;
         }
 
         private static void RefreshLegacyProfile(bool force)
@@ -404,13 +447,13 @@ namespace CrimsonCampus
             return Input.GetKey((KeyCode)((int)KeyCode.JoystickButton0 + index));
         }
 
-        private static string FormatConnectedName(string rawName)
+        private static string FormatConnectedName(string rawName, GamepadFamily detectedFamily)
         {
-            if (CrimsonSteamDeck.IsSteamDeck)
+            if (detectedFamily == GamepadFamily.SteamDeck && CrimsonSteamDeck.IsSteamDeck)
             {
                 if (string.IsNullOrWhiteSpace(rawName)) return "Steam Deck";
                 string lower = rawName.ToLowerInvariant();
-                if (lower.Contains("steam") || lower.Contains("valve") || lower.Contains("x-box") || lower.Contains("xbox"))
+                if (IsExplicitSteamDeckName(lower) || IsSteamDeckVirtualXboxPad(lower) || lower.Contains("steam"))
                     return "Steam Deck";
             }
             return rawName ?? "";
@@ -420,8 +463,8 @@ namespace CrimsonCampus
         {
             RefreshLegacyProfile(false);
             IsConnected = _legacyJoyConnected;
-            ConnectedName = FormatConnectedName(_legacyJoyName);
-            Family = DetectFamily(ConnectedName);
+            Family = DetectFamily(_legacyJoyName);
+            ConnectedName = FormatConnectedName(_legacyJoyName, Family);
 
             // 1. Boutons selon le profil detecte
             switch (_legacyProfile)
@@ -623,6 +666,34 @@ namespace CrimsonCampus
             Vector2 stick = ApplyDeadzone(new Vector2(sx, sy), 0.22f);
             Vector2 dpad = ApplyDeadzone(new Vector2(dx, dy), 0.35f);
             MoveVector = dpad.sqrMagnitude > stick.sqrMagnitude ? dpad : stick;
+
+            // Stick droit (rotation apercu Armoire) selon la plateforme et le profil
+            float rx = 0f;
+            float ry = 0f;
+            if (IsLinuxPlatform())
+            {
+                if (_hasPadAxis3) rx = Input.GetAxisRaw("PadAxis3");
+                if (_hasPadAxis4) ry = -Input.GetAxisRaw("PadAxis4");
+            }
+            else if (IsWindowsPlatform())
+            {
+                if (_legacyProfile == LegacyProfile.PlayStationWindows)
+                {
+                    if (_hasPadAxis2) rx = Input.GetAxisRaw("PadAxis2");
+                    if (_hasPadAxis5) ry = -Input.GetAxisRaw("PadAxis5");
+                }
+                else
+                {
+                    if (_hasPadAxis3) rx = Input.GetAxisRaw("PadAxis3");
+                    if (_hasPadAxis4) ry = -Input.GetAxisRaw("PadAxis4");
+                }
+            }
+            else if (!IsWebGLPlatform())
+            {
+                if (_hasPadAxis2) rx = Input.GetAxisRaw("PadAxis2");
+                if (_hasPadAxis3) ry = -Input.GetAxisRaw("PadAxis3");
+            }
+            RightStick = ApplyDeadzone(new Vector2(rx, ry), 0.24f);
         }
 
         private static float PickStrongerAxis(float a, float b)

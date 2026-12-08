@@ -36,7 +36,7 @@ namespace CrimsonCampus
                 _state.blood = 50000.0;
                 _state.runBlood = 50000.0;
                 _state.tutorialCompleted = true;
-                _state.tutorialStep = 6;
+                _state.tutorialStep = TutorialTotalSteps;
                 _state.eternalNightAchieved = false;
                 ApplyDemoVampireLook();
             }

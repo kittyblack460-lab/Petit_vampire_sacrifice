@@ -362,7 +362,7 @@ namespace CrimsonCampus
             if (_state != null)
             {
                 _state.tutorialCompleted = true;
-                _state.tutorialStep = 6;
+                _state.tutorialStep = TutorialTotalSteps;
                 _state.eternalNightAchieved = false;
             }
 
