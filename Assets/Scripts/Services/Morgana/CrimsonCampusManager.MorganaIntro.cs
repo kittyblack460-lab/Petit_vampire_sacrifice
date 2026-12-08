@@ -62,7 +62,11 @@ namespace CrimsonCampus
                 if (_morganaIntroBeat == 2) return MorganaAnimPose.PunchlineTaunt;
                 return MorganaAnimPose.SpellCast;
             }
-            if (_morganaMode == MorganaMode.PhaseTransition || _morganaCastPoseTimer > 0f)
+            if (_morganaMode == MorganaMode.PhaseTransition)
+                return MorganaAnimPose.SpellCast;
+            if (IsMorganaPreShooting())
+                return MorganaAnimPose.PreShootWindup;
+            if (_morganaCastPoseTimer > 0f)
                 return MorganaAnimPose.SpellCast;
             if (_morganaDuelPhase >= 3)
                 return MorganaAnimPose.AwakenedPhase3;

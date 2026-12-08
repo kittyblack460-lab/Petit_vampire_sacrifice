@@ -14,6 +14,7 @@ namespace CrimsonCampus
         private float _mapSelectorPadRepeat;
         private bool _mapSelectorHoverLocked;
         private Vector2 _mapSelectorLastMousePos;
+        private bool _mapSelectorReturnToPause;
 
         private Rect GetMapQuickSwitcherRect()
         {
@@ -21,11 +22,12 @@ namespace CrimsonCampus
             return new Rect(timerR.x, timerR.yMax + 6f, timerR.width, 34f);
         }
 
-        private void OpenMapSelectorModal()
+        private void OpenMapSelectorModal(bool returnToPause = false)
         {
-            if (_isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
+            if (_isDead || _showVictoryOverlay || IsVictorySequenceActive() || IsAscensionAnimActive() || IsMorganaIntroLocked()) return;
             CloseDrawerAndMerchant();
             _showMapSelectorModal = true;
+            _mapSelectorReturnToPause = returnToPause;
             _mapSelectorFocusIdx = MapVariantCatalog.GetIndex(GetActiveMap().Id);
             _mapSelectorPadRepeat = 0.18f;
             _mapSelectorHoverLocked = false;
@@ -33,12 +35,19 @@ namespace CrimsonCampus
             _audio?.Play("click");
         }
 
-        private void CloseMapSelectorModal()
+        private void CloseMapSelectorModal(bool restorePause = true)
         {
             _showMapSelectorModal = false;
             _mapSelectorClosedThisFrame = true;
             _pointerTarget = null;
             _audio?.Play("click");
+            bool goPause = restorePause && _mapSelectorReturnToPause;
+            _mapSelectorReturnToPause = false;
+            if (goPause)
+            {
+                SetPaused(true);
+                _pauseFocusIdx = 3;
+            }
         }
 
         private void HandleMapSelectorModalInput()
@@ -64,30 +73,46 @@ namespace CrimsonCampus
                 _mapSelectorPadRepeat = Mathf.Max(0f, _mapSelectorPadRepeat - udt);
 
             Vector2 stick = CrimsonGamepad.MoveVector;
-            int step = 0;
+            int navH = 0;
+            int navV = 0;
 
-            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Z) ||
-                Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.Q) ||
-                PadDown(PadButton.DpadUp) || PadDown(PadButton.DpadLeft))
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.Q) || PadDown(PadButton.DpadLeft))
             {
-                step = -1;
+                navH = -1;
                 _mapSelectorPadRepeat = 0.22f;
             }
-            else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) ||
-                     Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) ||
-                     PadDown(PadButton.DpadDown) || PadDown(PadButton.DpadRight))
+            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) || PadDown(PadButton.DpadRight))
             {
-                step = 1;
+                navH = 1;
+                _mapSelectorPadRepeat = 0.22f;
+            }
+            else if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Z) || PadDown(PadButton.DpadUp))
+            {
+                navV = -1;
+                _mapSelectorPadRepeat = 0.22f;
+            }
+            else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) || PadDown(PadButton.DpadDown))
+            {
+                navV = 1;
                 _mapSelectorPadRepeat = 0.22f;
             }
             else
             {
-                float axis = Mathf.Abs(stick.y) >= Mathf.Abs(stick.x) ? -stick.y : stick.x;
-                if (Mathf.Abs(axis) > 0.55f)
+                float ax = Mathf.Abs(stick.x);
+                float ay = Mathf.Abs(stick.y);
+                if (ax > 0.55f && ax >= ay)
                 {
                     if (_mapSelectorPadRepeat <= 0f)
                     {
-                        step = axis > 0f ? 1 : -1;
+                        navH = stick.x > 0f ? 1 : -1;
+                        _mapSelectorPadRepeat = 0.20f;
+                    }
+                }
+                else if (ay > 0.55f && ay > ax)
+                {
+                    if (_mapSelectorPadRepeat <= 0f)
+                    {
+                        navV = stick.y > 0f ? -1 : 1;
                         _mapSelectorPadRepeat = 0.20f;
                     }
                 }
@@ -97,9 +122,19 @@ namespace CrimsonCampus
                 }
             }
 
-            if (step != 0)
+            if (navH != 0 || navV != 0)
             {
-                _mapSelectorFocusIdx = (_mapSelectorFocusIdx + step + maps.Length) % maps.Length;
+                const int cols = 2;
+                int cur = Mathf.Clamp(_mapSelectorFocusIdx, 0, maps.Length - 1);
+                int row = cur / cols;
+                int col = cur % cols;
+                int rows = Mathf.CeilToInt(maps.Length / (float)cols);
+                if (navH != 0)
+                    col = (col + navH + cols) % cols;
+                if (navV != 0)
+                    row = (row + navV + rows) % rows;
+                int nextIdx = Mathf.Clamp(row * cols + col, 0, maps.Length - 1);
+                _mapSelectorFocusIdx = nextIdx;
                 _mapSelectorHoverLocked = true;
                 _audio?.Play("click");
             }
@@ -109,17 +144,17 @@ namespace CrimsonCampus
             {
                 int idx = Mathf.Clamp(_mapSelectorFocusIdx, 0, maps.Length - 1);
                 SwitchMapVariant(maps[idx].Id, true);
-                CloseMapSelectorModal();
+                CloseMapSelectorModal(restorePause: false);
             }
         }
 
         private void DrawMapQuickSwitcherPill()
         {
-            if (_isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
+            if (_isDead || _showVictoryOverlay || IsVictorySequenceActive() || IsAscensionAnimActive() || IsMorganaIntroLocked()) return;
 
             MapVariantDefinition active = GetActiveMap();
             Rect r = GetMapQuickSwitcherRect();
-            float hov = TrackHudHover("hud_map_switcher", r, !_paused && !_showMapSelectorModal && !_showWardrobeModal);
+            float hov = TrackHudHover("hud_map_switcher", r, !_paused && !_showConfirmModal && !_showMapSelectorModal && !_showWardrobeModal);
 
             Color prev = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 0.90f + hov * 0.10f);
@@ -171,9 +206,7 @@ namespace CrimsonCampus
 
             string header = active.IsNgPlus
                 ? $"{active.GetLocalizedNgPlusBadge()} [M]"
-                : (IsMap1NgPlusVarehimActive()
-                    ? CrimsonLoc.Pick("VAREHIM 75%+ [M]", "VAREHIM 75%+ [M]", "VAREHIM 75%+ [M]")
-                    : CrimsonLoc.Pick($"HISTOIRE {idx}/{total} [M]", $"STORY {idx}/{total} [M]", $"HISTORIA {idx}/{total} [M]"));
+                : CrimsonLoc.Pick($"HISTOIRE {idx}/{total} [M]", $"STORY {idx}/{total} [M]", $"HISTORIA {idx}/{total} [M]");
             GUI.Label(new Rect(midR.x, midR.y + 1f, midR.width, 13f), header, topLbl);
             GUI.Label(new Rect(midR.x, midR.y + 12f, midR.width, 16f), active.GetLocalizedName(), nameLbl);
 
@@ -304,26 +337,30 @@ namespace CrimsonCampus
                 string featureTxt = !string.IsNullOrEmpty(m.GetLocalizedNgPlusFeature())
                     ? m.GetLocalizedNgPlusFeature()
                     : m.GetLocalizedTagline();
-                GUI.Label(new Rect(tx, cardR.y + 62f, cardR.width - 24f, cardR.height - 98f), featureTxt, descStyle);
+                float featureY = Mathf.Max(cardR.y + 62f, prevR.yMax + 4f);
+                Rect btnR = new Rect(cardR.x + 12f, cardR.yMax - 33f, cardR.width - 24f, 25f);
+                float featureH = Mathf.Max(18f, btnR.y - featureY - 3f);
+                GUI.Label(new Rect(tx, featureY, cardR.width - 24f, featureH), featureTxt, descStyle);
 
                 // Bottom action button / active pill
-                Rect btnR = new Rect(cardR.x + 12f, cardR.yMax - 33f, cardR.width - 24f, 25f);
                 string btnLbl = isCurrent
                     ? CrimsonLoc.Pick("CARTE ACTIVE (RECENTRER)", "ACTIVE MAP (RECENTER)", "MAPA ACTIVO (CENTRAR)")
                     : CrimsonLoc.Pick("TESTER CETTE CARTE", "TEST THIS MAP", "PROBAR ESTE MAPA");
 
                 if (DrawBloodyButton("map_pick_" + m.Id, btnR, btnLbl, isCurrent ? _btnGoldStyle : (isFocused ? _btnRedStyle : _btnDarkStyle)))
                 {
+                    _blockWorldMouseUntilRelease = true;
                     SwitchMapVariant(m.Id, true);
-                    CloseMapSelectorModal();
+                    CloseMapSelectorModal(restorePause: false);
                 }
 
-                // Allow clicking anywhere on the card
-                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
+                // Allow clicking anywhere on the card body on MouseUp (prevents held LMB click-to-move leak)
+                if (Event.current.type == EventType.MouseUp && Event.current.button == 0 &&
                     cardR.Contains(Event.current.mousePosition) && !btnR.Contains(Event.current.mousePosition))
                 {
+                    _blockWorldMouseUntilRelease = true;
                     SwitchMapVariant(m.Id, true);
-                    CloseMapSelectorModal();
+                    CloseMapSelectorModal(restorePause: false);
                     Event.current.Use();
                 }
 
@@ -331,7 +368,7 @@ namespace CrimsonCampus
                 if (cardHov > 0.01f) DrawBloodyHoverOverlay(cardR, cardHov * 0.45f, false);
             }
 
-            // Close button (clean centered button — Map 1 is Main Story with Varehim at 75%, Maps 2..4 are the 3 Extra Maps)
+            // Close button (clean centered button — Map 1 is Main Story, Maps 2..4 are the 3 Extra Maps)
             {
                 float closeW = 190f;
                 Rect closeR = new Rect(r.x + (w - closeW) * 0.5f, r.yMax - 48f, closeW, 28f);
@@ -339,7 +376,10 @@ namespace CrimsonCampus
                     ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
                     : T("FERMER") + " [M / Echap]";
                 if (DrawBloodyButton("map_modal_close", closeR, closeLbl, _btnDarkStyle))
-                    CloseMapSelectorModal();
+                {
+                    _blockWorldMouseUntilRelease = true;
+                    CloseMapSelectorModal(restorePause: true);
+                }
             }
 
             string footer = _usingGamepad

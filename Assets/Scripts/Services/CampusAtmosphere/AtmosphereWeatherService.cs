@@ -7,12 +7,12 @@ namespace CrimsonCampus
 {
     /// <summary>
     /// Service meteo gothique 100 % in-game zero-GC : pluie physique ancree dans le monde
-    /// (gouttes d'eau et gouttes de sang pixel-art avec gravite et depth-sorting Y dynamique),
+    /// (gouttes d'eau et traits fins de pluie de sang avec gravite et depth-sorting Y dynamique),
     /// eclaboussures au sol animees, clapotis sur flaques et eclairs ancres au sol.
     /// </summary>
     internal sealed class AtmosphereWeatherService
     {
-        private const int MaxRainDrops = 96, MaxGroundSplashes = 56, MaxPuddleRipples = 28, MaxLightningBolts = 2;
+        private const int MaxRainDrops = 96, MaxBloodRainDrops = 88, MaxGroundSplashes = 56, MaxPuddleRipples = 28, MaxLightningBolts = 2;
         private const int GroundSplashSortingOrder = -9982, RippleSortingOrder = -9982;
         private const int LightningGroundSortingOrder = -9970, LightningRingSortingOrder = -9969;
 
@@ -163,9 +163,9 @@ namespace CrimsonCampus
                 float startHeight = Mathf.Clamp(Mathf.Lerp(4.5f, 10.5f, layerT) + URandom.Range(-0.45f, 0.45f), 4.5f, 10.5f);
 
                 ConfigureRainDrop(ref _rainDrops[slot], impact, startHeight,
-                    URandom.Range(10.5f, 14.2f), URandom.Range(9.5f, 13.0f),
-                    baseSlope + URandom.Range(-0.04f, 0.04f), URandom.Range(1.05f, 1.38f),
-                    URandom.Range(0.88f, 1.00f), true, true, true, URandom.Range(0, 2));
+                    URandom.Range(15.0f, 19.5f), URandom.Range(11.0f, 15.0f),
+                    baseSlope + URandom.Range(-0.04f, 0.04f), URandom.Range(0.88f, 1.20f),
+                    URandom.Range(0.84f, 1.00f), true, true, true, URandom.Range(0, 2));
             }
         }
 
@@ -238,10 +238,11 @@ namespace CrimsonCampus
         {
             if (_rainRoot == null) return;
             bool vfxOff = CrimsonVfxSettings.VfxLevel <= CrimsonVfxSettings.LevelOff;
-            int desiredDrops = (vfxOff || CurrentRainDensity <= 0.005f) ? 0
-                : Mathf.Clamp(Mathf.RoundToInt(MaxRainDrops * CurrentRainDensity * CrimsonVfxSettings.ParticleScale), 0, MaxRainDrops);
-
             bool useBlood = BloodRainBlend > 0.35f;
+            int densityCap = useBlood ? MaxBloodRainDrops : MaxRainDrops;
+            int desiredDrops = (vfxOff || CurrentRainDensity <= 0.005f) ? 0
+                : Mathf.Clamp(Mathf.RoundToInt(densityCap * CurrentRainDensity * CrimsonVfxSettings.ParticleScale), 0, MaxRainDrops);
+
             bool useHeavy = target.HeavyRain || CurrentRainDensity >= 0.58f;
             float windSlope = Mathf.Tan(_currentRainAngleDeg * Mathf.Deg2Rad);
             float densityAlpha = Mathf.Lerp(0.72f, 1.0f, CurrentRainDensity);
@@ -290,13 +291,13 @@ namespace CrimsonCampus
         {
             Vector2 impact = new Vector2(cameraPos.x + URandom.Range(-FieldHalfW, FieldHalfW), cameraPos.y + URandom.Range(-FieldHalfH, FieldHalfH));
             float startHeight = staggerHeight ? URandom.Range(1.5f, 11.0f) : URandom.Range(6.0f, 11.0f);
-            float baseSpeed = isBlood ? Mathf.Max(10.5f, _currentRainSpeed * 0.78f) : Mathf.Max(11.5f, _currentRainSpeed);
+            float baseSpeed = isBlood ? Mathf.Max(15.5f, _currentRainSpeed * 1.10f) : Mathf.Max(11.5f, _currentRainSpeed);
             ConfigureRainDrop(ref drop, impact, startHeight,
-                baseSpeed * URandom.Range(0.84f, 1.18f),
-                isBlood ? URandom.Range(8.5f, 12.0f) : URandom.Range(6.5f, 10.5f),
+                baseSpeed * URandom.Range(0.86f, 1.18f),
+                isBlood ? URandom.Range(10.0f, 14.5f) : URandom.Range(6.5f, 10.5f),
                 windSlope + URandom.Range(-0.035f, 0.035f),
-                isBlood ? URandom.Range(0.96f, 1.28f) : URandom.Range(0.86f, 1.16f),
-                isBlood ? URandom.Range(0.86f, 1.00f) : URandom.Range(0.68f, 0.96f),
+                isBlood ? URandom.Range(0.86f, 1.18f) : URandom.Range(0.86f, 1.16f),
+                isBlood ? URandom.Range(0.76f, 0.98f) : URandom.Range(0.68f, 0.96f),
                 isBlood, heavy, false, URandom.Range(0, 2));
         }
 
@@ -351,7 +352,15 @@ namespace CrimsonCampus
             Transform tr = sr.transform;
             tr.position = new Vector3(pos.x, pos.y, 0f);
             tr.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan(drop.WindSlopeX) * Mathf.Rad2Deg);
-            tr.localScale = new Vector3(drop.Scale, drop.Scale, 1f);
+            if (drop.IsBlood)
+            {
+                float speedStretch = Mathf.Clamp(0.88f + drop.FallSpeed * 0.014f, 0.96f, 1.32f);
+                tr.localScale = new Vector3(drop.Scale * 0.92f, drop.Scale * speedStretch, 1f);
+            }
+            else
+            {
+                tr.localScale = new Vector3(drop.Scale, drop.Scale, 1f);
+            }
 
             float fadeIn = Mathf.Clamp01(drop.LifeTime / 0.08f);
             Color baseCol = drop.IsBlood ? BloodDropTint : _currentRainTint;
@@ -418,7 +427,7 @@ namespace CrimsonCampus
 
             sp.Age = 0f;
             sp.StainDuration = isBlood ? URandom.Range(1.3f, 2.2f) : URandom.Range(0.25f, 0.42f);
-            sp.Scale = isBlood ? URandom.Range(0.95f, 1.32f) : URandom.Range(0.78f, 1.06f);
+            sp.Scale = isBlood ? URandom.Range(0.68f, 0.94f) : URandom.Range(0.78f, 1.06f);
             sp.BaseAlpha = isBlood ? URandom.Range(0.88f, 1.00f) : URandom.Range(0.58f, 0.80f);
             sp.IsBlood = isBlood;
             sp.LastFrameIdx = 0;

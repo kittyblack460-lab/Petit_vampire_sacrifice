@@ -298,14 +298,18 @@ namespace CrimsonCampus
                 m.Go.transform.position = new Vector3(m.Pos.x, m.Pos.y + hover, 0f);
                 if (m.Sr != null)
                 {
-                    MorganaAnimPose pose = m.FireCooldown <= 0.45f ? MorganaAnimPose.SpellCast : MorganaAnimPose.IdleHover;
-                    m.Sr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, _morganaAnimFrame, phase3Awakened);
+                    bool preShootMirage = m.FireCooldown <= 0.68f;
+                    float preProg = preShootMirage ? Mathf.Clamp01(1f - (m.FireCooldown / 0.68f)) : 0f;
+                    MorganaAnimPose pose = preShootMirage ? MorganaAnimPose.PreShootWindup : MorganaAnimPose.IdleHover;
+                    int frame = preShootMirage ? Mathf.Clamp(Mathf.FloorToInt(preProg * 4f), 0, 3) : _morganaAnimFrame;
+                    m.Sr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, frame, phase3Awakened);
                     m.Sr.flipX = _playerPos.x < m.Pos.x;
                     float shimmer = 0.64f + 0.14f * Mathf.Sin(_morganaAnimT * 9.0f + m.Index * 2.4f);
-                    Color tint = pose == MorganaAnimPose.SpellCast
-                        ? Color.Lerp(spectralTint, accent, 0.25f)
+                    Color tint = preShootMirage
+                        ? Color.Lerp(spectralTint, GameCatalog.Hex("#fef08a"), 0.35f + 0.50f * preProg)
                         : spectralTint;
-                    m.Sr.color = new Color(tint.r, tint.g, tint.b, shimmer * fade);
+                    m.Sr.color = new Color(tint.r, tint.g, tint.b, (preShootMirage ? Mathf.Lerp(shimmer, 0.96f, preProg) : shimmer) * fade);
+                    m.Go.transform.localScale = Vector3.one * (1.15f * (preShootMirage ? (1f + 0.12f * preProg) : 1f));
                 }
                 if (m.AuraGo != null && m.AuraSr != null)
                 {
@@ -329,12 +333,12 @@ namespace CrimsonCampus
                         {
                             float frac = shots > 1 ? ((float)k / (shots - 1) - 0.5f) : 0f;
                             float ang = baseAng + frac * spread * Mathf.Deg2Rad;
-                            SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), _morganaIsNgPlusDuel ? 11.4f : 10.4f, false);
+                            SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), _morganaIsNgPlusDuel ? 8.2f : 7.4f, false);
                         }
                         if (CrimsonVfxSettings.DecorativeFxEnabled)
                             SpawnBurst(origin, 4, spectralTint);
                         _audio?.PlayAt("morgana_orb_cast", m.Pos);
-                        m.FireCooldown = _morganaIsNgPlusDuel ? 2.15f : 2.75f;
+                        m.FireCooldown = _morganaIsNgPlusDuel ? 3.15f : 3.85f;
                     }
                 }
 
@@ -425,6 +429,7 @@ namespace CrimsonCampus
             // 2) Sinon : Eclair Dore vers Morgana -> etourdit 0.85s + charge +4 fideles virtuels !
             _morganaStunTimer = Mathf.Max(_morganaStunTimer, 0.85f);
             _morganaHitFlashTimer = Mathf.Max(_morganaHitFlashTimer, 0.45f);
+            CancelMorganaPreShoot();
             _morganaCounterStacks = Math.Min(2, _morganaCounterStacks + 1);
             int bonusTotal = _morganaCounterStacks * 4;
 

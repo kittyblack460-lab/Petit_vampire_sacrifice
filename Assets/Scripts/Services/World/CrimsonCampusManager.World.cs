@@ -63,10 +63,11 @@ namespace CrimsonCampus
                 _state.ngPlusActive = next.IsNgPlus;
             }
 
-            // Si le joueur bascule sur une carte extra apres avoir deja gagne une carte, demarre un nouveau defi propre (en gardant tous les prix permanents)
+            // Si le joueur bascule sur une autre carte apres avoir deja gagne une carte,
+            // demarre un nouveau defi propre a zero (Sang, Ameliorations, Roses et Reliques a 0)
+            // tout en conservant tous les prix permanents (Roi Vampire, compagnons, Armoire).
             bool switchingToNewPostGameChallenge = _state != null
                 && _state.eternalNightAchieved
-                && next.IsNgPlus
                 && (prevMap == null || !string.Equals(prevMap.Id, next.Id, StringComparison.OrdinalIgnoreCase));
 
             ResetTreeClimbState();
@@ -86,8 +87,7 @@ namespace CrimsonCampus
             ClearHolyWaterZones();
             if (switchingToNewPostGameChallenge)
             {
-                _state.eternalNightAchieved = false;
-                ResetRunKeepMeta();
+                ResetMapChallengeKeepRewards();
             }
             else
             {

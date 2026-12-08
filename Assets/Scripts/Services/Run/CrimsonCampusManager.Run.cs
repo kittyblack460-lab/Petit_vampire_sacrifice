@@ -191,6 +191,7 @@ namespace CrimsonCampus
 
         private void ResetRunKeepMeta()
         {
+            _showVictoryOverlay = false;
             _state.EnsureValid();
             _state.blood = CrimsonBalance.CalcStartBlood(_state);
             _state.runBlood = 0.0;
@@ -299,6 +300,32 @@ namespace CrimsonCampus
             ResetRunTelemetry();
         }
 
+        /// <summary>
+        /// Demarre une nouvelle partie propre sur une carte (apres une victoire) :
+        /// reinitialise Sang, Ameliorations, Roses, Reliques, Ascensions et Pactes,
+        /// tout en conservant les recompenses permanentes debloquees (Roi Vampire,
+        /// compagnons NG+, Costume Dore, Armoire, tutoriel et records).
+        /// </summary>
+        private void ResetMapChallengeKeepRewards()
+        {
+            if (_state != null)
+            {
+                _state.roses = 0;
+                if (_state.metaUpgrades != null) _state.metaUpgrades.Clear();
+                _state.semesters = 0;
+                _state.activeBloodPacts = 0;
+                _state.pendingBloodPacts = 0;
+                _state.activeContractProgress = 0;
+                _state.varehimSurvivedCount = 0;
+                _state.eternalNightAchieved = false;
+                _state.victoryModalDismissed = false;
+                _state.lunarSealsBroken = 0;
+                _state.eternalMoonBlood = 0.0;
+                _state.totalRuns++;
+            }
+            ResetRunKeepMeta();
+        }
+
         private void ResetEverythingInternal()
         {
             PlayerPrefs.DeleteKey(WorldConfig.SaveKey);
@@ -315,6 +342,23 @@ namespace CrimsonCampus
             _drawerOpen = false;
             _drawerAnimT = 0f;
             _toasts.Clear();
+
+            MapVariantDefinition classicMap = MapVariantCatalog.GetById("classic");
+            if (classicMap != null && (_activeMap == null || !string.Equals(_activeMap.Id, classicMap.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                _activeMap = classicMap;
+                _fx?.PrepareWorldRebuild();
+                if (_campusWorldRoot != null)
+                {
+                    Destroy(_campusWorldRoot);
+                    _campusWorldRoot = null;
+                }
+                BuildCampusWorld();
+                UpdateEnemyNavFlowField(true);
+                if (_cam != null)
+                    _cam.backgroundColor = CrimsonDisplayProfile.GetBackdropColor(classicMap.CameraBgColor);
+            }
+
             ResetRunKeepMeta();
             InitTutorial();
             InitEternalMoon();
@@ -323,6 +367,7 @@ namespace CrimsonCampus
             InitCampusMerchants();
             InitMorganaAntagonist();
             InitProgressiveUnlocks();
+            SaveGame(false);
         }
 
         private void ClearList(List<GirlEntity> list)
@@ -350,6 +395,7 @@ namespace CrimsonCampus
             _sacrificeGhosts.Clear();
             foreach (RitualSigilFx fx in _ritualFx) { if (fx.Go) Destroy(fx.Go); if (fx.Wave1Go) Destroy(fx.Wave1Go); if (fx.Wave2Go) Destroy(fx.Wave2Go); }
             _ritualFx.Clear();
+            _audio?.StopSacrificeCascade();
             foreach (ParticleFx p in _particles) if (p.Go) Destroy(p.Go);
             _particles.Clear();
             _floatLabels.Clear();
@@ -432,16 +478,10 @@ namespace CrimsonCampus
             return new Rect(HudLeft + 14f, 14f + introSlide, w, 46f);
         }
 
-        private Rect GetRankMiniBarRect()
-        {
-            float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(HudLeft + 14f, 66f + introSlide, 116f, 26f);
-        }
-
         private Rect GetEternalMoonMiniBarRect()
         {
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return new Rect(HudLeft + 14f, 96f + introSlide, 188f, 26f);
+            return new Rect(HudLeft + 14f, 66f + introSlide, 188f, 26f);
         }
 
         private Rect GetBottomDockRect()
@@ -467,14 +507,13 @@ namespace CrimsonCampus
                 if (m.x >= drawerSlideX - 4f && m.x <= drawerSlideX + shopW + 4f) return true;
             }
             if (GetTopLeftHudRect().Contains(m)) return true;
-            if (GetRankMiniBarRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetMapQuickSwitcherRect().Contains(m)) return true;
             Rect varehimR = GetNgPlusVarehimCountdownRect();
             if (varehimR.width > 1f && varehimR.Contains(m)) return true;
             Rect godR = GetGodModeBadgeRect();
             if (godR.width > 1f && godR.Contains(m)) return true;
-            if (GetBloodGoalBarRect().Contains(m)) return true;
+            if (!IsMorganaDuelActive() && !_bossActive && GetBloodGoalBarRect().Contains(m)) return true;
             Rect firstAscR = GetFirstAscensionIndicatorRect();
             if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
             if (GetBottomDockRect().Contains(m)) return true;
@@ -489,7 +528,6 @@ namespace CrimsonCampus
             if (tipRect.width > 1f && tipRect.Contains(m)) return true;
             if ((ShouldShowUpgradeIncentive() || _upgradeIncentiveAnimT > 0.01f) && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
             if (GetMinimapRect().Contains(m)) return true;
-            if (_drawerAnimT < 0.74f && new Rect(HudRight - 156f, 6f, 148f, 60f).Contains(m)) return true;
             return false;
         }
     }

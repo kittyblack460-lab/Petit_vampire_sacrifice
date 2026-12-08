@@ -159,21 +159,21 @@ namespace CrimsonCampus
                 glowBoost = Mathf.Lerp(1.55f, 2.35f, headroom) * miniLedClamp;
                 magicBoost = Mathf.Lerp(1.80f, 2.85f, headroom) * miniLedClamp;
                 rimBoost = Mathf.Lerp(1.35f, 1.95f, headroom) * miniLedClamp;
-                enemyRimBoost = Mathf.Lerp(1.14f, 1.34f, headroom) * miniLedClamp;
+                enemyRimBoost = Mathf.Lerp(1.20f, 1.44f, headroom) * miniLedClamp;
             }
             else if (oled)
             {
                 glowBoost = 1.24f;
                 magicBoost = 1.38f;
                 rimBoost = 1.14f;
-                enemyRimBoost = 1.10f;
+                enemyRimBoost = 1.16f;
             }
             else
             {
                 glowBoost = 1.15f;
                 magicBoost = 1.25f;
                 rimBoost = 1.08f;
-                enemyRimBoost = 1.04f;
+                enemyRimBoost = 1.10f;
             }
 
             if (_additiveGlowMat != null) _additiveGlowMat.SetFloat(PropHdrIntensity, glowBoost);

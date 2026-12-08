@@ -5,8 +5,7 @@ namespace CrimsonCampus
     /// <summary>
     /// Core Post-Game / New Game+ coordinator:
     /// - All maps share the exact same enemy roster & spawning rules (wolves, alpha/boss wolf, hunters, priests).
-    /// - Map 1 (classic — Main Game): Varehim "Despierto" awakens at 75% Blood Goal to seal the Altar 10s every 35s
-    ///   in the final stretch before Morgana's Final Duel (stops during Morgana's duel and after victory).
+    /// - Map 1 (classic — Main Game): Classic courtyard before Morgana's Final Duel (Altar is never sealed by Varehim).
     /// - Post-Game / New Game+ consists of the 3 Extra Maps (Morgana's lingering curses after her defeat):
     ///   1. Extra Map 1 (cloister): Lethal Holy Water Fountains -> Reward: Nightmare (+5% Blood).
     ///   2. Extra Map 2 (alleys): Lethal Floor Wooden Spikes -> Reward: Bat Entourage (+3% Speed).
@@ -14,8 +13,6 @@ namespace CrimsonCampus
     /// </summary>
     public partial class CrimsonCampusManager
     {
-        private const float ClassicVarehimActivationThreshold01 = 0.75f;
-
         private NgPlusScenarioKind GetActiveNgPlusScenario()
         {
             MapVariantDefinition map = GetActiveMap();
@@ -33,15 +30,11 @@ namespace CrimsonCampus
         }
 
         /// <summary>
-        /// On Map 1 (Main Game), Varehim awakens to periodically seal the Altar ONLY in the final stretch
-        /// (75%..100% of the Blood Goal), before Morgana's Final Duel. Never active during Eternal Night.
+        /// Disabled: Varehim no longer seals the Crimson Altar on Map 1 (base map).
         /// </summary>
         private bool IsMap1NgPlusVarehimActive()
         {
-            if (!IsVarehimAltarMap() || _state == null) return false;
-            if (_state.eternalNightAchieved || IsMorganaDuelActive() || IsVictorySequenceActive()) return false;
-            float progress = CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood);
-            return progress >= ClassicVarehimActivationThreshold01 && progress < 1.0f;
+            return false;
         }
 
         private bool IsNgPlusMapActive()

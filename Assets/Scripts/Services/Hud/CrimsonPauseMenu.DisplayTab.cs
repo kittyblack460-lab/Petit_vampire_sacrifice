@@ -127,7 +127,7 @@ namespace CrimsonCampus
             {
                 _pauseHdrCalibrationOpen = false;
                 _pausePage = PausePage.Main;
-                _pauseFocusIdx = 4;
+                _pauseFocusIdx = 5;
             }
         }
 
@@ -165,7 +165,7 @@ namespace CrimsonCampus
             float btnY = r.yMax - 64f;
             float listH = Mathf.Max(140f, btnY - listTop - 8f);
             const float rowStep = 34f;
-            float contentH = 8f * rowStep + 4f;
+            float contentH = 8f * rowStep + 8f;
 
             Rect viewR = new Rect(x - 4f, listTop, w + 8f, listH);
             float innerW = contentH > listH ? (w - 16f) : w;
@@ -175,7 +175,7 @@ namespace CrimsonCampus
             if ((_usingGamepad || _pauseMouseHoverLocked) && _pauseFocusIdx >= 0 && _pauseFocusIdx <= 7)
             {
                 float itemTop = _pauseFocusIdx * rowStep;
-                float itemBot = itemTop + rowStep;
+                float itemBot = itemTop + rowStep + 6f;
                 if (itemTop < _pauseHdrScroll.y)
                     _pauseHdrScroll.y = itemTop;
                 else if (itemBot > _pauseHdrScroll.y + listH)
@@ -185,62 +185,62 @@ namespace CrimsonCampus
             _pauseHdrScroll = GUI.BeginScrollView(viewR, _pauseHdrScroll, contentR);
 
             float lw = Mathf.Min(212f, innerW * 0.44f);
-            float cx = 4f + lw;
-            float cw = innerW - 8f - lw;
-            Rect fakeParent = new Rect(0f, 0f, innerW + 36f, contentH);
+            float cx = 6f + lw;
+            float cw = innerW - 12f - lw;
+            Rect fakeParent = new Rect(0f, 0f, innerW + 34f, contentH);
 
-            float y = 2f;
+            float y = 4f;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_panel",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_panel",
                 CrimsonLoc.Pick("Profil d'ecran", "Display Profile", "Perfil de pantalla"),
                 CrimsonDisplayProfile.GetPanelPresetLabel(),
                 0, true, dir => AdjustPauseHdrOptionByStep(0, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_mode",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_mode",
                 CrimsonLoc.Pick("Sortie HDR / XDR", "HDR / XDR Output", "Salida HDR / XDR"),
                 CrimsonDisplayProfile.GetHdrModeLabel(),
                 1, true, dir => AdjustPauseHdrOptionByStep(1, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_pw",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_pw",
                 CrimsonLoc.Pick("Luminosite UI (Paper White)", "UI Paper White", "Blanco papel UI"),
                 Mathf.RoundToInt(CrimsonDisplayProfile.EffectivePaperWhiteNits) + " nits",
                 2, true, dir => AdjustPauseHdrOptionByStep(2, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_peak",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_peak",
                 CrimsonLoc.Pick("Pic Lumineux (HDR)", "Peak Brightness", "Brillo maximo HDR"),
                 Mathf.RoundToInt(CrimsonDisplayProfile.EffectivePeakNits) + " nits",
                 3, true, dir => AdjustPauseHdrOptionByStep(3, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_bloom",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_bloom",
                 CrimsonLoc.Pick("Bloom & Halos HDR", "HDR Bloom & Glow", "Bloom y Halo HDR"),
                 Mathf.RoundToInt(CrimsonDisplayProfile.BloomIntensity * 100f) + "%",
                 4, true, dir => AdjustPauseHdrOptionByStep(4, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_uwhud",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_uwhud",
                 CrimsonLoc.Pick("Zone HUD Ultrawide", "Ultrawide HUD Zone", "Zona HUD Ultrawide"),
                 CrimsonDisplayProfile.GetUltrawideHudLabel(),
                 5, true, dir => AdjustPauseHdrOptionByStep(5, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_uwcam",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_uwcam",
                 CrimsonLoc.Pick("Camera Ultrawide", "Ultrawide Camera", "Camara Ultrawide"),
                 CrimsonDisplayProfile.GetUltrawideCameraLabel(),
                 6, true, dir => AdjustPauseHdrOptionByStep(6, dir));
 
             y += rowStep;
             DrawStepperOptionRow(
-                fakeParent, 4f, y, lw, cx, cw, "phdr_oleddim",
+                fakeParent, 6f, y, lw, cx, cw, "phdr_oleddim",
                 CrimsonLoc.Pick("Luminosite HUD (OLED)", "HUD Brightness (OLED)", "Brillo HUD (OLED)"),
                 Mathf.RoundToInt(CrimsonDisplayProfile.EffectiveHudBrightnessScale * 100f) + "%",
                 7, true, dir => AdjustPauseHdrOptionByStep(7, dir));
@@ -264,12 +264,16 @@ namespace CrimsonCampus
                 SyncCameraBackdropForDisplayProfile();
                 PlayerPrefs.Save();
                 _audio?.Play("mystery_chime");
+                ShowToast(CrimsonLoc.Pick(
+                    "Reglages HDR & ecran reinitialises (Auto).",
+                    "HDR & display settings reset to Auto.",
+                    "Ajustes HDR y pantalla restablecidos (Auto)."));
             }
             if (DrawPauseMenuButton("phdr_back", new Rect(x + (thirdW + gap) * 2f, btnY, thirdW, 34f),
                 T("RETOUR"), _btnRedStyle, 10))
             {
                 _pausePage = PausePage.Main;
-                _pauseFocusIdx = 4;
+                _pauseFocusIdx = 5;
             }
         }
 

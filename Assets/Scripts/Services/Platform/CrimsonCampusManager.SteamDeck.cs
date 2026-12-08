@@ -85,7 +85,10 @@ namespace CrimsonCampus
             }
 
             // Met automatiquement en pause si le joueur ouvre le menu STEAM / Quick Access ou met la console en veille
-            if (!_onLandingScreen && !_paused && !_isDead && !_showVictoryOverlay && !_showConfirmModal)
+            // Jamais pendant les modales/cinematiques (evite un softlock complet si la fenetre perd le focus)
+            if (!_onSplashScreen && !_onStoryScreen && !_onLandingScreen && !_paused && !_isDead
+                && !_showVictoryOverlay && !_showConfirmModal && !_showMapSelectorModal
+                && !_showWardrobeModal && !IsVictorySequenceActive())
             {
                 SetPaused(true);
             }

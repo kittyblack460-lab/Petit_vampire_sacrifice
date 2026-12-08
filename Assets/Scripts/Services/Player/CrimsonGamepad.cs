@@ -57,6 +57,7 @@ namespace CrimsonCampus
         private static readonly bool[] PrevButtons = new bool[(int)PadButton.Count];
 
         public static Vector2 MoveVector { get; private set; }
+        public static Vector2 LeftStick { get; private set; }
         public static Vector2 RightStick { get; private set; }
         public static bool IsConnected { get; private set; }
         public static bool UsingNativeMacGC { get; private set; }
@@ -188,6 +189,7 @@ namespace CrimsonCampus
             IsConnected = false;
             UsingNativeMacGC = false;
             MoveVector = Vector2.zero;
+            LeftStick = Vector2.zero;
             RightStick = Vector2.zero;
             AnyButtonDownThisFrame = false;
             AnyInputThisFrame = false;
@@ -206,6 +208,7 @@ namespace CrimsonCampus
             }
 
             MoveVector = Vector2.zero;
+            LeftStick = Vector2.zero;
             RightStick = Vector2.zero;
             AnyButtonDownThisFrame = false;
             AnyInputThisFrame = false;
@@ -219,7 +222,7 @@ namespace CrimsonCampus
             bool polledNative = false;
             IntPtr activeMacController = IntPtr.Zero;
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
-            if (MacGameControllerBridge.TryPoll(CurButtons, out Vector2 gcMove, out Vector2 gcRight, out string gcName, out bool gcIsPlayStation, out activeMacController))
+            if (MacGameControllerBridge.TryPoll(CurButtons, out Vector2 gcMove, out Vector2 gcStick, out Vector2 gcRight, out string gcName, out bool gcIsPlayStation, out activeMacController))
             {
                 polledNative = true;
                 UsingNativeMacGC = true;
@@ -227,6 +230,7 @@ namespace CrimsonCampus
                 ConnectedName = string.IsNullOrEmpty(gcName) ? "Manette macOS" : gcName;
                 Family = gcIsPlayStation ? GamepadFamily.PlayStation : DetectFamily(ConnectedName);
                 MoveVector = gcMove;
+                LeftStick = gcStick;
                 RightStick = gcRight;
             }
 #endif
@@ -691,6 +695,7 @@ namespace CrimsonCampus
 
             Vector2 stick = ApplyDeadzone(new Vector2(sx, sy), 0.22f);
             Vector2 dpad = ApplyDeadzone(new Vector2(dx, dy), 0.35f);
+            LeftStick = stick;
             MoveVector = dpad.sqrMagnitude > stick.sqrMagnitude ? dpad : stick;
 
             // Stick droit (rotation apercu Armoire) selon la plateforme et le profil

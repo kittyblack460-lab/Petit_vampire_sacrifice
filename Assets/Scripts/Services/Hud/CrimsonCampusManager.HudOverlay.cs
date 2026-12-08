@@ -11,7 +11,7 @@ namespace CrimsonCampus
         // =====================================================================
         private void DrawFollowerBloodScreenFx()
         {
-            if (IsVictorySequenceActive() || _showVictoryOverlay || _morganaMode == MorganaMode.DuelDefeat) return;
+            if (IsVictorySequenceActive() || _showVictoryOverlay || IsMorganaDuelActive() || _bossActive) return;
             if (_isDead || _followerRedIntensity <= 0.005f || !CrimsonVfxSettings.DecorativeFxEnabled) return;
 
             float ovScale = CrimsonVfxSettings.OverlayIntensity;

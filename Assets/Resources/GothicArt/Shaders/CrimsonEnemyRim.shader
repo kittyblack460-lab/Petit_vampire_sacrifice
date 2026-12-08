@@ -88,7 +88,7 @@ Shader "Hidden/CrimsonCampus/EnemyRim"
                     max(SampleBody(uv + float2( 2.0 * t.x, 0.0)), SampleBody(uv + float2(-2.0 * t.x, 0.0))),
                     max(SampleBody(uv + float2( 0.0, 2.0 * t.y)), SampleBody(uv + float2( 0.0, -2.0 * t.y))));
 
-                half rim = max(max(c1, d1 * 0.68), c2 * 0.28);
+                half rim = max(max(c1, d1 * 0.76), c2 * 0.36);
                 if (rim <= 0.001)
                     return half4(0.0, 0.0, 0.0, 0.0);
 

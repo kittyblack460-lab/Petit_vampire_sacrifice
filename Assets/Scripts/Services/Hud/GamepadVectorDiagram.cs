@@ -358,7 +358,7 @@ namespace CrimsonCampus
 
             string lblLB = useL1R1 ? "L1/L2" : "LB/LT";
             string lblRB = useL1R1 ? "R1/R2" : "RB/RT";
-            string lblSel = isPs ? "PAVE TACTILE" : "VIEW";
+            string lblSel = isPs ? CrimsonLoc.Pick("PAVE TACTILE", "TOUCHPAD", "PANEL TACTIL") : "VIEW";
             string lblSt = isPs ? "OPTIONS" : "MENU";
             string lblY = isPs ? "TRI" : "Y";
             string lblX = isPs ? CrimsonLoc.Pick("CAR", "SQR", "CUA") : "X";
@@ -416,9 +416,9 @@ namespace CrimsonCampus
             DrawCalloutCard(bBox, lblB, CrimsonLoc.Pick("Dash / Retour", "Dash / Back", "Dash / Volver"), CrimsonLoc.Pick("SHIFT / ECHAP", "SHIFT / ESC", "SHIFT / ESC"), colB, actB, cardStyle, whiteTex);
             DrawCalloutCard(aBox, lblA, pulseAction, CrimsonLoc.Pick("ESPACE / E", "SPACE / E", "ESPACIO / E"), colA, actA, cardStyle, whiteTex);
 
-            // 7. Discret indicateur de mode anime sous la manette
+            // 7. Discret indicateur de mode anime + rappel des raccourcis clavier sous la manette
             float pillW = Mathf.Min(250f, padW);
-            Rect modeR = new Rect(basePadX + (padW - pillW) * 0.5f, Mathf.Min(area.yMax - 18f, basePadY + padH + 6f), pillW, 17f);
+            Rect modeR = new Rect(basePadX + (padW - pillW) * 0.5f, Mathf.Min(area.yMax - 32f, basePadY + padH + 4f), pillW, 15f);
             Color prev = GUI.color;
             string modeTxt;
             Color modeCol;
@@ -439,6 +439,14 @@ namespace CrimsonCampus
             }
             GUI.color = modeCol;
             GUI.Label(modeR, modeTxt, _demoBadgeStyle);
+
+            Rect kbStripR = new Rect(area.x + 8f, Mathf.Min(area.yMax - 16f, modeR.yMax + 1f), area.width - 16f, 15f);
+            GUI.color = new Color(0.95f, 0.82f, 0.54f, 0.90f);
+            string kbStripTxt = CrimsonLoc.Pick(
+                "Clavier : [B / TAB] Grimoire  |  [ECHAP / P] Pause  |  [O] Son  |  [M] Cartes",
+                "Keyboard: [B / TAB] Grimoire  |  [ESC / P] Pause  |  [O] Sound  |  [M] Maps",
+                "Teclado: [B / TAB] Grimorio  |  [ESC / P] Pausa  |  [O] Sonido  |  [M] Mapas");
+            GUI.Label(kbStripR, kbStripTxt, _demoBadgeStyle);
             GUI.color = prev;
         }
 
@@ -447,7 +455,7 @@ namespace CrimsonCampus
             live[(int)DiagBtn.LT] = CrimsonGamepad.GetButton(PadButton.LT);
             live[(int)DiagBtn.RT] = CrimsonGamepad.GetButton(PadButton.RT);
             live[(int)DiagBtn.LB] = CrimsonGamepad.GetButton(PadButton.LB) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            live[(int)DiagBtn.RB] = CrimsonGamepad.GetButton(PadButton.RB) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            live[(int)DiagBtn.RB] = CrimsonGamepad.GetButton(PadButton.RB) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || Input.GetMouseButton(1);
             live[(int)DiagBtn.DpadUp] = CrimsonGamepad.GetButton(PadButton.DpadUp);
             live[(int)DiagBtn.DpadRight] = CrimsonGamepad.GetButton(PadButton.DpadRight);
             live[(int)DiagBtn.DpadLeft] = CrimsonGamepad.GetButton(PadButton.DpadLeft);

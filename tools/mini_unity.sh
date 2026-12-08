@@ -41,6 +41,7 @@ case "$MODE" in
   gameover_demo) METHOD="CrimsonCI.RecordGameOverDemo"; Q="" ;;
   morgana_demo) METHOD="CrimsonCI.RecordMorganaDemo"; Q="" ;;
   dash_demo) METHOD="CrimsonCI.RecordBatDashDemo"; Q="" ;;
+  bloodrain_capture) METHOD="CrimsonCI.CaptureBloodRain"; Q="" ;;
   monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
   audit_capture) METHOD="CrimsonCI.ExportTop20Audit"; Q="-quit" ;;
   wardrobe_preview) METHOD="CrimsonCI.ExportWardrobePreview"; Q="-quit" ;;

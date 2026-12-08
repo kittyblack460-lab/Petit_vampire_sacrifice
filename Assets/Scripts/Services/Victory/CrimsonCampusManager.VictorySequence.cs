@@ -183,6 +183,7 @@ namespace CrimsonCampus
             // Optional clean skip (after 1.80s on first watch, 0.35s on replay)
             if (CanSkipActiveVictorySequence() &&
                 (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Escape)
+                 || Input.GetMouseButtonDown(0)
                  || PadDown(PadButton.A) || PadDown(PadButton.B) || PadDown(PadButton.Start)))
             {
                 _usingGamepad = PadDown(PadButton.A) || PadDown(PadButton.B) || PadDown(PadButton.Start);
@@ -191,8 +192,9 @@ namespace CrimsonCampus
                 _audio?.Play("click");
             }
 
-            // Timed dramatic VFX / audio beats tailored to each ending
-            UpdateVictoryEndingMilestones();
+            // Timed dramatic VFX / audio beats tailored to each ending (never fired all at once on skip)
+            if (_victorySeqPhase == VictorySequencePhase.MoonAwakening)
+                UpdateVictoryEndingMilestones();
 
             if (_victorySeqPhase == VictorySequencePhase.MoonAwakening && _victorySeqElapsed >= _victoryAwakeningDuration)
             {
@@ -360,7 +362,11 @@ namespace CrimsonCampus
                     appearance.HairStyleId,
                     appearance.HairColorId,
                     appearance.ShowCrown,
-                    appearance.AccessoryId);
+                    appearance.AccessoryId,
+                    appearance.FaceAccessoryId,
+                    appearance.NeckAccessoryId,
+                    appearance.EyeColorId,
+                    appearance.AuraColorId);
             }
 
             bool showCape = isSolar

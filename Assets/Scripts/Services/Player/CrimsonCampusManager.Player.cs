@@ -180,7 +180,8 @@ namespace CrimsonCampus
 
         private Vector2 ReadKeyboardDirection()
         {
-            Vector2 pad = CrimsonGamepad.MoveVector;
+            // Utilise LeftStick en gameplay pour que D-Pad Gauche/Droite change de Super Pouvoir sans deplacer le joueur
+            Vector2 pad = CrimsonGamepad.LeftStick;
             if (pad.sqrMagnitude > 0.04f)
                 return pad.magnitude > 1f ? pad.normalized : pad;
 

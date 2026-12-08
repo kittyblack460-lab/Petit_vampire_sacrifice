@@ -390,8 +390,9 @@ namespace CrimsonCampus
             string autoState = state.AutoPlay
                 ? CrimsonLoc.Pick("Auto : Oui", "Auto: On", "Auto: Si")
                 : CrimsonLoc.Pick("Auto : Non", "Auto: Off", "Auto: No");
-            string autoLabel = usingGamepad ? autoState : autoState + " [Tab]";
-            float autoW = (usingGamepad ? 104f : 148f) * scale;
+            string autoKey = usingGamepad ? CrimsonGamepadLabels.North() : "Tab";
+            string autoLabel = autoState + " [" + autoKey + "]";
+            float autoW = (usingGamepad ? 148f : 148f) * scale;
             autoRect = new Rect(skipRect.x - 14f * scale - autoW, topY, autoW, rowH);
 
             if (DrawGothicInkLink(autoRect, autoLabel, true, state.AutoPlay, _linkRightStyle, whiteTex)) state.ToggleAuto();

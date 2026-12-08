@@ -377,6 +377,7 @@ namespace CrimsonCampus
             }
 
             bool wasPaused = _paused;
+            HandleGlobalSoundShortcut();
             HandlePauseInput();
             UpdateMenuTimeScale();
             UpdateTelemetryMenuState(Time.unscaledDeltaTime);
@@ -483,6 +484,12 @@ namespace CrimsonCampus
                 _fx?.Tick(slowDt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), BuildAtmosphereFrameState(true));
                 return;
             }
+            if (_modalClosedThisFrame)
+            {
+                _playerVelocity = Vector2.zero;
+                _prevPlayerPosForVel = _playerPos;
+                return;
+            }
 
             if (_showMapSelectorModal)
             {
@@ -536,16 +543,19 @@ namespace CrimsonCampus
                 _state.totalPlayTimeSec += dt;
 
             bool morganaIntroLocked = IsMorganaIntroLocked();
-            if (morganaIntroLocked)
+            bool ascensionLocked = IsAscensionAnimActive();
+            if (morganaIntroLocked || ascensionLocked)
             {
                 _drawerOpen = false;
+                _drawerClosedThisFrame = false;
                 ResetGrimoireHoldState();
                 UpdateMenuTimeScale();
             }
             else
             {
                 // Ouverture / fermeture & navigation du Grimoire : ralenti x0.02, bloque deplacement & raccourcis gameplay
-                bool wasDrawerOpen = _drawerOpen;
+                bool wasDrawerOpen = _drawerOpen || _drawerClosedThisFrame;
+                _drawerClosedThisFrame = false;
                 bool drawerInputHandled = HandleDrawerMenuInput();
                 UpdateMenuTimeScale();
                 if (drawerInputHandled || _drawerOpen || wasDrawerOpen)
@@ -596,7 +606,8 @@ namespace CrimsonCampus
             _audio?.SetListenerPosition(_playerPos);
             _playerVelocity = dt > 0.0001f ? (_playerPos - _prevPlayerPosForVel) / dt : Vector2.zero;
             _prevPlayerPosForVel = _playerPos;
-            UpdateSuperPowers(dt);
+            if (!morganaIntroLocked)
+                UpdateSuperPowers(dt);
             float udtPlay = Mathf.Min(0.06f, Time.unscaledDeltaTime);
             float hitstopMult = 1f;
             if (_sacrificeHitstopLeft > 0f)
@@ -691,9 +702,9 @@ namespace CrimsonCampus
 
             if (Input.GetKeyDown(KeyCode.X) || PadDown(PadButton.X))
                 TriggerEquippedSuperPower();
-            if (PadDown(PadButton.DpadLeft))
+            if (PadDown(PadButton.DpadLeft) || Input.GetKeyDown(KeyCode.Comma) || Input.GetKeyDown(KeyCode.Less))
                 CycleEquippedSuperPower(-1);
-            if (PadDown(PadButton.DpadRight))
+            if (PadDown(PadButton.DpadRight) || Input.GetKeyDown(KeyCode.Period) || Input.GetKeyDown(KeyCode.Greater))
                 CycleEquippedSuperPower(1);
             if (Input.GetKeyDown(KeyCode.M))
                 OpenMapSelectorModal();
@@ -792,7 +803,6 @@ namespace CrimsonCampus
                     DrawWorldLabels();
                     DrawTreeClimbHud();
                     DrawMinimalTopLeftStats();
-                    DrawTopLeftRankBar();
                     DrawBloodGoalCursorBar();
                     DrawFirstSelfSacrificeIndicator();
                     DrawMissionHudTracker();
@@ -806,9 +816,12 @@ namespace CrimsonCampus
                 DrawMorganaHud();
                 if (!morganaIntroCinematic)
                 {
+                    bool prevDockEn = GUI.enabled;
+                    if (_drawerOpen || IsAscensionAnimActive()) GUI.enabled = false;
                     DrawMinimalBottomDock();
                     BeginSuperPowerHoverFrame();
                     DrawSuperPowersDock();
+                    GUI.enabled = prevDockEn;
                     DrawTutorialOverlay();
 
                     if (_drawerAnimT > 0.005f)

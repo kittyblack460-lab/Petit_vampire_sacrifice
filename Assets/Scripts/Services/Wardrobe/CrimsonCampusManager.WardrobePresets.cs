@@ -14,7 +14,7 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         private int _wardrobeActivePresetIdx = -1;
-        private int _wardrobeSelectedPresetSlot;
+        private int _wardrobeSelectedPresetSlot = -1;
         private float _wardrobePresetFeedbackTimer;
         private string _wardrobePresetFeedbackText;
 

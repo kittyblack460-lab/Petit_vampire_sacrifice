@@ -386,18 +386,12 @@ namespace CrimsonCampus
 
         private void GetMorganaEclipseOverlayInfo(out int phase, out float intensity, out Color tint)
         {
-            GetMorganaThemeColors(out Color primary, out Color secondary, out _);
-            if (!IsMorganaDuelActive())
-            {
-                phase = 0;
-                intensity = 0f;
-                tint = primary;
-                return;
-            }
-            int activeP = _morganaMode == MorganaMode.PhaseTransition ? _morganaTargetPhase : _morganaDuelPhase;
-            phase = Mathf.Clamp(activeP, 1, 3);
-            intensity = _morganaEclipseBlend;
-            tint = phase >= 3 ? Color.Lerp(primary, secondary, 0.68f) : (phase == 2 ? Color.Lerp(primary, secondary, 0.32f) : primary);
+            // Filtre ecran d'Eclipse supprime pendant le duel de boss pour eviter la superposition
+            // avec les autres effets d'ecran et garder le combat 100 % lisible.
+            GetMorganaThemeColors(out Color primary, out _, out _);
+            phase = 0;
+            intensity = 0f;
+            tint = primary;
         }
 
         private void ShowMorganaBanner(string kicker, string title, string sub, float duration, int phase)
@@ -470,6 +464,7 @@ namespace CrimsonCampus
             _morganaBannerSub = "";
             _morganaBannerTimer = 0f;
             _morganaBannerDuration = 1f;
+            ResetMorganaPreShootState();
             ResetMorganaIntroAndGhostState();
         }
 
@@ -500,6 +495,7 @@ namespace CrimsonCampus
             _morganaAntagAuraSr = null;
             _morganaTeleportMarkerGo = null;
             _morganaTeleportMarkerSr = null;
+            DestroyMorganaPreShootVisuals();
             DestroyMorganaShieldCrystals();
         }
 
@@ -557,6 +553,7 @@ namespace CrimsonCampus
             _morganaTeleportTelegraphLeft = 0f;
             _morganaCometBurstRemaining = 0;
             _morganaLanceSecondWaveLeft = 0f;
+            CancelMorganaPreShoot();
         }
 
         private void EnsureMorganaVisualsSpawned(Vector2 pos, bool withShieldCrystals)

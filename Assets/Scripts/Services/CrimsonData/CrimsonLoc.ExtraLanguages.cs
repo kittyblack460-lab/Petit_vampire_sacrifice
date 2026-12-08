@@ -11,6 +11,7 @@ namespace CrimsonCampus
             // Ecran titre (Landing)
             { "CONTINUER", new[] { "FORTSETZEN", "CONTINUA", "CONTINUAR" } },
             { "NOUVELLE PARTIE", new[] { "NEUES SPIEL", "NUOVA PARTITA", "NOVO JOGO" } },
+            { "ARMOIRE", new[] { "GARDEROBE", "GUARDAROBA", "GUARDA-ROUPA" } },
             { "OPTIONS", new[] { "OPTIONEN", "OPZIONI", "OPCOES" } },
             { "QUITTER", new[] { "BEENDEN", "ESCI", "SAIR" } },
             { "PARTIE SAUVEGARDEE", new[] { "SPIEL GESPEICHERT", "PARTITA SALVATA", "JOGO SALVO" } },
@@ -80,6 +81,10 @@ namespace CrimsonCampus
             { "MAX", new[] { "MAX", "MAX", "MAX" } },
             { "GRATUIT", new[] { "KOSTENLOS", "GRATIS", "GRATIS" } },
             { "PRET", new[] { "BEREIT", "PRONTO", "PRONTO" } },
+            { "Son coupe [O]", new[] { "Ton stumm [O]", "Audio disattivato [O]", "Som silenciado [O]" } },
+            { "Son active [O]", new[] { "Ton an [O]", "Audio attivato [O]", "Som ativado [O]" } },
+            { "Clavier : [B / TAB] Grimoire  |  [ECHAP / P] Pause  |  [O] Son  |  [M] Cartes", new[] { "Tastatur: [B / TAB] Grimoire  |  [ESC / P] Pause  |  [O] Ton  |  [M] Karten", "Tastiera: [B / TAB] Grimorio  |  [ESC / P] Pausa  |  [O] Audio  |  [M] Mappe", "Teclado: [B / TAB] Grimorio  |  [ESC / P] Pausa  |  [O] Som  |  [M] Mapas" } },
+            { "La cour classique avant le duel final contre Morgana. Prix : Couronne & Cape Royale.", new[] { "Der klassische Hof vor Morganas Endduell. Preis: Konigskrone & Umhang.", "Il cortile classico prima del duello finale contro Morgana. Premio: Corona & Mantello Reale.", "O patio classico antes do duelo final contra Morgana. Premio: Coroa e Capa Real." } },
         };
 
         private static bool TryTranslateExtra(string fr, string en, int langIndex, out string translated)

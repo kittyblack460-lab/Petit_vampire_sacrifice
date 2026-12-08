@@ -91,13 +91,15 @@ namespace CrimsonCampus
         {
             if (usingGamepad)
             {
+                string ok = CrimsonGamepadLabels.Confirm();
+                string back = CrimsonGamepadLabels.CancelShort();
                 return CrimsonLoc.Pick6(
-                    "[STICK / CROIX] Naviguer   |   [A] Selectionner   |   [B] Continuer",
-                    "[STICK / D-PAD] Navigate   |   [A] Select   |   [B] Continue",
-                    "[STICK / CRUZ] Navegar   |   [A] Seleccionar   |   [B] Continuar",
-                    "[STICK / KREUZ] Navigieren   |   [A] Auswahlen   |   [B] Weiter",
-                    "[STICK / CROCE] Naviga   |   [A] Seleziona   |   [B] Continua",
-                    "[STICK / D-PAD] Navegar   |   [A] Selecionar   |   [B] Continuar");
+                    $"[STICK / CROIX] Naviguer   |   [{ok}] Selectionner   |   [{back}] Continuer",
+                    $"[STICK / D-PAD] Navigate   |   [{ok}] Select   |   [{back}] Continue",
+                    $"[STICK / CRUZ] Navegar   |   [{ok}] Seleccionar   |   [{back}] Continuar",
+                    $"[STICK / KREUZ] Navigieren   |   [{ok}] Auswahlen   |   [{back}] Weiter",
+                    $"[STICK / CROCE] Naviga   |   [{ok}] Seleziona   |   [{back}] Continua",
+                    $"[STICK / D-PAD] Navegar   |   [{ok}] Selecionar   |   [{back}] Continuar");
             }
 
             return CrimsonLoc.Pick6(

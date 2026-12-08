@@ -13,6 +13,7 @@ namespace CrimsonCampus
 
         private RetroSfxBank _bank;
         private RetroSfxPlayer _player;
+        private RetroHarpsichordCascadePlayer _harpCascade;
         private RetroAmbiencePlayer _ambience;
         private RetroMusicPlayer _music;
         private bool _shuttingDown;
@@ -52,10 +53,12 @@ namespace CrimsonCampus
             _bank = new RetroSfxBank();
             _bank.Build();
             _player = new RetroSfxPlayer(gameObject, _bank);
+            _harpCascade = new RetroHarpsichordCascadePlayer(gameObject, _bank);
             _ambience = new RetroAmbiencePlayer(gameObject, _bank.AmbienceClip);
             _music = new RetroMusicPlayer(gameObject);
             _player.SetAmbience(_ambience);
             _player.SetMusic(_music);
+            _harpCascade.SetMixTargets(_music, _ambience);
         }
 
         public void SetSuperPowerAudioState(bool invisActive, bool slowMoActive, bool freezeActive = false)
@@ -92,6 +95,7 @@ namespace CrimsonCampus
             _player?.SetMenuDimmed(MenuDimmed);
             _player?.SyncSoundEnabled(effectiveSound && sfxVol > 0.001f);
             _player?.Tick(safeUdt);
+            _harpCascade?.SyncState(effectiveSound && sfxVol > 0.001f, sfxVol, MenuDimmed);
             _music?.Tick(udt, effectiveSound, musicVol, MusicSuppressed, MenuDimmed, GameOverMusicActive);
             bool musicPlaying = _music != null && _music.IsActivelyPlaying;
             _ambience?.Tick(udt, effectiveSound, musicPlaying, sfxVol, MenuDimmed);
@@ -275,6 +279,7 @@ namespace CrimsonCampus
             _shuttingDown = true;
             try { _ambience?.Stop(); } catch { }
             try { _player?.StopAllVoices(); } catch { }
+            try { _harpCascade?.StopAll(); } catch { }
             try { _music?.Dispose(); } catch { }
         }
 
@@ -337,6 +342,38 @@ namespace CrimsonCampus
             _player.SetVolume(sfxVol);
             _player.SetEnemyAlertBoost(EnemyAlertBoost);
             _player.Play(key, SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, volumeScale, true, worldPos, _listenerPos, pitchMultiplier);
+        }
+
+        public void ScheduleSacrificeHarp(int scaleIndex, double delaySec, float volumeScale, Vector2 worldPos)
+        {
+            if (_harpCascade == null) return;
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
+            _harpCascade.SyncState(SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, sfxVol, MenuDimmed);
+            _harpCascade.ScheduleHarpNote(scaleIndex, delaySec, volumeScale, worldPos, _listenerPos);
+        }
+
+        public void ScheduleSacrificeBell(int bellVariantIndex, double delaySec, float volumeScale, Vector2 worldPos)
+        {
+            if (_harpCascade == null) return;
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
+            _harpCascade.SyncState(SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, sfxVol, MenuDimmed);
+            _harpCascade.ScheduleMilestoneBell(bellVariantIndex, delaySec, volumeScale, worldPos, _listenerPos);
+        }
+
+        public void PlaySacrificeHarpPreview()
+        {
+            if (_harpCascade == null) return;
+            float masterVol = Mathf.Clamp01(MasterVolume);
+            float sfxVol = Mathf.Clamp01(SfxVolume) * masterVol;
+            _harpCascade.SyncState(SoundEnabled && masterVol > 0.001f && sfxVol > 0.001f, sfxVol, false);
+            _harpCascade.PlayPreviewFlourish();
+        }
+
+        public void StopSacrificeCascade()
+        {
+            _harpCascade?.StopAll();
         }
     }
 }

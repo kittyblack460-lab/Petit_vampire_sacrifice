@@ -158,11 +158,11 @@ namespace CrimsonCampus
             if (frame.BloodMoonActive)
             {
                 isBloodRain = true;
-                // Lune de Sang bien lisible : ~75 vraies gouttes de sang pixel-art qui tombent et eclaboussent
-                rainDensity = Mathf.Max(rainDensity, 0.78f);
+                // Lune de Sang bien lisible : pluie de traits fins de sang qui tombent et eclaboussent au sol
+                rainDensity = Mathf.Max(rainDensity, 0.86f);
                 puddleRippleRate = Mathf.Max(puddleRippleRate, 1.55f);
                 heavyRain = true;
-                rainSpeed = Mathf.Max(rainSpeed, 14.5f);
+                rainSpeed = Mathf.Max(rainSpeed, 17.0f);
                 rainAngleDeg = Mathf.Min(rainAngleDeg, -14.0f);
                 rainTint = BloodRainTint;
                 rippleTint = BloodRippleTint;

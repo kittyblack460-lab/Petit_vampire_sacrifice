@@ -133,7 +133,10 @@ namespace CrimsonCampus
                 && !_isDead
                 && !_paused
                 && !_showConfirmModal
+                && !_showMapSelectorModal
+                && !_showWardrobeModal
                 && !_showVictoryOverlay
+                && !IsVictorySequenceActive()
                 && !IsAscensionAnimActive();
         }
 
@@ -146,7 +149,7 @@ namespace CrimsonCampus
             float slide = EaseOutCubic(Mathf.Clamp01(_contextTipAnimT));
             float drawerEase = EaseOutCubic(_drawerAnimT);
             float shopW = GetDrawerWidth();
-            float availW = Mathf.Lerp(UiW - 24f, Mathf.Max(280f, UiW - shopW - 26f), drawerEase);
+            float availW = Mathf.Lerp(HudSafeW - 24f, Mathf.Max(280f, HudSafeW - shopW - 26f), drawerEase);
 
             bool isBloodMoon = _contextTipActive == TutorialContextTipKind.BloodMoon;
             float targetW = isBloodMoon ? 452f : 368f;
@@ -154,7 +157,9 @@ namespace CrimsonCampus
             float pillH = isBloodMoon ? 60f : 56f;
 
             float cx = dock.x + dock.width * 0.5f;
-            float px = Mathf.Clamp(cx - pillW * 0.5f, 12f, Mathf.Max(12f, UiW - shopW * drawerEase - pillW - 14f));
+            float minX = HudLeft + 12f;
+            float maxX = Mathf.Max(minX, HudRight - shopW * drawerEase - pillW - 14f);
+            float px = Mathf.Clamp(cx - pillW * 0.5f, minX, maxX);
             float py = dock.y - pillH - 12f + (1f - slide) * 14f;
 
             if (HasAnySuperPowerOwned())

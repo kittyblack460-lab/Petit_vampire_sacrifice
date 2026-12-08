@@ -44,8 +44,27 @@ namespace CrimsonCampus
             _packCriticalWarningShownForCycle = false;
             NotifyHudSlotTriggered(2);
 
-            foreach (GirlEntity f in _followers)
+            bool cascadeEnabled = SacrificeAudioCascade.Enabled;
+            SacrificeCascadePlan cascadePlan = cascadeEnabled ? SacrificeAudioCascade.BuildPlan(count) : null;
+
+            List<GirlEntity> orderedFollowers = _followers;
+            if (cascadeEnabled && _followers.Count > 1)
             {
+                // Trie les filles de la plus proche a la plus eloignee de l'autel
+                // pour un entonnoir naturel cale sur la montee grave -> aigu du clavecin.
+                orderedFollowers = new List<GirlEntity>(_followers);
+                orderedFollowers.Sort((a, b) =>
+                {
+                    float da = (a.Pos - center).sqrMagnitude;
+                    float db = (b.Pos - center).sqrMagnitude;
+                    return da.CompareTo(db);
+                });
+            }
+
+            int totalGhosts = orderedFollowers.Count;
+            for (int fIdx = 0; fIdx < totalGhosts; fIdx++)
+            {
+                GirlEntity f = orderedFollowers[fIdx];
                 f.HeartIndicatorSr.enabled = false;
                 if (f.TeddyIndicatorSr != null) f.TeddyIndicatorSr.enabled = false;
                 Vector2 rel = f.Pos - center;
@@ -59,6 +78,13 @@ namespace CrimsonCampus
                 beamSr.sprite = VfxSpriteAtlas.GetLightBeamSprite();
                 beamSr.sortingOrder = 5000;
 
+                float ghostDur = cascadeEnabled
+                    ? SacrificeAudioCascade.GetGhostArrivalTime(fIdx, totalGhosts, cascadePlan)
+                    : 0.85f;
+                float spinRad = cascadeEnabled
+                    ? Mathf.Lerp(2.4f, 11.5f, Mathf.Clamp01((ghostDur - 0.18f) / 2.6f))
+                    : 5.2f;
+
                 _sacrificeGhosts.Add(new SacrificeGhost
                 {
                     Go = f.Go,
@@ -69,7 +95,8 @@ namespace CrimsonCampus
                     Angle = ang,
                     StartRadius = rad,
                     Elapsed = 0f,
-                    Duration = 0.85f
+                    Duration = ghostDur,
+                    SpinTotalRad = spinRad
                 });
             }
             _followers.Clear();
@@ -96,8 +123,8 @@ namespace CrimsonCampus
             w2Sr.enabled = false;
 
             SacrificeImpactProfile initImpact = SacrificeImpactCalculator.Evaluate(count, atAltar);
-            bool cascadeEnabled = SacrificeAudioCascade.Enabled;
-            int cascadeTicks = cascadeEnabled ? SacrificeAudioCascade.GetTickCount(count) : 0;
+            float climaxTime = (cascadeEnabled && cascadePlan != null) ? cascadePlan.ClimaxTimeSec : 0.78f;
+            float totalSigilDuration = climaxTime + 0.57f;
 
             _ritualFx.Add(new RitualSigilFx
             {
@@ -109,7 +136,8 @@ namespace CrimsonCampus
                 Wave2Sr = w2Sr,
                 CenterPos = center,
                 Elapsed = 0f,
-                Duration = 1.35f,
+                Duration = totalSigilDuration,
+                ClimaxTime = climaxTime,
                 ClimaxDone = false,
                 PendingPayout = payout,
                 AtAltar = atAltar,
@@ -119,11 +147,13 @@ namespace CrimsonCampus
                 Wave1MaxRadius = initImpact.Wave1Radius,
                 Wave2MaxRadius = initImpact.Wave2Radius,
                 CascadeEnabled = cascadeEnabled,
-                CascadeTotalTicks = cascadeTicks,
-                CascadeNextTick = 0
+                CascadePlan = cascadePlan,
+                CascadeNextAudioIdx = 0,
+                CascadeNextVisualIdx = 0
             });
 
-            _audio.Play("sacrifice_start", cascadeEnabled ? 0.72f : 1f);
+            if (!cascadeEnabled)
+                _audio.Play("sacrifice_start");
             TriggerHapticSacrificeStart();
         }
 
@@ -135,10 +165,12 @@ namespace CrimsonCampus
                 g.Elapsed += dt;
                 float t = Mathf.Clamp01(g.Elapsed / g.Duration);
 
-                float spiralT = Mathf.Clamp01((t - 0.25f) / 0.75f);
-                float curRadius = Mathf.Lerp(g.StartRadius, 0.1f, spiralT * spiralT);
-                float curAngle = g.Angle + spiralT * 5.2f;
-                float liftY = Mathf.Sin(t * Mathf.PI) * 2.2f;
+                float spiralStart = Mathf.Lerp(0.05f, 0.25f, Mathf.Clamp01((g.Duration - 0.18f) / 0.55f));
+                float spiralT = Mathf.Clamp01((t - spiralStart) / Mathf.Max(0.15f, 1f - spiralStart));
+                float curRadius = Mathf.Lerp(g.StartRadius, 0.08f, spiralT * spiralT);
+                float spinRad = g.SpinTotalRad > 0.1f ? g.SpinTotalRad : 5.2f;
+                float curAngle = g.Angle + spiralT * spinRad;
+                float liftY = Mathf.Sin(t * Mathf.PI) * Mathf.Lerp(1.35f, 2.25f, Mathf.Clamp01(g.Duration / 0.85f));
 
                 Vector2 pos = g.CenterPos + new Vector2(Mathf.Cos(curAngle) * curRadius, Mathf.Sin(curAngle) * curRadius);
                 g.Go.transform.position = new Vector3(pos.x, pos.y + liftY, 0f);
@@ -168,47 +200,96 @@ namespace CrimsonCampus
             {
                 RitualSigilFx fx = _ritualFx[i];
                 fx.Elapsed += dt;
-                float t = Mathf.Clamp01(fx.Elapsed / fx.Duration);
+                float climaxAt = fx.ClimaxTime > 0.05f ? fx.ClimaxTime : 0.78f;
+                float preT = Mathf.Clamp01(fx.Elapsed / climaxAt);
+                float postT = Mathf.Clamp01((fx.Elapsed - climaxAt) / Mathf.Max(0.15f, fx.Duration - climaxAt));
 
-                fx.Go.transform.Rotate(0f, 0f, -dt * (120f + t * 240f));
+                fx.Go.transform.Rotate(0f, 0f, -dt * (120f + preT * 260f));
                 // GetAltarSigilSprite(true) has 144px/18ppu = 8u diameter (4u radius), so divide target radius by 4f
-                float sigilRadius = t < 0.6f ? Mathf.Lerp(0.4f, 4.4f, t / 0.6f) : Mathf.Lerp(4.4f, 5.4f, (t - 0.6f) / 0.4f);
+                float sigilRadius = !fx.ClimaxDone
+                    ? Mathf.Lerp(0.4f, 4.4f, Mathf.Sqrt(preT))
+                    : Mathf.Lerp(4.4f, 5.5f, postT);
                 fx.Go.transform.localScale = Vector3.one * (sigilRadius / 4f);
-                fx.Sr.color = new Color(1f, 1f, 1f, t < 0.65f ? 0.9f : Mathf.Lerp(0.9f, 0f, (t - 0.65f) / 0.35f));
+                fx.Sr.color = new Color(1f, 1f, 1f, !fx.ClimaxDone ? 0.92f : Mathf.Lerp(0.92f, 0f, postT));
 
-                if (fx.CascadeEnabled && !fx.ClimaxDone && fx.CascadeNextTick < fx.CascadeTotalTicks)
+                if (fx.CascadeEnabled && !fx.ClimaxDone && fx.CascadePlan != null && fx.CascadePlan.Events != null)
                 {
-                    int playedThisFrame = 0;
-                    while (fx.CascadeNextTick < fx.CascadeTotalTicks
-                        && fx.Elapsed >= SacrificeAudioCascade.GetTickTimeSec(fx.CascadeNextTick, fx.CascadeTotalTicks))
+                    List<SacrificeCascadeEvent> events = fx.CascadePlan.Events;
+
+                    // 1. Planification audio a l'echantillon (lookahead 75 ms via PlayScheduled)
+                    // En pause (ralenti x0.02), on attend la reprise pour ne pas avancer la partition.
+                    if (!_paused && Time.timeScale > 0.15f)
                     {
-                        if (playedThisFrame < 2)
+                        const float AudioLookaheadSec = 0.075f;
+                        while (fx.CascadeNextAudioIdx < events.Count
+                            && events[fx.CascadeNextAudioIdx].TimeSec <= fx.Elapsed + AudioLookaheadSec)
                         {
-                            SacrificeAudioCascade.EvaluateTick(
-                                fx.CascadeNextTick,
-                                fx.CascadeTotalTicks,
-                                fx.SacrificedCount,
-                                out string chimeKey,
-                                out float chimePitch,
-                                out float chimeVol,
-                                out float stereoOffsetX);
-                            _audio?.PlayAt(chimeKey, fx.CenterPos + new Vector2(stereoOffsetX, 0f), chimeVol, chimePitch);
-                            float sparkFrac = fx.CascadeTotalTicks > 1 ? fx.CascadeNextTick / (float)(fx.CascadeTotalTicks - 1) : 0.5f;
+                            SacrificeCascadeEvent ev = events[fx.CascadeNextAudioIdx];
+                            double delay = System.Math.Max(0.0, (ev.TimeSec - fx.Elapsed) / System.Math.Max(0.25, Time.timeScale));
+                            Vector2 soundPos = fx.CenterPos + new Vector2(ev.PanOffsetWorldX, 0f);
+                            _audio?.ScheduleSacrificeHarp(ev.ScaleIndex, delay, ev.Volume, soundPos);
+
+                            if (ev.OctaveSupportIdx >= 0)
+                            {
+                                _audio?.ScheduleSacrificeHarp(
+                                    ev.OctaveSupportIdx,
+                                    delay + 0.008,
+                                    ev.Volume * 0.84f,
+                                    fx.CenterPos - new Vector2(ev.PanOffsetWorldX * 0.6f, 0f));
+                            }
+
+                            if (ev.IsGrandFinal)
+                            {
+                                _audio?.ScheduleSacrificeHarp(
+                                    Mathf.Clamp(ev.ScaleIndex - 3, 0, 28),
+                                    delay + 0.014,
+                                    ev.Volume * 0.82f,
+                                    fx.CenterPos);
+                                _audio?.ScheduleSacrificeHarp(
+                                    Mathf.Clamp(ev.ScaleIndex + 2, 0, 28),
+                                    delay + 0.020,
+                                    ev.Volume * 0.86f,
+                                    fx.CenterPos + new Vector2(2.6f, 0f));
+                            }
+
+                            if (ev.BellVariantIndex >= 0)
+                            {
+                                _audio?.ScheduleSacrificeBell(
+                                    ev.BellVariantIndex,
+                                    delay + 0.004,
+                                    Mathf.Clamp(ev.Volume * 0.85f, 0.55f, 1.0f),
+                                    fx.CenterPos);
+                            }
+
+                            fx.CascadeNextAudioIdx++;
+                        }
+                    }
+
+                    // 2. Effets visuels d'autel cales sur l'instant exact d'arrivee de chaque fille
+                    while (fx.CascadeNextVisualIdx < events.Count && fx.Elapsed >= events[fx.CascadeNextVisualIdx].TimeSec)
+                    {
+                        SacrificeCascadeEvent ev = events[fx.CascadeNextVisualIdx];
+                        if (ev.IsMilestone)
+                        {
+                            SpawnBurst(fx.CenterPos, 5, GameCatalog.Hex("#fde047"));
+                        }
+                        else
+                        {
+                            float sparkFrac = events.Count > 1 ? fx.CascadeNextVisualIdx / (float)(events.Count - 1) : 0.5f;
                             Color sparkColor = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), sparkFrac);
                             SpawnParticle(
-                                fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.65f,
-                                new Vector2(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(1.4f, 3.0f)),
-                                0.36f,
+                                fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.55f,
+                                new Vector2(UnityEngine.Random.Range(-1.1f, 1.1f), UnityEngine.Random.Range(1.4f, 2.8f)),
+                                0.34f,
                                 sparkColor,
                                 ParticleKind.BloodOrb,
-                                0.55f);
-                            playedThisFrame++;
+                                0.52f);
                         }
-                        fx.CascadeNextTick++;
+                        fx.CascadeNextVisualIdx++;
                     }
                 }
 
-                if (!fx.ClimaxDone && fx.Elapsed >= 0.78f)
+                if (!fx.ClimaxDone && fx.Elapsed >= climaxAt)
                 {
                     fx.ClimaxDone = true;
                     _state.blood += fx.PendingPayout;
@@ -302,7 +383,7 @@ namespace CrimsonCampus
 
                 if (fx.ClimaxDone)
                 {
-                    float wt = Mathf.Clamp01((fx.Elapsed - 0.78f) / 0.55f);
+                    float wt = Mathf.Clamp01((fx.Elapsed - climaxAt) / 0.55f);
                     fx.Wave1Sr.enabled = true;
                     fx.Wave2Sr.enabled = true;
                     float w1Max = fx.Wave1MaxRadius > 0.1f ? fx.Wave1MaxRadius : 9.5f;

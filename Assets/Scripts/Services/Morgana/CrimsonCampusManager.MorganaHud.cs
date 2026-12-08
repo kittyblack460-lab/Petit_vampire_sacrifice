@@ -65,7 +65,7 @@ namespace CrimsonCampus
 
             _morganaHintStyle = new GUIStyle(_smallStyle)
             {
-                fontSize = 11,
+                fontSize = 9,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
                 clipping = TextClipping.Clip
@@ -73,7 +73,7 @@ namespace CrimsonCampus
 
             _morganaBossTitleStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 13,
+                fontSize = 11,
                 alignment = TextAnchor.MiddleLeft,
                 wordWrap = false,
                 clipping = TextClipping.Clip
@@ -81,14 +81,14 @@ namespace CrimsonCampus
 
             _morganaPhaseBadgeStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 10,
+                fontSize = 9,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false
             };
 
             _morganaSealCounterStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 11,
+                fontSize = 10,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false
             };
@@ -139,7 +139,7 @@ namespace CrimsonCampus
             if (_morganaIntroLetterboxBlend > 0.005f)
                 MorganaGothicBarPainter.DrawIntroLetterbox(UiW, UiH, _morganaIntroLetterboxBlend, _whiteTex, primary, accent);
 
-            if (IsMorganaVisibleInWorld())
+            if (IsMorganaVisibleInWorld() && !(_morganaMode == MorganaMode.DuelIntro && _morganaModeElapsed < 1.35f))
                 DrawMorganaWorldTag();
 
             if (IsMorganaDuelActive())
@@ -150,7 +150,7 @@ namespace CrimsonCampus
                 if (_morganaIntroDialogueAlpha > 0.01f)
                     DrawMorganaIntroDialogueBox();
             }
-            else if (_morganaDialogueTimer > 0.01f && !string.IsNullOrEmpty(_morganaDialogueText))
+            else if (!IsMorganaDuelActive() && _morganaDialogueTimer > 0.01f && !string.IsNullOrEmpty(_morganaDialogueText))
             {
                 DrawMorganaDialogueBanner();
             }
@@ -281,8 +281,8 @@ namespace CrimsonCampus
                 float dist = Vector2.Distance(a.Pos, _playerPos);
                 float pulse = 0.5f + 0.5f * Mathf.Sin(t * 6f + a.PulsePhase);
 
-                float w = 114f;
-                float h = 29f;
+                float w = 96f;
+                float h = 24f;
                 Rect r = new Rect(uiPt.x - w * 0.5f, uiPt.y - h * 0.5f, w, h);
 
                 // Outer golden-violet halo
@@ -313,14 +313,14 @@ namespace CrimsonCampus
 
                 // Line 1: ORBE D'ECLIPSE
                 GUI.color = Color.Lerp(gold, GameCatalog.Hex("#fdf4ff"), 0.35f);
-                GUI.Label(new Rect(r.x + 2f, r.y + 1f, r.width - 4f, 14f), orbTitle, _morganaHintStyle);
+                GUI.Label(new Rect(r.x + 2f, r.y + 1f, r.width - 4f, 12f), orbTitle, _morganaHintStyle);
 
                 // Line 2: Micro action hint or live capture percentage
                 string subTxt = prog > 0.02f
                     ? $"{Mathf.RoundToInt(prog * 100f)}%"
                     : (dist > 8.5f ? breakHint : nearHint);
                 GUI.color = prog > 0.02f ? Color.white : Color.Lerp(accent, GameCatalog.Hex("#e9d5ff"), 0.55f);
-                GUI.Label(new Rect(r.x + 2f, r.y + 14f, r.width - 4f, 12f), subTxt, _morganaAnchorSubStyle);
+                GUI.Label(new Rect(r.x + 2f, r.y + 11f, r.width - 4f, 11f), subTxt, _morganaAnchorSubStyle);
             }
 
             GUI.color = prev;
@@ -447,11 +447,23 @@ namespace CrimsonCampus
             }
 
             float shopW = GetDrawerWidth();
-            float cx = Mathf.Lerp(UiW * 0.5f, (UiW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
-            float w = Mathf.Min(576f, UiW - 36f);
-            float h = 104f;
+            float drawerEase = EaseOutCubic(_drawerAnimT);
+            float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, drawerEase);
+
+            float minX = GetTopLeftHudRect().xMax + 12f;
+            float toolsLeft = HudRight - 154f;
+            float drawerLeft = Mathf.Min(HudRight - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
+            float maxRight = Mathf.Lerp(toolsLeft, drawerLeft, drawerEase) - 12f;
+            float availW = Mathf.Max(220f, maxRight - minX);
+
+            float w = Mathf.Min(356f, availW);
+            float h = 48f;
             float x = cx - w * 0.5f;
-            float y = 74f + slideOffsetY;
+            if (minX + w <= maxRight)
+                x = Mathf.Clamp(x, minX, maxRight - w);
+            else
+                x = Mathf.Max(HudLeft + 14f, maxRight - w);
+            float y = 12f + slideOffsetY;
             Rect panelR = new Rect(x, y, w, h);
 
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
@@ -535,54 +547,46 @@ namespace CrimsonCampus
             if (_morganaMode == MorganaMode.DuelDefeat)
             {
                 objective = CrimsonLoc.Pick6(
-                    "L'ECLIPSE S'EFFONDRE ! VICTOIRE IMMINENTE !",
-                    "THE ECLIPSE SHATTERS! VICTORY IMMINENT!",
-                    "EL ECLIPSE SE DERRUMBA! VICTORIA INMINENTE!",
-                    "DIE FINSTERNIS ZERBRICHT! SIEG STEHT BEVOR!",
-                    "L'ECLISSI SI SPEZZA! VITTORIA IMMINENTE!",
-                    "O ECLIPSE DESABA! VITORIA IMINENTE!");
+                    "ECLIPSE BRISEE ! VICTOIRE !",
+                    "ECLIPSE SHATTERED! VICTORY!",
+                    "ECLIPSE ROTO! VICTORIA!",
+                    "FINSTERNIS ZERBROCHEN! SIEG!",
+                    "ECLISSI SPEZZATA! VITTORIA!",
+                    "ECLIPSE QUEBRADO! VITORIA!");
                 objColor = GameCatalog.Hex("#fde047");
             }
             else if (_morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition)
             {
                 objective = CrimsonLoc.Pick6(
-                    "MORGANA INVULNERABLE - ESQUIVE L'ONDE ET PREPARE-TOI !",
-                    "MORGANA INVULNERABLE - DODGE THE WAVE AND GET READY!",
-                    "MORGANA INVULNERABLE - ESQUIVA LA ONDA Y PREPARATE!",
-                    "MORGANA UNVERWUNDBAR - WEICHE DER WELLE AUS!",
-                    "MORGANA INVULNERABILE - SCHIVA L'ONDA E PREPARATI!",
-                    "MORGANA INVULNERAVEL - DESVIE DA ONDA E PREPARE-SE!");
+                    "INVULNERABLE - ESQUIVE L'ONDE !",
+                    "INVULNERABLE - DODGE THE WAVE!",
+                    "INVULNERABLE - ESQUIVA LA ONDA!",
+                    "UNVERWUNDBAR - WEICHE AUS!",
+                    "INVULNERABILE - SCHIVA L'ONDA!",
+                    "INVULNERAVEL - DESVIE DA ONDA!");
                 objColor = GameCatalog.Hex("#e9d5ff");
             }
             else if (activeAnchors > 0 || IsAltarSealedByMorganaAnchors())
             {
                 objective = CrimsonLoc.Pick6(
-                    $"AUTEL SCELLE : BRISE {activeAnchors} ORBE(S) (Dash / Onde <= 7.5u / 0.55s)",
-                    $"ALTAR SEALED: BREAK {activeAnchors} ORB(S) (Dash / Wave <= 7.5u / 0.55s)",
-                    $"ALTAR SELLADO: ROMPE {activeAnchors} ORBE(S) (Dash / Onda <= 7.5u / 0.55s)",
-                    $"ALTAR VERSIEGELT: BRICH {activeAnchors} ORB(S) (Dash / Welle <= 7.5u / 0.55s)",
-                    $"ALTARE SIGILLATO: SPEZZA {activeAnchors} SFERE (Scatto / Onda <= 7.5u / 0.55s)",
-                    $"ALTAR SELADO: QUEBRE {activeAnchors} ORBE(S) (Dash / Onda <= 7.5u / 0.55s)");
+                    $"AUTEL SCELLE : BRISE {activeAnchors} ORBE(S) (Dash / 0.55s)",
+                    $"ALTAR SEALED: BREAK {activeAnchors} ORB(S) (Dash / 0.55s)",
+                    $"ALTAR SELLADO: ROMPE {activeAnchors} ORBE(S) (Dash / 0.55s)",
+                    $"ALTAR VERSIEGELT: {activeAnchors} ORB(S) (Dash / 0.55s)",
+                    $"ALTARE SIGILLATO: {activeAnchors} SFERE (Scatto / 0.55s)",
+                    $"ALTAR SELADO: {activeAnchors} ORBE(S) (Dash / 0.55s)");
                 objColor = GameCatalog.Hex("#fde047");
             }
             else if (effectiveGirls < minReq)
             {
-                string bonusTxt = _morganaCounterStacks > 0
-                    ? CrimsonLoc.Pick6(
-                        $" (+{_morganaCounterStacks * 4} Contre)",
-                        $" (+{_morganaCounterStacks * 4} Counter)",
-                        $" (+{_morganaCounterStacks * 4} Contra)",
-                        $" (+{_morganaCounterStacks * 4} Konter)",
-                        $" (+{_morganaCounterStacks * 4} Contro)",
-                        $" (+{_morganaCounterStacks * 4} Contra)")
-                    : "";
+                string bonusTxt = _morganaCounterStacks > 0 ? $" (+{_morganaCounterStacks * 4})" : "";
                 objective = CrimsonLoc.Pick6(
-                    $"AUTEL LIBERE ! CORTEGE : {haveGirls}{bonusTxt} / {minReq} FIDELES (Critique : {critReq}+)",
-                    $"ALTAR OPEN! COVEN: {haveGirls}{bonusTxt} / {minReq} FOLLOWERS (Critical: {critReq}+)",
-                    $"ALTAR ABIERTO! SEQUITO: {haveGirls}{bonusTxt} / {minReq} FIELES (Critico: {critReq}+)",
-                    $"ALTAR OFFEN! GEFOLGE: {haveGirls}{bonusTxt} / {minReq} ANHAENGER (Krit: {critReq}+)",
-                    $"ALTARE LIBERO! CORTEO: {haveGirls}{bonusTxt} / {minReq} FEDELI (Critico: {critReq}+)",
-                    $"ALTAR ABERTO! CORTEJO: {haveGirls}{bonusTxt} / {minReq} FIEIS (Critico: {critReq}+)");
+                    $"AUTEL OUVERT : {haveGirls}{bonusTxt}/{minReq} FIDELES (Crit {critReq}+)",
+                    $"ALTAR OPEN: {haveGirls}{bonusTxt}/{minReq} FOLLOWERS (Crit {critReq}+)",
+                    $"ALTAR LIBRE: {haveGirls}{bonusTxt}/{minReq} FIELES (Crit {critReq}+)",
+                    $"ALTAR OFFEN: {haveGirls}{bonusTxt}/{minReq} ANHAENGER (Krit {critReq}+)",
+                    $"ALTARE LIBERO: {haveGirls}{bonusTxt}/{minReq} FEDELI (Crit {critReq}+)",
+                    $"ALTAR ABERTO: {haveGirls}{bonusTxt}/{minReq} FIEIS (Crit {critReq}+)");
                 objColor = GameCatalog.Hex("#f9a8d4");
             }
             else
@@ -591,19 +595,19 @@ namespace CrimsonCampus
                 bool critReady = effectiveGirls >= critReq;
                 objective = critReady
                     ? CrimsonLoc.Pick6(
-                        $"FRAPPE CRITIQUE (-2 SCEAUX) ! SACRIFIE A L'AUTEL [{sacKey}] ({effectiveGirls})",
-                        $"CRITICAL STRIKE (-2 SEALS)! SACRIFICE AT ALTAR [{sacKey}] ({effectiveGirls})",
-                        $"GOLPE CRITICO (-2 SELLOS)! SACRIFICA EN ALTAR [{sacKey}] ({effectiveGirls})",
-                        $"KRIT-SCHLAG (-2 SIEGEL)! OPFERE AM ALTAR [{sacKey}] ({effectiveGirls})",
-                        $"COLPO CRITICO (-2 SIGILLI)! SACRIFICA ALL'ALTARE [{sacKey}] ({effectiveGirls})",
-                        $"GOLPE CRITICO (-2 SELOS)! SACRIFIQUE NO ALTAR [{sacKey}] ({effectiveGirls})")
+                        $"CRITIQUE (-2) ! SACRIFIE [{sacKey}] ({effectiveGirls})",
+                        $"CRITICAL (-2)! SACRIFICE [{sacKey}] ({effectiveGirls})",
+                        $"CRITICO (-2)! SACRIFICA [{sacKey}] ({effectiveGirls})",
+                        $"KRIT (-2)! OPFERE [{sacKey}] ({effectiveGirls})",
+                        $"CRITICO (-2)! SACRIFICA [{sacKey}] ({effectiveGirls})",
+                        $"CRITICO (-2)! SACRIFIQUE [{sacKey}] ({effectiveGirls})")
                     : CrimsonLoc.Pick6(
-                        $"FRAPPE PRETE ! REJOINS L'AUTEL [{sacKey}] ({effectiveGirls}/{minReq} | Crit {critReq}+)",
-                        $"STRIKE READY! RETURN TO ALTAR [{sacKey}] ({effectiveGirls}/{minReq} | Crit {critReq}+)",
-                        $"GOLPE LISTO! VE AL ALTAR [{sacKey}] ({effectiveGirls}/{minReq} | Crit {critReq}+)",
-                        $"SCHLAG BEREIT! ZUM ALTAR [{sacKey}] ({effectiveGirls}/{minReq} | Krit {critReq}+)",
-                        $"COLPO PRONTO! VAI ALL'ALTARE [{sacKey}] ({effectiveGirls}/{minReq} | Crit {critReq}+)",
-                        $"GOLPE PRONTO! VOLTE AO ALTAR [{sacKey}] ({effectiveGirls}/{minReq} | Crit {critReq}+)");
+                        $"FRAPPE PRETE ! AUTEL [{sacKey}] ({effectiveGirls}/{minReq})",
+                        $"STRIKE READY! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})",
+                        $"GOLPE LISTO! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})",
+                        $"SCHLAG BEREIT! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})",
+                        $"COLPO PRONTO! ALTARE [{sacKey}] ({effectiveGirls}/{minReq})",
+                        $"GOLPE PRONTO! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})");
                 objColor = GameCatalog.Hex("#86efac");
             }
         }

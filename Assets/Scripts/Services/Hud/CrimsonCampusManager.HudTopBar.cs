@@ -78,130 +78,45 @@ namespace CrimsonCampus
             float closedX = HudRight - 14f + introOff - w;
             float openX = Mathf.Max(HudLeft + 14f, (HudRight - shopW - 10f) - w - 10f);
             float x = Mathf.Lerp(closedX, openX, drawerEase);
-            float y = Mathf.Lerp(68f, 14f, drawerEase);
-            return new Rect(x, y, w, h);
+            return new Rect(x, 14f, w, h);
         }
 
-        // Coin haut-droit : Grimoire [B], Pause [||], Son, et mini-radar discret
+        // Raccourci clavier [O] : coupe / reactive le son global (remplace le bouton Son retire du HUD)
+        private void HandleGlobalSoundShortcut()
+        {
+            if (_state == null || _onSplashScreen || _onStoryScreen || _onLandingScreen || _isQuitting) return;
+            if (Input.GetKeyDown(KeyCode.O))
+                ToggleGlobalSoundShortcut();
+        }
+
+        private void ToggleGlobalSoundShortcut()
+        {
+            if (_state == null) return;
+
+            bool currentlyAudible = _state.soundOn && _masterVolume > 0.001f;
+            if (currentlyAudible)
+            {
+                _state.soundOn = false;
+                SetMasterVolumeSetting(0f, false);
+                if (_audio != null) _audio.SoundEnabled = false;
+                SaveGame(false);
+                ShowToast(CrimsonLoc.Pick("Son coupe [O]", "Sound muted [O]", "Sonido silenciado [O]"));
+            }
+            else
+            {
+                _state.soundOn = true;
+                if (_audio != null) _audio.SoundEnabled = true;
+                float restored = _masterVolume > 0.001f ? _masterVolume : Mathf.Clamp(_lastNonZeroMasterVol, 0.2f, 1f);
+                SetMasterVolumeSetting(restored, true);
+                SaveGame(false);
+                ShowToast(CrimsonLoc.Pick("Son active [O]", "Sound on [O]", "Sonido activado [O]"));
+            }
+        }
+
+        // Coin haut-droit epure : mini-radar gothique compact uniquement (Grimoire [B/TAB], Pause [ECHAP/P], Son [O])
         private void DrawMinimalTopRightTools()
         {
-            float toolsVis = 1f - EaseOutCubic(_drawerAnimT);
             Color prevCol = GUI.color;
-
-            if (toolsVis > 0.02f)
-            {
-                float introOff = (1f - EaseOutCubic(_hudIntroT)) * 130f;
-                float slideOff = (1f - toolsVis) * 145f;
-                float right = HudRight - 14f + introOff + slideOff;
-
-                GUI.color = new Color(1f, 1f, 1f, toolsVis);
-
-                // 1. Bouton Grimoire [B / SEL]
-                Rect grimBase = new Rect(right - 48f, 14f, 48f, 48f);
-                float grimHov = TrackHudHover("btn_grimoire", grimBase, !_drawerOpen);
-                Rect grimRect = ApplyHoverTransform(grimBase, grimHov, 2f, 2f);
-                _tutorialRectGrimoireBtn = grimRect;
-                if (GUI.Button(grimRect, GUIContent.none, _btnDarkStyle))
-                {
-                    if (_drawerOpen)
-                    {
-                        CloseDrawerAndMerchant();
-                    }
-                    else if (IsPlayerClimbingOrDropping())
-                    {
-                        ShowToast(CrimsonLoc.Pick(
-                            "Descends de l'arbre pour ouvrir le Grimoire !",
-                            "Climb down from the tree to open the Grimoire!",
-                            "Baja del arbol para abrir el Grimorio!"));
-                    }
-                    else
-                    {
-                        OpenGrimoireTab(NormalizeVisibleGrimoireTab(_activeTab));
-                    }
-                    SpawnHudBloodBurst(grimRect, 7);
-                }
-                if (_hudSlotTex != null) GUI.DrawTexture(grimRect, _hudSlotTex);
-                float gIconGrow = grimHov * 2.5f;
-                GUI.DrawTexture(new Rect(grimRect.x + 9f - gIconGrow * 0.5f, grimRect.y + 5f - gIconGrow * 0.5f, 30f + gIconGrow, 30f + gIconGrow), PixelSpriteFactory.GetUiIcon("grimoire"));
-                GUI.Label(new Rect(grimRect.x, grimRect.yMax - 16f, grimRect.width, 16f), GetActionHint("grimoire"), _keyStyle);
-                DrawBloodyHoverOverlay(grimRect, grimHov, true);
-
-                // Indicateur haute visibilite : Relique/Ascension prete (or) ou amelioration Boutique disponible (or/cramoisi)
-                bool firstSelfSacReady = IsFirstSelfSacrificeReady();
-                bool eternalReady = IsSeleneAwake() && _state != null && (HasAffordableMetaUpgrade() || CrimsonBalance.CalcRunPrestigePoints(_state, true, false) >= 1);
-                int shopReadyCount = CountAffordableShopTotal();
-                bool shopReady = shopReadyCount > 0 || HasAffordableUpgrade();
-                if (firstSelfSacReady || eternalReady || shopReady)
-                {
-                    float gp = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6.5f);
-                    Color frameCol = (firstSelfSacReady || eternalReady)
-                        ? GameCatalog.Hex("#fde047")
-                        : Color.Lerp(GameCatalog.Hex("#f2cc72"), GameCatalog.Hex("#ff3855"), 0.35f * (1f - gp));
-
-                    // Halo + bordure lumineuse 2px autour du bouton Grimoire
-                    GUI.color = new Color(frameCol.r, frameCol.g, frameCol.b, (0.20f + 0.16f * gp) * toolsVis);
-                    GUI.DrawTexture(new Rect(grimRect.x - 3f, grimRect.y - 3f, grimRect.width + 6f, grimRect.height + 6f), _whiteTex);
-
-                    GUI.color = new Color(frameCol.r, frameCol.g, frameCol.b, (0.78f + 0.22f * gp) * toolsVis);
-                    GUI.DrawTexture(new Rect(grimRect.x - 1f, grimRect.y - 1f, grimRect.width + 2f, 2f), _whiteTex);
-                    GUI.DrawTexture(new Rect(grimRect.x - 1f, grimRect.yMax - 1f, grimRect.width + 2f, 2f), _whiteTex);
-                    GUI.DrawTexture(new Rect(grimRect.x - 1f, grimRect.y - 1f, 2f, grimRect.height + 2f), _whiteTex);
-                    GUI.DrawTexture(new Rect(grimRect.xMax - 1f, grimRect.y - 1f, 2f, grimRect.height + 2f), _whiteTex);
-
-                    // Pastille compteur haute visibilite + onde expansive en haut a droite du Grimoire
-                    float wave = Mathf.Repeat(Time.unscaledTime * 1.35f, 1f);
-                    float ringPad = wave * 9f;
-                    int badgeTotal = shopReadyCount + (eternalReady ? CountAffordableEternalTotal() : 0);
-                    string badgeTxt = badgeTotal > 9 ? "9+" : (badgeTotal > 0 ? badgeTotal.ToString() : "!");
-                    Color badgeCol = (firstSelfSacReady || eternalReady) ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#ff2a55");
-                    Rect badgeR = new Rect(grimRect.xMax - 17f, grimRect.y - 5f, 21f, 16f);
-
-                    GUI.color = new Color(badgeCol.r, badgeCol.g, badgeCol.b, (1f - wave) * 0.65f * toolsVis);
-                    GUI.DrawTexture(new Rect(badgeR.x - ringPad * 0.5f, badgeR.y - ringPad * 0.5f, badgeR.width + ringPad, badgeR.height + ringPad), _whiteTex);
-
-                    GUI.color = new Color(badgeCol.r, badgeCol.g, badgeCol.b, 0.98f * toolsVis);
-                    GUI.DrawTexture(badgeR, _whiteTex);
-                    GUI.color = new Color(1f, 0.98f, 0.85f, 0.90f * toolsVis);
-                    GUI.DrawTexture(new Rect(badgeR.x, badgeR.y, badgeR.width, 1f), _whiteTex);
-                    GUI.DrawTexture(new Rect(badgeR.x, badgeR.yMax - 1f, badgeR.width, 1f), _whiteTex);
-                    GUI.DrawTexture(new Rect(badgeR.x, badgeR.y, 1f, badgeR.height), _whiteTex);
-                    GUI.DrawTexture(new Rect(badgeR.xMax - 1f, badgeR.y, 1f, badgeR.height), _whiteTex);
-
-                    GUI.color = (firstSelfSacReady || eternalReady)
-                        ? new Color(0.08f, 0.02f, 0.07f, toolsVis)
-                        : new Color(1f, 0.98f, 0.96f, toolsVis);
-                    GUI.Label(new Rect(badgeR.x - 1f, badgeR.y - 1f, badgeR.width + 2f, badgeR.height + 2f), badgeTxt, _keyStyle);
-                    GUI.color = new Color(1f, 1f, 1f, toolsVis);
-                }
-
-                // 2. Bouton Menu / Pause discret (||)
-                Rect pauseBase = new Rect(grimBase.x - 42f, 20f, 36f, 36f);
-                float pauseHov = TrackHudHover("btn_pause", pauseBase, !_drawerOpen);
-                Rect pauseRect = ApplyHoverTransform(pauseBase, pauseHov, 1.5f, 1.5f);
-                if (GUI.Button(pauseRect, "||", _btnDarkStyle))
-                {
-                    SetPaused(true);
-                    SpawnHudBloodBurst(pauseRect, 5);
-                }
-                DrawBloodyHoverOverlay(pauseRect, pauseHov, false);
-
-                // 3. Bouton Son discret
-                Rect sndBase = new Rect(pauseBase.x - 42f, 20f, 36f, 36f);
-                float sndHov = TrackHudHover("btn_sound", sndBase, !_drawerOpen);
-                Rect sndRect = ApplyHoverTransform(sndBase, sndHov, 1.5f, 1.5f);
-                if (GUI.Button(sndRect, GUIContent.none, _btnDarkStyle))
-                {
-                    _state.soundOn = !_state.soundOn;
-                    _audio.SoundEnabled = _state.soundOn;
-                    SaveGame(false);
-                    SpawnHudBloodBurst(sndRect, 5);
-                }
-                GUI.DrawTexture(new Rect(sndRect.x + 8f, sndRect.y + 8f, 20f, 20f),
-                    PixelSpriteFactory.GetUiIcon(_state.soundOn ? "sound_on" : "sound_off"));
-                DrawBloodyHoverOverlay(sndRect, sndHov, false);
-            }
-
-            // Mini-radar gothique compact (136x92), toujours visible et glissant en haut-droit de la zone jouable
             GUI.color = Color.white;
             Rect mm = GetMinimapRect();
             DrawMinimap(mm.x, mm.y, mm.width, mm.height, 1f);

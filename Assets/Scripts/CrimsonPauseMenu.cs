@@ -368,7 +368,7 @@ namespace CrimsonCampus
             bool enabled = SacrificeAudioCascade.Toggle();
             if (playPreview && _sfxVolume > 0.001f)
             {
-                if (enabled) _audio?.Play("sacrifice_chime_mid", 0.92f, 1.498f);
+                if (enabled) _audio?.PlaySacrificeHarpPreview();
                 else _audio?.Play("click");
             }
             ShowToast(enabled
@@ -436,12 +436,19 @@ namespace CrimsonCampus
             }
         }
 
+        private bool IsPauseMainItemSelectable(int idx)
+        {
+            if (idx == 1 || idx == 7) return CanSaveCurrentAliveRun();
+            if (idx == 6) return !_isDead;
+            return true;
+        }
+
         private void StepPauseSubTab(int delta)
         {
             if (_pausePage == PausePage.Help)
             {
                 _pauseHelpTab = (_pauseHelpTab + delta + 2) % 2;
-                _pauseFocusIdx = 0;
+                _pauseFocusIdx = _pauseHelpTab == 0 ? 1 : 0;
                 if (_pauseHelpTab == 0) GamepadVectorDiagram.ResetAnimationState();
                 _audio?.Play("click");
             }
@@ -456,9 +463,13 @@ namespace CrimsonCampus
 
         private void HandlePauseInput()
         {
-            if (_isDead || _showConfirmModal || _modalClosedThisFrame || _showMapSelectorModal || _mapSelectorClosedThisFrame || _showWardrobeModal || _wardrobeClosedThisFrame || IsVictorySequenceActive()) return;
+            if (_isDead || _showVictoryOverlay || _showConfirmModal || _modalClosedThisFrame
+                || _showMapSelectorModal || _mapSelectorClosedThisFrame || _showWardrobeModal
+                || _wardrobeClosedThisFrame || IsVictorySequenceActive() || IsMorganaIntroLocked()) return;
 
-            bool toggleKey = Input.GetKeyDown(KeyCode.P) || PadDown(PadButton.Start);
+            bool tutorialSkipChord = !_paused && _state != null && !_state.tutorialCompleted
+                && PadHeld(PadButton.Select) && PadHeld(PadButton.Start);
+            bool toggleKey = Input.GetKeyDown(KeyCode.P) || (!tutorialSkipChord && PadDown(PadButton.Start));
             bool escOrBack = Input.GetKeyDown(KeyCode.Escape) || (_paused && PadDown(PadButton.B));
 
             if (!_paused)
@@ -534,7 +545,13 @@ namespace CrimsonCampus
 
             if (navV != 0 && itemCount > 0)
             {
-                _pauseFocusIdx = (_pauseFocusIdx + navV + itemCount) % itemCount;
+                int tries = 0;
+                do
+                {
+                    _pauseFocusIdx = (_pauseFocusIdx + navV + itemCount) % itemCount;
+                    tries++;
+                }
+                while (_pausePage == PausePage.Main && !IsPauseMainItemSelectable(_pauseFocusIdx) && tries < itemCount);
                 _pauseMouseHoverLocked = true;
             }
 
@@ -577,13 +594,31 @@ namespace CrimsonCampus
                 }
             }
 
+            if (_pausePage == PausePage.Help && _pauseHelpTab == 0 && PadDown(PadButton.Y))
+            {
+                GamepadVectorDiagram.PreviewStyleMode = (GamepadVectorDiagram.PreviewStyleMode + 1) % 4;
+                _audio?.Play("click");
+                return;
+            }
+
             if (navH != 0)
             {
                 _pauseMouseHoverLocked = true;
-                if (_pausePage == PausePage.Options)
-                    AdjustOptionByStep(_pauseFocusIdx, navH);
-                else if (_pausePage == PausePage.Help)
-                    StepPauseSubTab(navH);
+                if (_pausePage == PausePage.Help)
+                {
+                    _pauseFocusIdx = (_pauseFocusIdx + navH + itemCount) % itemCount;
+                }
+                else if (_pausePage == PausePage.Options)
+                {
+                    if (_pauseOptionsTab == 0 && _pauseFocusIdx >= 6)
+                        _pauseFocusIdx = _pauseFocusIdx == 6 ? 7 : 6;
+                    else if (_pauseOptionsTab == 2 && _pauseFocusIdx >= 8)
+                        _pauseFocusIdx = 8 + ((_pauseFocusIdx - 8 + navH + 3) % 3);
+                    else if (_pauseOptionsTab == 3 && _pauseFocusIdx >= 3)
+                        _pauseFocusIdx = _pauseFocusIdx == 3 ? 4 : 3;
+                    else
+                        AdjustOptionByStep(_pauseFocusIdx, navH);
+                }
             }
 
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A))
@@ -694,8 +729,8 @@ namespace CrimsonCampus
                     case 0: SetPaused(false); break;
                     case 1: TriggerSaveFromPause(); break;
                     case 2: SetPaused(false); OpenWardrobeModal(returnToPause: true); break;
-                    case 3: SetPaused(false); OpenMapSelectorModal(); break;
-                    case 4: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 0; GamepadVectorDiagram.ResetAnimationState(); break;
+                    case 3: SetPaused(false); OpenMapSelectorModal(returnToPause: true); break;
+                    case 4: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 1; GamepadVectorDiagram.ResetAnimationState(); break;
                     case 5: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
                     case 6: TriggerRestartRunFromPause(); break;
                     case 7: TriggerSaveAndReturnToMenuConfirm(); break;
@@ -766,29 +801,55 @@ namespace CrimsonCampus
             }
         }
 
+        private Action BuildReturnToPauseCancelCallback(bool wasPaused, PausePage page, int focusIdx)
+        {
+            if (!wasPaused || _onLandingScreen) return null;
+            return () =>
+            {
+                SetPaused(true);
+                _pausePage = page;
+                _pauseFocusIdx = focusIdx;
+            };
+        }
+
         private void TriggerRestartRunFromPause()
         {
             if (_isDead) return;
+            Action onCancel = BuildReturnToPauseCancelCallback(_paused, _pausePage, _pauseFocusIdx);
             SetPaused(false);
+            bool afterVictory = _state != null && _state.eternalNightAchieved;
             OpenConfirm(
                 CrimsonLoc.Pick("Recommencer la run ?", "Restart run?", "Reiniciar partida?"),
-                CrimsonLoc.Pick(
-                    "Recommencer cette run a zero ? Tes Roses Eternelles et tes Reliques sont conservees.",
-                    "Restart this run from scratch? Your Eternal Roses and Relics are kept.",
-                    "Reiniciar esta partida desde cero? Tus Rosas Eternas y Reliquias se conservan."),
+                afterVictory
+                    ? CrimsonLoc.Pick6(
+                        "Lancer une nouvelle partie sur cette carte ? Sang, Ameliorations, Roses et Reliques repartent a zero (tes recompenses et ton Armoire sont conservees).",
+                        "Start a fresh run on this map? Blood, Upgrades, Roses and Relics reset to zero (your rewards and Wardrobe are kept).",
+                        "Empezar una nueva partida en este mapa? Sangre, Mejoras, Rosas y Reliquias vuelven a cero (tus premios y Armario se conservan).",
+                        "Neuen Lauf auf dieser Karte starten? Blut, Upgrades, Rosen und Relikte werden zuruckgesetzt (Belohnungen und Garderobe bleiben erhalten).",
+                        "Avviare una nuova partita su questa mappa? Sangue, Potenziamenti, Rose e Reliquie tornano a zero (premi e Guardaroba restano salvati).",
+                        "Iniciar uma nova partida neste mapa? Sangue, Melhorias, Rosas e Reliquias voltam a zero (recompensas e Guarda-Roupa sao mantidos).")
+                    : CrimsonLoc.Pick(
+                        "Recommencer cette run a zero ? Tes Roses Eternelles et tes Reliques sont conservees.",
+                        "Restart this run from scratch? Your Eternal Roses and Relics are kept.",
+                        "Reiniciar esta partida desde cero? Tus Rosas Eternas y Reliquias se conservan."),
                 () =>
                 {
-                    ResetRunKeepMeta();
+                    if (afterVictory)
+                        ResetMapChallengeKeepRewards();
+                    else
+                        ResetRunKeepMeta();
                     SaveGame(false);
                     ShowToast(CrimsonLoc.Pick(
                         "Nouvelle partie commencee !",
                         "New run started!",
                         "Partida reiniciada!"));
-                });
+                },
+                onCancel);
         }
 
         private void TriggerEraseConfirm()
         {
+            Action onCancel = BuildReturnToPauseCancelCallback(_paused, _pausePage, _pauseFocusIdx);
             SetPaused(false);
             OpenConfirm(
                 T("Reinitialiser ?"),
@@ -797,7 +858,9 @@ namespace CrimsonCampus
                 {
                     ResetEverythingInternal();
                     ShowToast(T("Partie reinitialisee."));
-                });
+                },
+                onCancel,
+                defaultCancel: true);
         }
 
         private void TriggerSaveFromPause()
@@ -810,6 +873,7 @@ namespace CrimsonCampus
         private void TriggerSaveAndReturnToMenuConfirm()
         {
             if (!CanSaveCurrentAliveRun()) return;
+            Action onCancel = BuildReturnToPauseCancelCallback(_paused, _pausePage, _pauseFocusIdx);
             SetPaused(false);
             OpenConfirm(
                 CrimsonLoc.Pick(
@@ -820,93 +884,8 @@ namespace CrimsonCampus
                     "Ta partie en cours sera sauvegardee. Tu pourras la reprendre plus tard avec CONTINUER.",
                     "Your current run will be saved. You can resume it later via CONTINUE.",
                     "Tu partida actual se guardara. Podras retomarla mas tarde desde CONTINUAR."),
-                SaveAliveRunAndReturnToLanding);
-        }
-
-        private void QuitGameImmediatelyWithSave()
-        {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            if (CanSaveCurrentAliveRun())
-                CaptureAliveRunSnapshotToState();
-            if (_state != null)
-                SaveGame(false);
-            PlayerPrefs.Save();
-            if (!_onLandingScreen && !_isDead)
-                SaveAliveRunAndReturnToLanding();
-#else
-            ExecuteSafeApplicationQuit();
-#endif
-        }
-
-        private bool HandleSystemQuitAndWindowShortcuts()
-        {
-#if !(UNITY_WEBGL && !UNITY_EDITOR)
-            bool cmdHeld = Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
-            bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-
-            // Cmd+Q (macOS) ou Alt+F4 (Windows/Linux) : sauvegarde et ferme immediatement depuis n'importe quel ecran
-            if ((cmdHeld && Input.GetKeyDown(KeyCode.Q)) || (altHeld && Input.GetKeyDown(KeyCode.F4)))
-            {
-                QuitGameImmediatelyWithSave();
-                return true;
-            }
-
-            // Cmd+F (macOS), F11 ou Alt+Entree : bascule instantanement entre Fenetre et Plein ecran
-            if ((cmdHeld && Input.GetKeyDown(KeyCode.F))
-                || Input.GetKeyDown(KeyCode.F11)
-                || (altHeld && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))))
-            {
-                _displayMode = _displayMode == 2 ? 0 : 2;
-                ApplyResolution();
-                _audio?.Play("click");
-            }
-#endif
-            return false;
-        }
-
-        private void TriggerQuitConfirm()
-        {
-            bool savingLiveRun = CanSaveCurrentAliveRun();
-            SetPaused(false);
-            if (savingLiveRun)
-            {
-                OpenConfirm(
-                    CrimsonLoc.Pick(
-                        "Sauvegarder et quitter le jeu ?",
-                        "Save and quit game?",
-                        "Guardar y salir del juego?"),
-                    CrimsonLoc.Pick(
-                        "Ta partie en cours sera sauvegardee. Tu la retrouveras en cliquant sur CONTINUER.",
-                        "Your current run will be saved. Click CONTINUE next time to pick up where you left off.",
-                        "Tu partida actual se guardara. Podras retomarla al pulsar CONTINUAR."),
-                    () =>
-                    {
-#if UNITY_WEBGL && !UNITY_EDITOR
-                        CaptureAliveRunSnapshotToState();
-                        SaveGame(false);
-                        SaveAliveRunAndReturnToLanding();
-#else
-                        RequestSafeQuitFromUi();
-#endif
-                    });
-                return;
-            }
-
-            OpenConfirm(
-                T("Quitter le jeu ?"),
-                T("Ta progression est sauvegardee automatiquement."),
-                () =>
-                {
-#if UNITY_WEBGL && !UNITY_EDITOR
-                    SaveGame(false);
-                    ShowToast(CrimsonLoc.Pick(
-                        "Sauvegarde OK ! Fermez l'onglet et la fenetre noire pour quitter.",
-                        "Saved! Close this tab and the console window to exit.",
-                        "Guardado! Cierra la pestana y la ventana consola para salir."));
-#else
-                    RequestSafeQuitFromUi();
-#endif
-                });
+                SaveAliveRunAndReturnToLanding,
+                onCancel);
         }
 
         private void DrawPauseFocusFrame(Rect r, bool focused)

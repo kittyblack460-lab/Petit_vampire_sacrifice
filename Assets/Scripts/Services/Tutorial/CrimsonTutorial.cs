@@ -258,6 +258,14 @@ namespace CrimsonCampus
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
             _state.tutorialStep = step;
 
+            // Anti-blocage manette / clavier en mode Rejouer le tutoriel ([Y] ou [Entree] si l'etape n'est pas achetable)
+            if (CanShowReplayNextButton(step) && !inDrawer && (PadDown(PadButton.Y) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
+            {
+                if (step >= TutorialTotalSteps - 1) CompleteTutorial();
+                else AdvanceTutorialStep(step + 1);
+                return;
+            }
+
             // Ouverture guidee automatique sur le bon onglet la premiere fois dans les etapes Grimoire
             if (_drawerOpen && !_tutorialAutoNavigatedStep)
             {

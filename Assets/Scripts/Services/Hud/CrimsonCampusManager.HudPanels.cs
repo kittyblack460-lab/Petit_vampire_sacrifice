@@ -538,8 +538,7 @@ namespace CrimsonCampus
                 if (mp.x < x - 2f
                     && !GetMinimapRect().Contains(mp)
                     && !GetTopLeftHudRect().Contains(mp)
-                    && !GetRankMiniBarRect().Contains(mp)
-                    && !GetBloodGoalBarRect().Contains(mp)
+                    && (IsMorganaDuelActive() || _bossActive || !GetBloodGoalBarRect().Contains(mp))
                     && !(firstAscR.width > 1f && firstAscR.Contains(mp))
                     && !GetSurvivalTimerRect().Contains(mp)
                     && !GetMapQuickSwitcherRect().Contains(mp)

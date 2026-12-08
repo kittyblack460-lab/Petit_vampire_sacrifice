@@ -287,7 +287,7 @@ namespace CrimsonCampus
 
             int highRankBonus = s != null && t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(CrimsonRankBalance.CalcVampireRank(s)) : 0;
             desired += highRankBonus;
-            int finalCap = Math.Min(10 + highRankBonus + enragedBonus, timeCap + powerWolfCap + packWolfBonus + highRankBonus + enragedBonus);
+            int finalCap = Math.Min(7 + highRankBonus + enragedBonus, timeCap + powerWolfCap + packWolfBonus + highRankBonus + enragedBonus);
             return Math.Min(finalCap, desired);
         }
 

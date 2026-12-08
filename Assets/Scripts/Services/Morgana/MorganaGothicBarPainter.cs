@@ -18,12 +18,10 @@ namespace CrimsonCampus
         private static Texture2D[] _eclipseFrames;
         private static Texture2D _lunarCrownTex;
         private static Texture2D _cornerFiligreeTex;
-        private static Texture2D _bottomGemTex;
         private static Texture2D _shatteredCrackTex;
         private static Texture2D _softGlowTex;
         private static Texture2D _anchorEdgeIconTex;
         private static readonly GUIContent MeasureContent = new GUIContent();
-        private static readonly string[] ActRomans = { "III", "II", "I" };
 
         internal static Texture2D GetEclipseAnchorIcon()
         {
@@ -43,7 +41,6 @@ namespace CrimsonCampus
 
             _lunarCrownTex = BuildLunarCrownCrest(112, 30);
             _cornerFiligreeTex = BuildCornerFiligree(22);
-            _bottomGemTex = BuildBottomAmethystGem(32, 18);
             _shatteredCrackTex = BuildShatteredCrackOverlay(32, 20);
             _softGlowTex = BuildSoftRadialGlow(32);
             _anchorEdgeIconTex = BuildEclipseAnchorIcon(16);
@@ -267,34 +264,6 @@ namespace CrimsonCampus
             return FinalizeTex(tex, px);
         }
 
-        private static Texture2D BuildBottomAmethystGem(int w, int h)
-        {
-            Texture2D tex = CreateTex(w, h, FilterMode.Point, TextureWrapMode.Clamp);
-            Color[] px = new Color[w * h];
-            Color cOut = new Color(0.05f, 0.02f, 0.09f, 1f);
-            Color cGold = GameCatalog.Hex("#e0b354"), cGoldHi = GameCatalog.Hex("#fff0b8");
-            Color cDark = GameCatalog.Hex("#581c87"), cMid = GameCatalog.Hex("#a855f7"), cHi = GameCatalog.Hex("#f3e8ff");
-            float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f;
-
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    float m = Mathf.Abs(x - cx) / (w * 0.46f) + Mathf.Abs(y - cy) / (h * 0.46f);
-                    if (m > 1.06f) continue;
-                    if (m > 0.92f) px[y * w + x] = cOut;
-                    else if (m > 0.74f) px[y * w + x] = y > cy ? cGoldHi : cGold;
-                    else
-                    {
-                        Color c = (x < cx && y >= cy) ? cHi : ((x >= cx && y < cy) ? cDark : cMid);
-                        if (m < 0.25f) c = Color.Lerp(c, Color.white, 0.55f);
-                        px[y * w + x] = c;
-                    }
-                }
-            }
-            return FinalizeTex(tex, px);
-        }
-
         private static Texture2D BuildShatteredCrackOverlay(int w, int h)
         {
             Texture2D tex = CreateTex(w, h, FilterMode.Point, TextureWrapMode.Clamp);
@@ -380,67 +349,54 @@ namespace CrimsonCampus
                 ? Color.Lerp(accent, Color.white, 0.45f)
                 : (duelPhase >= 3 ? Color.Lerp(secondary, accent, pulse * 0.35f) : Color.Lerp(primary, accent, pulse * 0.22f));
 
-            // 1. Soft violet outer drop shadow + ambient eclipse glow
-            GUI.color = new Color(0.03f, 0.005f, 0.06f, 0.72f * baseAlpha);
-            GUI.DrawTexture(new Rect(panelR.x - 4f, panelR.y + 4f, panelR.width + 8f, panelR.height + 5f), whiteTex);
-            GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, (0.14f + 0.10f * pulse + (hitFlash > 0f ? 0.20f : 0f)) * baseAlpha);
-            GUI.DrawTexture(new Rect(panelR.x - 6f, panelR.y - 4f, panelR.width + 12f, panelR.height + 8f), whiteTex);
+            // 1. Subtle outer drop shadow + ambient eclipse rim glow (compact footprint)
+            GUI.color = new Color(0.03f, 0.005f, 0.06f, 0.68f * baseAlpha);
+            GUI.DrawTexture(new Rect(panelR.x - 2f, panelR.y + 2f, panelR.width + 4f, panelR.height + 3f), whiteTex);
+            GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, (0.12f + 0.08f * pulse + (hitFlash > 0f ? 0.18f : 0f)) * baseAlpha);
+            GUI.DrawTexture(new Rect(panelR.x - 3f, panelR.y - 2f, panelR.width + 6f, panelR.height + 4f), whiteTex);
 
-            // 2. Layered gothic violet frame + recessed quilted amethyst velvet + 4 corner brackets
-            DrawGothicVioletFrame(panelR, whiteTex, themeRim, baseAlpha, 18f);
+            // 2. Layered gothic violet frame + recessed quilted amethyst velvet + compact corner filigree
+            DrawGothicVioletFrame(panelR, whiteTex, themeRim, baseAlpha, 10f);
 
-            // 3. Top Gothic Lunar Crown Crest + Bottom Amethyst Gem Stud
+            // 3. Compact top lunar crest (stays tucked neatly near top edge)
             if (_lunarCrownTex != null)
             {
-                float cw = Mathf.Min(112f, panelR.width * 0.28f), ch = cw * (30f / 112f);
-                float cx = panelR.x + (panelR.width - cw) * 0.5f, cy = panelR.y - ch * 0.56f;
-                if (_softGlowTex != null)
-                {
-                    float gs = 40f + pulse * 8f;
-                    GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, (0.34f + 0.18f * pulse) * baseAlpha);
-                    GUI.DrawTexture(new Rect(panelR.center.x - gs * 0.5f, cy + ch * 0.45f - gs * 0.5f, gs, gs), _softGlowTex);
-                }
-                GUI.color = new Color(1f, 1f, 1f, baseAlpha);
+                float cw = Mathf.Min(52f, panelR.width * 0.16f), ch = cw * (30f / 112f);
+                float cx = panelR.x + (panelR.width - cw) * 0.5f, cy = panelR.y - ch * 0.44f;
+                GUI.color = new Color(1f, 1f, 1f, 0.92f * baseAlpha);
                 GUI.DrawTexture(new Rect(cx, cy, cw, ch), _lunarCrownTex, ScaleMode.StretchToFill);
             }
-            if (_bottomGemTex != null)
-            {
-                GUI.color = new Color(1f, 1f, 1f, baseAlpha);
-                GUI.DrawTexture(new Rect(panelR.center.x - 16f, panelR.yMax - 9.4f, 32f, 18f), _bottomGemTex, ScaleMode.ScaleToFit);
-            }
 
-            // 4. Row 1 (Header - zero overlap)
-            float padX = 14f, row1Y = panelR.y + 8f, row1H = 22f;
-            float badgeW = MeasureWidth(badgeStyle, phaseBadge, 86f, 152f, 24f);
-            Rect badgeR = new Rect(panelR.xMax - padX - badgeW, row1Y + 1f, badgeW, row1H - 2f);
+            // 4. Row 1 (Compact Header: Boss Name left | Phase Badge + Seals Counter right)
+            float padX = 8f, row1Y = panelR.y + 4f, row1H = 15f;
+            float counterW = MeasureWidth(counterStyle, sealsCountText, 38f, 54f, 10f);
+            Rect counterR = new Rect(panelR.xMax - padX - counterW, row1Y, counterW, row1H);
+            DrawCarvedPill(counterR, whiteTex, new Color(0.08f, 0.02f, 0.15f, 0.96f * baseAlpha), accent, baseAlpha);
+            DrawShadowedText(counterR, sealsCountText, counterStyle, GameCatalog.Hex("#fef08a"), baseAlpha);
+
+            float badgeW = MeasureWidth(badgeStyle, phaseBadge, 48f, 92f, 12f);
+            Rect badgeR = new Rect(counterR.x - 5f - badgeW, row1Y, badgeW, row1H);
             Color badgeRim = isDefeated ? GameCatalog.Hex("#fde047") : (isInvuln ? GameCatalog.Hex("#d8b4fe") : (duelPhase >= 3 ? secondary : accent));
             DrawCarvedPill(badgeR, whiteTex, new Color(0.11f, 0.03f, 0.19f, 0.94f * baseAlpha), badgeRim, baseAlpha);
             DrawShadowedText(badgeR, phaseBadge, badgeStyle, Color.Lerp(badgeRim, Color.white, 0.35f), baseAlpha);
 
-            DrawDiamondPip(panelR.x + padX + 5f, row1Y + row1H * 0.5f, 4.5f, whiteTex, themeRim, Color.white, baseAlpha);
-            float titleX = panelR.x + padX + 16f;
-            DrawShadowedText(new Rect(titleX, row1Y, Mathf.Max(60f, badgeR.x - titleX - 10f), row1H), bossTitle, titleStyle, GameCatalog.Hex("#f5d0fe"), baseAlpha);
+            DrawDiamondPip(panelR.x + padX + 3.5f, row1Y + row1H * 0.5f, 3.0f, whiteTex, themeRim, Color.white, baseAlpha);
+            float titleX = panelR.x + padX + 11f;
+            DrawShadowedText(new Rect(titleX, row1Y - 0.5f, Mathf.Max(40f, badgeR.x - titleX - 6f), row1H + 1f), bossTitle, titleStyle, GameCatalog.Hex("#f5d0fe"), baseAlpha);
 
-            // 5. Row 2 (Stained-Glass Lunar Seals Gauge + Roman Act rail + Dedicated Counter Capsule)
+            // 5. Row 2 (Sleek Stained-Glass Lunar Seals Gauge spanning full width)
             int safeMax = Mathf.Max(3, maxSeals), sealsPerAct = Mathf.Max(1, safeMax / 3);
-            float counterW = MeasureWidth(counterStyle, sealsCountText, 54f, 76f, 16f);
-            float barY = panelR.y + 45f, barH = 23f;
-            Rect counterR = new Rect(panelR.xMax - padX - counterW, barY, counterW, barH);
-            DrawCarvedPill(counterR, whiteTex, new Color(0.08f, 0.02f, 0.15f, 0.96f * baseAlpha), accent, baseAlpha);
-            DrawShadowedText(counterR, sealsCountText, counterStyle, GameCatalog.Hex("#fef08a"), baseAlpha);
-
-            float gaugeX = panelR.x + padX, gaugeW = Mathf.Max(80f, counterR.x - gaugeX - 10f);
-            float actGap = 14f, segGap = safeMax > 6 ? 3f : 5f;
-            float segW = Mathf.Max(6f, (gaugeW - (actGap * 2f + segGap * Mathf.Max(0, safeMax - 3))) / safeMax);
+            float barY = panelR.y + 21f, barH = 10f;
+            float gaugeX = panelR.x + padX, gaugeW = Mathf.Max(80f, panelR.width - padX * 2f);
+            float actGap = 6f, segGap = safeMax > 6 ? 2f : 3f;
+            float segW = Mathf.Max(5f, (gaugeW - (actGap * 2f + segGap * Mathf.Max(0, safeMax - 3))) / safeMax);
             int fIdx = Mathf.FloorToInt(t * (duelPhase >= 3 ? 15f : 11f)) % ConduitFrames;
             if (fIdx < 0) fIdx += ConduitFrames;
             Texture2D conduitTex = _eclipseFrames[fIdx];
 
-            float railY = panelR.y + 32f, curX = gaugeX;
+            float curX = gaugeX;
             for (int act = 0; act < 3; act++)
             {
-                float actStartX = curX;
-                bool anyIntact = false;
                 for (int s = 0; s < sealsPerAct; s++)
                 {
                     int i = act * sealsPerAct + s;
@@ -449,24 +405,18 @@ namespace CrimsonCampus
                     Rect segR = new Rect(curX, barY, segW, barH);
                     bool intact = i < sealsLeft && !isDefeated;
                     bool isGhost = !intact && ghostTimer > 0.01f && i >= sealsLeft && i < prevSealsGhost;
-                    if (intact) anyIntact = true;
 
                     GUI.color = new Color(0.05f, 0.01f, 0.09f, 0.96f * baseAlpha);
                     GUI.DrawTexture(segR, whiteTex);
-                    Rect innerR = new Rect(segR.x + 1.5f, segR.y + 1.5f, segR.width - 3f, segR.height - 3f);
+                    Rect innerR = new Rect(segR.x + 1f, segR.y + 1f, segR.width - 2f, segR.height - 2f);
 
                     if (intact)
                     {
                         Color actTint = GetActConduitTint(act, primary, secondary, accent, hitFlash, pulse);
-                        if (_softGlowTex != null)
-                        {
-                            GUI.color = new Color(actTint.r, actTint.g, actTint.b, (0.20f + 0.10f * pulse) * baseAlpha);
-                            GUI.DrawTexture(new Rect(segR.x - 3f, segR.y - 3f, segR.width + 6f, segR.height + 6f), _softGlowTex);
-                        }
                         GUI.color = new Color(actTint.r, actTint.g, actTint.b, baseAlpha);
                         GUI.DrawTextureWithTexCoords(innerR, conduitTex, new Rect(i * 0.19f, 0f, Mathf.Max(0.20f, innerR.width / 82f), 1f), true);
                         GUI.color = new Color(1f, 0.96f, 0.90f, 0.34f * baseAlpha);
-                        GUI.DrawTexture(new Rect(innerR.x, innerR.y, innerR.width, 3.5f), whiteTex);
+                        GUI.DrawTexture(new Rect(innerR.x, innerR.y, innerR.width, 2f), whiteTex);
                         DrawBevelBorder(segR, new Color(0.84f, 0.72f, 0.98f, 0.78f * baseAlpha), new Color(0.24f, 0.10f, 0.36f, 0.92f * baseAlpha), 1f, whiteTex);
                     }
                     else
@@ -475,7 +425,7 @@ namespace CrimsonCampus
                         GUI.DrawTexture(innerR, whiteTex);
                         if (_shatteredCrackTex != null)
                         {
-                            GUI.color = new Color(1f, 1f, 1f, 0.92f * baseAlpha);
+                            GUI.color = new Color(1f, 1f, 1f, 0.85f * baseAlpha);
                             GUI.DrawTexture(innerR, _shatteredCrackTex, ScaleMode.StretchToFill);
                         }
                         if (isGhost)
@@ -483,8 +433,6 @@ namespace CrimsonCampus
                             float g = Mathf.Clamp01(ghostTimer / 0.90f);
                             GUI.color = new Color(1f, 0.93f, 0.62f, g * 0.92f * baseAlpha);
                             GUI.DrawTexture(innerR, whiteTex);
-                            GUI.color = new Color(1f, 1f, 1f, g * g * 0.78f * baseAlpha);
-                            GUI.DrawTexture(new Rect(segR.x - 1f, segR.y - 1f, segR.width + 2f, segR.height + 2f), whiteTex);
                         }
                         GUI.color = new Color(0.32f, 0.20f, 0.44f, 0.55f * baseAlpha);
                         DrawRectBorder(segR, 1f, whiteTex);
@@ -492,35 +440,20 @@ namespace CrimsonCampus
                     curX += segW;
                 }
 
-                // Miniature Roman numeral medallion centered above each Act group
-                Color railCol = anyIntact ? Color.Lerp(accent, primary, 0.35f) : new Color(0.40f, 0.28f, 0.52f, 1f);
-                GUI.color = new Color(railCol.r, railCol.g, railCol.b, (anyIntact ? 0.52f : 0.24f) * baseAlpha);
-                GUI.DrawTexture(new Rect(actStartX + 2f, railY + 5.5f, Mathf.Max(2f, curX - actStartX - 4f), 1f), whiteTex);
-
-                Rect romanR = new Rect((actStartX + curX) * 0.5f - 14f, railY - 1f, 28f, 13f);
-                GUI.color = new Color(0.08f, 0.02f, 0.14f, 0.95f * baseAlpha);
-                GUI.DrawTexture(romanR, whiteTex);
-                GUI.color = new Color(railCol.r, railCol.g, railCol.b, (anyIntact ? 0.85f : 0.35f) * baseAlpha);
-                DrawRectBorder(romanR, 1f, whiteTex);
-                DrawShadowedText(romanR, ActRomans[act], actRomanStyle, anyIntact ? GameCatalog.Hex("#fde68a") : GameCatalog.Hex("#7e6a96"), baseAlpha);
-
                 if (act < 2)
                 {
-                    DrawGothicActDivider(curX + actGap * 0.5f, barY - 2f, barH + 4f, whiteTex, accent, baseAlpha);
+                    DrawGothicActDivider(curX + actGap * 0.5f, barY - 1f, barH + 2f, whiteTex, accent, baseAlpha);
                     curX += actGap;
                 }
             }
 
-            // 6. Row 3 (Objective Strip - recessed ribbon with diamond end-caps)
-            Rect objR = new Rect(panelR.x + padX, panelR.y + 74f, panelR.width - padX * 2f, 21f);
-            GUI.color = new Color(0.05f, 0.015f, 0.095f, 0.86f * baseAlpha);
+            // 6. Row 3 (Compact single-line objective strip)
+            Rect objR = new Rect(panelR.x + padX, panelR.y + 33f, panelR.width - padX * 2f, 12f);
+            GUI.color = new Color(0.05f, 0.015f, 0.095f, 0.82f * baseAlpha);
             GUI.DrawTexture(objR, whiteTex);
-            GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, 0.48f * baseAlpha);
+            GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, 0.38f * baseAlpha);
             GUI.DrawTexture(new Rect(objR.x, objR.y, objR.width, 1f), whiteTex);
-            GUI.DrawTexture(new Rect(objR.x, objR.yMax - 1f, objR.width, 1f), whiteTex);
-            DrawDiamondPip(objR.x + 7f, objR.center.y, 3f, whiteTex, accent, Color.white, baseAlpha * 0.9f);
-            DrawDiamondPip(objR.xMax - 7f, objR.center.y, 3f, whiteTex, accent, Color.white, baseAlpha * 0.9f);
-            DrawShadowedText(new Rect(objR.x + 14f, objR.y, objR.width - 28f, objR.height), objectiveText, objStyle, objectiveColor, baseAlpha);
+            DrawShadowedText(new Rect(objR.x + 4f, objR.y - 1f, objR.width - 8f, objR.height + 2f), objectiveText, objStyle, objectiveColor, baseAlpha);
 
             GUI.color = prev;
         }

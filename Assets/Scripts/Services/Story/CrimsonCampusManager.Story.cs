@@ -17,6 +17,7 @@ namespace CrimsonCampus
         private bool _storyReturnToVictoryOverlay;
         private StoryChapterId _storyActiveChapter = StoryChapterId.Intro;
         private InkStoryCinematic _storyCinematic;
+        private float _storyStickRepeatTimer;
 
         private void InitStoryCinematic()
         {
@@ -125,16 +126,38 @@ namespace CrimsonCampus
             else
             {
                 bool toggleAutoKey = Input.GetKeyDown(KeyCode.Tab);
-                if (toggleAutoKey)
+                bool toggleAutoPad = PadDown(PadButton.Y);
+                if (toggleAutoKey || toggleAutoPad)
                 {
-                    _usingGamepad = false;
+                    _usingGamepad = toggleAutoPad;
                     _storyCinematic.ToggleAuto();
+                }
+
+                float stickX = CrimsonGamepad.MoveVector.x;
+                bool stickPrev = false;
+                bool stickNext = false;
+                if (Mathf.Abs(stickX) > 0.55f)
+                {
+                    if (_storyStickRepeatTimer <= 0f)
+                    {
+                        stickPrev = stickX < 0f;
+                        stickNext = stickX > 0f;
+                        _storyStickRepeatTimer = 0.28f;
+                    }
+                    else
+                    {
+                        _storyStickRepeatTimer = Mathf.Max(0f, _storyStickRepeatTimer - Mathf.Min(0.06f, udt));
+                    }
+                }
+                else
+                {
+                    _storyStickRepeatTimer = 0f;
                 }
 
                 bool prevKey = Input.GetKeyDown(KeyCode.LeftArrow)
                     || Input.GetKeyDown(KeyCode.A)
                     || Input.GetKeyDown(KeyCode.Q);
-                bool prevPad = PadDown(PadButton.DpadLeft) || PadDown(PadButton.LB);
+                bool prevPad = PadDown(PadButton.DpadLeft) || PadDown(PadButton.LB) || stickPrev;
 
                 bool nextKey = Input.GetKeyDown(KeyCode.Space)
                     || Input.GetKeyDown(KeyCode.Return)
@@ -143,7 +166,8 @@ namespace CrimsonCampus
                     || Input.GetKeyDown(KeyCode.D);
                 bool nextPad = PadDown(PadButton.A)
                     || PadDown(PadButton.DpadRight)
-                    || PadDown(PadButton.RB);
+                    || PadDown(PadButton.RB)
+                    || stickNext;
 
                 if (prevKey || prevPad)
                 {

@@ -48,6 +48,7 @@ namespace CrimsonCampus
             public float StartRadius;
             public float Elapsed;
             public float Duration;
+            public float SpinTotalRad;
         }
 
         private class RitualSigilFx
@@ -61,6 +62,7 @@ namespace CrimsonCampus
             public Vector2 CenterPos;
             public float Elapsed;
             public float Duration;
+            public float ClimaxTime;
             public bool ClimaxDone;
             public double PendingPayout;
             public bool AtAltar;
@@ -70,8 +72,9 @@ namespace CrimsonCampus
             public float Wave1MaxRadius;
             public float Wave2MaxRadius;
             public bool CascadeEnabled;
-            public int CascadeTotalTicks;
-            public int CascadeNextTick;
+            public SacrificeCascadePlan CascadePlan;
+            public int CascadeNextAudioIdx;
+            public int CascadeNextVisualIdx;
         }
 
         private class ParticleFx

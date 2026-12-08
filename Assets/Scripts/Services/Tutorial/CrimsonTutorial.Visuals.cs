@@ -92,7 +92,10 @@ namespace CrimsonCampus
                 && !_isDead
                 && !_paused
                 && !_showConfirmModal
+                && !_showMapSelectorModal
+                && !_showWardrobeModal
                 && !_showVictoryOverlay
+                && !IsVictorySequenceActive()
                 && !IsAscensionAnimActive();
         }
 
@@ -122,7 +125,8 @@ namespace CrimsonCampus
             bool isPad = profile != InputPromptProfile.KeyboardMouse;
 
             float shopW = GetDrawerWidth();
-            float availW = Mathf.Lerp(UiW - 24f, Mathf.Max(296f, UiW - shopW - 26f), EaseOutCubic(_drawerAnimT));
+            float drawerEase = EaseOutCubic(_drawerAnimT);
+            float availW = Mathf.Lerp(HudSafeW - 24f, Mathf.Max(296f, HudSafeW - shopW - 26f), drawerEase);
             float targetW = hasDiorama
                 ? (isPad ? 496f : 484f)
                 : (hasFlow
@@ -132,8 +136,18 @@ namespace CrimsonCampus
             float pillH = hasDiorama ? 148f : (hasFlow ? 94f : 64f);
 
             float cx = dock.x + dock.width * 0.5f;
-            float px = Mathf.Clamp(cx - pillW * 0.5f, 12f, Mathf.Max(12f, UiW - shopW * EaseOutCubic(_drawerAnimT) - pillW - 14f));
+            float minX = HudLeft + 12f;
+            float maxX = Mathf.Max(minX, HudRight - shopW * drawerEase - pillW - 14f);
+            float px = Mathf.Clamp(cx - pillW * 0.5f, minX, maxX);
             float py = dock.y - pillH - 12f + (1f - slide) * 14f;
+
+            if (HasAnySuperPowerOwned())
+            {
+                Rect spRect = GetSuperPowersDockRect();
+                Rect candidate = new Rect(px, py, pillW, pillH);
+                if (spRect.width > 1f && spRect.Overlaps(candidate))
+                    py = Mathf.Max(14f, spRect.y - pillH - 10f);
+            }
             return new Rect(px, py, pillW, pillH);
         }
 
@@ -271,14 +285,16 @@ namespace CrimsonCampus
                 actionRowH = Mathf.Max(46f, r.yMax - 9f - actionRowY);
             }
 
-            // Anti-blocage discret en mode Rejouer le tutoriel
+            // Anti-blocage discret en mode Rejouer le tutoriel (souris + manette [Y] / clavier [ENTREE])
             bool showReplayNext = CanShowReplayNextButton(step);
-            float rightReserve = showReplayNext ? 58f : (hasFlow ? 10f : (r.xMax - profTagX + 8f));
+            float nextBtnW = _usingGamepad ? 74f : 52f;
+            float rightReserve = showReplayNext ? (nextBtnW + 12f) : (hasFlow ? 10f : (r.xMax - profTagX + 8f));
             if (showReplayNext)
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.95f * slide);
-                Rect nextR = new Rect(r.xMax - 54f, actionRowY + (actionRowH - 22f) * 0.5f, 46f, 22f);
-                if (GUI.Button(nextR, "OK >", _btnGoldStyle))
+                Rect nextR = new Rect(r.xMax - nextBtnW - 8f, actionRowY + (actionRowH - 22f) * 0.5f, nextBtnW, 22f);
+                string nextLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.North()}] OK >" : "OK >";
+                if (GUI.Button(nextR, nextLbl, _btnGoldStyle))
                 {
                     if (step >= TutorialTotalSteps - 1) CompleteTutorial();
                     else AdvanceTutorialStep(step + 1);

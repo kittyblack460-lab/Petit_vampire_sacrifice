@@ -200,16 +200,9 @@ namespace CrimsonCampus
                 RetroUiSfxSynth.CreateClickClip("click_0", 0),
                 RetroUiSfxSynth.CreateClickClip("click_1", 1));
 
-            // SFX paliers de sacrifice (10 / 20 / 30+), cascade ascendante, orage et eveil de l'Autel
-            Register("sacrifice_chime_low",
-                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeLowClip("sacrifice_chime_low_0", 0),
-                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeLowClip("sacrifice_chime_low_1", 1));
-            Register("sacrifice_chime_mid",
-                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeMidClip("sacrifice_chime_mid_0", 0),
-                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeMidClip("sacrifice_chime_mid_1", 1));
-            Register("sacrifice_chime_high",
-                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeHighClip("sacrifice_chime_high_0", 0),
-                RetroSacrificeCascadeSfxSynth.CreateSacrificeChimeHighClip("sacrifice_chime_high_1", 1));
+            // SFX paliers de sacrifice (10 / 20 / 30+), cascade clavecin acoustique (29 notes natives + 5 cloches), orage et eveil de l'Autel
+            Register("sacrifice_harp", RetroSacrificeCascadeSfxSynth.CreateSacrificeHarpBankClips());
+            Register("sacrifice_milestone_bell", RetroSacrificeCascadeSfxSynth.CreateSacrificeMilestoneBellBankClips());
             Register("sacrifice_boom_10",
                 RetroWeatherAndTierSfxSynth.CreateSacrificeBoom10Clip("sacrifice_boom_10_0", 0),
                 RetroWeatherAndTierSfxSynth.CreateSacrificeBoom10Clip("sacrifice_boom_10_1", 1));

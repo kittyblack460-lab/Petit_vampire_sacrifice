@@ -77,7 +77,7 @@ namespace CrimsonCampus
 
         private void OpenWardrobeModal(bool returnToPause, bool returnToLanding = false)
         {
-            if (_isDead || _showVictoryOverlay || IsVictorySequenceActive()) return;
+            if (_isDead || (!returnToLanding && _showVictoryOverlay) || IsVictorySequenceActive() || IsAscensionAnimActive() || IsMorganaIntroLocked()) return;
             CloseDrawerAndMerchant();
             _showWardrobeModal = true;
             _wardrobeClosedThisFrame = false;
@@ -108,7 +108,10 @@ namespace CrimsonCampus
             ClearWardrobeTryOnPreview();
             RefreshWardrobeActivePresetMatch();
             if (_wardrobeActivePresetIdx < 0)
+            {
+                _wardrobeSelectedPresetSlot = -1;
                 _wardrobeSelectedPresetSlot = FindDefaultPresetSaveTarget();
+            }
             if (_state != null)
                 _wardrobeToastedUnlockCount = WardrobeCatalog.CountUnlockedTotal(_state);
             _audio?.Play("mystery_chime");
@@ -278,13 +281,14 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Switch 4 category tabs (LB/Q, RB/E/Tab)
-            if (PadDown(PadButton.LB) || Input.GetKeyDown(KeyCode.Q))
+            // Switch 4 category tabs (LB/PageUp/Shift+Tab, RB/E/PageDown/Tab) — Q reste libre pour ZQSD gauche
+            bool shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (PadDown(PadButton.LB) || Input.GetKeyDown(KeyCode.PageUp) || (shiftHeld && Input.GetKeyDown(KeyCode.Tab)))
             {
                 SwitchWardrobeTab((_wardrobeTab + 3) % 4);
                 return;
             }
-            if (PadDown(PadButton.RB) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Tab))
+            if (PadDown(PadButton.RB) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.PageDown) || (!shiftHeld && Input.GetKeyDown(KeyCode.Tab)))
             {
                 SwitchWardrobeTab((_wardrobeTab + 1) % 4);
                 return;
@@ -326,7 +330,7 @@ namespace CrimsonCampus
             int navH = 0;
             int navV = 0;
 
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || PadDown(PadButton.DpadLeft))
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.Q) || PadDown(PadButton.DpadLeft))
             { navH = -1; _wardrobePadRepeatH = 0.22f; }
             else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) || PadDown(PadButton.DpadRight))
             { navH = 1; _wardrobePadRepeatH = 0.22f; }

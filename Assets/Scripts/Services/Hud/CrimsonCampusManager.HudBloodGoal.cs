@@ -125,9 +125,9 @@ namespace CrimsonCampus
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
 
             float minX = GetTopLeftHudRect().xMax + 14f;
-            float toolsLeft = HudRight - 154f;
+            float minimapLeft = HudRight - 14f - 136f;
             float drawerLeft = Mathf.Min(HudRight - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
-            float maxRight = Mathf.Lerp(toolsLeft, drawerLeft, drawerEase) - 12f;
+            float maxRight = Mathf.Lerp(minimapLeft, drawerLeft, drawerEase) - 12f;
 
             float availW = Mathf.Max(220f, maxRight - minX);
             float w = Mathf.Min(440f, availW);
@@ -143,7 +143,7 @@ namespace CrimsonCampus
 
         private void DrawBloodGoalCursorBar()
         {
-            if (_state == null || _showVictoryOverlay) return;
+            if (_state == null || _showVictoryOverlay || IsMorganaDuelActive() || _bossActive) return;
             EnsureBloodGoalStyles();
 
             Rect r = GetBloodGoalBarRect();

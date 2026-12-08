@@ -127,7 +127,7 @@ namespace CrimsonCampus
                 case AudioBus.EnemySpawn: return 3;
                 case AudioBus.EnemyAttack: return 4;
                 case AudioBus.EnemyTelegraph: return 4;
-                case AudioBus.BossAndRitual: return 4;
+                case AudioBus.BossAndRitual: return 6;
                 default: return 4;
             }
         }
@@ -224,9 +224,8 @@ namespace CrimsonCampus
                 // --- Rituels, Lune de Sang & jalons majeurs (calibres sur RMS mesure) ---
                 { "threat_up", new SfxProfile(AudioBus.BossAndRitual, 0.90f, 82, 0.200f, 0.012f, 0.04f, tensionPulse: 0.70f, duckMusic: 0.22f, maxConcurrentKey: 1, spatialMinGain: 0.70f, targetRmsDb: -13.5f) },
                 { "sacrifice_start", new SfxProfile(AudioBus.BossAndRitual, 0.68f, PrioHigh, 0.120f, 0.016f, 0.04f, tensionPulse: 0.55f, maxConcurrentKey: 1, spatialMinGain: 0.65f, targetRmsDb: -14.0f) },
-                { "sacrifice_chime_low", new SfxProfile(AudioBus.BossAndRitual, 0.80f, 68, 0.012f, 0.004f, 0.03f, maxConcurrentKey: 3, spatialMinGain: 0.72f, targetRmsDb: -15.5f) },
-                { "sacrifice_chime_mid", new SfxProfile(AudioBus.BossAndRitual, 0.84f, 68, 0.012f, 0.004f, 0.03f, maxConcurrentKey: 3, spatialMinGain: 0.72f, targetRmsDb: -15.0f) },
-                { "sacrifice_chime_high", new SfxProfile(AudioBus.BossAndRitual, 0.82f, 68, 0.012f, 0.004f, 0.03f, maxConcurrentKey: 3, spatialMinGain: 0.72f, targetRmsDb: -15.0f) },
+                { "sacrifice_harp", new SfxProfile(AudioBus.BossAndRitual, 0.78f, 68, 0.008f, 0.0f, 0.02f, duckMusic: 0.85f, maxConcurrentKey: 4, spatialMinGain: 0.80f, targetRmsDb: -15.5f) },
+                { "sacrifice_milestone_bell", new SfxProfile(AudioBus.BossAndRitual, 0.68f, 74, 0.030f, 0.0f, 0.02f, duckMusic: 0.85f, maxConcurrentKey: 2, spatialMinGain: 0.82f, targetRmsDb: -15.5f) },
                 { "sacrifice_boom", new SfxProfile(AudioBus.BossAndRitual, 0.88f, 82, 0.080f, 0.020f, 0.05f, 5.5f, SacrificeComboScale, tensionPulse: 0.65f, duckMusic: 0.25f, maxConcurrentKey: 2, spatialMinGain: 0.65f, targetRmsDb: -12.5f) },
                 { "sacrifice_boom_10", new SfxProfile(AudioBus.BossAndRitual, 1.04f, 90, 0.140f, 0.016f, 0.04f, tensionPulse: 0.62f, duckMusic: 0.28f, duckLowPrioSfx: 0.22f, maxConcurrentKey: 1, spatialMinGain: 0.70f, targetRmsDb: -12.5f) },
                 { "sacrifice_boom_20", new SfxProfile(AudioBus.BossAndRitual, 1.08f, 94, 0.160f, 0.012f, 0.03f, tensionPulse: 0.78f, duckMusic: 0.38f, duckLowPrioSfx: 0.28f, maxConcurrentKey: 1, spatialMinGain: 0.75f, targetRmsDb: -12.0f) },

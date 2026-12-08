@@ -175,9 +175,10 @@ namespace CrimsonCampus
                 }
             }
 
-            public static bool TryPoll(bool[] buttons, out Vector2 move, out Vector2 rightStick, out string name, out bool isPlayStation, out IntPtr activeController)
+            public static bool TryPoll(bool[] buttons, out Vector2 move, out Vector2 leftStick, out Vector2 rightStick, out string name, out bool isPlayStation, out IntPtr activeController)
             {
                 move = Vector2.zero;
+                leftStick = Vector2.zero;
                 rightStick = Vector2.zero;
                 name = "";
                 isPlayStation = false;
@@ -201,6 +202,7 @@ namespace CrimsonCampus
                         currentCtrl = MsgIntPtr(_clsGCController, _selCurrent);
 
                     Vector2 bestMove = Vector2.zero;
+                    Vector2 bestLeftStick = Vector2.zero;
                     Vector2 bestRight = Vector2.zero;
                     bool foundAnyGamepad = false;
                     IntPtr fallbackCtrl = IntPtr.Zero;
@@ -265,6 +267,8 @@ namespace CrimsonCampus
                             if (dpRight) buttons[(int)PadButton.DpadRight] = true;
 
                             Vector2 combined = dpad.sqrMagnitude > stick.sqrMagnitude ? dpad : stick;
+                            if (stick.sqrMagnitude > bestLeftStick.sqrMagnitude)
+                                bestLeftStick = stick;
                             if (combined.sqrMagnitude > bestMove.sqrMagnitude)
                                 bestMove = combined;
                             if (rstick.sqrMagnitude > bestRight.sqrMagnitude)
@@ -324,6 +328,7 @@ namespace CrimsonCampus
                     }
 
                     move = bestMove;
+                    leftStick = bestLeftStick;
                     rightStick = bestRight;
                     return foundAnyGamepad;
                 }

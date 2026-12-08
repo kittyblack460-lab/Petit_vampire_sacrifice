@@ -74,6 +74,96 @@ namespace CrimsonCampus
 #endif
         }
 
+        private void QuitGameImmediatelyWithSave()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (CanSaveCurrentAliveRun())
+                CaptureAliveRunSnapshotToState();
+            if (_state != null)
+                SaveGame(false);
+            PlayerPrefs.Save();
+            if (!_onLandingScreen && !_isDead)
+                SaveAliveRunAndReturnToLanding();
+#else
+            ExecuteSafeApplicationQuit();
+#endif
+        }
+
+        private bool HandleSystemQuitAndWindowShortcuts()
+        {
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            bool cmdHeld = Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+
+            // Cmd+Q (macOS) ou Alt+F4 (Windows/Linux) : sauvegarde et ferme immediatement depuis n'importe quel ecran
+            if ((cmdHeld && Input.GetKeyDown(KeyCode.Q)) || (altHeld && Input.GetKeyDown(KeyCode.F4)))
+            {
+                QuitGameImmediatelyWithSave();
+                return true;
+            }
+
+            // Cmd+F (macOS), F11 ou Alt+Entree : bascule instantanement entre Fenetre et Plein ecran
+            if ((cmdHeld && Input.GetKeyDown(KeyCode.F))
+                || Input.GetKeyDown(KeyCode.F11)
+                || (altHeld && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))))
+            {
+                _displayMode = _displayMode == 2 ? 0 : 2;
+                ApplyResolution();
+                _audio?.Play("click");
+                return true;
+            }
+#endif
+            return false;
+        }
+
+        private void TriggerQuitConfirm()
+        {
+            bool savingLiveRun = CanSaveCurrentAliveRun();
+            Action onCancel = BuildReturnToPauseCancelCallback(_paused, _pausePage, _pauseFocusIdx);
+            SetPaused(false);
+            if (savingLiveRun)
+            {
+                OpenConfirm(
+                    CrimsonLoc.Pick(
+                        "Sauvegarder et quitter le jeu ?",
+                        "Save and quit game?",
+                        "Guardar y salir del juego?"),
+                    CrimsonLoc.Pick(
+                        "Ta partie en cours sera sauvegardee. Tu la retrouveras en cliquant sur CONTINUER.",
+                        "Your current run will be saved. Click CONTINUE next time to pick up where you left off.",
+                        "Tu partida actual se guardara. Podras retomarla al pulsar CONTINUAR."),
+                    () =>
+                    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                        CaptureAliveRunSnapshotToState();
+                        SaveGame(false);
+                        SaveAliveRunAndReturnToLanding();
+#else
+                        RequestSafeQuitFromUi();
+#endif
+                    },
+                    onCancel);
+                return;
+            }
+
+            OpenConfirm(
+                T("Quitter le jeu ?"),
+                T("Ta progression est sauvegardee automatiquement."),
+                () =>
+                {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    SaveGame(false);
+                    ShowToast(CrimsonLoc.Pick(
+                        "Sauvegarde OK ! Fermez l'onglet et la fenetre noire pour quitter.",
+                        "Saved! Close this tab and the console window to exit.",
+                        "Guardado! Cierra la pestana y la ventana consola para salir."));
+#else
+                    RequestSafeQuitFromUi();
+#endif
+                },
+                onCancel);
+        }
+
         private bool HandleApplicationWantsToQuit()
         {
             PerformFinalShutdownCleanup();

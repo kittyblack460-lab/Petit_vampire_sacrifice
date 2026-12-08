@@ -49,8 +49,8 @@ namespace CrimsonCampus
     }
 
     /// <summary>
-    /// Signature challenge modifier attached to each map variant (1 distinct extra challenge per map):
-    /// - Map 1 (classic): Varehim "Despierto" seals the Altar 15s every 40s
+    /// Signature challenge modifier attached to each map variant (1 distinct extra challenge per extra map):
+    /// - Map 1 (classic): Main Story courtyard (Altar stays open outside Morgana's Final Duel)
     /// - Map 2 (cloister): Lethal Holy Water Fountains
     /// - Map 3 (alleys): Lethal Floor Wooden Spikes
     /// - Map 4 (ballroom): Lethal Solar Rays descending from the sky

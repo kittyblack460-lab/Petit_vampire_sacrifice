@@ -15,8 +15,6 @@ namespace CrimsonCampus
         private int _rankUpBannerRank = 1;
 
         private bool _rankStylesInit;
-        private GUIStyle _rankMiniLabelStyle;
-        private GUIStyle _rankMiniCountStyle;
         private GUIStyle _rankBannerTitleStyle;
         private GUIStyle _rankBannerSubStyle;
         private GUIStyle _comboPillStyle;
@@ -25,20 +23,6 @@ namespace CrimsonCampus
         {
             if (_rankStylesInit || !_stylesInit) return;
             _rankStylesInit = true;
-
-            _rankMiniLabelStyle = new GUIStyle(_keyStyle)
-            {
-                fontSize = 12,
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = false
-            };
-
-            _rankMiniCountStyle = new GUIStyle(_keyStyle)
-            {
-                fontSize = 10,
-                alignment = TextAnchor.MiddleRight,
-                wordWrap = false
-            };
 
             _rankBannerTitleStyle = new GUIStyle(_centerBoldStyle)
             {
@@ -91,9 +75,6 @@ namespace CrimsonCampus
             if (_state == null) return;
             int rank = CrimsonBalance.CalcVampireRank(_state);
             _rankPopT = 1f;
-
-            Rect rankR = GetRankMiniBarRect();
-            SpawnHudBloodBurst(new Rect(rankR.x + rankR.width * 0.5f, rankR.y + 6f, 24f, 16f), 5);
 
             if (rank > _lastObservedRank)
             {
@@ -191,50 +172,6 @@ namespace CrimsonCampus
             GUI.color = new Color(accent.r, accent.g, accent.b, 0.55f + popT * 0.35f);
             GUI.DrawTexture(new Rect(barR.x, barR.y, barR.width, 1f), _whiteTex);
             GUI.DrawTexture(new Rect(barR.x, barR.yMax - 1f, barR.width, 1f), _whiteTex);
-            GUI.color = prev;
-        }
-
-        // Badge compact Rang Vampire (ex. Rang 2/9) juste sous le Sang/Filles en haut-gauche
-        private void DrawTopLeftRankBar()
-        {
-            if (_state == null || _showVictoryOverlay) return;
-            EnsureRankHudStyles();
-
-            Rect r = GetRankMiniBarRect();
-            int rank = CrimsonBalance.CalcVampireRank(_state);
-            Color accent = CrimsonBalance.GetRankAccentColor(rank);
-
-            float hov = TrackHudHover("hud_rank_mini", r, true);
-            GUI.Box(r, GUIContent.none, _panelStyle);
-            if (hov > 0.01f) DrawBloodyHoverOverlay(r, hov * 0.55f, false);
-
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none))
-            {
-                if (!IsPlayerClimbingOrDropping())
-                {
-                    OpenGrimoireTab(GrimoireTabShop, 0);
-                    SpawnHudBloodBurst(r, 6);
-                }
-            }
-
-            Color prev = GUI.color;
-            // Liseret gauche colore selon le Rang
-            GUI.color = new Color(accent.r, accent.g, accent.b, 0.88f);
-            GUI.DrawTexture(new Rect(r.x + 2f, r.y + 3f, 3f, r.height - 6f), _whiteTex);
-
-            Texture2D icon = PixelSpriteFactory.GetUiIcon("threat");
-            if (icon != null)
-            {
-                GUI.color = Color.Lerp(Color.white, accent, 0.35f + _rankPopT * 0.45f);
-                GUI.DrawTexture(new Rect(r.x + 9f, r.y + (r.height - 15f) * 0.5f, 15f, 15f), icon);
-            }
-
-            GUI.color = Color.Lerp(accent, Color.white, 0.15f + _rankPopT * 0.5f);
-            string rankLbl = CrimsonLoc.Pick(
-                $"Rang {rank}/{CrimsonBalance.MaxRank}",
-                $"Rank {rank}/{CrimsonBalance.MaxRank}",
-                $"Rango {rank}/{CrimsonBalance.MaxRank}");
-            GUI.Label(new Rect(r.x + 28f, r.y + 2f, r.width - 34f, r.height - 4f), rankLbl, _rankMiniLabelStyle);
             GUI.color = prev;
         }
 

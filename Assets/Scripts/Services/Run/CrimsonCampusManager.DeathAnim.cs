@@ -13,7 +13,7 @@ namespace CrimsonCampus
         private const float DeathTitleDuration = 0.50f;
         private const float DeathPanelStart = 1.54f;
         private const float DeathPanelDuration = 0.52f;
-        private const float DeathInputUnlockDelay = 1.48f;
+        private const float DeathInputUnlockDelay = 1.65f;
 
         private float _deathElapsed;
         private Vector2 _deathOriginPos;

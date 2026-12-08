@@ -331,45 +331,72 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), _whiteTex);
         }
 
-        private void OpenConfirm(string title, string body, Action onConfirm)
+        private Action _modalCancelAction;
+        private int _modalFocusIdx = 1;
+        private bool _modalClosedFromGui;
+
+        private void OpenConfirm(string title, string body, Action onConfirm, Action onCancel = null, bool defaultCancel = false)
         {
             _modalTitle = title;
             _modalBody = body;
             _modalAction = onConfirm;
+            _modalCancelAction = onCancel;
+            _modalFocusIdx = defaultCancel ? 0 : 1;
             _showConfirmModal = true;
         }
 
         private void DrawConfirmModal()
         {
             bool prevEn = GUI.enabled;
+            Color prevCol = GUI.color;
             GUI.enabled = true;
             GUI.color = new Color(0.03f, 0f, 0.02f, 0.78f);
             GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _whiteTex);
             GUI.color = Color.white;
 
-            float w = Mathf.Min(410f, UiW - 28f);
-            float h = 186f;
+            float w = Mathf.Min(430f, UiW - 28f);
+            float h = 190f;
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
             DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
             GUI.Label(new Rect(r.x + 18f, r.y + 14f, r.width - 36f, 30f), _modalTitle, _titleStyle);
             GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, 68f), _modalBody, _smallStyle);
 
-            string cancelLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("ANNULER") : T("ANNULER");
-            string confirmLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.Confirm()}] " + T("CONFIRMER") : T("CONFIRMER");
+            string cancelLbl = _usingGamepad
+                ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("ANNULER")
+                : T("ANNULER") + " [ESC]";
+            string confirmLbl = _usingGamepad
+                ? $"[{CrimsonGamepadLabels.Confirm()}] " + T("CONFIRMER")
+                : T("CONFIRMER") + " [ENTER]";
             float bw = (r.width - 52f) * 0.5f;
-            if (DrawBloodyButton("modal_cancel", new Rect(r.x + 18f, r.yMax - 50f, bw, 36f), cancelLbl, _btnDarkStyle))
+            Rect cancelR = new Rect(r.x + 18f, r.yMax - 50f, bw, 36f);
+            Rect confirmR = new Rect(r.xMax - 18f - bw, r.yMax - 50f, bw, 36f);
+
+            if (DrawBloodyButton("modal_cancel", cancelR, cancelLbl, _btnDarkStyle))
             {
                 _showConfirmModal = false;
                 _modalClosedThisFrame = true;
+                _modalClosedFromGui = true;
+                _blockWorldMouseUntilRelease = true;
                 _pointerTarget = null;
+                Action cancelCb = _modalCancelAction;
+                _modalAction = null;
+                _modalCancelAction = null;
+                cancelCb?.Invoke();
             }
-            if (DrawBloodyButton("modal_confirm", new Rect(r.xMax - 18f - bw, r.yMax - 50f, bw, 36f), confirmLbl, _btnRedStyle))
+            if (DrawBloodyButton("modal_confirm", confirmR, confirmLbl, _btnRedStyle))
             {
                 _showConfirmModal = false;
                 _modalClosedThisFrame = true;
+                _modalClosedFromGui = true;
+                _blockWorldMouseUntilRelease = true;
                 _pointerTarget = null;
-                _modalAction?.Invoke();
+                Action confirmCb = _modalAction;
+                _modalAction = null;
+                _modalCancelAction = null;
+                confirmCb?.Invoke();
             }
+            DrawPauseFocusFrame(_modalFocusIdx == 0 ? cancelR : confirmR, true);
+            GUI.color = prevCol;
             GUI.enabled = prevEn;
         }
     }

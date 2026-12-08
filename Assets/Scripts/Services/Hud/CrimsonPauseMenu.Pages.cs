@@ -175,7 +175,7 @@ namespace CrimsonCampus
             if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 3 ? _btnRedStyle : _btnDarkStyle, 3))
             {
                 SetPaused(false);
-                OpenMapSelectorModal();
+                OpenMapSelectorModal(returnToPause: true);
             }
             y += bh + gap;
 
@@ -184,7 +184,7 @@ namespace CrimsonCampus
             {
                 _pausePage = PausePage.Help;
                 _pauseHelpTab = 0;
-                _pauseFocusIdx = 0;
+                _pauseFocusIdx = 1;
                 GamepadVectorDiagram.ResetAnimationState();
             }
             y += bh + gap;
@@ -269,9 +269,10 @@ namespace CrimsonCampus
             Rect padBox = new Rect(x, y, w, 26f);
             GUI.Box(padBox, GUIContent.none, _cardStyle);
             string badge = CrimsonSteamDeck.GetPlatformBadge();
+            string hapticsWord = CrimsonLoc.Pick("Haptique", "Haptics", "Haptica");
             string featureTag = CrimsonGamepad.HapticsSupported && CrimsonGamepad.LightSupported
-                ? "Haptique & LED"
-                : (CrimsonGamepad.HapticsSupported ? "Haptique" : (CrimsonGamepad.LightSupported ? "LED" : ""));
+                ? hapticsWord + " & LED"
+                : (CrimsonGamepad.HapticsSupported ? hapticsWord : (CrimsonGamepad.LightSupported ? "LED" : ""));
             string platformTag = CrimsonGamepad.UsingNativeMacGC
                 ? (!string.IsNullOrEmpty(featureTag) ? $" (macOS - {featureTag})" : " (macOS)")
                 : (!string.IsNullOrEmpty(badge)
@@ -297,8 +298,9 @@ namespace CrimsonCampus
                 case 3: styleLbl = "SVG: DECK"; break;
                 default: styleLbl = "AUTO: " + CrimsonInputPrompt.GetShortTag(GamepadVectorDiagram.ResolveGamepadProfile()); break;
             }
+            string styleBtnLbl = _usingGamepad ? $"[{CrimsonGamepadLabels.North()}] {styleLbl}" : styleLbl;
             GUI.color = Color.white;
-            if (GUI.Button(new Rect(padBox.xMax - 116f, padBox.y + 3f, 110f, 20f), styleLbl, _btnDarkStyle))
+            if (GUI.Button(new Rect(padBox.xMax - 124f, padBox.y + 3f, 118f, 20f), styleBtnLbl, _btnDarkStyle))
             {
                 GamepadVectorDiagram.PreviewStyleMode = (GamepadVectorDiagram.PreviewStyleMode + 1) % 4;
                 _audio?.Play("click");
@@ -518,7 +520,7 @@ namespace CrimsonCampus
             DrawAudioSliderRow(
                 r, x, y, lw, cx, cw,
                 "po_master",
-                T("Son general"),
+                T("Son general") + " [O]",
                 _masterVolume,
                 0,
                 ToggleMasterMute,

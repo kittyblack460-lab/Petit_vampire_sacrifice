@@ -32,91 +32,81 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // 1. PIXEL-ART BLOOD RAIN DROPLET (10x16, 2 variants, Point, ppu 18)
+        // 1. THIN BLOOD RAIN STREAK (7x44, 2 variants, Bilinear, ppu 34)
         // =====================================================================
-        private static readonly string[] BloodDropVariant0 =
-        {
-            "....T.....",
-            "....tt....",
-            "....oo....",
-            "...occo...",
-            "...ocmo...",
-            "..ocmmco..",
-            "..ocmbco..",
-            ".ocmbbmco.",
-            ".ocsbmmco.",
-            ".ocsbbmco.",
-            ".ocbbmmco.",
-            ".ocmbmmdo.",
-            ".odcmmmdo.",
-            "..odccdo..",
-            "...oooo...",
-            ".........."
-        };
-
-        private static readonly string[] BloodDropVariant1 =
-        {
-            ".....T....",
-            "....t.....",
-            "..........",
-            "....oo....",
-            "...occo...",
-            "...ocmo...",
-            "..ocmmco..",
-            "..ocmbco..",
-            "..osbmco..",
-            ".ocsbbmco.",
-            ".ocbbmmco.",
-            ".ocmmmmdo.",
-            "..ocmmdo..",
-            "..odccdo..",
-            "...oooo...",
-            ".........."
-        };
-
         public static Sprite GetBloodRainDropSprite(int variant)
         {
             int idx = variant & 1;
             if (_bloodDropCache[idx] != null) return _bloodDropCache[idx];
 
-            string cacheKey = idx == 0 ? "weather_blood_drop_0" : "weather_blood_drop_1";
+            string cacheKey = idx == 0 ? "weather_blood_streak_0" : "weather_blood_streak_1";
             if (SpriteCache.TryGetValue(cacheKey, out Sprite cached))
             {
                 _bloodDropCache[idx] = cached;
                 return cached;
             }
 
-            const int w = 10;
-            const int h = 16;
-            Texture2D tex = PixelDraw.CreateBlank(w, h, FilterMode.Point);
+            const int w = 7;
+            const int h = 44;
+            Texture2D tex = PixelDraw.CreateBlank(w, h, FilterMode.Bilinear);
 
-            Color outline = PixelDraw.Hex("#3b0718");
+            Color tailCrimson = PixelDraw.Hex("#881337");
             Color deepCrimson = PixelDraw.Hex("#9f1239");
             Color bodyCrimson = PixelDraw.Hex("#dc2626");
             Color midRuby = PixelDraw.Hex("#e11d48");
-            Color brightBelly = PixelDraw.Hex("#fb7185");
-            Color specular = PixelDraw.Hex("#fff1f2");
-            Color trailMid = PixelDraw.Alpha(bodyCrimson, 0.72f);
-            Color trailTip = PixelDraw.Alpha(deepCrimson, 0.38f);
+            Color brightTip = PixelDraw.Hex("#fb7185");
+            Color specular = PixelDraw.Hex("#ffe4e6");
 
-            string[] pattern = idx == 0 ? BloodDropVariant0 : BloodDropVariant1;
-            DrawPattern(tex, pattern, ch =>
+            float cx = w * 0.5f;
+            float tipY = 2.0f;
+            float topY = idx == 0 ? 36.0f : 42.0f;
+            float baseHalfWidth = idx == 0 ? 1.04f : 1.28f;
+
+            for (int y = 0; y < h; y++)
             {
-                switch (ch)
-                {
-                    case 'o': return outline;
-                    case 'd': return deepCrimson;
-                    case 'c': return bodyCrimson;
-                    case 'm': return midRuby;
-                    case 'b': return brightBelly;
-                    case 's': return specular;
-                    case 't': return trailMid;
-                    case 'T': return trailTip;
-                    default: return Color.clear;
-                }
-            });
+                float fy = y + 0.5f;
+                if (fy < tipY - 1.2f || fy > topY + 0.5f) continue;
 
-            Sprite sp = PixelDraw.ToSprite(tex, 18f, new Vector2(0.5f, 0.15f));
+                // v = 0 at leading bottom tip, v = 1 at fading upper tail
+                float v = Mathf.Clamp01((fy - tipY) / Mathf.Max(1f, topY - tipY));
+
+                // Crisp leading tip at bottom + slender fading tail toward top
+                float bottomLead = Mathf.Clamp01((fy - (tipY - 1.0f)) / 2.2f);
+                float tailFade = Mathf.Pow(1f - v, 1.45f);
+                float yAlpha = bottomLead * tailFade;
+                if (yAlpha <= 0.005f) continue;
+
+                // Needle-thin streak: slightly crisper at the falling tip, tapering to a fine thread
+                float halfW = baseHalfWidth * Mathf.Lerp(1.0f, 0.45f, Mathf.Pow(v, 0.72f)) * Mathf.Lerp(0.65f, 1.0f, bottomLead);
+
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Abs((x + 0.5f) - cx);
+                    float d = dx / Mathf.Max(0.25f, halfW);
+                    if (d >= 1.32f) continue;
+
+                    float core = d < 1.0f ? Mathf.Pow(1f - d * d, 1.35f) : 0f;
+                    float edge = Mathf.Pow(Mathf.Clamp01(1f - d / 1.32f), 2.2f) * 0.34f;
+                    float radial = Mathf.Clamp01(Mathf.Max(core, edge));
+                    float alpha = Mathf.Clamp01(yAlpha * radial);
+                    if (alpha <= 0.005f) continue;
+
+                    Color c = Color.Lerp(midRuby, deepCrimson, Mathf.Clamp01(v * 1.15f));
+                    c = Color.Lerp(c, tailCrimson, Mathf.Clamp01((v - 0.55f) / 0.45f));
+                    c = Color.Lerp(c, bodyCrimson, core * (1f - v * 0.55f) * 0.65f);
+
+                    float tipGlow = Mathf.Clamp01(1f - v / 0.24f) * bottomLead;
+                    c = Color.Lerp(c, brightTip, tipGlow * core * 0.68f);
+
+                    float glint = Mathf.Clamp01(1f - Mathf.Abs(v - 0.07f) / 0.08f) * core * core;
+                    c = Color.Lerp(c, specular, glint * 0.46f);
+
+                    c.a = alpha;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+
+            Sprite sp = PixelDraw.ToSprite(tex, 34f, new Vector2(0.5f, tipY / h));
             TextureCache[cacheKey] = tex;
             SpriteCache[cacheKey] = sp;
             _bloodDropCache[idx] = sp;

@@ -15,85 +15,22 @@ namespace CrimsonCampus
         private void UpdateMorganaDuelPatterns(float bossDt, float worldDt, float realDt)
         {
             if (bossDt <= 0.00001f) return;
-            float ngScale = _morganaIsNgPlusDuel ? 0.86f : 1.0f;
+            float ngScale = _morganaIsNgPlusDuel ? 0.88f : 1.0f;
 
-            // 0. Teleports telegraphies (toutes phases)
-            UpdateMorganaTeleportPattern(bossDt, ngScale);
+            // 0. Teleports telegraphies (toutes phases, sauf en plein pre-shoot)
+            if (!IsMorganaPreShooting())
+                UpdateMorganaTeleportPattern(bossDt, ngScale);
 
-            // 1. Salves d'orbes hostiles rapides (11.2 - 12.5 u/s)
-            _morganaOrbCooldown -= bossDt;
-            if (_morganaOrbCooldown <= 0f)
-            {
-                FireMorganaOrbFan();
-                float baseCd = _morganaDuelPhase >= 3 ? 1.85f : (_morganaDuelPhase == 2 ? 2.15f : 2.35f);
-                _morganaOrbCooldown = baseCd * ngScale;
-            }
-
-            // 2. Cercles lunaires maudits au sol (des la Phase I, y compris abords de l'Autel)
-            _morganaCurseCooldown -= bossDt;
-            if (_morganaCurseCooldown <= 0f)
-            {
-                _morganaCastPoseTimer = 0.50f;
-                int circleCount = _morganaDuelPhase >= 3 ? 3 : (_morganaDuelPhase == 2 ? 3 : 2);
-                if (_morganaIsNgPlusDuel) circleCount += 1;
-                SpawnMorganaCurseWave(circleCount);
-                float baseCd = _morganaDuelPhase >= 3 ? 3.95f : (_morganaDuelPhase == 2 ? 4.35f : 4.75f);
-                _morganaCurseCooldown = baseCd * ngScale;
-            }
-
-            // === PHASE II & III ===
-            if (_morganaDuelPhase >= 2)
-            {
-                // 3. Rayons d'Eclipse Rotatifs (2/3 Normal ; 3/4 NG+)
-                _morganaBeamCooldown -= bossDt;
-                if (_morganaBeamCooldown <= 0f && _morganaEclipseBeams.Count == 0)
-                {
-                    SpawnMorganaRotatingEclipseBeams();
-                    _morganaBeamCooldown = (_morganaDuelPhase >= 3 ? 5.8f : 6.6f) * ngScale;
-                }
-
-                // 4. Mirages de Morgana (2 illusions tirant des salves croisees)
-                _morganaMirageCooldown -= bossDt;
-                if (_morganaMirageCooldown <= 0f && _morganaMirages.Count == 0)
-                {
-                    SpawnMorganaMiragePair();
-                    _morganaMirageCooldown = (_morganaDuelPhase >= 3 ? 11.2f : 12.6f) * ngScale;
-                }
-
-                // 5. Vol d'Ames (panique brievement les etudiantes proches de l'Autel)
-                _morganaSoulStealCooldown -= bossDt;
-                if (_morganaSoulStealCooldown <= 0f)
-                {
-                    TriggerMorganaSoulStealPulse();
-                    _morganaSoulStealCooldown = (_morganaDuelPhase >= 3 ? 8.2f : 9.4f) * ngScale;
-                }
-            }
-
-            // === PHASE III : ECLIPSE TOTALE ===
+            // 0b. Phase III : 2e vague decalee de la Tempete de Lances & rafale de Cometes deja engagees
             if (_morganaDuelPhase >= 3)
             {
-                // 6. Tempete de Lances (double vague radiale decalee de 15 degres a 13.8 u/s)
                 if (_morganaLanceSecondWaveLeft > 0f)
                 {
                     _morganaLanceSecondWaveLeft -= bossDt;
                     if (_morganaLanceSecondWaveLeft <= 0f)
-                    {
                         FireMorganaLanceWave(_morganaLanceWaveAngleOffset + 15f * Mathf.Deg2Rad);
-                    }
-                }
-                else
-                {
-                    _morganaLanceStormCooldown -= bossDt;
-                    if (_morganaLanceStormCooldown <= 0f)
-                    {
-                        _morganaLanceWaveAngleOffset = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                        FireMorganaLanceWave(_morganaLanceWaveAngleOffset);
-                        _morganaLanceSecondWaveLeft = 0.42f;
-                        _morganaLanceStormCooldown = 4.9f * ngScale;
-                    }
                 }
 
-                // 7. Pluie de Cometes Maudites (3 Normal / 5 NG+ suivant la course du joueur)
                 if (_morganaCometBurstRemaining > 0)
                 {
                     _morganaCometBurstTimer -= bossDt;
@@ -101,27 +38,94 @@ namespace CrimsonCampus
                     {
                         SpawnMorganaTrackingComet();
                         _morganaCometBurstRemaining--;
-                        _morganaCometBurstTimer = 0.36f;
+                        _morganaCometBurstTimer = 0.58f;
                     }
                 }
-                else
-                {
-                    _morganaCometCooldown -= bossDt;
-                    if (_morganaCometCooldown <= 0f)
-                    {
-                        _morganaCometBurstRemaining = _morganaIsNgPlusDuel ? 5 : 3;
-                        _morganaCometBurstTimer = 0.05f;
-                        _morganaCometCooldown = 6.2f * ngScale;
-                    }
-                }
+            }
 
-                // 8. Onde de Choc Concentrique (a traverser au Bat Dash -> Contre-Eclipse !)
+            // 0c. Animation & resolution du pre-shoot en cours (une attaque telegraphiee a la fois)
+            if (UpdateMorganaPreShoot(bossDt, ngScale))
+                return;
+
+            // Decompte calme des cooldowns tant qu'aucun pre-shoot n'est en cours
+            _morganaOrbCooldown -= bossDt;
+            _morganaCurseCooldown -= bossDt;
+            if (_morganaDuelPhase >= 2)
+            {
+                if (_morganaEclipseBeams.Count == 0) _morganaBeamCooldown -= bossDt;
+                if (_morganaMirages.Count == 0) _morganaMirageCooldown -= bossDt;
+                _morganaSoulStealCooldown -= bossDt;
+            }
+            if (_morganaDuelPhase >= 3)
+            {
+                if (_morganaLanceSecondWaveLeft <= 0f) _morganaLanceStormCooldown -= bossDt;
+                if (_morganaCometBurstRemaining <= 0) _morganaCometCooldown -= bossDt;
                 _morganaShockwaveCooldown -= bossDt;
-                if (_morganaShockwaveCooldown <= 0f)
-                {
-                    SpawnMorganaShockwave(_morganaPos, _morganaIsNgPlusDuel ? 13.0f : 11.4f);
-                    _morganaShockwaveCooldown = 7.4f * ngScale;
-                }
+            }
+
+            if (_morganaPreShootGlobalGap > 0f || _morganaTeleportTelegraphLeft > 0f)
+                return;
+
+            // Priorite aux attaques majeures de phase, une par une avec animation de pre-shoot lisible
+            if (_morganaDuelPhase >= 3 && _morganaLanceStormCooldown <= 0f && _morganaLanceSecondWaveLeft <= 0f)
+            {
+                _morganaLanceStormCooldown = 6.8f * ngScale;
+                BeginMorganaPreShoot(MorganaPreShootKind.LanceStorm, (_morganaIsNgPlusDuel ? 0.66f : 0.78f));
+                return;
+            }
+
+            if (_morganaDuelPhase >= 3 && _morganaShockwaveCooldown <= 0f)
+            {
+                _morganaShockwaveCooldown = 9.6f * ngScale;
+                BeginMorganaPreShoot(MorganaPreShootKind.Shockwave, (_morganaIsNgPlusDuel ? 0.64f : 0.74f));
+                return;
+            }
+
+            if (_morganaDuelPhase >= 2 && _morganaBeamCooldown <= 0f && _morganaEclipseBeams.Count == 0)
+            {
+                _morganaBeamCooldown = (_morganaDuelPhase >= 3 ? 7.6f : 8.5f) * ngScale;
+                BeginMorganaPreShoot(MorganaPreShootKind.EclipseBeams, 0.65f);
+                return;
+            }
+
+            if (_morganaOrbCooldown <= 0f)
+            {
+                float baseCd = _morganaDuelPhase >= 3 ? 2.70f : (_morganaDuelPhase == 2 ? 3.05f : 3.30f);
+                _morganaOrbCooldown = baseCd * ngScale;
+                BeginMorganaPreShoot(MorganaPreShootKind.OrbFan, (_morganaIsNgPlusDuel ? 0.60f : 0.70f));
+                return;
+            }
+
+            if (_morganaCurseCooldown <= 0f)
+            {
+                float baseCd = _morganaDuelPhase >= 3 ? 5.20f : (_morganaDuelPhase == 2 ? 5.75f : 6.20f);
+                _morganaCurseCooldown = baseCd * ngScale;
+                BeginMorganaPreShoot(MorganaPreShootKind.CurseWave, 0.60f);
+                return;
+            }
+
+            if (_morganaDuelPhase >= 3 && _morganaCometCooldown <= 0f && _morganaCometBurstRemaining <= 0)
+            {
+                _morganaCometBurstRemaining = _morganaIsNgPlusDuel ? 5 : 3;
+                _morganaCometBurstTimer = 0.15f;
+                _morganaCometCooldown = 8.2f * ngScale;
+                _morganaPreShootGlobalGap = 0.45f * ngScale;
+                return;
+            }
+
+            if (_morganaDuelPhase >= 2 && _morganaMirageCooldown <= 0f && _morganaMirages.Count == 0)
+            {
+                SpawnMorganaMiragePair();
+                _morganaMirageCooldown = (_morganaDuelPhase >= 3 ? 14.0f : 15.5f) * ngScale;
+                _morganaPreShootGlobalGap = 0.45f * ngScale;
+                return;
+            }
+
+            if (_morganaDuelPhase >= 2 && _morganaSoulStealCooldown <= 0f)
+            {
+                TriggerMorganaSoulStealPulse();
+                _morganaSoulStealCooldown = (_morganaDuelPhase >= 3 ? 9.8f : 11.2f) * ngScale;
+                _morganaPreShootGlobalGap = 0.40f * ngScale;
             }
         }
 
@@ -133,7 +137,7 @@ namespace CrimsonCampus
                 if (_morganaTeleportMarkerGo != null && _morganaTeleportMarkerSr != null)
                 {
                     _morganaTeleportMarkerGo.transform.Rotate(0f, 0f, bossDt * 210f);
-                    float prog = 1f - Mathf.Clamp01(_morganaTeleportTelegraphLeft / 0.72f);
+                    float prog = 1f - Mathf.Clamp01(_morganaTeleportTelegraphLeft / 0.95f);
                     float sc = Mathf.Lerp(1.85f, 0.78f, prog);
                     _morganaTeleportMarkerGo.transform.localScale = Vector3.one * sc;
                     GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
@@ -194,7 +198,7 @@ namespace CrimsonCampus
             _morganaTeleportCooldown -= bossDt;
             if (_morganaTeleportCooldown <= 0f)
             {
-                _morganaTeleportCooldown = (_morganaDuelPhase >= 3 ? 5.6f : 6.8f) * ngScale;
+                _morganaTeleportCooldown = (_morganaDuelPhase >= 3 ? 7.2f : 8.4f) * ngScale;
                 Vector2 altar = WorldConfig.AltarPos;
                 Vector2 chosen = altar + new Vector2(0f, 8.5f);
                 for (int tries = 0; tries < 20; tries++)
@@ -210,7 +214,7 @@ namespace CrimsonCampus
                 }
 
                 _morganaTeleportTarget = chosen;
-                _morganaTeleportTelegraphLeft = 0.72f;
+                _morganaTeleportTelegraphLeft = 0.95f;
                 if (_morganaTeleportMarkerGo != null) Destroy(_morganaTeleportMarkerGo);
                 _morganaTeleportMarkerGo = new GameObject("MorganaTeleportSigil");
                 _morganaTeleportMarkerGo.transform.position = new Vector3(chosen.x, chosen.y, 0f);
@@ -228,7 +232,7 @@ namespace CrimsonCampus
             }
         }
 
-        private void FireMorganaOrbFan()
+        private void FireMorganaOrbFan(float? lockedAngleRad = null)
         {
             _morganaCastPoseTimer = 0.42f;
             Vector2 origin = _morganaPos + Vector2.up * 0.68f;
@@ -236,8 +240,8 @@ namespace CrimsonCampus
 
             int orbCount = _morganaDuelPhase >= 3 ? 7 : (_morganaDuelPhase == 2 ? 5 : 5);
             if (_morganaIsNgPlusDuel) orbCount += 2;
-            float orbSpeed = _morganaDuelPhase >= 3 ? 12.5f : (_morganaDuelPhase == 2 ? 11.9f : 11.2f);
-            if (_morganaIsNgPlusDuel) orbSpeed += 0.7f;
+            float orbSpeed = _morganaDuelPhase >= 3 ? 8.8f : (_morganaDuelPhase == 2 ? 8.2f : 7.6f);
+            if (_morganaIsNgPlusDuel) orbSpeed += 0.5f;
 
             if (playerInvis)
             {
@@ -251,10 +255,18 @@ namespace CrimsonCampus
             }
             else
             {
-                Vector2 aimTarget = _morganaLastKnownPlayerPos + Vector2.up * 0.35f + _playerVelocity * 0.16f;
-                Vector2 toTarget = aimTarget - origin;
-                float baseAng = toTarget.sqrMagnitude > 0.01f ? Mathf.Atan2(toTarget.y, toTarget.x) : 0f;
-                float spreadDeg = _morganaDuelPhase >= 3 ? 108f : (_morganaDuelPhase == 2 ? 78f : 62f);
+                float baseAng;
+                if (lockedAngleRad.HasValue)
+                {
+                    baseAng = lockedAngleRad.Value;
+                }
+                else
+                {
+                    Vector2 aimTarget = _morganaLastKnownPlayerPos + Vector2.up * 0.35f + _playerVelocity * 0.10f;
+                    Vector2 toTarget = aimTarget - origin;
+                    baseAng = toTarget.sqrMagnitude > 0.01f ? Mathf.Atan2(toTarget.y, toTarget.x) : 0f;
+                }
+                float spreadDeg = _morganaDuelPhase >= 3 ? 104f : (_morganaDuelPhase == 2 ? 76f : 60f);
 
                 for (int i = 0; i < orbCount; i++)
                 {
@@ -272,8 +284,8 @@ namespace CrimsonCampus
         {
             _morganaCastPoseTimer = 0.45f;
             Vector2 origin = _morganaPos + Vector2.up * 0.72f;
-            int lanceCount = _morganaIsNgPlusDuel ? 14 : 10;
-            const float lanceSpeed = 13.8f;
+            int lanceCount = _morganaIsNgPlusDuel ? 12 : 8;
+            const float lanceSpeed = 9.2f;
 
             for (int i = 0; i < lanceCount; i++)
             {
@@ -323,7 +335,7 @@ namespace CrimsonCampus
                 Sr = sr,
                 Pos = origin,
                 Vel = norm * speed,
-                LifeLeft = isLance ? 2.6f : 3.0f,
+                LifeLeft = isLance ? 3.6f : 4.0f,
                 HitRadius = isLance ? 0.50f : 0.55f,
                 IsLance = isLance,
                 BaseColor = sr.color
@@ -379,7 +391,7 @@ namespace CrimsonCampus
                 }
                 if (IsPointBlocked(pos.x, pos.y, 0.55f)) continue;
 
-                CreateMorganaCurseCircleEntity(pos, outerSp, innerSp, 1.15f, 0.36f, 2.15f, false);
+                CreateMorganaCurseCircleEntity(pos, outerSp, innerSp, 1.45f, 0.36f, 2.15f, false);
             }
 
             if (CrimsonVfxSettings.DecorativeFxEnabled)
@@ -414,7 +426,7 @@ namespace CrimsonCampus
             if (Vector2.Distance(baseTarget, WorldConfig.AltarPos) > MorganaArenaRadius - 1.5f)
                 baseTarget = WorldConfig.AltarPos + (baseTarget - WorldConfig.AltarPos).normalized * (MorganaArenaRadius - 1.8f);
 
-            CreateMorganaCurseCircleEntity(baseTarget, outerSp, innerSp, 0.90f, 0.38f, 2.35f, true);
+            CreateMorganaCurseCircleEntity(baseTarget, outerSp, innerSp, 1.25f, 0.38f, 2.35f, true);
             if (CrimsonVfxSettings.DecorativeFxEnabled)
                 SpawnBurst(baseTarget + Vector2.up * 0.25f, 6, accent);
             _audio?.PlayAt("boss_solarius_pillar", baseTarget);
@@ -463,7 +475,7 @@ namespace CrimsonCampus
             else
                 count = _morganaDuelPhase >= 3 ? 3 : 2;
 
-            float angSpeed = (_morganaDuelPhase >= 3 ? 0.68f : 0.52f) * (_morganaIsNgPlusDuel ? 1.18f : 1.0f);
+            float angSpeed = (_morganaDuelPhase >= 3 ? 0.46f : 0.36f) * (_morganaIsNgPlusDuel ? 1.14f : 1.0f);
             if (UnityEngine.Random.value < 0.5f) angSpeed = -angSpeed;
             float baseOff = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             float beamLen = MorganaArenaRadius * 1.02f;
@@ -499,7 +511,7 @@ namespace CrimsonCampus
                     Length = beamLen,
                     Width = 0.92f,
                     Elapsed = 0f,
-                    WarnDuration = 0.95f,
+                    WarnDuration = 1.35f,
                     ActiveDuration = 3.20f,
                     HitCooldown = 0f
                 });
@@ -573,8 +585,8 @@ namespace CrimsonCampus
                     AuraGo = auraGo,
                     AuraSr = auraSr,
                     Pos = pos,
-                    LifeLeft = 9.0f,
-                    FireCooldown = 1.25f + i * 0.55f,
+                    LifeLeft = 9.5f,
+                    FireCooldown = 1.85f + i * 0.70f,
                     Index = i
                 });
 

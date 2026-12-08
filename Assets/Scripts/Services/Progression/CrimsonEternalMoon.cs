@@ -74,7 +74,9 @@ namespace CrimsonCampus
         {
             _sealBreakBannerTimer = 0f;
             _sealBreakBannerText = "";
-            _showVictoryOverlay = _state != null && _state.eternalNightAchieved && !_state.victoryModalDismissed;
+            // Differe l'affichage de la modale de victoire jusqu'a l'entree en jeu (CloseLandingAndEnterGame)
+            // pour ne pas bloquer le bouton Armoire / Continuer sur l'ecran titre.
+            _showVictoryOverlay = false;
         }
 
         private void UpdateEternalMoon(float dt)

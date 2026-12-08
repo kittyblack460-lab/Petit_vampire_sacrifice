@@ -167,7 +167,7 @@ namespace CrimsonCampus
                 }
                 if (navV > 0)
                 {
-                    if (_wardrobeFocusIdx + cols < count) { _wardrobeFocusIdx += cols; return 0; }
+                    if (_wardrobeFocusIdx / cols < (count - 1) / cols) { _wardrobeFocusIdx = Mathf.Min(_wardrobeFocusIdx + cols, count - 1); return 0; }
                     return 1;
                 }
                 return 0;
@@ -189,7 +189,7 @@ namespace CrimsonCampus
                 int col = _wardrobeFocusIdx % cols;
                 if (navV > 0)
                 {
-                    if (_wardrobeFocusIdx + cols < len) { _wardrobeFocusIdx += cols; return 0; }
+                    if (_wardrobeFocusIdx / cols < (len - 1) / cols) { _wardrobeFocusIdx = Mathf.Min(_wardrobeFocusIdx + cols, len - 1); return 0; }
                     if (sec < 2)
                     {
                         _wardrobeFocusSubSection = sec + 1;
@@ -237,7 +237,7 @@ namespace CrimsonCampus
                 if (navH != 0) { _wardrobeFocusIdx = (_wardrobeFocusIdx + navH + hsCount) % hsCount; return 0; }
                 if (navV > 0)
                 {
-                    if (_wardrobeFocusIdx + cols < hsCount) { _wardrobeFocusIdx += cols; return 0; }
+                    if (_wardrobeFocusIdx / cols < (hsCount - 1) / cols) { _wardrobeFocusIdx = Mathf.Min(_wardrobeFocusIdx + cols, hsCount - 1); return 0; }
                     _wardrobeFocusSubSection = 1;
                     _wardrobeColorFocusIdx = Mathf.Clamp(_wardrobeColorFocusIdx, 0, hcCount - 1);
                     return 0;
@@ -260,7 +260,7 @@ namespace CrimsonCampus
                 if (navH != 0) { _wardrobeFocusIdx = (_wardrobeFocusIdx + navH + eyeLen) % eyeLen; return 0; }
                 if (navV > 0)
                 {
-                    if (_wardrobeFocusIdx + cols < eyeLen) { _wardrobeFocusIdx += cols; return 0; }
+                    if (_wardrobeFocusIdx / cols < (eyeLen - 1) / cols) { _wardrobeFocusIdx = Mathf.Min(_wardrobeFocusIdx + cols, eyeLen - 1); return 0; }
                     _wardrobeFocusSubSection = 1;
                     _wardrobeFocusIdx = Mathf.Min(_wardrobeFocusIdx % cols, auraLen - 1);
                     return 0;

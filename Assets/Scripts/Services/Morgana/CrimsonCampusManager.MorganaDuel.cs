@@ -114,20 +114,21 @@ namespace CrimsonCampus
 
         private void ResetMorganaPatternCooldownsForPhase(int phase)
         {
-            float ngSpeed = _morganaIsNgPlusDuel ? 0.86f : 1.0f;
-            _morganaOrbCooldown = (phase >= 3 ? 1.50f : (phase == 2 ? 1.85f : 1.90f)) * ngSpeed;
-            _morganaCurseCooldown = (phase >= 3 ? 3.20f : (phase == 2 ? 3.90f : 3.40f)) * ngSpeed;
-            _morganaTeleportCooldown = (phase >= 3 ? 5.20f : (phase == 2 ? 6.00f : 6.40f)) * ngSpeed;
+            float ngSpeed = _morganaIsNgPlusDuel ? 0.88f : 1.0f;
+            _morganaOrbCooldown = (phase >= 3 ? 2.05f : (phase == 2 ? 2.30f : 2.40f)) * ngSpeed;
+            _morganaCurseCooldown = (phase >= 3 ? 4.20f : (phase == 2 ? 4.80f : 4.40f)) * ngSpeed;
+            _morganaTeleportCooldown = (phase >= 3 ? 6.60f : (phase == 2 ? 7.40f : 7.80f)) * ngSpeed;
             _morganaTeleportTelegraphLeft = 0f;
-            _morganaBeamCooldown = (phase >= 3 ? 4.40f : 4.80f) * ngSpeed;
-            _morganaMirageCooldown = (phase >= 3 ? 10.5f : 11.5f) * ngSpeed;
-            _morganaSoulStealCooldown = (phase >= 3 ? 7.2f : 8.5f) * ngSpeed;
-            _morganaLanceStormCooldown = 3.8f * ngSpeed;
+            _morganaBeamCooldown = (phase >= 3 ? 5.50f : 6.00f) * ngSpeed;
+            _morganaMirageCooldown = (phase >= 3 ? 13.0f : 14.2f) * ngSpeed;
+            _morganaSoulStealCooldown = (phase >= 3 ? 8.8f : 10.0f) * ngSpeed;
+            _morganaLanceStormCooldown = 5.0f * ngSpeed;
             _morganaLanceSecondWaveLeft = 0f;
-            _morganaCometCooldown = 4.6f * ngSpeed;
+            _morganaCometCooldown = 6.2f * ngSpeed;
             _morganaCometBurstRemaining = 0;
             _morganaCometBurstTimer = 0f;
-            _morganaShockwaveCooldown = 6.2f * ngSpeed;
+            _morganaShockwaveCooldown = 7.8f * ngSpeed;
+            ResetMorganaPreShootState();
         }
 
         private float ComputeMorganaBossDt(float worldDt, float realDt)
@@ -150,14 +151,6 @@ namespace CrimsonCampus
                             _morganaPos + Vector2.up * 2.4f,
                             CrimsonLoc.Pick("GLACE BRISEE !", "ICE SHATTERED!", "HIELO ROTO!"),
                             GameCatalog.Hex("#bae6fd"));
-                        ShowMorganaDialogue(
-                            CrimsonLoc.Pick(
-                                "\"Du givre ? Ridicule ! Ta glace ne peut retenir la Souveraine de l'Eclipse !\"",
-                                "\"Frost? Pathetic! Your ice cannot hold the Sovereign of the Eclipse!\"",
-                                "\"Escarcha? Patetico! Tu hielo no puede retener a la Soberana del Eclipse!\""),
-                            CrimsonLoc.Pick("RESISTANCE GLACIALE (1.8s)", "FROST RESISTANCE (1.8s)", "RESISTENCIA GLACIAL (1.8s)"),
-                            3.6f,
-                            true);
                     }
                     else
                     {
@@ -351,10 +344,13 @@ namespace CrimsonCampus
                 _morganaStunTimer = Mathf.Max(0f, _morganaStunTimer - realDt);
 
             bool canAct = bossDt > 0.00001f && _morganaStunTimer <= 0f;
+            if (!canAct && IsMorganaPreShooting())
+                CancelMorganaPreShoot();
             if (canAct && _morganaTeleportTelegraphLeft <= 0f)
             {
-                float orbitSpeed = _morganaDuelPhase >= 3 ? 0.68f : (_morganaDuelPhase == 2 ? 0.50f : 0.38f);
-                if (_morganaIsNgPlusDuel) orbitSpeed *= 1.12f;
+                float orbitSpeed = _morganaDuelPhase >= 3 ? 0.52f : (_morganaDuelPhase == 2 ? 0.40f : 0.30f);
+                if (_morganaIsNgPlusDuel) orbitSpeed *= 1.10f;
+                if (IsMorganaPreShooting()) orbitSpeed *= 0.22f;
                 _morganaOrbitAngle += bossDt * orbitSpeed;
 
                 float orbitRx = _morganaDuelPhase >= 3 ? 8.2f : 7.0f;
@@ -363,7 +359,7 @@ namespace CrimsonCampus
                     Mathf.Cos(_morganaOrbitAngle) * orbitRx,
                     Mathf.Sin(_morganaOrbitAngle) * orbitRy);
                 if (!IsPointBlocked(desired.x, desired.y, 0.85f))
-                    _morganaPos = Vector2.Lerp(_morganaPos, desired, Mathf.Min(1f, bossDt * 4.2f));
+                    _morganaPos = Vector2.Lerp(_morganaPos, desired, Mathf.Min(1f, bossDt * (IsMorganaPreShooting() ? 2.2f : 3.8f)));
             }
 
             UpdateMorganaDuelVisuals(realDt, 1f, 0f);
@@ -387,8 +383,18 @@ namespace CrimsonCampus
 
         private void UpdateMorganaDuelVisuals(float dt, float alpha, float extraLift, Vector2 extraOffset = default)
         {
-            float hover = Mathf.Sin(_morganaAnimT * 3.8f) * 0.20f + extraLift;
-            Vector2 drawPos = _morganaPos + extraOffset;
+            bool preShooting = IsMorganaPreShooting();
+            float preProg = preShooting ? GetMorganaPreShootProgress01() : 0f;
+            float preLift = preShooting ? (0.34f * EaseOutCubic(preProg)) : 0f;
+            Vector2 preTremor = Vector2.zero;
+            if (preShooting && preProg > 0.55f)
+            {
+                float amp = Mathf.Lerp(0.02f, 0.09f, (preProg - 0.55f) / 0.45f);
+                preTremor = new Vector2(Mathf.Sin(_morganaAnimT * 64f) * amp, Mathf.Cos(_morganaAnimT * 52f) * amp * 0.6f);
+            }
+
+            float hover = Mathf.Sin(_morganaAnimT * 3.8f) * 0.20f + extraLift + preLift;
+            Vector2 drawPos = _morganaPos + extraOffset + preTremor;
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
             bool frozenNow = IsFreezeSuperActive() && !_morganaFreezeBroken;
 
@@ -397,8 +403,28 @@ namespace CrimsonCampus
                 _morganaAntagGo.transform.position = new Vector3(drawPos.x, drawPos.y + hover, 0f);
                 float baseScale = _morganaDuelPhase >= 3 ? 1.50f : (_morganaDuelPhase == 2 ? 1.38f : 1.30f);
                 float hitScale = _morganaHitFlashTimer > 0f ? (1f + 0.16f * Mathf.Sin(_morganaHitFlashTimer * 40f)) : 1f;
-                _morganaAntagGo.transform.localScale = Vector3.one * (baseScale * hitScale * Mathf.Lerp(0.45f, 1f, alpha));
-                _morganaAntagSr.sprite = MorganaDuelSpriteAtlas.GetSprite(GetCurrentMorganaAnimPose(), _morganaAnimFrame, _morganaDuelPhase >= 3);
+                float uniformS = baseScale * hitScale * Mathf.Lerp(0.45f, 1f, alpha);
+                if (preShooting)
+                {
+                    // Anticipation squash/stretch : se comprime puis s'etire avant de tirer
+                    float sx = uniformS * Mathf.Lerp(1.0f, 0.90f, Mathf.Sin(preProg * Mathf.PI * 0.85f));
+                    float sy = uniformS * (1.0f + 0.14f * EaseOutCubic(preProg));
+                    if (preProg > 0.85f)
+                    {
+                        float burstPop = (preProg - 0.85f) / 0.15f;
+                        sx *= 1f + 0.16f * burstPop;
+                        sy *= 1f + 0.06f * burstPop;
+                    }
+                    _morganaAntagGo.transform.localScale = new Vector3(sx, sy, 1f);
+                }
+                else
+                {
+                    _morganaAntagGo.transform.localScale = Vector3.one * uniformS;
+                }
+
+                MorganaAnimPose pose = GetCurrentMorganaAnimPose();
+                int frameToDraw = pose == MorganaAnimPose.PreShootWindup ? GetMorganaPreShootAnimFrame() : _morganaAnimFrame;
+                _morganaAntagSr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, frameToDraw, _morganaDuelPhase >= 3);
                 _morganaAntagSr.flipX = _playerPos.x < _morganaPos.x;
                 _morganaAntagSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 12;
 
@@ -409,6 +435,11 @@ namespace CrimsonCampus
                     tint = GameCatalog.Hex("#bae6fd");
                 else if (_morganaStunTimer > 0f)
                     tint = Color.Lerp(Color.white, accent, 0.55f + 0.35f * Mathf.Sin(_morganaAnimT * 26f));
+                else if (preShooting)
+                {
+                    Color warnCol = preProg > 0.82f ? Color.white : Color.Lerp(GameCatalog.Hex("#ff6b8b"), GameCatalog.Hex("#fef08a"), preProg);
+                    tint = Color.Lerp(Color.white, warnCol, 0.32f + 0.45f * preProg);
+                }
                 else if (_morganaDuelPhase >= 3)
                     tint = Color.Lerp(Color.white, secondary, 0.22f);
                 else
@@ -458,8 +489,8 @@ namespace CrimsonCampus
                 if (!intact) continue;
 
                 float baseAng = _morganaAnimT * (1.75f + _morganaDuelPhase * 0.45f) + i * (Mathf.PI * 2f / intactCount);
-                float rx = _morganaDuelPhase >= 3 ? 2.05f : 1.75f;
-                float ry = _morganaDuelPhase >= 3 ? 1.32f : 1.14f;
+                float rx = (_morganaDuelPhase >= 3 ? 2.05f : 1.75f) * (preShooting ? Mathf.Lerp(1f, 0.78f, preProg) : 1f);
+                float ry = (_morganaDuelPhase >= 3 ? 1.32f : 1.14f) * (preShooting ? Mathf.Lerp(1f, 0.78f, preProg) : 1f);
                 Vector3 cPos = new Vector3(
                     drawPos.x + Mathf.Cos(baseAng) * rx,
                     drawPos.y + 0.78f + hover + Mathf.Sin(baseAng) * ry,
@@ -469,7 +500,9 @@ namespace CrimsonCampus
                 float pulse = baseCs + 0.08f * Mathf.Sin(_morganaAnimT * 7f + i * 1.2f);
                 float cAlpha = isIntro ? Mathf.Max(alpha, 0.92f) : alpha;
                 cGo.transform.localScale = Vector3.one * (pulse * cAlpha);
-                Color cCol = _morganaDuelPhase >= 3 ? secondary : primary;
+                Color cCol = preShooting
+                    ? Color.Lerp(_morganaDuelPhase >= 3 ? secondary : primary, accent, 0.45f + 0.50f * preProg)
+                    : (_morganaDuelPhase >= 3 ? secondary : primary);
                 cSr.color = new Color(cCol.r, cCol.g, cCol.b, cAlpha);
                 cSr.sortingOrder = Mathf.RoundToInt(-cPos.y * 100f) + 18;
             }
@@ -532,7 +565,8 @@ namespace CrimsonCampus
             }
 
             _morganaHitFlashTimer = 0.78f;
-            _morganaOrbCooldown = Mathf.Max(_morganaOrbCooldown, 1.45f);
+            CancelMorganaPreShoot();
+            _morganaOrbCooldown = Mathf.Max(_morganaOrbCooldown, 1.95f);
 
             // Rayon cramoisi-or de l'Autel jusqu'a Morgana + nuee d'ames
             Vector2 strikeTarget = _morganaPos + Vector2.up * 0.90f;
@@ -591,14 +625,6 @@ namespace CrimsonCampus
 
             // Re-scelle l'Autel apres chaque frappe reussie !
             SpawnMorganaEclipseAnchorsForPhase(_morganaDuelPhase);
-            ShowMorganaDialogue(
-                CrimsonLoc.Pick(
-                    "\"Bien joue... mais l'Eclipse referme ton Autel ! Brise mes nouvelles Ancres si tu peux !\"",
-                    "\"Well played... yet the Eclipse reseals your Altar! Shatter my new Anchors if you can!\"",
-                    "\"Bien jugado... pero el Eclipse vuelve a sellar tu Altar! Rompe mis nuevas Anclas si puedes!\""),
-                CrimsonLoc.Pick($"SCEAUX RESTANTS : {_morganaShieldSeals} / {_morganaShieldMaxSeals}", $"SEALS LEFT: {_morganaShieldSeals} / {_morganaShieldMaxSeals}", $"SELLOS RESTANTES: {_morganaShieldSeals} / {_morganaShieldMaxSeals}"),
-                3.9f,
-                true);
         }
 
         private void StartMorganaPhaseTransition(int nextPhase)
@@ -630,14 +656,6 @@ namespace CrimsonCampus
                     CrimsonLoc.Pick("RAYONS ROTATIFS  |  MIRAGES  |  VOL D'AMES", "ROTATING BEAMS  |  MIRAGES  |  SOUL STEAL", "RAYOS ROTATIVOS  |  ESPEJISMOS  |  ROBO DE ALMAS"),
                     MorganaPhase2TransSec,
                     2);
-                ShowMorganaDialogue(
-                    CrimsonLoc.Pick(
-                        "\"Mon bouclier...! Tu m'obliges a dechainer la Lune Noire ! Admire mes Mirages et mes Rayons !\"",
-                        "\"My shield...! You force me to unleash the Black Moon! Behold my Mirages and Beams!\"",
-                        "\"Mi escudo...! Me obligas a desatar la Luna Negra! Contempla mis Espejismos y Rayos!\""),
-                    CrimsonLoc.Pick("PHASE II - INVULNERABLE PENDANT LA TRANSITION", "PHASE II - INVULNERABLE DURING TRANSITION", "FASE II - INVULNERABLE EN TRANSICION"),
-                    4.8f,
-                    true);
             }
             else
             {
@@ -647,14 +665,6 @@ namespace CrimsonCampus
                     CrimsonLoc.Pick("TEMPETE DE LANCES  |  COMETES  |  ONDES DE CHOC", "LANCE STORM  |  COMETS  |  SHOCKWAVES", "TORMENTA DE LANZAS  |  COMETAS  |  ONDAS DE CHOQUE"),
                     MorganaPhase3TransSec,
                     3);
-                ShowMorganaDialogue(
-                    CrimsonLoc.Pick(
-                        "\"ASSEZ ! Le ciel entier va s'embraser ! Sous l'Eclipse Totale, rien ne survivra !\"",
-                        "\"ENOUGH! The entire sky will burn! Beneath the Total Eclipse, nothing survives!\"",
-                        "\"BASTA! Todo el cielo ardera! Bajo el Eclipse Total, nada sobrevivira!\""),
-                    CrimsonLoc.Pick("PHASE III - ECLIPSE TOTALE", "PHASE III - TOTAL ECLIPSE", "FASE III - ECLIPSE TOTAL"),
-                    5.2f,
-                    true);
             }
         }
 
@@ -739,18 +749,6 @@ namespace CrimsonCampus
                 victorySub,
                 defeatDur,
                 3);
-
-            ShowMorganaDialogue(
-                CrimsonLoc.Pick6(
-                    "\"Impossible... l'Eclipse s'effondre... la Lune de Sang te repond a toi... NOOON !\"",
-                    "\"Impossible... the Eclipse shatters... the Blood Moon answers to YOU... NOOO!\"",
-                    "\"Imposible... el Eclipse se derrumba... la Luna de Sangre te responde a ti... NOOO!\"",
-                    "\"Unmoglich... die Finsternis zerbricht... der Blutmond gehorcht DIR... NEIN!\"",
-                    "\"Impossibile... l'Eclissi si infrange... la Luna di Sangue risponde a TE... NOOO!\"",
-                    "\"Impossivel... o Eclipse se desfaz... a Lua de Sangue responde a VOCE... NAOO!\""),
-                victorySub,
-                4.0f,
-                true);
         }
     }
 }

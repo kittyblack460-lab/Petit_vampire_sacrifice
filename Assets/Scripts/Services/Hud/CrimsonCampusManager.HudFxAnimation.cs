@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -62,20 +63,46 @@ namespace CrimsonCampus
             UpdateUpgradeIncentiveAnimation(udt);
             UpdateSpiderChartAnimation(udt);
 
-            // Navigation clavier / manette dans la fenetre de confirmation
-            _modalClosedThisFrame = false;
+            // Navigation clavier / manette dans la fenetre de confirmation (gauche/droite + Espace/Entree/A/B/Echap)
+            _modalClosedThisFrame = _modalClosedFromGui;
+            _modalClosedFromGui = false;
             if (_showConfirmModal)
             {
+                Vector2 padMove = CrimsonGamepad.MoveVector;
+                if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.Q)
+                    || PadDown(PadButton.DpadLeft) || (padMove.x < -0.55f && _modalFocusIdx != 0))
+                {
+                    if (_modalFocusIdx != 0) _audio?.Play("click");
+                    _modalFocusIdx = 0;
+                }
+                else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)
+                    || PadDown(PadButton.DpadRight) || (padMove.x > 0.55f && _modalFocusIdx != 1))
+                {
+                    if (_modalFocusIdx != 1) _audio?.Play("click");
+                    _modalFocusIdx = 1;
+                }
+
                 if (Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.B))
                 {
                     _showConfirmModal = false;
                     _modalClosedThisFrame = true;
+                    _pointerTarget = null;
+                    Action cancelCb = _modalCancelAction;
+                    _modalAction = null;
+                    _modalCancelAction = null;
+                    cancelCb?.Invoke();
                 }
-                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || PadDown(PadButton.A))
+                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
+                    || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A))
                 {
+                    bool confirmed = _modalFocusIdx == 1;
                     _showConfirmModal = false;
                     _modalClosedThisFrame = true;
-                    _modalAction?.Invoke();
+                    _pointerTarget = null;
+                    Action cb = confirmed ? _modalAction : _modalCancelAction;
+                    _modalAction = null;
+                    _modalCancelAction = null;
+                    cb?.Invoke();
                 }
             }
 

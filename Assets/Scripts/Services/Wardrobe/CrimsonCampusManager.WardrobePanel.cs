@@ -13,11 +13,24 @@ namespace CrimsonCampus
     /// </summary>
     public partial class CrimsonCampusManager
     {
+        private Rect _wardrobeActiveScrollVis;
+
         private void DrawWardrobeOptionsPanel(Rect panelR)
         {
             GUI.BeginGroup(panelR);
             float w = panelR.width;
             float h = panelR.height;
+
+            // Suivi souris unique en espace panelR pour eviter les conflits de coordonnees ScrollView / palette
+            if (!_usingGamepad && Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                Vector2 panelMp = Event.current.mousePosition;
+                if ((panelMp - _wardrobeLastMousePos).sqrMagnitude >= 4f)
+                {
+                    _wardrobeLastMousePos = panelMp;
+                    _wardrobeHoverLocked = false;
+                }
+            }
 
             // Dark gothic velvet panel backdrop
             GUI.color = new Color(0.07f, 0.03f, 0.10f, 0.92f);
@@ -112,7 +125,7 @@ namespace CrimsonCampus
             Rect detailsR = new Rect(14f, detailsY, w - 28f, detailsH);
             DrawWardrobeDetailsBar(detailsR);
 
-            // 5. Footer action button(s): Back to Title (from Landing) or Back to Pause / Play
+            // 5. Footer action button(s): Back to Title (from Landing), Back to Pause / Play, or Close (from Victory)
             float footY = h - footerH + 4f;
             if (_wardrobeReturnToLanding)
             {
@@ -121,12 +134,13 @@ namespace CrimsonCampus
                 if (DrawWardrobeBadgeButton("wd_back_landing", new Rect((w - backW) * 0.5f, footY, backW, 34f), backTitleLbl, _btnRedStyle,
                     showPadBadges, WardrobeGamepadBadges.BadgeKind.East, false, false))
                 {
+                    _blockWorldMouseUntilRelease = true;
                     CloseWardrobeModal(resumeGameDirectly: false);
                     GUI.EndGroup();
                     return;
                 }
             }
-            else
+            else if (_wardrobeReturnToPause)
             {
                 float actBtnW = (w - 38f) * 0.5f;
                 string backLbl = CrimsonLoc.Pick("RETOUR PAUSE", "BACK TO PAUSE", "VOLVER A PAUSA");
@@ -134,6 +148,7 @@ namespace CrimsonCampus
                 if (DrawWardrobeBadgeButton("wd_back_pause", new Rect(14f, footY, actBtnW, 34f), backLbl, _btnDarkStyle,
                     showPadBadges, WardrobeGamepadBadges.BadgeKind.East, false, false))
                 {
+                    _blockWorldMouseUntilRelease = true;
                     CloseWardrobeModal(resumeGameDirectly: false);
                     GUI.EndGroup();
                     return;
@@ -141,6 +156,20 @@ namespace CrimsonCampus
                 if (DrawWardrobeBadgeButton("wd_resume_play", new Rect(24f + actBtnW, footY, actBtnW, 34f), playLbl, _btnRedStyle,
                     showPadBadges, WardrobeGamepadBadges.BadgeKind.Start, false, false))
                 {
+                    _blockWorldMouseUntilRelease = true;
+                    CloseWardrobeModal(resumeGameDirectly: true);
+                    GUI.EndGroup();
+                    return;
+                }
+            }
+            else
+            {
+                float playW = Mathf.Clamp(w * 0.56f, 210f, 320f);
+                string playLbl = CrimsonLoc.Pick("JOUER", "PLAY", "SEGUIR JUGANDO");
+                if (DrawWardrobeBadgeButton("wd_resume_play", new Rect((w - playW) * 0.5f, footY, playW, 34f), playLbl, _btnRedStyle,
+                    showPadBadges, WardrobeGamepadBadges.BadgeKind.East, false, false))
+                {
+                    _blockWorldMouseUntilRelease = true;
                     CloseWardrobeModal(resumeGameDirectly: true);
                     GUI.EndGroup();
                     return;
@@ -190,6 +219,7 @@ namespace CrimsonCampus
             }
 
             _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, contentH));
+            _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
             for (int i = 0; i < count; i++)
             {
                 WardrobeOutfitDef o = WardrobeCatalog.Outfits[i];
@@ -251,6 +281,7 @@ namespace CrimsonCampus
             }
 
             _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
             for (int s = 0; s < 3; s++)
             {
                 WardrobeAccessorySlot slot = (WardrobeAccessorySlot)s;
@@ -310,6 +341,7 @@ namespace CrimsonCampus
 
             string hairCol = GetEffectivePreviewHairColorId();
             _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, contentH));
+            _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
             for (int i = 0; i < count; i++)
             {
                 WardrobeHairStyleDef hs = WardrobeCatalog.HairStyles[i];
@@ -373,6 +405,7 @@ namespace CrimsonCampus
             }
 
             _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
 
             // Sub-section 0: Eye Colors
             string eyeTitle = CrimsonLoc.Pick("COULEUR DES YEUX", "EYE COLOR", "COLOR DE OJOS");
@@ -472,12 +505,7 @@ namespace CrimsonCampus
             if (!_usingGamepad && Event.current != null && Event.current.type == EventType.Repaint)
             {
                 Vector2 mp = Event.current.mousePosition;
-                if ((mp - _wardrobeLastMousePos).sqrMagnitude >= 4f)
-                {
-                    _wardrobeLastMousePos = mp;
-                    _wardrobeHoverLocked = false;
-                }
-                if (!_wardrobeHoverLocked && r.Contains(mp))
+                if (!_wardrobeHoverLocked && _wardrobeActiveScrollVis.Contains(mp) && r.Contains(mp))
                 {
                     _wardrobeFocusZone = WardrobeFocusZone.Grid;
                     _wardrobeFocusSubSection = subSection;
@@ -571,7 +599,8 @@ namespace CrimsonCampus
             }
             GUI.color = Color.white;
 
-            if (Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0 && r.Contains(Event.current.mousePosition))
+            if (Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0
+                && _wardrobeActiveScrollVis.Contains(Event.current.mousePosition) && r.Contains(Event.current.mousePosition))
             {
                 _wardrobeFocusZone = WardrobeFocusZone.Grid;
                 _wardrobeFocusSubSection = subSection;
@@ -648,11 +677,6 @@ namespace CrimsonCampus
                 if (!_usingGamepad && Event.current != null && Event.current.type == EventType.Repaint)
                 {
                     Vector2 mp = Event.current.mousePosition;
-                    if ((mp - _wardrobeLastMousePos).sqrMagnitude >= 4f)
-                    {
-                        _wardrobeLastMousePos = mp;
-                        _wardrobeHoverLocked = false;
-                    }
                     if (!_wardrobeHoverLocked && cr.Contains(mp))
                     {
                         _wardrobeFocusZone = WardrobeFocusZone.Grid;

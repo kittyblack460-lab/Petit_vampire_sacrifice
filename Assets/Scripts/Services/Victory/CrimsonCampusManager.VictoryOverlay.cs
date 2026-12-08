@@ -282,7 +282,7 @@ namespace CrimsonCampus
 
             Color prevC = GUI.color;
             bool prevEnabled = GUI.enabled;
-            if (_showConfirmModal) GUI.enabled = false;
+            if (_showConfirmModal || _paused) GUI.enabled = false;
 
             // 2. Deep nocturnal backdrop + deterministic drifting embers/petals
             GUI.color = new Color(0.03f, 0.01f, 0.07f, 0.90f * fadeIn);
@@ -634,7 +634,9 @@ namespace CrimsonCampus
             float thirdW = (innerW - gap2 * 2f) / 3f;
 
             Event ev = Event.current;
-            bool checkMouseHover = !_showConfirmModal && ev != null && ev.type == EventType.Repaint
+            bool overlayInteractive = !_showConfirmModal && !_paused;
+            bool checkMouseHover = overlayInteractive && !_usingGamepad && _victoryOverlayOpenElapsed >= 0.44f
+                && ev != null && ev.type == EventType.Repaint
                 && (ev.mousePosition - _victoryLastHoverMousePos).sqrMagnitude >= 4f;
             if (checkMouseHover) _victoryLastHoverMousePos = ev.mousePosition;
 
@@ -650,12 +652,12 @@ namespace CrimsonCampus
                 GUIStyle style = i == 0 ? _btnGoldStyle
                     : (i == 1 || i == 3 ? _btnPurpleStyle : (i == 2 ? _btnDarkStyle : _btnRedStyle));
                 string label = VictoryRunRankHelper.GetActionButtonLabel(i, summary.ExtraMapsCleared);
-                bool clicked = DrawBloodyButton(VictoryActionIds[i], br, label, style, !_showConfirmModal);
+                bool clicked = DrawBloodyButton(VictoryActionIds[i], br, label, style, overlayInteractive);
 
                 if (i == 0)
                     DrawExtraMapProgressPips(br, fadeIn);
 
-                if (i == _victoryFocusIdx && !_showConfirmModal)
+                if (i == _victoryFocusIdx && overlayInteractive)
                 {
                     DrawLandingStyleFocusGlow(br, focusGold, 1.35f);
                     DrawOutlineRect(

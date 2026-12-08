@@ -11,7 +11,8 @@ namespace CrimsonCampus
         SpellCast = 3,
         HitStagger = 4,
         AwakenedPhase3 = 5,
-        DefeatDissolve = 6
+        DefeatDissolve = 6,
+        PreShootWindup = 7
     }
 
     /// <summary>
@@ -111,7 +112,9 @@ namespace CrimsonCampus
             int bob = ComputeBob(pose, f);
             int headDx = pose == MorganaAnimPose.PunchlineTaunt ? ((f == 1 || f == 2) ? -1 : 0)
                        : (pose == MorganaAnimPose.HitStagger && f == 0 ? -1 : 0);
-            int bodyDx = pose == MorganaAnimPose.HitStagger ? (f == 0 ? -2 : -1) : 0;
+            int bodyDx = pose == MorganaAnimPose.HitStagger
+                ? (f == 0 ? -2 : -1)
+                : (pose == MorganaAnimPose.PreShootWindup ? ((f == 1 || f == 2) ? -1 : 0) : 0);
 
             // Ground shadow (soft, un-outlined because outline starts at minY = 5)
             float shadowRx = pose == MorganaAnimPose.EntranceDescent ? 7.0f : (awak ? 10.5f : 8.5f);
@@ -153,6 +156,7 @@ namespace CrimsonCampus
                 case MorganaAnimPose.HitStagger: return f == 0 ? 1 : 0;
                 case MorganaAnimPose.AwakenedPhase3: return f == 1 ? 3 : (f == 3 ? 1 : 2);
                 case MorganaAnimPose.DefeatDissolve: return f == 0 ? 0 : 1;
+                case MorganaAnimPose.PreShootWindup: return f <= 1 ? 0 : (f == 2 ? 1 : 2);
                 default: return 0;
             }
         }
@@ -248,8 +252,10 @@ namespace CrimsonCampus
         private static void DrawHairBack(Texture2D tex, int cx, int bob, MorganaAnimPose pose, int f, Palette p)
         {
             int wave = f == 1 ? 1 : (f == 3 ? -1 : 0);
-            int windLift = pose == MorganaAnimPose.SpellCast ? 2 : 0;
-            int spread = (pose == MorganaAnimPose.SpellCast || pose == MorganaAnimPose.DefeatDissolve) ? 2 : 0;
+            int windLift = (pose == MorganaAnimPose.SpellCast || (pose == MorganaAnimPose.PreShootWindup && f >= 2)) ? 2
+                : (pose == MorganaAnimPose.PreShootWindup ? 1 : 0);
+            int spread = (pose == MorganaAnimPose.SpellCast || pose == MorganaAnimPose.DefeatDissolve || (pose == MorganaAnimPose.PreShootWindup && f >= 1)) ? 2
+                : (pose == MorganaAnimPose.PreShootWindup ? 1 : 0);
 
             PixelDraw.FillRect(tex, cx - 7 - spread, 12 + bob + windLift, 15 + spread * 2, 13, p.HairDark);
             PixelDraw.FillRect(tex, cx - 6 - spread, 13 + bob + windLift, 13 + spread * 2, 11, p.HairMid);
@@ -267,7 +273,7 @@ namespace CrimsonCampus
         private static void DrawGownAndTorso(Texture2D tex, int cx, int bob, MorganaAnimPose pose, int f, bool awak, Palette p)
         {
             int hemWave = f == 1 ? 1 : (f == 3 ? -1 : 0);
-            int flare = (pose == MorganaAnimPose.SpellCast || awak) ? 1 : 0;
+            int flare = (pose == MorganaAnimPose.SpellCast || pose == MorganaAnimPose.PreShootWindup || awak) ? 1 : 0;
 
             PixelDraw.FillRect(tex, cx - 7 - flare, 6 + bob, 15 + flare * 2, 5, p.RobeDark);
             PixelDraw.FillRect(tex, cx - 6 - flare, 7 + bob, 13 + flare * 2, 4, p.RobeMid);
@@ -314,7 +320,10 @@ namespace CrimsonCampus
             PixelDraw.SetPx(tex, cx - 3, fy + 5, p.HairLight);
             PixelDraw.SetPx(tex, cx + 3, fy + 5, p.HairLight);
 
-            bool flashEyes = (pose == MorganaAnimPose.PunchlineTaunt && (f & 1) == 1) || pose == MorganaAnimPose.SpellCast || awak;
+            bool flashEyes = (pose == MorganaAnimPose.PunchlineTaunt && (f & 1) == 1)
+                || pose == MorganaAnimPose.SpellCast
+                || pose == MorganaAnimPose.PreShootWindup
+                || awak;
             if (pose == MorganaAnimPose.HitStagger || pose == MorganaAnimPose.DefeatDissolve)
             {
                 PixelDraw.FillRect(tex, cx - 2, fy + 3, 2, 1, p.EyeRed);
@@ -431,6 +440,29 @@ namespace CrimsonCampus
                     PixelDraw.FillCircle(tex, cx + 12.5f, 25.5f + bob + pulse, 2.2f, p.MoonGlow);
                     PixelDraw.SetPx(tex, cx + 12, 26 + bob + pulse, Color.white);
                     DrawVerticalStaff(tex, cx + 14, 11 + bob, 33 + bob, 36 + bob, p, true);
+                    break;
+                }
+                case MorganaAnimPose.PreShootWindup:
+                {
+                    // Anticipation charge pose: both arms pull energy toward raised staff orb (frames 0..3 intensify)
+                    int pull = f <= 1 ? 0 : 1;
+                    int orbX = cx + 8 + (f >= 3 ? 1 : 0);
+                    int orbY = 30 + bob + f;
+                    PixelDraw.DrawLine(tex, cx - 5, 18 + bob, cx - 8 - pull, 23 + bob + pull, p.RobeBright, 2);
+                    PixelDraw.FillRect(tex, cx - 9 - pull, 24 + bob + pull, 2, 2, p.Skin);
+                    PixelDraw.DrawLine(tex, cx + 4, 18 + bob, cx + 8, 25 + bob + pull, p.RobeBright, 2);
+                    PixelDraw.FillRect(tex, cx + 8, 25 + bob + pull, 2, 2, p.Skin);
+
+                    // Angled lunar staff drawn back and rising to peak
+                    PixelDraw.DrawLine(tex, cx + 6, 9 + bob, orbX, orbY - 2, p.StaffWood, 2);
+                    PixelDraw.FillRect(tex, orbX - 1, orbY - 3, 2, 2, p.GoldHi);
+                    float orbRad = 2.0f + f * 0.55f;
+                    Color outerCol = f >= 2 ? p.CrimsonBright : p.MoonGlow;
+                    Color midCol = f >= 2 ? p.GoldHi : p.MoonCore;
+                    PixelDraw.FillCircle(tex, orbX + 0.5f, orbY + 0.5f, orbRad, outerCol);
+                    PixelDraw.FillCircle(tex, orbX + 0.5f, orbY + 0.5f, Mathf.Max(1.1f, orbRad * 0.58f), midCol);
+                    if (f >= 2)
+                        PixelDraw.SetPx(tex, orbX, orbY + 1, Color.white);
                     break;
                 }
                 case MorganaAnimPose.DefeatDissolve:
@@ -562,6 +594,41 @@ namespace CrimsonCampus
                     PixelDraw.AddRadialGlow(tex, cx - 12.5f, 25.5f + bob + pulse, 5.2f, PixelDraw.Alpha(p.CrimsonBright, 0.50f), 1.7f);
                     PixelDraw.AddRadialGlow(tex, cx + 12.5f, 25.5f + bob + pulse, 5.2f, PixelDraw.Alpha(p.MoonGlow, 0.50f), 1.7f);
                     PixelDraw.AddRadialGlow(tex, cx + 14.5f, 36 + bob, 5.5f, PixelDraw.Alpha(p.GoldHi, 0.48f), 1.7f);
+                    break;
+                }
+                case MorganaAnimPose.PreShootWindup:
+                {
+                    // Progressive pre-shoot telegraph glow + converging sparks + peak star flare
+                    int ox = cx + 8 + (f >= 3 ? 1 : 0);
+                    int oy = 30 + bob + f;
+                    float glowR = 5.0f + f * 2.0f;
+                    Color glowCol = f >= 2 ? p.GoldHi : p.CrimsonBright;
+                    PixelDraw.AddRadialGlow(tex, ox + 0.5f, oy + 0.5f, glowR, PixelDraw.Alpha(glowCol, 0.42f + f * 0.14f), 1.55f);
+                    PixelDraw.AddRadialGlow(tex, ox + 0.5f, oy + 0.5f, glowR * 0.55f, PixelDraw.Alpha(p.CrimsonBright, 0.35f + f * 0.10f), 1.6f);
+
+                    // Converging sparks pulled inward toward the staff orb
+                    float inR = Mathf.Max(2.2f, 9.8f - f * 2.3f);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i * (Mathf.PI / 3f) + f * 0.38f;
+                        int sx = Mathf.RoundToInt(ox + Mathf.Cos(a) * inR);
+                        int sy = Mathf.RoundToInt(oy + Mathf.Sin(a) * inR);
+                        PixelDraw.AddPx(tex, sx, sy, (i & 1) == 0 ? p.GoldHi : p.CrimsonBright);
+                    }
+
+                    // Crisp cross-star glint & blazing eyes on final windup frames
+                    if (f >= 2)
+                    {
+                        int arm = f == 3 ? 5 : 3;
+                        for (int d = -arm; d <= arm; d++)
+                        {
+                            Color starC = Mathf.Abs(d) <= 1 ? Color.white : p.GoldHi;
+                            PixelDraw.AddPx(tex, ox + d, oy, starC);
+                            PixelDraw.AddPx(tex, ox, oy + d, starC);
+                        }
+                        PixelDraw.AddPx(tex, headCx - 2, 23 + bob, Color.white);
+                        PixelDraw.AddPx(tex, headCx + 2, 23 + bob, Color.white);
+                    }
                     break;
                 }
                 case MorganaAnimPose.DefeatDissolve:

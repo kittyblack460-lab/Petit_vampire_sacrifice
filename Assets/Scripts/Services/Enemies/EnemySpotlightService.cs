@@ -105,13 +105,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_hunter";
                 haloCol = HunterHaloCol;
-                haloAlpha = 0.29f;
+                haloAlpha = 0.33f;
                 haloScale = 0.76f;
                 haloHdr = HdrMode.SubtleRim;
 
                 hasRim = true;
                 rimCol = HunterRimCol;
-                rimAlpha = 0.46f;
+                rimAlpha = 0.54f;
 
                 revealOnLightning = true;
             }
@@ -127,13 +127,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_hunter_elite";
                 haloCol = EliteHaloCol;
-                haloAlpha = 0.34f;
+                haloAlpha = 0.38f;
                 haloScale = 0.86f;
                 haloHdr = HdrMode.SubtleRim;
 
                 hasRim = true;
                 rimCol = EliteRimCol;
-                rimAlpha = 0.50f;
+                rimAlpha = 0.58f;
 
                 revealOnLightning = true;
             }
@@ -149,13 +149,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_exorcist";
                 haloCol = ExorcistHaloCol;
-                haloAlpha = 0.32f;
+                haloAlpha = 0.36f;
                 haloScale = 0.82f;
                 haloHdr = HdrMode.Glow;
 
                 hasRim = true;
                 rimCol = ExorcistRimCol;
-                rimAlpha = 0.46f;
+                rimAlpha = 0.54f;
 
                 revealOnLightning = true;
             }
@@ -164,13 +164,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_werewolf";
                 haloCol = WolfHaloCol;
-                haloAlpha = 0.26f;
+                haloAlpha = 0.30f;
                 haloScale = 0.74f;
                 haloHdr = HdrMode.SubtleRim;
 
                 hasRim = true;
                 rimCol = WolfRimCol;
-                rimAlpha = 0.44f;
+                rimAlpha = 0.52f;
 
                 revealOnLightning = true;
             }
@@ -179,13 +179,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_pack_hound";
                 haloCol = HoundHaloCol;
-                haloAlpha = 0.24f;
+                haloAlpha = 0.28f;
                 haloScale = 0.66f;
                 haloHdr = HdrMode.SubtleRim;
 
                 hasRim = true;
                 rimCol = HoundRimCol;
-                rimAlpha = 0.42f;
+                rimAlpha = 0.50f;
 
                 revealOnLightning = true;
             }
@@ -194,13 +194,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_werewolf_alpha";
                 haloCol = WolfAlphaHaloCol;
-                haloAlpha = 0.33f;
+                haloAlpha = 0.37f;
                 haloScale = 0.88f;
                 haloHdr = HdrMode.SubtleRim;
 
                 hasRim = true;
                 rimCol = WolfAlphaRimCol;
-                rimAlpha = 0.50f;
+                rimAlpha = 0.58f;
 
                 revealOnLightning = true;
             }
@@ -209,13 +209,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_werewolf_boss";
                 haloCol = WolfBossHaloCol;
-                haloAlpha = 0.37f;
+                haloAlpha = 0.41f;
                 haloScale = 1.08f;
                 haloHdr = HdrMode.SubtleRim;
 
                 hasRim = true;
                 rimCol = WolfBossRimCol;
-                rimAlpha = 0.54f;
+                rimAlpha = 0.62f;
 
                 revealOnLightning = true;
             }
@@ -231,13 +231,13 @@ namespace CrimsonCampus
                 hasHalo = true;
                 haloKey = "enemy_halo_varehim";
                 haloCol = VarehimCol;
-                haloAlpha = 0.38f;
+                haloAlpha = 0.42f;
                 haloScale = 1.04f;
                 haloHdr = HdrMode.Glow;
 
                 hasRim = true;
                 rimCol = VarehimRimCol;
-                rimAlpha = 0.52f;
+                rimAlpha = 0.60f;
             }
 
             if (!hasCone && !hasHalo && !hasRim && !revealOnLightning)

@@ -155,6 +155,13 @@ namespace CrimsonCampus
             if (!Mathf.Approximately(Time.timeScale, 1f))
                 Time.timeScale = 1f;
 
+            for (int i = _toasts.Count - 1; i >= 0; i--)
+            {
+                float nt = _toasts[i].time - step;
+                if (nt <= 0f) _toasts.RemoveAt(i);
+                else _toasts[i] = (_toasts[i].msg, nt);
+            }
+
             // Keep campus ambient atmosphere gently alive behind the landing screen
             if (_cam != null)
                 _fx?.Tick(step, new Vector2(_cam.transform.position.x, _cam.transform.position.y), true);
@@ -167,6 +174,7 @@ namespace CrimsonCampus
                 {
                     _landingSettingsOpen = false;
                     _paused = false;
+                    PlayerPrefs.Save();
                 }
                 return;
             }
@@ -291,6 +299,7 @@ namespace CrimsonCampus
             _showConfirmModal = false;
             _showMapSelectorModal = false;
             _showWardrobeModal = false;
+            _showVictoryOverlay = false;
             _pointerTarget = null;
             _playerVelocity = Vector2.zero;
             _prevPlayerPosForVel = _playerPos;
@@ -351,7 +360,9 @@ namespace CrimsonCampus
                     "Tout effacer (Sang, Meute, Ameliorations, Roses et Missions) pour repartir a zero ?",
                     "Erase all saved progress (Blood, Pack, Upgrades, Roses and Missions) and start fresh?",
                     "Borrar todo el progreso (Sangre, Manada, Mejoras, Rosas y Misiones) y empezar de cero?"),
-                StartFreshNewGameFromLanding);
+                StartFreshNewGameFromLanding,
+                null,
+                defaultCancel: true);
         }
 
         private void StartFreshNewGameFromLanding()
@@ -368,6 +379,8 @@ namespace CrimsonCampus
             _showWardrobeModal = false;
             _paused = false;
             _pointerTarget = null;
+            if (_state != null && _state.eternalNightAchieved && !_state.victoryModalDismissed)
+                OpenVictoryOverlayModal();
             _audio?.Play("pulse");
         }
 
@@ -478,6 +491,24 @@ namespace CrimsonCampus
             if (_showWardrobeModal)
                 DrawWardrobeModal();
 
+            if (_toasts.Count > 0)
+            {
+                Color prevToastCol = GUI.color;
+                for (int i = 0; i < _toasts.Count; i++)
+                {
+                    float age = 2.6f - _toasts[i].time;
+                    float slideIn = EaseOutCubic(Mathf.Clamp01(age * 4.5f));
+                    float fadeOut = Mathf.Clamp01(_toasts[i].time * 1.4f);
+                    float tx = Mathf.Lerp(HudLeft - 260f, HudLeft + 14f, slideIn);
+                    GUI.color = new Color(1f, 1f, 1f, slideIn * fadeOut * 0.92f);
+                    Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, HudSafeW * 0.36f), 30f);
+                    GUI.Box(tr, _toasts[i].msg, _cardStyle);
+                    GUI.color = new Color(0.92f, 0.10f, 0.24f, slideIn * fadeOut * 0.9f);
+                    GUI.DrawTexture(new Rect(tr.x, tr.y + 2f, 3f, tr.height - 4f), _whiteTex);
+                }
+                GUI.color = prevToastCol;
+            }
+
             DrawHudBloodParticles();
 
             // 11. Smooth fade-in veil from #0d0305 after the splash screen finishes
@@ -545,7 +576,7 @@ namespace CrimsonCampus
             for (int i = 0; i < actions.Length; i++)
             {
                 Rect btnRect = LandingArtCatalog.RefToGui(stage, rects[i]);
-                bool hovered = !subModalOpen && !_usingGamepad && btnRect.Contains(mousePos);
+                bool hovered = !subModalOpen && !_usingGamepad && !_landingMouseHoverLocked && btnRect.Contains(mousePos);
 
                 if (hovered && !_landingMouseHoverLocked && ev != null && ev.type == EventType.Repaint && _landingFocusIdx != i)
                 {
