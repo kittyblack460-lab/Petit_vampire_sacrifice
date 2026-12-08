@@ -87,15 +87,24 @@ namespace CrimsonCampus
 
         public static readonly Rect[] ButtonRects4 =
         {
-            new Rect(688f, 128f, 224f, 56f), // 0: CONTINUE (primary)
-            new Rect(692f, 198f, 216f, 50f), // 1: NEW GAME (secondary)
+            new Rect(688f, 128f, 224f, 56f), // 0: NEW GAME (primary)
+            new Rect(692f, 198f, 216f, 50f), // 1: WARDROBE (secondary)
             new Rect(692f, 264f, 216f, 50f), // 2: SETTINGS (secondary)
             new Rect(692f, 330f, 216f, 50f)  // 3: QUIT (secondary)
         };
 
+        public static readonly Rect[] ButtonRects5 =
+        {
+            new Rect(688f, 114f, 224f, 52f), // 0: CONTINUE (primary)
+            new Rect(692f, 176f, 216f, 46f), // 1: NEW GAME (secondary)
+            new Rect(692f, 232f, 216f, 46f), // 2: WARDROBE (secondary)
+            new Rect(692f, 288f, 216f, 46f), // 3: SETTINGS (secondary)
+            new Rect(692f, 344f, 216f, 46f)  // 4: QUIT (secondary)
+        };
+
         public static Rect[] GetButtonRects(bool hasSave)
         {
-            return hasSave ? ButtonRects4 : ButtonRects;
+            return hasSave ? ButtonRects5 : ButtonRects4;
         }
 
         public static readonly DripAnchor[] DripAnchors =

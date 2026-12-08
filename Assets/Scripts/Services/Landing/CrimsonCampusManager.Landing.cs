@@ -6,7 +6,7 @@ namespace CrimsonCampus
     /// Pixel-exact gothic landing / title screen with layered pixel art,
     /// flapping sky bats, breathing blood-dripping title crest, animated 9-character chase
     /// passing behind the right-side coffin menu, and interactive coffin buttons
-    /// (CONTINUE / NEW GAME / SETTINGS / QUIT when a save exists, or NEW GAME / SETTINGS / QUIT when fresh).
+    /// (CONTINUE / NEW GAME / WARDROBE / SETTINGS / QUIT when a save exists, or NEW GAME / WARDROBE / SETTINGS / QUIT when fresh).
     /// </summary>
     public partial class CrimsonCampusManager
     {
@@ -14,14 +14,16 @@ namespace CrimsonCampus
         {
             Continue = 0,
             NewGame = 1,
-            Settings = 2,
-            Quit = 3
+            Wardrobe = 2,
+            Settings = 3,
+            Quit = 4
         }
 
         private static readonly LandingAction[] LandingActionsWithSave =
         {
             LandingAction.Continue,
             LandingAction.NewGame,
+            LandingAction.Wardrobe,
             LandingAction.Settings,
             LandingAction.Quit
         };
@@ -29,6 +31,7 @@ namespace CrimsonCampus
         private static readonly LandingAction[] LandingActionsFresh =
         {
             LandingAction.NewGame,
+            LandingAction.Wardrobe,
             LandingAction.Settings,
             LandingAction.Quit
         };
@@ -47,6 +50,7 @@ namespace CrimsonCampus
         private bool _landingMouseHoverLocked;
         private Vector2 _landingLastHoverMousePos;
         private GUIStyle _landingBtnLabelStyle;
+        private GUIStyle _landingBadgeStyle;
 
         private LandingAmbientFx _landingAmbient;
         private LandingChaseAnimation _landingChase;
@@ -88,6 +92,8 @@ namespace CrimsonCampus
                     return CrimsonLoc.Pick("CONTINUER", "CONTINUE", "CONTINUAR");
                 case LandingAction.NewGame:
                     return CrimsonLoc.Pick("NOUVELLE PARTIE", "NEW GAME", "NUEVA PARTIDA");
+                case LandingAction.Wardrobe:
+                    return CrimsonLoc.Pick("ARMOIRE", "WARDROBE", "ARMARIO");
                 case LandingAction.Settings:
                     return CrimsonLoc.Pick("OPTIONS", "SETTINGS", "OPCIONES");
                 case LandingAction.Quit:
@@ -162,6 +168,18 @@ namespace CrimsonCampus
                     _landingSettingsOpen = false;
                     _paused = false;
                 }
+                return;
+            }
+
+            // Castle Wardrobe sub-modal opened directly from the landing coffin menu
+            if (_showWardrobeModal)
+            {
+                HandleWardrobeModalInput();
+                return;
+            }
+            if (_wardrobeClosedThisFrame)
+            {
+                _wardrobeClosedThisFrame = false;
                 return;
             }
 
@@ -241,6 +259,9 @@ namespace CrimsonCampus
                     break;
                 case LandingAction.NewGame:
                     TriggerNewGameFromLanding();
+                    break;
+                case LandingAction.Wardrobe:
+                    OpenWardrobeModal(returnToPause: false, returnToLanding: true);
                     break;
                 case LandingAction.Settings:
                     _landingSettingsOpen = true;
@@ -344,6 +365,7 @@ namespace CrimsonCampus
             _onLandingScreen = false;
             _landingClosedThisFrame = true;
             _landingSettingsOpen = false;
+            _showWardrobeModal = false;
             _paused = false;
             _pointerTarget = null;
             _audio?.Play("pulse");
@@ -392,8 +414,8 @@ namespace CrimsonCampus
                 GUI.DrawTexture(LandingArtCatalog.RefToGui(stage, LandingArtCatalog.CoffinRect), coffinTex, ScaleMode.StretchToFill);
             }
 
-            // 7. Interactive coffin buttons (CONTINUE / NEW GAME / SETTINGS / QUIT)
-            bool subModalOpen = _landingSettingsOpen || _showConfirmModal;
+            // 7. Interactive coffin buttons (CONTINUE / NEW GAME / WARDROBE / SETTINGS / QUIT)
+            bool subModalOpen = _landingSettingsOpen || _showConfirmModal || _showWardrobeModal;
             bool prevEnabled = GUI.enabled;
             if (subModalOpen) GUI.enabled = false;
 
@@ -453,6 +475,9 @@ namespace CrimsonCampus
             if (_showConfirmModal)
                 DrawConfirmModal();
 
+            if (_showWardrobeModal)
+                DrawWardrobeModal();
+
             DrawHudBloodParticles();
 
             // 11. Smooth fade-in veil from #0d0305 after the splash screen finishes
@@ -470,15 +495,29 @@ namespace CrimsonCampus
 
         private void EnsureLandingButtonLabelStyle()
         {
-            if (_landingBtnLabelStyle != null) return;
-            _landingBtnLabelStyle = new GUIStyle(GUI.skin.label)
+            if (_landingBtnLabelStyle == null)
             {
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = false,
-                clipping = TextClipping.Overflow
-            };
-            _landingBtnLabelStyle.normal.textColor = Color.white;
-            ApplyGothicFont(_landingBtnLabelStyle, _gothicDisplayFont, FontStyle.Bold);
+                _landingBtnLabelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    wordWrap = false,
+                    clipping = TextClipping.Overflow
+                };
+                _landingBtnLabelStyle.normal.textColor = Color.white;
+                ApplyGothicFont(_landingBtnLabelStyle, _gothicDisplayFont, FontStyle.Bold);
+            }
+
+            if (_landingBadgeStyle == null)
+            {
+                _landingBadgeStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    wordWrap = false,
+                    clipping = TextClipping.Overflow
+                };
+                _landingBadgeStyle.normal.textColor = Color.white;
+                ApplyGothicFont(_landingBadgeStyle, _gothicDisplayFont, FontStyle.Bold);
+            }
         }
 
         private void DrawLandingCoffinButtons(Rect stage, bool subModalOpen)
@@ -487,7 +526,10 @@ namespace CrimsonCampus
             SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
 
             Color prev = GUI.color;
+            float scaleX = stage.width / LandingArtCatalog.RefW;
             float scaleY = stage.height / LandingArtCatalog.RefH;
+            bool compactLayout = actions.Length >= 5;
+            int wardrobeUnseen = GetWardrobeUnseenCount();
             Event ev = Event.current;
             Vector2 mousePos = ev != null ? ev.mousePosition : new Vector2(-9999f, -9999f);
             if (!_usingGamepad && ev != null && ev.type == EventType.Repaint && (mousePos - _landingLastHoverMousePos).sqrMagnitude >= 4f)
@@ -537,15 +579,30 @@ namespace CrimsonCampus
                     GUI.DrawTexture(new Rect(drawRect.xMax - pad - t, drawRect.y + pad, t, drawRect.height - pad * 2f), _whiteTex);
                 }
 
-                // Crisp gothic localized label centered inside plate
+                // Crisp gothic localized label centered inside plate (scaled cleanly for 5-button layout)
                 string label = GetLandingActionLabel(actions[i]);
-                float baseFont = label.Length >= 13
+                float compactScale = compactLayout ? (isPrimary ? 0.93f : 0.91f) : 1.0f;
+                float baseFont = (label.Length >= 13
                     ? (isPrimary ? 18.0f : 16.5f)
-                    : (isPrimary ? 22.0f : 19.5f);
+                    : (isPrimary ? 22.0f : 19.5f)) * compactScale;
                 _landingBtnLabelStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(baseFont * scaleY));
 
+                bool showWardrobeBadge = actions[i] == LandingAction.Wardrobe && wardrobeUnseen > 0;
+                string badgeText = showWardrobeBadge
+                    ? (wardrobeUnseen > 99 ? "+99" : ("+" + wardrobeUnseen))
+                    : string.Empty;
+                float pillH = showWardrobeBadge ? Mathf.Clamp(drawRect.height * 0.44f, 14f, 21f * scaleY) : 0f;
+                float pillW = showWardrobeBadge
+                    ? Mathf.Max(pillH * 1.40f, (badgeText.Length >= 3 ? 34f : 27f) * scaleX)
+                    : 0f;
+
                 float insetX = 12f * scaleY;
-                Rect textRect = new Rect(drawRect.x + insetX, drawRect.y - 1f * scaleY, drawRect.width - insetX * 2f, drawRect.height);
+                float rightReserve = showWardrobeBadge ? (pillW * 0.62f) : 0f;
+                Rect textRect = new Rect(
+                    drawRect.x + insetX,
+                    drawRect.y - 1f * scaleY,
+                    drawRect.width - insetX * 2f - rightReserve,
+                    drawRect.height);
                 float shX = Mathf.Max(1f, 1.3f * scaleY);
                 float shY = Mathf.Max(1f, 1.6f * scaleY);
 
@@ -553,6 +610,18 @@ namespace CrimsonCampus
                 GUI.Label(new Rect(textRect.x + shX, textRect.y + shY, textRect.width, textRect.height), label, _landingBtnLabelStyle);
                 GUI.color = isActive ? activeTextCol : idleTextCol;
                 GUI.Label(textRect, label, _landingBtnLabelStyle);
+
+                // Compact golden +N badge inside the right side of the Wardrobe button when unseen unlocks exist
+                if (showWardrobeBadge && _whiteTex != null)
+                {
+                    float marginR = 9f * scaleX;
+                    Rect pillRect = new Rect(
+                        drawRect.xMax - pillW - marginR,
+                        drawRect.y + (drawRect.height - pillH) * 0.5f,
+                        pillW,
+                        pillH);
+                    DrawLandingWardrobeBadge(pillRect, badgeText, isActive);
+                }
 
                 // Invisible crisp hit button matching exact pixel-art rect
                 if (!subModalOpen && GUI.Button(btnRect, GUIContent.none, GUIStyle.none))
@@ -563,6 +632,29 @@ namespace CrimsonCampus
             }
 
             GUI.color = prev;
+        }
+
+        private void DrawLandingWardrobeBadge(Rect pillRect, string badgeText, bool buttonActive)
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(_landingTime * 3.8f);
+            float border = Mathf.Max(1f, pillRect.height * 0.08f);
+
+            // Subtle dark bronze rim so the golden pill pops against both dark and crimson plates
+            GUI.color = CatalogColors.Hex("#3a1908");
+            GUI.DrawTexture(new Rect(pillRect.x - border, pillRect.y - border, pillRect.width + border * 2f, pillRect.height + border * 2f), _whiteTex);
+
+            // Warm gothic gold fill
+            float goldBlend = buttonActive ? (0.55f + 0.35f * pulse) : (0.25f + 0.25f * pulse);
+            GUI.color = Color.Lerp(CatalogColors.Hex("#cfa03c"), CatalogColors.Hex("#f2ca6b"), goldBlend);
+            GUI.DrawTexture(pillRect, _whiteTex);
+
+            // Crisp top highlight sheen
+            GUI.color = new Color(1.0f, 0.95f, 0.78f, 0.52f);
+            GUI.DrawTexture(new Rect(pillRect.x, pillRect.y, pillRect.width, border), _whiteTex);
+
+            _landingBadgeStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(pillRect.height * 0.68f));
+            GUI.color = CatalogColors.Hex("#1a070b");
+            GUI.Label(new Rect(pillRect.x, pillRect.y - 0.5f, pillRect.width, pillRect.height), badgeText, _landingBadgeStyle);
         }
 
         private void DrawLandingSavedRunBadge(Rect stage)

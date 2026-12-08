@@ -39,7 +39,7 @@ namespace CrimsonCampus
 
         private bool CanSacrificeAt(bool atAltar)
         {
-            if (IsAltarBlockedByVarehim()) return false;
+            if (IsAltarBlockedByVarehim() || IsAltarBlockedByMorgana()) return false;
             return atAltar || WorldConfig.SacrificeOutsideAltarEnabled;
         }
 

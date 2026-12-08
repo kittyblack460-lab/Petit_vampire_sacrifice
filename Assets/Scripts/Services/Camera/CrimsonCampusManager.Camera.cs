@@ -55,6 +55,7 @@ namespace CrimsonCampus
                 float deathZoom = GetDeathCameraZoomFactor();
                 float victoryZoom = GetVictoryCameraZoomFactor();
                 float superZoom = GetSuperPowerCameraZoomFactor();
+                float morganaZoom = GetMorganaCameraZoomFactor();
 
                 // En mode Etendu Equilibre, compense legerement le zoom vertical sur 21:9 -> 32:9
                 // pour preserver la lisibilite des sprites et limiter la vue hors clotures
@@ -65,11 +66,11 @@ namespace CrimsonCampus
                     uwZoomFactor = Mathf.Lerp(1f, 0.86f, uwT);
                 }
 
-                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom;
+                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom * morganaZoom;
                 float orthoLerp;
                 if (drawerTransition || IsAscensionAnimActive() || _isDead || IsVictorySequenceActive())
                     orthoLerp = Mathf.Min(1f, udt * 8.5f);
-                else if (IsSlowMoSuperActive() || Mathf.Abs(superZoom - 1f) > 0.002f)
+                else if (IsSlowMoSuperActive() || Mathf.Abs(superZoom - 1f) > 0.002f || IsMorganaDuelActive())
                     orthoLerp = Mathf.Min(1f, udt * 6.5f);
                 else
                     orthoLerp = Mathf.Min(1f, dt * 3f);
@@ -85,7 +86,7 @@ namespace CrimsonCampus
                 ? GetDeathCameraFocusPos(halfH)
                 : (IsVictorySequenceActive() && _victoryStage.IsActive
                     ? _victoryStage.FocusWorldPos
-                    : GetTutorialCameraFocusPos(_playerPos));
+                    : GetMorganaCameraFocusPos(GetTutorialCameraFocusPos(_playerPos)));
             float tx;
             if (halfW * 2f >= WorldConfig.WorldW)
             {

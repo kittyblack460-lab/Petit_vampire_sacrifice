@@ -5,12 +5,28 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         // =====================================================================
-        // TUTORIEL VISUEL INTERACTIF EN 8 ETAPES ("SHOW, DON'T TELL")
+        // TUTORIEL VISUEL INTERACTIF EN 10 ETAPES ("SHOW, DON'T TELL")
         // 0: Bouger -> 1: Charmer -> 2: Sacrifier (Autel) -> 3: Acheter Dash
-        // -> 4: Tester Dash -> 5: Optimiser Vampire (Look)
-        // -> 6: Auto-Sacrifice / Ascension (+2 Roses) -> 7: Relique Permanente
+        // -> 4: Tester Dash -> 5: Baiser de Charme (Acheter & Lancer)
+        // -> 6: Refuge dans un Arbre -> 7: Optimiser Vampire (Look)
+        // -> 8: Auto-Sacrifice / Ascension (+2 Roses) -> 9: Relique Permanente
         // =====================================================================
-        private const int TutorialTotalSteps = 8;
+        private enum TutorialStep
+        {
+            Move = 0,
+            CharmGirl = 1,
+            SacrificeAtAltar = 2,
+            UnlockDash = 3,
+            UseDash = 4,
+            CharmKiss = 5,
+            ClimbTree = 6,
+            UpgradeLook = 7,
+            AscendAtAltar = 8,
+            BuyRelic = 9,
+            Count = 10
+        }
+
+        private const int TutorialTotalSteps = (int)TutorialStep.Count;
         private const float TutorialMoveTarget = 3.5f;
         private const double TutorialLookBloodTarget = 180.0;
         private const double TutorialWelcomeBlood = 150.0;
@@ -41,6 +57,7 @@ namespace CrimsonCampus
             _tutorialWolfSpawnTimer = 0.65f;
             _tutorialHunterSpawnTimer = 5.0f;
             ResetTutorialCameraGlance();
+            ResetTutorialContextTipsSession();
 
             if (_state != null && !_state.tutorialCompleted)
             {
@@ -86,13 +103,18 @@ namespace CrimsonCampus
             return _state != null && !_state.tutorialCompleted;
         }
 
+        private bool IsTutorialClimbTreeStep()
+        {
+            return _state != null && !_state.tutorialCompleted && _state.tutorialStep == (int)TutorialStep.ClimbTree;
+        }
+
         private int GetTutorialMaxEnemies(int followersCount = -1)
         {
             if (_state == null || _state.tutorialCompleted) return 1;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            int baseMax = (step >= 4 && step <= 6) ? 2 : 1;
+            int baseMax = (step >= (int)TutorialStep.UseDash && step <= (int)TutorialStep.AscendAtAltar) ? 2 : 1;
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
-            if (girls > 5 && step >= 1 && step <= 6)
+            if (girls > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar)
             {
                 return Mathf.Min(6, baseMax + 1 + (girls - 6) / 4);
             }
@@ -103,16 +125,18 @@ namespace CrimsonCampus
         {
             if (_state == null || _state.tutorialCompleted) return true;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            return step >= 4 && step <= 6;
+            return step >= (int)TutorialStep.UseDash && step <= (int)TutorialStep.AscendAtAltar;
         }
 
         private float GetTutorialWolfSpeedRatio(int followersCount = -1)
         {
             if (_state == null || _state.tutorialCompleted) return 0.42f;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            float baseRatio = step <= 3 ? 0.37f : (step <= 6 ? 0.43f : 0.40f);
+            float baseRatio = step <= (int)TutorialStep.UnlockDash
+                ? 0.37f
+                : (step <= (int)TutorialStep.AscendAtAltar ? 0.43f : 0.40f);
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
-            if (girls > 5 && step >= 1 && step <= 6)
+            if (girls > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar)
                 baseRatio += Mathf.Min(0.17f, (girls - 5) * 0.007f);
             return baseRatio;
         }
@@ -123,7 +147,7 @@ namespace CrimsonCampus
             if (_state == null || _state.tutorialCompleted) return baseRatio;
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
-            if (girls > 5 && step >= 1 && step <= 6)
+            if (girls > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar)
                 baseRatio += Mathf.Min(0.17f, (girls - 5) * 0.007f);
             return baseRatio;
         }
@@ -142,15 +166,20 @@ namespace CrimsonCampus
             _tutorialPosInit = true;
 
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
-            if (step == 4 && !IsDashUnlocked())
+            if (step == (int)TutorialStep.UseDash && !IsDashUnlocked())
             {
-                _state.tutorialStep = 3;
+                _state.tutorialStep = (int)TutorialStep.UnlockDash;
                 if (CanGrantTutorialStarterGift())
                     EnsureTutorialBloodAtLeast(BatDashUnlockCost);
             }
-            else if (step == 7 && _state.roses < 1 && !HasAffordableMetaUpgrade())
+            else if (step == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked())
             {
-                _state.tutorialStep = 6;
+                if (CanGrantTutorialStarterGift())
+                    EnsureTutorialBloodAtLeast(CharmPulseUnlockCost);
+            }
+            else if (step == (int)TutorialStep.BuyRelic && _state.roses < 1 && !HasAffordableMetaUpgrade())
+            {
+                _state.tutorialStep = (int)TutorialStep.AscendAtAltar;
                 if (_state.semesters == 0)
                     _state.tutorialStarterGiftsGranted = false;
             }
@@ -158,13 +187,13 @@ namespace CrimsonCampus
 
         private bool IsTutorialAscensionStepOrBeyond()
         {
-            return _state != null && !_state.tutorialCompleted && _state.tutorialStep >= 6;
+            return _state != null && !_state.tutorialCompleted && _state.tutorialStep >= (int)TutorialStep.AscendAtAltar;
         }
 
         private int GetTutorialGuaranteedAscensionRoses()
         {
             if (_state == null || _state.tutorialCompleted) return 0;
-            if (_state.tutorialStep == 6 && !_state.tutorialStarterGiftsGranted && _state.semesters == 0)
+            if (_state.tutorialStep == (int)TutorialStep.AscendAtAltar && !_state.tutorialStarterGiftsGranted && _state.semesters == 0)
                 return 2;
             return 0;
         }
@@ -191,7 +220,11 @@ namespace CrimsonCampus
 
         private void UpdateTutorial(float dt, bool inDrawer = false)
         {
+            CrimsonInputPrompt.SampleKeyboardLayout();
             if (_state == null) return;
+
+            float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
+            UpdateTutorialContextTips(udt, inDrawer);
 
             if (_state.tutorialCompleted)
             {
@@ -200,7 +233,6 @@ namespace CrimsonCampus
                 return;
             }
 
-            float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
             _tutorialStepElapsed += udt;
             _tutorialStepAnimT = Mathf.MoveTowards(_tutorialStepAnimT, 1f, udt * 4.8f);
             UpdateTutorialCameraGlance(udt);
@@ -229,7 +261,7 @@ namespace CrimsonCampus
             // Ouverture guidee automatique sur le bon onglet la premiere fois dans les etapes Grimoire
             if (_drawerOpen && !_tutorialAutoNavigatedStep)
             {
-                if (step == 3)
+                if (step == (int)TutorialStep.UnlockDash || (step == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked()))
                 {
                     _activeTab = GrimoireTabShop;
                     _shopSubTab = 0;
@@ -237,7 +269,7 @@ namespace CrimsonCampus
                     _grimoireAutoFocusFirstAffordable = true;
                     _tutorialAutoNavigatedStep = true;
                 }
-                else if (step == 5)
+                else if (step == (int)TutorialStep.UpgradeLook)
                 {
                     _activeTab = GrimoireTabShop;
                     _shopSubTab = 1;
@@ -245,15 +277,7 @@ namespace CrimsonCampus
                     _grimoireAutoFocusFirstAffordable = true;
                     _tutorialAutoNavigatedStep = true;
                 }
-                else if (step == 6)
-                {
-                    _activeTab = GrimoireTabEternal;
-                    _prestigeSubTab = 0;
-                    _shopScroll.y = 0f;
-                    _grimoireAutoFocusFirstAffordable = true;
-                    _tutorialAutoNavigatedStep = true;
-                }
-                else if (step == 7)
+                else if (step == (int)TutorialStep.AscendAtAltar || step == (int)TutorialStep.BuyRelic)
                 {
                     _activeTab = GrimoireTabEternal;
                     _prestigeSubTab = 0;
@@ -279,33 +303,33 @@ namespace CrimsonCampus
             if (movedDist > 0.08f)
                 CancelTutorialCameraGlanceOnInput();
 
-            switch (step)
+            switch ((TutorialStep)step)
             {
-                case 0:
+                case TutorialStep.Move:
                     SetTutorialArrowVisible(false);
                     if (movedDist > 0.0001f && movedDist < 8f)
                         _tutorialMoveAccum += movedDist;
                     if (_tutorialMoveAccum >= TutorialMoveTarget)
-                        AdvanceTutorialStep(1);
+                        AdvanceTutorialStep((int)TutorialStep.CharmGirl);
                     break;
 
-                case 1:
+                case TutorialStep.CharmGirl:
                     UpdateTutorialTargetArrow(FindNearestCharmableGirlPos(), GameCatalog.Hex("#ff8095"));
                     if (GetTotalGirls() > 0)
-                        AdvanceTutorialStep(2);
+                        AdvanceTutorialStep((int)TutorialStep.SacrificeAtAltar);
                     break;
 
-                case 2:
+                case TutorialStep.SacrificeAtAltar:
                     if (GetTotalGirls() > 0)
                         UpdateTutorialTargetArrow(WorldConfig.AltarPos, GameCatalog.Hex("#f2cc72"));
                     else
                         UpdateTutorialTargetArrow(FindNearestCharmableGirlPos(), GameCatalog.Hex("#ff8095"));
                     break;
 
-                case 3:
+                case TutorialStep.UnlockDash:
                     if (IsDashUnlocked())
                     {
-                        AdvanceTutorialStep(4);
+                        AdvanceTutorialStep((int)TutorialStep.UseDash);
                     }
                     else if (_state.blood >= BatDashUnlockCost)
                     {
@@ -321,7 +345,7 @@ namespace CrimsonCampus
                     }
                     break;
 
-                case 4:
+                case TutorialStep.UseDash:
                     SetTutorialArrowVisible(false);
                     bool dashingNow = _dashTimer > 0f;
                     if (dashingNow && !_tutorialWasDashing)
@@ -335,8 +359,54 @@ namespace CrimsonCampus
                     }
                     break;
 
-                case 5:
-                    if (HasAffordableSexy() || HasAffordableRepeatable() || (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost))
+                case TutorialStep.CharmKiss:
+                    if (!IsCharmPulseUnlocked())
+                    {
+                        if (_state.blood >= CharmPulseUnlockCost)
+                            SetTutorialArrowVisible(false);
+                        else if (GetTotalGirls() > 0)
+                            UpdateTutorialTargetArrow(WorldConfig.AltarPos, GameCatalog.Hex("#f2cc72"));
+                        else
+                            UpdateTutorialTargetArrow(FindNearestCharmableGirlPos(), GameCatalog.Hex("#ff8095"));
+                    }
+                    else
+                    {
+                        Vector2? girlPos = FindNearestCharmableGirlPos();
+                        if (girlPos.HasValue && Vector2.Distance(_playerPos, girlPos.Value) > GetCharmAuraRadius() * 1.9f)
+                            UpdateTutorialTargetArrow(girlPos, GameCatalog.Hex("#ff8095"));
+                        else
+                            SetTutorialArrowVisible(false);
+                    }
+                    break;
+
+                case TutorialStep.ClimbTree:
+                    if (_climbableTrees == null || _climbableTrees.Count == 0)
+                    {
+                        if (CanGrantTutorialStarterGift())
+                            EnsureTutorialBloodAtLeast(TutorialLookBloodTarget);
+                        AdvanceTutorialStep((int)TutorialStep.UpgradeLook);
+                        break;
+                    }
+
+                    ClimbableTreeNode nearestTree = FindNearestClimbableTree(_playerPos, 999f, out float treeDist);
+                    if (nearestTree == null)
+                    {
+                        if (CanGrantTutorialStarterGift())
+                            EnsureTutorialBloodAtLeast(TutorialLookBloodTarget);
+                        AdvanceTutorialStep((int)TutorialStep.UpgradeLook);
+                    }
+                    else if (treeDist <= TreeClimbInteractRadius || IsPlayerClimbingOrDropping())
+                    {
+                        SetTutorialArrowVisible(false);
+                    }
+                    else
+                    {
+                        UpdateTutorialTargetArrow(nearestTree.Pos, GameCatalog.Hex("#34d399"));
+                    }
+                    break;
+
+                case TutorialStep.UpgradeLook:
+                    if (HasAffordableSexy() || HasAffordableRepeatable())
                     {
                         SetTutorialArrowVisible(false);
                     }
@@ -350,14 +420,11 @@ namespace CrimsonCampus
                     }
                     break;
 
-                case 6:
-                    if (!IsPlayerAtAltar())
-                        UpdateTutorialTargetArrow(WorldConfig.AltarPos, GameCatalog.Hex("#f2cc72"));
-                    else
-                        SetTutorialArrowVisible(false);
+                case TutorialStep.AscendAtAltar:
+                    SetTutorialArrowVisible(false);
                     break;
 
-                case 7:
+                case TutorialStep.BuyRelic:
                     SetTutorialArrowVisible(false);
                     break;
             }
@@ -447,8 +514,10 @@ namespace CrimsonCampus
             _tutorialStepAnimT = 0f;
             _tutorialWasDashing = _dashTimer > 0f;
             _tutorialAutoNavigatedStep = false;
-            if (_state.tutorialStep == 4)
+            if (_state.tutorialStep == (int)TutorialStep.UseDash)
                 _tutorialHunterSpawnTimer = 4.8f;
+            else if (_state.tutorialStep == (int)TutorialStep.ClimbTree)
+                _tutorialWolfSpawnTimer = Mathf.Min(_tutorialWolfSpawnTimer, 0.45f);
 
             _audio?.Play("woo");
             SaveGame(false);
@@ -497,49 +566,77 @@ namespace CrimsonCampus
 
         private void NotifyTutorialCharmed()
         {
-            if (_state != null && !_state.tutorialCompleted && _state.tutorialStep == 1)
-                AdvanceTutorialStep(2);
+            if (_state != null && !_state.tutorialCompleted && _state.tutorialStep == (int)TutorialStep.CharmGirl)
+                AdvanceTutorialStep((int)TutorialStep.SacrificeAtAltar);
         }
 
         private void NotifyTutorialSacrificed()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 2) return;
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.SacrificeAtAltar) return;
             if (CanGrantTutorialStarterGift())
                 EnsureTutorialBloodAtLeast(BatDashUnlockCost);
-            AdvanceTutorialStep(3);
+            AdvanceTutorialStep((int)TutorialStep.UnlockDash);
         }
 
         private void NotifyTutorialDashUnlocked()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 3) return;
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.UnlockDash) return;
             CloseDrawerAndMerchant();
-            AdvanceTutorialStep(4);
+            AdvanceTutorialStep((int)TutorialStep.UseDash);
         }
 
         private void NotifyTutorialDashed()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 4) return;
-            if (CanGrantTutorialStarterGift())
-                EnsureTutorialBloodAtLeast(TutorialLookBloodTarget);
-            AdvanceTutorialStep(5);
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.UseDash) return;
+            if (CanGrantTutorialStarterGift() && !IsCharmPulseUnlocked())
+                EnsureTutorialBloodAtLeast(CharmPulseUnlockCost);
+            AdvanceTutorialStep((int)TutorialStep.CharmKiss);
         }
 
         private void NotifyTutorialUpgradeBought()
         {
             if (_state == null || _state.tutorialCompleted) return;
-            if (_state.tutorialStep == 3 && IsDashUnlocked())
+            if (_state.tutorialStep == (int)TutorialStep.UnlockDash && IsDashUnlocked())
             {
                 CloseDrawerAndMerchant();
-                AdvanceTutorialStep(4);
+                AdvanceTutorialStep((int)TutorialStep.UseDash);
                 return;
             }
-            if (_state.tutorialStep == 5)
+            if (_state.tutorialStep == (int)TutorialStep.CharmKiss && IsCharmPulseUnlocked())
             {
                 CloseDrawerAndMerchant();
-                AdvanceTutorialStep(6);
-                SpawnBurst(WorldConfig.AltarPos + Vector2.up * 0.8f, 16, GameCatalog.Hex("#f2cc72"));
-                StartTutorialCameraGlance(WorldConfig.AltarPos, 0.95f);
+                _tutorialStepAnimT = 0f;
+                _tutorialAutoNavigatedStep = false;
+                _audio?.Play("woo");
+                return;
             }
+            if (_state.tutorialStep == (int)TutorialStep.UpgradeLook)
+            {
+                CloseDrawerAndMerchant();
+                AdvanceTutorialStep((int)TutorialStep.AscendAtAltar);
+                SpawnBurst(_playerPos + Vector2.up * 0.8f, 16, GameCatalog.Hex("#f2cc72"));
+            }
+        }
+
+        private void NotifyTutorialCharmPulseUsed()
+        {
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.CharmKiss) return;
+            if (_climbableTrees == null || _climbableTrees.Count == 0)
+            {
+                if (CanGrantTutorialStarterGift())
+                    EnsureTutorialBloodAtLeast(TutorialLookBloodTarget);
+                AdvanceTutorialStep((int)TutorialStep.UpgradeLook);
+                return;
+            }
+            AdvanceTutorialStep((int)TutorialStep.ClimbTree);
+        }
+
+        private void NotifyTutorialTreeClimbed()
+        {
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.ClimbTree) return;
+            if (CanGrantTutorialStarterGift())
+                EnsureTutorialBloodAtLeast(TutorialLookBloodTarget);
+            AdvanceTutorialStep((int)TutorialStep.UpgradeLook);
         }
 
         private void NotifyTutorialMoonOffered()
@@ -549,13 +646,13 @@ namespace CrimsonCampus
 
         private void NotifyTutorialAscended()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 6) return;
-            AdvanceTutorialStep(7);
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.AscendAtAltar) return;
+            AdvanceTutorialStep((int)TutorialStep.BuyRelic);
         }
 
         private void NotifyTutorialMetaBought()
         {
-            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != 7) return;
+            if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.BuyRelic) return;
             CompleteTutorial();
         }
 
@@ -564,7 +661,7 @@ namespace CrimsonCampus
             if (_state == null) return;
 
             _state.tutorialCompleted = false;
-            _state.tutorialStep = 0;
+            _state.tutorialStep = (int)TutorialStep.Move;
             _tutorialMoveAccum = 0f;
             _tutorialLastPlayerPos = _playerPos;
             _tutorialPosInit = true;

@@ -84,8 +84,11 @@ namespace CrimsonCampus
 
             float chaseIntensity = Mathf.Clamp01((enemyPressure - 0.65f) / 4.85f);
 
+            float morganaFloor = GetMorganaMusicIntensityFloor();
             if (_bossActive)
                 chaseIntensity = Mathf.Max(chaseIntensity, _bossPhase2 ? 0.88f : 0.66f);
+            if (morganaFloor > 0f)
+                chaseIntensity = Mathf.Max(chaseIntensity, morganaFloor);
 
             bool bloodMoonActive = _state.moonTimeLeft > 0f;
             if (bloodMoonActive)
@@ -94,12 +97,12 @@ namespace CrimsonCampus
             // Synergie tempo :
             // - Calme (0..0.27) -> 96 BPM (valse de reference + violoncelle baroque subtil)
             // - Tension / cortege (0.28..0.63) -> 112 BPM (+ violoncelle, pizzicato, flute baroque)
-            // - Poursuite intense / beaucoup d'ennemis + filles / Boss (0.64..1.0) -> 128 BPM (+ timbales 3/4)
+            // - Poursuite intense / beaucoup d'ennemis + filles / Boss / Morgana (0.64..1.0) -> 128 BPM (+ timbales 3/4)
             float soloEnemies = chaseIntensity * 0.62f;
             float soloGirls = crowdIntensity * 0.34f;
             float synergy = Mathf.Sqrt(chaseIntensity * crowdIntensity) * 0.36f;
             float moonBoost = bloodMoonActive ? 0.14f : 0f;
-            float bossFloor = _bossActive ? (_bossPhase2 ? 0.88f : 0.68f) : 0f;
+            float bossFloor = Mathf.Max(_bossActive ? (_bossPhase2 ? 0.88f : 0.68f) : 0f, morganaFloor);
             float combinedIntensity = Mathf.Clamp01(Mathf.Max(bossFloor, soloEnemies + soloGirls + synergy + moonBoost));
 
             _audio.SetMusicIntensity(combinedIntensity);

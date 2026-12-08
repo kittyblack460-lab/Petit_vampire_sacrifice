@@ -14,6 +14,11 @@ namespace CrimsonCampus
         public readonly string HairColorId;
         public readonly string AccessoryId;
         public readonly bool ShowCrown;
+        public readonly string HeadAccessoryId;
+        public readonly string FaceAccessoryId;
+        public readonly string NeckAccessoryId;
+        public readonly string EyeColorId;
+        public readonly string AuraColorId;
 
         public VampireAppearance(
             string outfitId,
@@ -25,8 +30,51 @@ namespace CrimsonCampus
             OutfitId = string.IsNullOrEmpty(outfitId) ? WardrobeCatalog.DefaultOutfitId : outfitId;
             HairStyleId = string.IsNullOrEmpty(hairStyleId) ? WardrobeCatalog.DefaultHairStyleId : hairStyleId;
             HairColorId = string.IsNullOrEmpty(hairColorId) ? WardrobeCatalog.DefaultHairColorId : hairColorId;
-            AccessoryId = string.IsNullOrEmpty(accessoryId) ? WardrobeCatalog.DefaultAccessoryId : accessoryId;
-            ShowCrown = showCrown;
+
+            string acc = string.IsNullOrEmpty(accessoryId) ? WardrobeCatalog.DefaultAccessoryId : accessoryId;
+            string head = WardrobeCatalog.DefaultAccessoryId;
+            string face = WardrobeCatalog.DefaultAccessoryId;
+            string neck = WardrobeCatalog.DefaultAccessoryId;
+            if (acc != WardrobeCatalog.DefaultAccessoryId)
+            {
+                WardrobeAccessorySlot slot = WardrobeCatalog.GetSlotForAccessoryId(acc);
+                if (slot == WardrobeAccessorySlot.Head) head = acc;
+                else if (slot == WardrobeAccessorySlot.Face) face = acc;
+                else neck = acc;
+            }
+
+            HeadAccessoryId = head;
+            FaceAccessoryId = face;
+            NeckAccessoryId = neck;
+            AccessoryId = acc;
+            ShowCrown = head == "royal_crown"
+                || (showCrown && head == WardrobeCatalog.DefaultAccessoryId);
+            EyeColorId = WardrobeCatalog.DefaultEyeColorId;
+            AuraColorId = WardrobeCatalog.DefaultAuraColorId;
+        }
+
+        public VampireAppearance(
+            string outfitId,
+            string hairStyleId,
+            string hairColorId,
+            bool showCrown,
+            string headAccessoryId,
+            string faceAccessoryId,
+            string neckAccessoryId,
+            string eyeColorId,
+            string auraColorId)
+        {
+            OutfitId = string.IsNullOrEmpty(outfitId) ? WardrobeCatalog.DefaultOutfitId : outfitId;
+            HairStyleId = string.IsNullOrEmpty(hairStyleId) ? WardrobeCatalog.DefaultHairStyleId : hairStyleId;
+            HairColorId = string.IsNullOrEmpty(hairColorId) ? WardrobeCatalog.DefaultHairColorId : hairColorId;
+            HeadAccessoryId = string.IsNullOrEmpty(headAccessoryId) ? WardrobeCatalog.DefaultAccessoryId : headAccessoryId;
+            FaceAccessoryId = string.IsNullOrEmpty(faceAccessoryId) ? WardrobeCatalog.DefaultAccessoryId : faceAccessoryId;
+            NeckAccessoryId = string.IsNullOrEmpty(neckAccessoryId) ? WardrobeCatalog.DefaultAccessoryId : neckAccessoryId;
+            EyeColorId = string.IsNullOrEmpty(eyeColorId) ? WardrobeCatalog.DefaultEyeColorId : eyeColorId;
+            AuraColorId = string.IsNullOrEmpty(auraColorId) ? WardrobeCatalog.DefaultAuraColorId : auraColorId;
+            AccessoryId = WardrobeCatalog.ResolvePrimaryLegacyAccessoryId(HeadAccessoryId, FaceAccessoryId, NeckAccessoryId);
+            ShowCrown = HeadAccessoryId == "royal_crown"
+                || (showCrown && HeadAccessoryId == WardrobeCatalog.DefaultAccessoryId);
         }
 
         public static VampireAppearance Default => new VampireAppearance(
@@ -34,7 +82,11 @@ namespace CrimsonCampus
             WardrobeCatalog.DefaultHairStyleId,
             WardrobeCatalog.DefaultHairColorId,
             true,
-            WardrobeCatalog.DefaultAccessoryId);
+            WardrobeCatalog.DefaultAccessoryId,
+            WardrobeCatalog.DefaultAccessoryId,
+            WardrobeCatalog.DefaultAccessoryId,
+            WardrobeCatalog.DefaultEyeColorId,
+            WardrobeCatalog.DefaultAuraColorId);
     }
 
     public enum WardrobeUnlockKind
@@ -73,11 +125,16 @@ namespace CrimsonCampus
         public string NameFr;
         public string NameEn;
         public string NameEs;
+        public string DescFr;
+        public string DescEn;
+        public string DescEs;
+        public WardrobeAccessorySlot Slot;
         public WardrobeUnlockKind UnlockKind;
         public double RequiredLifetimeBlood;
         public bool IsHeadwear;
 
         public string GetName() => CrimsonLoc.Pick(NameFr, NameEn, NameEs);
+        public string GetDesc() => CrimsonLoc.Pick(DescFr, DescEn, DescEs);
     }
 
     public sealed class WardrobeHairStyleDef
@@ -113,10 +170,11 @@ namespace CrimsonCampus
     /// <summary>
     /// Complete cosmetic wardrobe catalog:
     /// - Outfits (5 via lifetime blood + 3 NG+ Extra Map legendaries)
-    /// - Accessories (Bat necklace, Gothic glasses, Gothic hats, Royal Crown)
+    /// - Accessories across 3 slots (Head, Face, Neck)
     /// - Hairstyles (5 cuts) & Hair colors (8 circular color swatches)
+    /// - Eye colors (7) & Aura colors (6) in WardrobeCatalog.Extras.cs
     /// </summary>
-    public static class WardrobeCatalog
+    public static partial class WardrobeCatalog
     {
         public const string DefaultOutfitId = "classic";
         public const string DefaultAccessoryId = "none";
@@ -272,36 +330,111 @@ namespace CrimsonCampus
                 NameFr = "Aucun",
                 NameEn = "None",
                 NameEs = "Ninguno",
+                DescFr = "Aucun accessoire sur cet emplacement.",
+                DescEn = "No accessory equipped in this slot.",
+                DescEs = "Ningun accesorio equipado en esta ranura.",
+                Slot = WardrobeAccessorySlot.Head,
                 UnlockKind = WardrobeUnlockKind.LifetimeBlood,
                 RequiredLifetimeBlood = 0,
                 IsHeadwear = false
             },
+            // --- COU (Neck) ---
             new WardrobeAccessoryDef
             {
                 Id = "bat_necklace",
                 NameFr = "Collier Bat",
                 NameEn = "Bat Choker",
                 NameEs = "Collar Murc.",
+                DescFr = "Pendentif chauve-souris en argent noirci au cou.",
+                DescEn = "Blackened silver bat pendant clasped at the neck.",
+                DescEs = "Colgante de murcielago en plata ennegrecida.",
+                Slot = WardrobeAccessorySlot.Neck,
                 UnlockKind = WardrobeUnlockKind.LifetimeBlood,
                 RequiredLifetimeBlood = 0,
                 IsHeadwear = false
             },
             new WardrobeAccessoryDef
             {
+                Id = "crimson_scarf",
+                NameFr = "Foulard Cramoisi",
+                NameEn = "Crimson Scarf",
+                NameEs = "Bufanda Carmesi",
+                DescFr = "Etole de soie pourpre flottant dans la brise nocturne.",
+                DescEn = "Crimson silk scarf drifting in the night breeze.",
+                DescEs = "Bufanda de seda carmesi agitada por la brisa nocturna.",
+                Slot = WardrobeAccessorySlot.Neck,
+                UnlockKind = WardrobeUnlockKind.LifetimeBlood,
+                RequiredLifetimeBlood = 2500,
+                IsHeadwear = false
+            },
+            new WardrobeAccessoryDef
+            {
+                Id = "black_rose_brooch",
+                NameFr = "Broche Rose Noire",
+                NameEn = "Black Rose Brooch",
+                NameEs = "Broche Rosa Negra",
+                DescFr = "Rose d'obsidienne sertie d'un eclat rubis au col.",
+                DescEn = "Obsidian rose clasped at the collar with a ruby glint.",
+                DescEs = "Rosa de obsidiana con destello rubi en el cuello.",
+                Slot = WardrobeAccessorySlot.Neck,
+                UnlockKind = WardrobeUnlockKind.LifetimeBlood,
+                RequiredLifetimeBlood = 18000,
+                IsHeadwear = false
+            },
+            // --- VISAGE (Face) ---
+            new WardrobeAccessoryDef
+            {
                 Id = "gothic_glasses",
                 NameFr = "Lunettes",
                 NameEn = "Goth Glasses",
                 NameEs = "Lentes Got.",
+                DescFr = "Monture ronde fumee d'erudit du campus maudit.",
+                DescEn = "Round tinted frames of the cursed campus scholar.",
+                DescEs = "Lentes redondos oscuros del erudito nocturno.",
+                Slot = WardrobeAccessorySlot.Face,
                 UnlockKind = WardrobeUnlockKind.LifetimeBlood,
                 RequiredLifetimeBlood = 1200,
                 IsHeadwear = false
             },
             new WardrobeAccessoryDef
             {
+                Id = "gold_monocle",
+                NameFr = "Monocle d'Or",
+                NameEn = "Gold Monocle",
+                NameEs = "Monoculo de Oro",
+                DescFr = "Verre fin cercle d'or avec chainette aristocratique.",
+                DescEn = "Gold-rimmed monocle with a fine aristocratic chain.",
+                DescEs = "Monoculo dorado con fina cadena aristocratica.",
+                Slot = WardrobeAccessorySlot.Face,
+                UnlockKind = WardrobeUnlockKind.LifetimeBlood,
+                RequiredLifetimeBlood = 6000,
+                IsHeadwear = false
+            },
+            new WardrobeAccessoryDef
+            {
+                Id = "masquerade_mask",
+                NameFr = "Masque de Bal",
+                NameEn = "Masquerade Mask",
+                NameEs = "Mascara de Baile",
+                DescFr = "Loup de velours brode des bals secrets du chateau.",
+                DescEn = "Embroidered velvet half-mask from castle masquerades.",
+                DescEs = "Antifaz de terciopelo bordado de los bailes secretos.",
+                Slot = WardrobeAccessorySlot.Face,
+                UnlockKind = WardrobeUnlockKind.LifetimeBlood,
+                RequiredLifetimeBlood = 35000,
+                IsHeadwear = false
+            },
+            // --- TETE (Head) ---
+            new WardrobeAccessoryDef
+            {
                 Id = "top_hat",
                 NameFr = "Haut-de-Forme",
                 NameEn = "Top Hat",
                 NameEs = "Somb. Copa",
+                DescFr = "Chapeau cylindrique en feutre noir et ruban sang.",
+                DescEn = "Tall black felt top hat wrapped in a blood ribbon.",
+                DescEs = "Sombrero de copa en fieltro negro con cinta roja.",
+                Slot = WardrobeAccessorySlot.Head,
                 UnlockKind = WardrobeUnlockKind.LifetimeBlood,
                 RequiredLifetimeBlood = 5000,
                 IsHeadwear = true
@@ -312,6 +445,10 @@ namespace CrimsonCampus
                 NameFr = "Chapeau Pointu",
                 NameEn = "Witch Hat",
                 NameEs = "Somb. Gotico",
+                DescFr = "Chapeau pointu a large bord des nuits de sabbat.",
+                DescEn = "Wide-brimmed pointed hat from midnight sabbaths.",
+                DescEs = "Sombrero puntiagudo de ala ancha de los aquelarres.",
+                Slot = WardrobeAccessorySlot.Head,
                 UnlockKind = WardrobeUnlockKind.LifetimeBlood,
                 RequiredLifetimeBlood = 25000,
                 IsHeadwear = true
@@ -322,6 +459,10 @@ namespace CrimsonCampus
                 NameFr = "Chapeau Plume",
                 NameEn = "Plumed Hat",
                 NameEs = "Somb. Pluma",
+                DescFr = "Chapeau de mousquetaire orne d'une longue plume carmin.",
+                DescEn = "Cavalier hat crowned with a sweeping crimson plume.",
+                DescEs = "Sombrero de caballero con larga pluma carmesi.",
+                Slot = WardrobeAccessorySlot.Head,
                 UnlockKind = WardrobeUnlockKind.LifetimeBlood,
                 RequiredLifetimeBlood = 80000,
                 IsHeadwear = true
@@ -332,6 +473,10 @@ namespace CrimsonCampus
                 NameFr = "Couronne",
                 NameEn = "Royal Crown",
                 NameEs = "Corona Real",
+                DescFr = "Couronne d'or et de rubis du souverain des vampires.",
+                DescEn = "Gold and ruby crown of the sovereign Vampire King.",
+                DescEs = "Corona de oro y rubies del soberano Rey Vampiro.",
+                Slot = WardrobeAccessorySlot.Head,
                 UnlockKind = WardrobeUnlockKind.VampireKingStory,
                 RequiredLifetimeBlood = 0,
                 IsHeadwear = true
@@ -604,10 +749,15 @@ namespace CrimsonCampus
                 if (IsHairStyleUnlocked(state, HairStyles[i])) count++;
             for (int i = 0; i < HairColors.Length; i++)
                 if (IsHairColorUnlocked(state, HairColors[i])) count++;
+            for (int i = 0; i < EyeColors.Length; i++)
+                if (IsEyeColorUnlocked(state, EyeColors[i])) count++;
+            for (int i = 0; i < AuraColors.Length; i++)
+                if (IsAuraColorUnlocked(state, AuraColors[i])) count++;
             return count;
         }
 
-        public static int CountTotalItems() => Outfits.Length + Accessories.Length + HairStyles.Length + HairColors.Length;
+        public static int CountTotalItems() =>
+            Outfits.Length + Accessories.Length + HairStyles.Length + HairColors.Length + EyeColors.Length + AuraColors.Length;
 
         public static VampireAppearance BuildAppearance(SaveState state)
         {
@@ -616,9 +766,29 @@ namespace CrimsonCampus
             if (!IsOutfitUnlocked(state, outfit))
                 outfit = Outfits[0];
 
-            WardrobeAccessoryDef acc = FindAccessory(state.wardrobeAccessoryId);
-            if (!IsAccessoryUnlocked(state, acc))
-                acc = Accessories[0];
+            string rawHead = state.wardrobeHeadAccessoryId;
+            string rawFace = state.wardrobeFaceAccessoryId;
+            string rawNeck = state.wardrobeNeckAccessoryId;
+            if (string.IsNullOrEmpty(rawHead) && string.IsNullOrEmpty(rawFace) && string.IsNullOrEmpty(rawNeck))
+            {
+                string legacy = state.wardrobeAccessoryId;
+                if (string.IsNullOrEmpty(legacy) && state.vampireKingUnlocked && state.wardrobeShowCrown)
+                    legacy = "royal_crown";
+                if (!string.IsNullOrEmpty(legacy) && legacy != DefaultAccessoryId)
+                {
+                    WardrobeAccessoryDef legacyDef = FindAccessory(legacy);
+                    if (legacyDef.Id != DefaultAccessoryId)
+                    {
+                        if (legacyDef.Slot == WardrobeAccessorySlot.Head) rawHead = legacyDef.Id;
+                        else if (legacyDef.Slot == WardrobeAccessorySlot.Face) rawFace = legacyDef.Id;
+                        else rawNeck = legacyDef.Id;
+                    }
+                }
+            }
+
+            string headId = ResolveUnlockedAccessoryForSlot(state, rawHead, WardrobeAccessorySlot.Head);
+            string faceId = ResolveUnlockedAccessoryForSlot(state, rawFace, WardrobeAccessorySlot.Face);
+            string neckId = ResolveUnlockedAccessoryForSlot(state, rawNeck, WardrobeAccessorySlot.Neck);
 
             WardrobeHairStyleDef hairStyle = FindHairStyle(state.wardrobeHairStyleId);
             if (!IsHairStyleUnlocked(state, hairStyle))
@@ -628,9 +798,25 @@ namespace CrimsonCampus
             if (!IsHairColorUnlocked(state, hairColor))
                 hairColor = HairColors[0];
 
-            bool showCrown = acc.Id == "royal_crown"
-                || (!acc.IsHeadwear && state.vampireKingUnlocked && state.wardrobeShowCrown && string.IsNullOrEmpty(state.wardrobeAccessoryId));
-            return new VampireAppearance(outfit.Id, hairStyle.Id, hairColor.Id, showCrown, acc.Id);
+            WardrobeEyeColorDef eyeColor = FindEyeColor(state.wardrobeEyeColorId);
+            if (!IsEyeColorUnlocked(state, eyeColor))
+                eyeColor = EyeColors[0];
+
+            WardrobeAuraColorDef auraColor = FindAuraColor(state.wardrobeAuraColorId);
+            if (!IsAuraColorUnlocked(state, auraColor))
+                auraColor = AuraColors[0];
+
+            bool showCrown = headId == "royal_crown";
+            return new VampireAppearance(
+                outfit.Id,
+                hairStyle.Id,
+                hairColor.Id,
+                showCrown,
+                headId,
+                faceId,
+                neckId,
+                eyeColor.Id,
+                auraColor.Id);
         }
     }
 }

@@ -603,6 +603,8 @@ namespace CrimsonCampus
                 bool atAltar = IsPlayerAtAltar();
                 if (IsAltarBlockedByVarehim())
                     NotifyAltarBlockedByVarehim();
+                else if (IsAltarBlockedByMorgana())
+                    NotifyAltarBlockedByMorgana();
                 else if (CanSacrificeAt(atAltar))
                     SacrificeCrowd(atAltar);
                 else if (GetTotalGirls() > 0)
@@ -666,7 +668,8 @@ namespace CrimsonCampus
                 return;
             }
 
-            // 1. Vignette atmospherique, Lune de Sang, Sceaux Lunaires, Nuit Eternelle, Pre-Aube & dangers (pixels natifs)
+            // 1. Vignette atmospherique, Lune de Sang, Sceaux Lunaires, Nuit Eternelle, Pre-Aube, Eclipse Morgana & dangers (pixels natifs)
+            GetMorganaEclipseOverlayInfo(out int morganaEclipsePhase, out float morganaEclipseIntensity, out Color morganaEclipseTint);
             _fx?.DrawScreenOverlay(
                 _state.moonTimeLeft > 0f,
                 _crimsonFlashAlpha,
@@ -683,7 +686,10 @@ namespace CrimsonCampus
                 _invisTimeLeft,
                 _slowMoTimeLeft,
                 _freezeTimeLeft,
-                GetVictoryDaylightIntensity());
+                GetVictoryDaylightIntensity(),
+                morganaEclipsePhase,
+                morganaEclipseIntensity,
+                morganaEclipseTint);
             DrawFollowerBloodScreenFx();
 
             // 2. Mise a l'echelle responsive du HUD pour ecrans Retina / HiDPI / 1080p / 720p

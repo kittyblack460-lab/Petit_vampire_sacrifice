@@ -171,7 +171,7 @@ namespace CrimsonCampus
                 ClimbableTreeNode nearest = FindNearestClimbableTree(_playerPos, TreeClimbInteractRadius, out _);
                 if (nearest == null) return false;
 
-                bool canClimb = (HasAnyActiveEnemy() && pressInteract) || pressClimbKey;
+                bool canClimb = ((HasAnyActiveEnemy() || IsTutorialClimbTreeStep()) && pressInteract) || pressClimbKey;
                 if (!canClimb) return false;
 
                 StartClimbingTree(nearest);
@@ -218,6 +218,7 @@ namespace CrimsonCampus
             _playerDir = 1; // Face au tronc
 
             TelemetryOnTreeClimbed();
+            NotifyTutorialTreeClimbed();
 
             ShakeClimbableTree(tree, 0.42f, 0.18f);
             _fx?.SpawnFootstepDust(_playerPos + Vector2.up * 0.1f, new Color(0.75f, 0.70f, 0.85f, 0.65f));

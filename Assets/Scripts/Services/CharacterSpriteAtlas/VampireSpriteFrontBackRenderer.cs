@@ -29,7 +29,9 @@ namespace CrimsonCampus
             bool hasGoldenGothic = false,
             string outfitId = "classic",
             string hairStyleId = "classic",
-            string accessoryId = "none")
+            string headAccessoryId = "none",
+            string faceAccessoryId = "none",
+            string neckAccessoryId = "none")
         {
             Color skinMid = p.SkinMid;
             Color skinShade = p.SkinShade;
@@ -227,10 +229,28 @@ namespace CrimsonCampus
                 // 8. Face OR Back Hair
                 if (!isBack)
                 {
-                    // Eyes
-                    Color eyeMain = hasEyes ? rubyMid : PixelDraw.Hex("#1e1b2e");
-                    Color eyeTop = hasEyes ? rubyDark : PixelDraw.Hex("#0d0514");
-                    Color eyeBot = hasEyes ? rubyHi : PixelDraw.Hex("#334155");
+                    // Eyes (custom wardrobe eye color + run upgrade luminous boost)
+                    Color eyeMain;
+                    Color eyeTop;
+                    Color eyeBot;
+                    if (hasEyes)
+                    {
+                        eyeMain = p.EyeMid;
+                        eyeTop = p.EyeDark;
+                        eyeBot = p.EyeHi;
+                    }
+                    else if (p.HasCustomEyes)
+                    {
+                        eyeMain = Color.Lerp(PixelDraw.Hex("#1e1b2e"), p.EyeMid, 0.78f);
+                        eyeTop = p.EyeDark;
+                        eyeBot = Color.Lerp(p.EyeMid, p.EyeHi, 0.55f);
+                    }
+                    else
+                    {
+                        eyeMain = PixelDraw.Hex("#1e1b2e");
+                        eyeTop = PixelDraw.Hex("#0d0514");
+                        eyeBot = PixelDraw.Hex("#334155");
+                    }
 
                     // Left eye (x=13..15)
                     PixelDraw.FillRect(tex, 13, 29 + bob, 3, 3, eyeMain);
@@ -245,9 +265,9 @@ namespace CrimsonCampus
 
                     if (hasEyes)
                     {
-                        // Subtle ruby glow on cheek right under eyes
-                        PixelDraw.BlendPx(tex, 14, 28 + bob, PixelDraw.Alpha(rubyHi, 0.35f));
-                        PixelDraw.BlendPx(tex, 21, 28 + bob, PixelDraw.Alpha(rubyHi, 0.35f));
+                        // Subtle colored glow on cheek right under eyes
+                        PixelDraw.BlendPx(tex, 14, 28 + bob, PixelDraw.Alpha(p.EyeHi, 0.35f));
+                        PixelDraw.BlendPx(tex, 21, 28 + bob, PixelDraw.Alpha(p.EyeHi, 0.35f));
                         PixelDraw.SetPx(tex, 15, 29 + bob, Color.white);
                         PixelDraw.SetPx(tex, 22, 29 + bob, Color.white);
                     }
@@ -298,14 +318,17 @@ namespace CrimsonCampus
                     DrawVampireWingsFront(tex, bob, wingPhase, isIdle);
                 }
 
-                // Vampire King Royal Crown atop hair
+                // Wardrobe accessories in depth order: Neck -> Face -> Head (Crown or Hat)
+                VampireSpriteAccessories.DrawFrontBack(tex, bob, isBack, neckAccessoryId, in p);
+                VampireSpriteAccessories.DrawFrontBack(tex, bob, isBack, faceAccessoryId, in p);
                 if (hasKingCrown)
                 {
                     VampireSpriteCrown.DrawCrownFrontBack(tex, bob, isBack, in p);
                 }
-
-                // Wardrobe accessories (Bat Necklace, Gothic Glasses, Gothic Hats)
-                VampireSpriteAccessories.DrawFrontBack(tex, bob, isBack, accessoryId, in p);
+                else
+                {
+                    VampireSpriteAccessories.DrawFrontBack(tex, bob, isBack, headAccessoryId, in p);
+                }
         }
     }
 }

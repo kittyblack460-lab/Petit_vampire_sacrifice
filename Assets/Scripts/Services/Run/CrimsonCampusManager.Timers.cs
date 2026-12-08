@@ -53,7 +53,7 @@ namespace CrimsonCampus
 
             bool atAltar = IsPlayerAtAltar();
             int totalGirls = GetTotalGirls();
-            bool altarBlocked = IsAltarBlockedByVarehim();
+            bool altarBlocked = IsAltarBlockedByVarehim() || IsAltarBlockedByMorgana();
             if (atAltar && totalGirls > 0 && !altarBlocked)
             {
                 _altarTimer += dt;

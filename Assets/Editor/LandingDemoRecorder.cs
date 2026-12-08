@@ -102,11 +102,8 @@ public static class LandingDemoRecorder
 
         SkyBatState[] skyBats = CreateInitialSkyBats(batSprites[0]);
 
-        // 4. Title crest (order 18) + 8 exact crimson blood drips (orders 15..17)
-        Sprite titleSp = LandingArtCatalog.TitleCrest != null ? ToSprite(LandingArtCatalog.TitleCrest) : null;
-        SpriteRenderer titleSr = titleSp != null
-            ? MakeRefQuad("TitleCrest", titleSp, LandingArtCatalog.TitleRect.x, LandingArtCatalog.TitleRect.y, LandingArtCatalog.TitleRect.width, LandingArtCatalog.TitleRect.height, Color.white, 18)
-            : null;
+        // 4. Animated Title Crest rig (halo, subtle mist, rising embers, articulated wings, sheen, skull eyes, sparkles) + 8 crimson drips
+        var titleRig = new LandingDemoTitleRig(whiteSp);
 
         Sprite dropSp = LandingArtCatalog.BloodDrop != null ? ToSprite(LandingArtCatalog.BloodDrop) : whiteSp;
         Color crimsonBorder = GameCatalog.Hex("#42050c");
@@ -372,13 +369,9 @@ public static class LandingDemoRecorder
                 b.Sr.color = new Color(1f, tint * 0.90f, tint * 0.92f, b.DepthAlpha);
             }
 
-            // Update title float & 8 exact crimson blood drips
+            // Update living title crest effects & 8 exact crimson blood drips
             float titleDy = LandingGothicTitle.ComputeFloatOffsetY(t);
-            if (titleSr != null)
-            {
-                Rect tr = LandingArtCatalog.TitleRect;
-                SetRefRect(titleSr, tr.x, tr.y + titleDy, tr.width, tr.height);
-            }
+            titleRig.Update(t);
 
             for (int i = 0; i < dripCount; i++)
             {

@@ -45,7 +45,7 @@ namespace CrimsonCampus
 
         private int DisperseEnemiesAfterSacrifice(int sacrificedCount, bool atAltar, Vector2 ritualCenter)
         {
-            if (_state == null || IsPeacefulEternalNightActive() || _bossActive || sacrificedCount <= 0)
+            if (_state == null || IsPeacefulEternalNightActive() || _bossActive || IsMorganaDuelActive() || sacrificedCount <= 0)
                 return 0;
 
             bool permHunt = CrimsonBalance.HasPact(_state, BloodPactFlags.PermanentHunt);
@@ -416,7 +416,7 @@ namespace CrimsonCampus
             int followersCount = GetTotalGirls();
 
             int step = _state != null ? Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1) : 0;
-            bool largePack = followersCount > 5 && step >= 1 && step <= 6;
+            bool largePack = followersCount > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar;
             if (!largePack)
             {
                 _packWarningShownForCycle = false;
@@ -434,13 +434,16 @@ namespace CrimsonCampus
             int maxTotal = GetTutorialMaxEnemies(followersCount);
             bool canSpawnNow = !_drawerOpen && !IsPlayerClimbingOrDropping() && !IsAscensionAnimActive();
 
-            // Loup-Garou d'initiation : 1 loup doux par defaut ; si la meute depasse 5 filles, des loups supplementaires arrivent progressivement jusqu'a maxTotal - 1
-            bool wolfReady = step == 0
+            // Loup-Garou d'initiation : 1 loup doux par defaut (garanti des ClimbTree) ; si la meute depasse 5 filles, renforts progressifs
+            bool wolfReady = step == (int)TutorialStep.Move
                 ? (_tutorialMoveAccum >= 0.45f || _tutorialStepElapsed >= 3.2f)
-                : (step == 7 ? _tutorialStepElapsed >= 3.5f : true);
+                : (step == (int)TutorialStep.BuyRelic ? _tutorialStepElapsed >= 3.5f : true);
             int targetWolves = largePack ? Math.Max(1, maxTotal - 1) : 1;
             bool needFirstWolf = activeWolves == 0;
             bool canSpawnExtraPackWolf = activeWolves < targetWolves && activeTotal < maxTotal && _postSacrificeSpawnGraceTimer <= 0f;
+
+            if (step == (int)TutorialStep.ClimbTree && needFirstWolf && canSpawnNow)
+                _tutorialWolfSpawnTimer = Mathf.Min(_tutorialWolfSpawnTimer, 0.35f);
 
             if (canSpawnNow && wolfReady && (needFirstWolf || canSpawnExtraPackWolf))
             {
@@ -460,8 +463,8 @@ namespace CrimsonCampus
                 _tutorialWolfSpawnTimer = targetWolves > 1 ? extraWolfCd : 2.8f;
             }
 
-            // Chasseur doux : apres le Bat Dash (etapes 4..6) OU des que le joueur porte plus de 5 filles a la fois (etapes 1..6)
-            bool hunterAllowed = ((step >= 4 && step <= 6) || largePack) && _postSacrificeSpawnGraceTimer <= 0f;
+            // Chasseur doux : apres le Bat Dash (UseDash..AscendAtAltar) OU des que le joueur porte plus de 5 filles a la fois
+            bool hunterAllowed = ((step >= (int)TutorialStep.UseDash && step <= (int)TutorialStep.AscendAtAltar) || largePack) && _postSacrificeSpawnGraceTimer <= 0f;
             if (canSpawnNow && hunterAllowed && activeCoreHunters == 0 && activeTotal < maxTotal)
             {
                 float rate = followersCount > 5 ? 1.35f : (followersCount >= 2 ? 1.25f : 1.0f);

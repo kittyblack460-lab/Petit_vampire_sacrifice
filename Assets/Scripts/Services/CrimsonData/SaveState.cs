@@ -61,6 +61,7 @@ namespace CrimsonCampus
         public bool tutorialCompleted;
         public int tutorialStep;
         public bool tutorialStarterGiftsGranted;
+        public int tutorialContextTipsSeen;
         public float totalPlayTimeSec;
 
         // --- V4 : La Lune Eternelle (objectif incremental 3h -> Nuit Eternelle) ---
@@ -117,13 +118,21 @@ namespace CrimsonCampus
         public int morganaTauntStage;
         public bool morganaFinalDuelPending;
 
-        // --- Armoire du Chateau (personnalisation permanente : tenue, accessoire, coiffure, couleur de cheveux) ---
+        // --- Armoire du Chateau (personnalisation permanente : tenue, accessoires multi-slots, coiffure, yeux, aura, presets) ---
         public string wardrobeOutfitId = "";
         public string wardrobeAccessoryId = "";
+        public string wardrobeHeadAccessoryId = "";
+        public string wardrobeFaceAccessoryId = "";
+        public string wardrobeNeckAccessoryId = "";
         public string wardrobeHairStyleId = "classic";
         public string wardrobeHairColorId = "midnight";
+        public string wardrobeEyeColorId = "default";
+        public string wardrobeAuraColorId = "default";
         public bool wardrobeShowCrown = true;
         public int wardrobeSeenUnlockCount = -1;
+        public List<string> wardrobeSeenItemIds = new List<string>();
+        public bool wardrobeSeenInitialized;
+        public WardrobePresetSlot[] wardrobePresets = new WardrobePresetSlot[3];
 
         public void EnsureValid()
         {
@@ -201,8 +210,22 @@ namespace CrimsonCampus
                 activeContractTarget = 8;
             }
             if (tutorialStep < 0) tutorialStep = 0;
-            if (tutorialCompleted || (semesters > 0 && tutorialStep < 8))
+            if (tutorialContextTipsSeen < 0) tutorialContextTipsSeen = 0;
+            if (tutorialCompleted)
+            {
+                if (tutorialStep < 10) tutorialStep = 10;
                 tutorialStarterGiftsGranted = true;
+            }
+            else if (semesters > 0 && !tutorialStarterGiftsGranted && tutorialStep < 9)
+            {
+                tutorialCompleted = true;
+                tutorialStep = 10;
+                tutorialStarterGiftsGranted = true;
+            }
+            else if (semesters > 0 && tutorialStep < 9)
+            {
+                tutorialStarterGiftsGranted = true;
+            }
             if (totalPlayTimeSec < 0f || float.IsNaN(totalPlayTimeSec) || float.IsInfinity(totalPlayTimeSec)) totalPlayTimeSec = 0f;
             if (runSurvivalTimeSec < 0f || float.IsNaN(runSurvivalTimeSec) || float.IsInfinity(runSurvivalTimeSec)) runSurvivalTimeSec = 0f;
             if (bestSurvivalTimeSec < 0f || float.IsNaN(bestSurvivalTimeSec) || float.IsInfinity(bestSurvivalTimeSec)) bestSurvivalTimeSec = 0f;
@@ -246,13 +269,46 @@ namespace CrimsonCampus
             else
                 wardrobeOutfitId = resolvedOutfit.Id;
 
-            if (string.IsNullOrEmpty(wardrobeAccessoryId))
-                wardrobeAccessoryId = (vampireKingUnlocked && wardrobeShowCrown) ? "royal_crown" : WardrobeCatalog.DefaultAccessoryId;
-            WardrobeAccessoryDef resolvedAcc = WardrobeCatalog.FindAccessory(wardrobeAccessoryId);
-            if (!WardrobeCatalog.IsAccessoryUnlocked(this, resolvedAcc))
-                wardrobeAccessoryId = WardrobeCatalog.DefaultAccessoryId;
-            else
-                wardrobeAccessoryId = resolvedAcc.Id;
+            bool noSlotAccessories = string.IsNullOrEmpty(wardrobeHeadAccessoryId)
+                && string.IsNullOrEmpty(wardrobeFaceAccessoryId)
+                && string.IsNullOrEmpty(wardrobeNeckAccessoryId);
+            if (noSlotAccessories)
+            {
+                string legacyAcc = wardrobeAccessoryId;
+                if (string.IsNullOrEmpty(legacyAcc))
+                    legacyAcc = (vampireKingUnlocked && wardrobeShowCrown) ? "royal_crown" : WardrobeCatalog.DefaultAccessoryId;
+
+                wardrobeHeadAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+                wardrobeFaceAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+                wardrobeNeckAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+
+                if (!string.IsNullOrEmpty(legacyAcc) && legacyAcc != WardrobeCatalog.DefaultAccessoryId)
+                {
+                    WardrobeAccessoryDef legacyDef = WardrobeCatalog.FindAccessory(legacyAcc);
+                    if (legacyDef.Id != WardrobeCatalog.DefaultAccessoryId)
+                    {
+                        switch (legacyDef.Slot)
+                        {
+                            case WardrobeAccessorySlot.Head:
+                                wardrobeHeadAccessoryId = legacyDef.Id;
+                                break;
+                            case WardrobeAccessorySlot.Face:
+                                wardrobeFaceAccessoryId = legacyDef.Id;
+                                break;
+                            case WardrobeAccessorySlot.Neck:
+                                wardrobeNeckAccessoryId = legacyDef.Id;
+                                break;
+                        }
+                    }
+                }
+            }
+
+            wardrobeHeadAccessoryId = WardrobeCatalog.ResolveUnlockedAccessoryForSlot(this, wardrobeHeadAccessoryId, WardrobeAccessorySlot.Head);
+            wardrobeFaceAccessoryId = WardrobeCatalog.ResolveUnlockedAccessoryForSlot(this, wardrobeFaceAccessoryId, WardrobeAccessorySlot.Face);
+            wardrobeNeckAccessoryId = WardrobeCatalog.ResolveUnlockedAccessoryForSlot(this, wardrobeNeckAccessoryId, WardrobeAccessorySlot.Neck);
+            wardrobeShowCrown = wardrobeHeadAccessoryId == "royal_crown";
+            wardrobeAccessoryId = WardrobeCatalog.ResolvePrimaryLegacyAccessoryId(
+                wardrobeHeadAccessoryId, wardrobeFaceAccessoryId, wardrobeNeckAccessoryId);
 
             WardrobeHairStyleDef resolvedHair = WardrobeCatalog.FindHairStyle(wardrobeHairStyleId);
             if (!WardrobeCatalog.IsHairStyleUnlocked(this, resolvedHair))
@@ -266,11 +322,73 @@ namespace CrimsonCampus
             else
                 wardrobeHairColorId = resolvedColor.Id;
 
+            WardrobeEyeColorDef resolvedEye = WardrobeCatalog.FindEyeColor(wardrobeEyeColorId);
+            if (!WardrobeCatalog.IsEyeColorUnlocked(this, resolvedEye))
+                wardrobeEyeColorId = WardrobeCatalog.DefaultEyeColorId;
+            else
+                wardrobeEyeColorId = resolvedEye.Id;
+
+            WardrobeAuraColorDef resolvedAura = WardrobeCatalog.FindAuraColor(wardrobeAuraColorId);
+            if (!WardrobeCatalog.IsAuraColorUnlocked(this, resolvedAura))
+                wardrobeAuraColorId = WardrobeCatalog.DefaultAuraColorId;
+            else
+                wardrobeAuraColorId = resolvedAura.Id;
+
+            if (wardrobePresets == null) wardrobePresets = new WardrobePresetSlot[3];
+            else if (wardrobePresets.Length != 3) Array.Resize(ref wardrobePresets, 3);
+            for (int i = 0; i < wardrobePresets.Length; i++)
+            {
+                if (wardrobePresets[i] == null)
+                    wardrobePresets[i] = new WardrobePresetSlot();
+                WardrobePresetSlot p = wardrobePresets[i];
+                if (!p.hasData)
+                {
+                    if (p.outfitId == null) p.outfitId = "";
+                    if (p.headAccessoryId == null) p.headAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+                    if (p.faceAccessoryId == null) p.faceAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+                    if (p.neckAccessoryId == null) p.neckAccessoryId = WardrobeCatalog.DefaultAccessoryId;
+                    if (p.hairStyleId == null) p.hairStyleId = WardrobeCatalog.DefaultHairStyleId;
+                    if (p.hairColorId == null) p.hairColorId = WardrobeCatalog.DefaultHairColorId;
+                    if (p.eyeColorId == null) p.eyeColorId = WardrobeCatalog.DefaultEyeColorId;
+                    if (p.auraColorId == null) p.auraColorId = WardrobeCatalog.DefaultAuraColorId;
+                    continue;
+                }
+
+                WardrobeOutfitDef po = WardrobeCatalog.FindOutfit(p.outfitId);
+                p.outfitId = WardrobeCatalog.IsOutfitUnlocked(this, po) ? po.Id : WardrobeCatalog.DefaultOutfitId;
+                p.headAccessoryId = WardrobeCatalog.ResolveUnlockedAccessoryForSlot(this, p.headAccessoryId, WardrobeAccessorySlot.Head);
+                p.faceAccessoryId = WardrobeCatalog.ResolveUnlockedAccessoryForSlot(this, p.faceAccessoryId, WardrobeAccessorySlot.Face);
+                p.neckAccessoryId = WardrobeCatalog.ResolveUnlockedAccessoryForSlot(this, p.neckAccessoryId, WardrobeAccessorySlot.Neck);
+
+                WardrobeHairStyleDef phs = WardrobeCatalog.FindHairStyle(p.hairStyleId);
+                p.hairStyleId = WardrobeCatalog.IsHairStyleUnlocked(this, phs) ? phs.Id : WardrobeCatalog.DefaultHairStyleId;
+
+                WardrobeHairColorDef phc = WardrobeCatalog.FindHairColor(p.hairColorId);
+                p.hairColorId = WardrobeCatalog.IsHairColorUnlocked(this, phc) ? phc.Id : WardrobeCatalog.DefaultHairColorId;
+
+                WardrobeEyeColorDef pe = WardrobeCatalog.FindEyeColor(p.eyeColorId);
+                p.eyeColorId = WardrobeCatalog.IsEyeColorUnlocked(this, pe) ? pe.Id : WardrobeCatalog.DefaultEyeColorId;
+
+                WardrobeAuraColorDef pa = WardrobeCatalog.FindAuraColor(p.auraColorId);
+                p.auraColorId = WardrobeCatalog.IsAuraColorUnlocked(this, pa) ? pa.Id : WardrobeCatalog.DefaultAuraColorId;
+            }
+
+            if (wardrobeSeenItemIds == null)
+                wardrobeSeenItemIds = new List<string>();
+            if (!wardrobeSeenInitialized)
+            {
+                List<string> unlockedKeys = WardrobeCatalog.GetAllUnlockedItemKeys(this);
+                for (int i = 0; i < unlockedKeys.Count; i++)
+                {
+                    if (!wardrobeSeenItemIds.Contains(unlockedKeys[i]))
+                        wardrobeSeenItemIds.Add(unlockedKeys[i]);
+                }
+                wardrobeSeenInitialized = true;
+            }
+
             int unlockedNow = WardrobeCatalog.CountUnlockedTotal(this);
-            if (wardrobeSeenUnlockCount < 0)
-                wardrobeSeenUnlockCount = unlockedNow;
-            else if (wardrobeSeenUnlockCount > unlockedNow)
-                wardrobeSeenUnlockCount = unlockedNow;
+            int unseenNow = WardrobeCatalog.CountUnseenTotal(this);
+            wardrobeSeenUnlockCount = Mathf.Clamp(unlockedNow - unseenNow, 0, unlockedNow);
         }
     }
 }

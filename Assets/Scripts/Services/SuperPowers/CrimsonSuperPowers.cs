@@ -284,7 +284,8 @@ namespace CrimsonCampus
             if (curIdx < 0) curIdx = 0;
             int step = delta > 0 ? 1 : -1;
             int nextIdx = (curIdx + step + owned.Count) % owned.Count;
-            EquipSuperPower(owned[nextIdx], true);
+            if (EquipSuperPower(owned[nextIdx], true))
+                NotifyContextTipSuperPowerCycled();
         }
 
         private void BuyPowerEvolution(PowerEvolutionDef def)
@@ -371,6 +372,13 @@ namespace CrimsonCampus
                     $"Super Poder desbloqueado: {T(def.Name)}! Equipalo desde la Tienda o Cruceta Izq/Der."));
             }
 
+            int ownedSuperCount = 0;
+            for (int i = 0; i < GameCatalog.SuperPowers.Length; i++)
+            {
+                if (_state.upgrades.Contains(GameCatalog.SuperPowers[i].Id))
+                    ownedSuperCount++;
+            }
+            NotifyContextTipSuperPowerPurchased(ownedSuperCount);
             NotifyTutorialUpgradeBought();
             NotifyMissionEvent(MissionEventType.UpgradeBought, 1.0);
             TelemetryOnPurchase(def.Id, "super_power", def.Cost, "blood", 1);
@@ -423,6 +431,7 @@ namespace CrimsonCampus
 
             _invisTimeLeft = GetSuperPowerMaxDuration("super_invis");
             _superPowerCooldownLeft = GetSuperPowerMaxCooldown("super_invis");
+            NotifyContextTipSuperPowerUsed();
             _invisWispAccum = 0f;
             _invisAfterimageAccum = 0f;
             _invisWhispered = false;
@@ -485,6 +494,7 @@ namespace CrimsonCampus
 
             _slowMoTimeLeft = GetSuperPowerMaxDuration("super_slowmo");
             _superPowerCooldownLeft = GetSuperPowerMaxCooldown("super_slowmo");
+            NotifyContextTipSuperPowerUsed();
             _slowMoTrailAccum = 0f;
             _slowMoTickAccum = 0f;
             _slowMoTickIndex = 1;
@@ -523,6 +533,7 @@ namespace CrimsonCampus
 
             _freezeTimeLeft = GetSuperPowerMaxDuration("super_freeze");
             _superPowerCooldownLeft = GetSuperPowerMaxCooldown("super_freeze");
+            NotifyContextTipSuperPowerUsed();
             _freezeSnowAccum = 0f;
             _freezeWaveOrigin = _playerPos;
             _freezeWaveElapsed = 0f;

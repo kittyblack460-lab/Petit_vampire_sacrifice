@@ -81,6 +81,12 @@ namespace CrimsonCampus
 
             if (chosen == null) return;
 
+            if (IsMorganaDuelActive() && TryFindMorganaArenaGirlSpawnPos(out Vector2 arenaPos))
+            {
+                _roamingGirls.Add(CreateGirlEntity(chosen, arenaPos, false));
+                return;
+            }
+
             for (int tries = 0; tries < 25; tries++)
             {
                 float x = UnityEngine.Random.Range(chosen.SpawnBox.xMin, chosen.SpawnBox.xMax);

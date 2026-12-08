@@ -3,7 +3,7 @@ using static CrimsonCampus.CharacterSpriteCommon;
 
 namespace CrimsonCampus
 {
-    /// <summary>Shared color palette for vampire sprite rendering (outfits + hair colors).</summary>
+    /// <summary>Shared color palette for vampire sprite rendering (outfits + hair + eye colors).</summary>
     internal readonly struct VampireSpritePalette
     {
         public readonly Color SkinMid, SkinShade, SkinHi;
@@ -15,6 +15,8 @@ namespace CrimsonCampus
         public readonly Color RubyMid, RubyHi, RubyDark;
         public readonly Color GoldDark, GoldMid, GoldHi;
         public readonly Color HairDark, HairMid, HairHi, HairSpec;
+        public readonly Color EyeDark, EyeMid, EyeHi;
+        public readonly bool HasCustomEyes;
 
         public VampireSpritePalette(
             bool hasHair,
@@ -22,7 +24,8 @@ namespace CrimsonCampus
             bool hasRoyalCape = false,
             bool hasGoldenGothic = false,
             string outfitId = "classic",
-            string hairColorId = "midnight")
+            string hairColorId = "midnight",
+            string eyeColorId = "default")
         {
             SkinMid = PixelDraw.Hex("#fff0f4");
             SkinShade = PixelDraw.Hex("#e3c5d1");
@@ -206,6 +209,17 @@ namespace CrimsonCampus
                 HairHi = PixelDraw.Hex(hc.HiHex);
                 HairSpec = PixelDraw.Hex(hc.SpecHex);
             }
+
+            // Custom eye color ramp from WardrobeCatalog
+            string effectiveEyeColor = string.IsNullOrEmpty(eyeColorId) ? WardrobeCatalog.DefaultEyeColorId : eyeColorId;
+            WardrobeEyeColorDef eyeDef = WardrobeCatalog.FindEyeColor(effectiveEyeColor);
+            HasCustomEyes = !string.IsNullOrEmpty(eyeColorId)
+                && eyeColorId != WardrobeCatalog.DefaultEyeColorId
+                && eyeDef != null
+                && eyeDef.Id != WardrobeCatalog.DefaultEyeColorId;
+            EyeDark = PixelDraw.Hex(eyeDef.DarkHex);
+            EyeMid = PixelDraw.Hex(eyeDef.MidHex);
+            EyeHi = PixelDraw.Hex(eyeDef.HiHex);
         }
     }
 
@@ -239,20 +253,39 @@ namespace CrimsonCampus
             string hairColorId = string.IsNullOrEmpty(appearance.HairColorId)
                 ? WardrobeCatalog.DefaultHairColorId
                 : appearance.HairColorId;
-            string accessoryId = string.IsNullOrEmpty(appearance.AccessoryId)
+            string headAccessoryId = string.IsNullOrEmpty(appearance.HeadAccessoryId)
                 ? WardrobeCatalog.DefaultAccessoryId
-                : appearance.AccessoryId;
+                : appearance.HeadAccessoryId;
+            string faceAccessoryId = string.IsNullOrEmpty(appearance.FaceAccessoryId)
+                ? WardrobeCatalog.DefaultAccessoryId
+                : appearance.FaceAccessoryId;
+            string neckAccessoryId = string.IsNullOrEmpty(appearance.NeckAccessoryId)
+                ? WardrobeCatalog.DefaultAccessoryId
+                : appearance.NeckAccessoryId;
+            if (headAccessoryId == WardrobeCatalog.DefaultAccessoryId
+                && faceAccessoryId == WardrobeCatalog.DefaultAccessoryId
+                && neckAccessoryId == WardrobeCatalog.DefaultAccessoryId
+                && !string.IsNullOrEmpty(appearance.AccessoryId)
+                && appearance.AccessoryId != WardrobeCatalog.DefaultAccessoryId)
+            {
+                WardrobeAccessorySlot legacySlot = WardrobeCatalog.GetSlotForAccessoryId(appearance.AccessoryId);
+                if (legacySlot == WardrobeAccessorySlot.Head) headAccessoryId = appearance.AccessoryId;
+                else if (legacySlot == WardrobeAccessorySlot.Face) faceAccessoryId = appearance.AccessoryId;
+                else neckAccessoryId = appearance.AccessoryId;
+            }
+            string eyeColorId = string.IsNullOrEmpty(appearance.EyeColorId)
+                ? WardrobeCatalog.DefaultEyeColorId
+                : appearance.EyeColorId;
 
             WardrobeOutfitDef outfitDef = WardrobeCatalog.FindOutfit(outfitId);
-            WardrobeAccessoryDef accDef = WardrobeCatalog.FindAccessory(accessoryId);
             bool effectiveGolden = outfitId == "golden_gothic" || (string.IsNullOrEmpty(appearance.OutfitId) && hasGoldenGothic);
             bool effectiveCape = hasCape || hasRoyalCape || effectiveGolden || (outfitDef != null && outfitDef.ForcesCape);
             bool effectiveEyes = hasEyes || effectiveGolden;
-            bool effectiveCrown = accessoryId == "royal_crown"
-                || (hasKingCrown && (accDef == null || !accDef.IsHeadwear));
-            bool tallCanvas = effectiveCrown || VampireSpriteAccessories.NeedsTallCanvas(accessoryId);
+            bool effectiveCrown = headAccessoryId == "royal_crown"
+                || (hasKingCrown && (string.IsNullOrEmpty(headAccessoryId) || headAccessoryId == WardrobeCatalog.DefaultAccessoryId));
+            bool tallCanvas = effectiveCrown || VampireSpriteAccessories.NeedsTallCanvas(headAccessoryId);
 
-            string key = $"vamp_{hasHair}_{effectiveEyes}_{hasFangs}_{effectiveCape}_{hasRose}_{hasWings}_{d}_{f}_{isIdle}_{effectiveCrown}_{hasRoyalCape}_{effectiveGolden}_{outfitId}_{hairStyleId}_{hairColorId}_{accessoryId}";
+            string key = $"vamp_{hasHair}_{effectiveEyes}_{hasFangs}_{effectiveCape}_{hasRose}_{hasWings}_{d}_{f}_{isIdle}_{effectiveCrown}_{hasRoyalCape}_{effectiveGolden}_{outfitId}_{hairStyleId}_{hairColorId}_{headAccessoryId}_{faceAccessoryId}_{neckAccessoryId}_{eyeColorId}";
             if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
 
             int texH = tallCanvas ? 48 : 44;
@@ -261,7 +294,7 @@ namespace CrimsonCampus
             int renderDir = mirrorLeft ? 3 : d;
 
             VampireSpritePalette palette = new VampireSpritePalette(
-                hasHair, effectiveCape, hasRoyalCape, effectiveGolden, outfitId, hairColorId);
+                hasHair, effectiveCape, hasRoyalCape, effectiveGolden, outfitId, hairColorId, eyeColorId);
 
             int bob;
             int capeSway;
@@ -287,14 +320,16 @@ namespace CrimsonCampus
                 VampireSpriteFrontBackRenderer.Draw(
                     tex, renderDir, f, isIdle, bob, capeSway, wingPhase,
                     hasHair, effectiveEyes, hasFangs, effectiveCape, hasRose, hasWings, in palette,
-                    effectiveCrown, hasRoyalCape, effectiveGolden, outfitId, hairStyleId, accessoryId);
+                    effectiveCrown, hasRoyalCape, effectiveGolden, outfitId, hairStyleId,
+                    headAccessoryId, faceAccessoryId, neckAccessoryId);
             }
             else
             {
                 VampireSpriteSideRenderer.Draw(
                     tex, f, isIdle, bob, capeSway, wingPhase,
                     hasHair, effectiveEyes, hasFangs, effectiveCape, hasRose, hasWings, in palette,
-                    effectiveCrown, hasRoyalCape, effectiveGolden, outfitId, hairStyleId, accessoryId);
+                    effectiveCrown, hasRoyalCape, effectiveGolden, outfitId, hairStyleId,
+                    headAccessoryId, faceAccessoryId, neckAccessoryId);
             }
 
             if (mirrorLeft)

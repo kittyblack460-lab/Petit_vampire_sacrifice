@@ -43,7 +43,7 @@ namespace CrimsonCampus
             _state.moonTimeLeft = 0f;
             _state.repBoots = 0;
             _state.tutorialCompleted = true;
-            _state.tutorialStep = 6;
+            _state.tutorialStep = TutorialTotalSteps;
             CrimsonBalance.SetMetaLevel(_state, "meta_magnet", 0);
 
             switch (stageIndex)

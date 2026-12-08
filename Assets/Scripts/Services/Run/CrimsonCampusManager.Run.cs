@@ -469,6 +469,8 @@ namespace CrimsonCampus
             if (HasAnySuperPowerOwned() && GetSuperPowersDockRect().Contains(m)) return true;
             Rect tutoRect = GetTutorialOverlayRect();
             if (tutoRect.width > 1f && tutoRect.Contains(m)) return true;
+            Rect tipRect = GetTutorialContextTipRect();
+            if (tipRect.width > 1f && tipRect.Contains(m)) return true;
             if (ShouldShowUpgradeIncentive() && GetUpgradeIncentiveRect(GetBottomDockRect()).Contains(m)) return true;
             if (GetMinimapRect().Contains(m)) return true;
             if (_drawerAnimT < 0.5f && new Rect(HudRight - 154f, 12f, 144f, 54f).Contains(m)) return true;
