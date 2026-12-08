@@ -98,12 +98,12 @@ namespace CrimsonCampus
             return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
         }
 
-        private static float GetBaseEnemySpeed(EnemyKind kind, float refPlayerSpd, int threatTier, int rank, bool bloodMoonFrenzy, float survivalTimeSec = 0f)
+        private float GetBaseEnemySpeed(EnemyKind kind, float refPlayerSpd, int threatTier, int rank, bool bloodMoonFrenzy, float survivalTimeSec = 0f)
         {
             switch (kind)
             {
                 case EnemyKind.Varehim:
-                    return refPlayerSpd * VarehimSpeedMultVsPlayer;
+                    return CrimsonBalance.CalcVarehimSpeed(_state, refPlayerSpd, bloodMoonFrenzy);
                 case EnemyKind.PackHound:
                     return CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTimeSec);
                 case EnemyKind.Exorcist:
@@ -500,10 +500,12 @@ namespace CrimsonCampus
             if (kind == EnemyKind.Varehim)
             {
                 float nextDur = GetCurrentVarehimHuntDurationSec();
+                bool atCap = nextDur >= VarehimMaxHuntDurationSec - 0.05f;
+                string suffix = atCap ? " (MAX)" : " (+1s)";
                 ShowToast(CrimsonLoc.Pick(
-                    $"Varehim s'est evanoui ! Prochaine traque : {nextDur:0.#}s (+10%) !",
-                    $"Varehim vanished! Next hunt: {nextDur:0.#}s (+10%)!",
-                    $"Varehim se desvanecio! Proxima caza: {nextDur:0.#}s (+10%)!"));
+                    $"Varehim s'est evanoui ! Prochaine traque : {nextDur:0.#}s{suffix} !",
+                    $"Varehim vanished! Next hunt: {nextDur:0.#}s{suffix}!",
+                    $"Varehim se desvanecio! Proxima caza: {nextDur:0.#}s{suffix}!"));
             }
             else if (kind == EnemyKind.HunterElite)
                 ShowToast(CrimsonLoc.Pick("L'Inquisiteur d'Argent a perdu ta trace.", "The Silver Inquisitor lost your trail.", "El Inquisidor de Plata perdio tu rastro."));

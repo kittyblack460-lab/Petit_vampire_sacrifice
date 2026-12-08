@@ -357,6 +357,24 @@ namespace CrimsonCampus
             return refSpeed * ratio;
         }
 
+        // Vitesse de Varehim calibree sur le Bat Dash :
+        // garde toujours +2.60..+4.30 u/s au-dessus de la marche (Bat Dash indispensable du debut a la fin),
+        // recompense la relique Roses "Vitesse Nocturne" (-0.24 u/s par niv.) et plafonne la vitesse brute pour rester lisible.
+        public static float CalcVarehimSpeed(SaveState s, float nonMoonPlayerSpeed, bool bloodMoonFrenzy)
+        {
+            const float baseSpeed = 7.8f;
+            int metaSpeedLvl = GetMetaLevel(s, "meta_shield");
+            float speedGain = Mathf.Max(0f, nonMoonPlayerSpeed - baseSpeed);
+            float closingGap = 2.90f + speedGain * 0.12f - metaSpeedLvl * 0.24f;
+            closingGap = Mathf.Clamp(closingGap, 2.60f, 4.30f);
+
+            float spd = nonMoonPlayerSpeed + closingGap;
+            if (bloodMoonFrenzy)
+                spd = Mathf.Max(spd * 1.06f, nonMoonPlayerSpeed + 2.40f);
+            float maxSpd = bloodMoonFrenzy ? 26.5f : 24.8f;
+            return Mathf.Min(maxSpd, spd);
+        }
+
         // Nombre d'ennemis actifs qui quittent le campus apres un sacrifice (incite a sacrifier pour calmer la traque)
         public static int CalcSacrificeRetreatCount(int activeEnemies, int sacrificedCount, bool atAltar, bool permHunt)
         {

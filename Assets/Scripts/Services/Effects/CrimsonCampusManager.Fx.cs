@@ -53,7 +53,7 @@ namespace CrimsonCampus
                 GirlEntity g = _roamingGirls[i];
                 if (Vector2.Distance(g.Pos, _playerPos) > pulseRange) continue;
                 CalmPanickedGirl(g);
-                g.CharmProgress += g.IsTeddyBearGirl ? (charmGain / TeddyCharmTimeMultiplier) : charmGain;
+                g.CharmProgress += g.IsTeddyBearGirl ? (0.72f / TeddyCharmTimeMultiplier) : charmGain;
                 SpawnBurst(g.Pos + Vector2.up * 0.7f, wavePlus ? 5 : 3, GameCatalog.Hex(g.IsTeddyBearGirl ? "#c026d3" : (wavePlus ? "#ec4899" : "#f43f5e")));
                 _fx?.SpawnCharmSparkle(g.Pos + Vector2.up * 0.7f);
                 if (g.CharmProgress >= 1f) CollectGirl(g, i);

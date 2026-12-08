@@ -11,11 +11,12 @@ namespace CrimsonCampus
         // =====================================================================
         private const string PrefTeddyVarehimTest = "cc_flag_teddy_varehim";
         private const float TeddyCharmTimeMultiplier = 4f;
+        private const float TeddyCharmDecayRate = 0.45f;
         private const float VarehimHuntDurationSec = 10f;
-        private const float VarehimSurvivalDurationGrowth = 1.10f;
-        private const float VarehimSpeedMultVsPlayer = 1.38f;
-        private const float TeddyRespawnDelaySec = 5f;
-        private const float TeddyDarkSwitchThreshold = 0.35f;
+        private const float VarehimSurvivalStepSec = 1.0f;
+        private const float VarehimMaxHuntDurationSec = 18.0f;
+        private const float VarehimSpawnRampSec = 0.75f;
+        private const float TeddyRespawnDelaySec = 25f;
 
         private bool _teddyVarehimTestEnabled;
         private float _teddyRespawnTimer;
@@ -27,7 +28,8 @@ namespace CrimsonCampus
         private float GetCurrentVarehimHuntDurationSec()
         {
             int survived = _state != null ? Math.Max(0, _state.varehimSurvivedCount) : 0;
-            return Mathf.Round(VarehimHuntDurationSec * Mathf.Pow(VarehimSurvivalDurationGrowth, survived) * 10f) / 10f;
+            float dur = VarehimHuntDurationSec + survived * VarehimSurvivalStepSec;
+            return Mathf.Min(VarehimMaxHuntDurationSec, Mathf.Round(dur * 10f) / 10f);
         }
 
         private void OnVarehimSurvived(EnemyEntity e)
@@ -264,16 +266,24 @@ namespace CrimsonCampus
             Vector2 spawnPos = Vector2.zero;
             bool found = false;
 
+            float currentAuraR = GetCharmAuraRadius();
+            float nearMinDist = Mathf.Max(8.0f, currentAuraR + 2.5f);
+            float nearMaxDist = Mathf.Max(14.5f, nearMinDist + 5.5f);
+            float farMinDist = Mathf.Max(14.0f, currentAuraR + 4.0f);
+            float farMaxDist = Mathf.Max(32.0f, farMinDist + 12.0f);
+
             if (preferNearPlayer)
             {
                 for (int tries = 0; tries < 28; tries++)
                 {
                     float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float dist = UnityEngine.Random.Range(6.8f, 12.5f);
+                    float dist = UnityEngine.Random.Range(nearMinDist, nearMaxDist);
                     Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
                     cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
                     cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-                    if (!IsPointBlocked(cand.x, cand.y, 0.9f) && Vector2.Distance(cand, _playerPos) >= 5.5f)
+                    if (!IsPointBlocked(cand.x, cand.y, 0.9f)
+                        && Vector2.Distance(cand, _playerPos) >= nearMinDist - 0.5f
+                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 8.5f)
                     {
                         spawnPos = cand;
                         found = true;
@@ -284,14 +294,16 @@ namespace CrimsonCampus
 
             if (!found)
             {
-                for (int tries = 0; tries < 32; tries++)
+                for (int tries = 0; tries < 36; tries++)
                 {
                     float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float dist = UnityEngine.Random.Range(9.5f, 22.0f);
+                    float dist = UnityEngine.Random.Range(farMinDist, farMaxDist);
                     Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
                     cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
                     cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-                    if (!IsPointBlocked(cand.x, cand.y, 0.9f) && Vector2.Distance(cand, _playerPos) >= 7.5f)
+                    if (!IsPointBlocked(cand.x, cand.y, 0.9f)
+                        && Vector2.Distance(cand, _playerPos) >= farMinDist - 0.5f
+                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 10.0f)
                     {
                         spawnPos = cand;
                         found = true;
@@ -303,6 +315,24 @@ namespace CrimsonCampus
             if (!found)
             {
                 for (int tries = 0; tries < 25; tries++)
+                {
+                    float x = UnityEngine.Random.Range(chosen.SpawnBox.xMin, chosen.SpawnBox.xMax);
+                    float y = UnityEngine.Random.Range(chosen.SpawnBox.yMin, chosen.SpawnBox.yMax);
+                    Vector2 cand = new Vector2(x, y);
+                    if (!IsPointBlocked(x, y, 0.9f)
+                        && Vector2.Distance(cand, _playerPos) >= currentAuraR + 2.0f
+                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 8.0f)
+                    {
+                        spawnPos = cand;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!found)
+            {
+                for (int tries = 0; tries < 20; tries++)
                 {
                     float x = UnityEngine.Random.Range(chosen.SpawnBox.xMin, chosen.SpawnBox.xMax);
                     float y = UnityEngine.Random.Range(chosen.SpawnBox.yMin, chosen.SpawnBox.yMax);
@@ -441,6 +471,12 @@ namespace CrimsonCampus
             Vector2 spawnPos = _playerPos + Vector2.right * 14f;
             bool found = false;
 
+            float refPlayerSpd = CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state);
+            float spdT = Mathf.Clamp01((refPlayerSpd - 7.8f) / 13.7f);
+            float spawnMinDist = Mathf.Lerp(13.0f, 18.0f, spdT);
+            float spawnMaxDist = Mathf.Lerp(15.5f, 22.0f, spdT);
+            float spawnSafeFloor = Mathf.Lerp(11.0f, 15.5f, spdT);
+
             float baseAngle = _playerVelocity.sqrMagnitude > 0.25f
                 ? Mathf.Atan2(_playerVelocity.y, _playerVelocity.x) + Mathf.PI
                 : UnityEngine.Random.Range(0f, Mathf.PI * 2f);
@@ -448,11 +484,11 @@ namespace CrimsonCampus
             for (int tries = 0; tries < 32; tries++)
             {
                 float ang = baseAngle + tries * 0.42f + UnityEngine.Random.Range(-0.2f, 0.2f);
-                float dist = UnityEngine.Random.Range(13.0f, 15.2f);
+                float dist = UnityEngine.Random.Range(spawnMinDist, spawnMaxDist);
                 Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
                 cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
                 cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-                if (Vector2.Distance(cand, _playerPos) >= 11.0f
+                if (Vector2.Distance(cand, _playerPos) >= spawnSafeFloor
                     && !IsPointBlocked(cand.x, cand.y, 0.9f)
                     && (!sanctuaryActive || Vector2.Distance(cand, WorldConfig.AltarPos) > AltarEnemyBarrierRadius + 1.8f))
                 {
@@ -491,11 +527,13 @@ namespace CrimsonCampus
             string durStr = $"{huntDuration:0.#}s";
             if (survived > 0)
             {
-                int bonusPct = Mathf.RoundToInt((Mathf.Pow(VarehimSurvivalDurationGrowth, survived) - 1f) * 100f);
+                bool atCap = huntDuration >= VarehimMaxHuntDurationSec - 0.05f;
+                int extraSec = Mathf.RoundToInt(huntDuration - VarehimHuntDurationSec);
+                string tag = atCap ? "MAX" : $"+{extraSec}s";
                 ShowToast(CrimsonLoc.Pick(
-                    $"VAREHIM ARRIVE ! Survivez {durStr} (+{bonusPct}%) !",
-                    $"VAREHIM IS COMING! Survive {durStr} (+{bonusPct}%)!",
-                    $"VAREHIM VIENE! Sobrevive {durStr} (+{bonusPct}%)!"));
+                    $"VAREHIM ARRIVE ! Survivez {durStr} ({tag}) !",
+                    $"VAREHIM IS COMING! Survive {durStr} ({tag})!",
+                    $"VAREHIM VIENE! Sobrevive {durStr} ({tag})!"));
             }
             else
             {

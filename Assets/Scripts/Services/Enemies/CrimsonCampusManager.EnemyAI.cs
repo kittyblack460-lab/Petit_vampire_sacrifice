@@ -327,9 +327,14 @@ namespace CrimsonCampus
 
                 if (isVarehim)
                 {
-                    // VAREHIM : predateur spectral ultra-rapide qui traque directement le joueur pendant 10s
-                    spd = Mathf.Max(GetPlayerSpeed() * 1.15f, refPlayerSpd * VarehimSpeedMultVsPlayer);
-                    Vector2 leadTarget = _playerPos + _playerVelocity * 0.25f;
+                    // VAREHIM : predateur spectral calibre sur le Bat Dash, avec courte montee en vitesse au spawn
+                    float baseVarehimSpd = CrimsonBalance.CalcVarehimSpeed(_state, refPlayerSpd, bloodMoonFrenzy);
+                    float spawnRamp = VarehimSpawnRampSec > 0.01f
+                        ? Mathf.Lerp(0.25f, 1.0f, Mathf.Clamp01(e.AliveTime / VarehimSpawnRampSec))
+                        : 1.0f;
+                    spd = baseVarehimSpd * spawnRamp;
+                    Vector2 leadOffset = Vector2.ClampMagnitude(_playerVelocity * 0.20f, 2.2f);
+                    Vector2 leadTarget = _playerPos + leadOffset;
                     Vector2 toLead = leadTarget - e.Pos;
                     Vector2 desiredDir = toLead.sqrMagnitude > 0.04f ? toLead.normalized : dir;
                     moveDir = ComputeSmartChaseDirection(e.Pos, desiredDir, _playerPos, true, 0.50f, forceNav, out isDetouring);
