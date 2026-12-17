@@ -158,6 +158,7 @@ namespace CrimsonCampus
             _state.pendingBloodPacts = 0;
             _state.eternalNightAchieved = false;
             _state.morganaTauntStage = 0;
+            _state.morganaPendingTauntStage = 0;
             _state.morganaFinalDuelPending = false;
             ClearMorganaDuelHazards();
             _state.varehimSurvivedCount = 0;
@@ -213,6 +214,7 @@ namespace CrimsonCampus
             _state.moonTimeLeft = 0f;
             _state.runMaxThreatTier = 0;
             _state.runMaxRank = 1;
+            _state.runSacrificeCount = 0;
             _state.runHuntedSacrifices = 0;
             _state.runPerfectDodges = 0;
             _state.runSurvivalTimeSec = 0f;
@@ -224,7 +226,6 @@ namespace CrimsonCampus
             _state.savedHunterHeat = 0f;
             _state.activeBloodPacts = _state.pendingBloodPacts;
             _state.bloodShieldsLeft = 0;
-            _state.morganaTauntStage = 0;
             _state.morganaFinalDuelPending = false;
             _state.runAltarMemoryMinor = 0;
             _state.runAltarMemoryMajor = 0;
@@ -239,6 +240,8 @@ namespace CrimsonCampus
             ClearProjectiles();
             ClearBossEntities();
             ResetMorganaAntagonistState();
+            if (_ascResetInProgress)
+                ArmMorganaVisitIfPendingAfterAscension();
             ClearRitualsAndParticles();
             CancelAscensionAnim();
             CleanupDeathVisuals();
@@ -318,6 +321,8 @@ namespace CrimsonCampus
                 _state.activeContractProgress = 0;
                 _state.varehimSurvivedCount = 0;
                 _state.eternalNightAchieved = false;
+                _state.morganaTauntStage = 0;
+                _state.morganaPendingTauntStage = 0;
                 _state.victoryModalDismissed = false;
                 _state.lunarSealsBroken = 0;
                 _state.eternalMoonBlood = 0.0;
@@ -381,6 +386,8 @@ namespace CrimsonCampus
             foreach (EnemyEntity e in _enemies) if (e.Go != null) Destroy(e.Go);
             _enemies.Clear();
             ClearEnemyAttackEffects();
+            ClearNgShockwaves();
+            CleanupVarehimPortals();
         }
 
         private void ClearProjectiles()
@@ -399,6 +406,7 @@ namespace CrimsonCampus
             foreach (ParticleFx p in _particles) if (p.Go) Destroy(p.Go);
             _particles.Clear();
             _floatLabels.Clear();
+            CleanupVarehimPortals();
             _fx?.ClearTransientFx();
         }
 

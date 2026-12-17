@@ -6,7 +6,7 @@ namespace CrimsonCampus
     /// Full controller accessibility & Xbox/PlayStation visual prompts for the Castle Wardrobe:
     /// - 3 seamless focus zones (Grid, Presets/Surprise Bar, Pedestal Controls Bar) so EVERY button
     ///   is reachable via D-pad / Left Stick + Confirm;
-    /// - Direct shortcuts (LT/RT or Right Stick to rotate, X/Square Walk, Y/Triangle Zoom,
+    /// - Direct shortcuts (LT/RT or Right Stick to rotate, X/Square Walk,
     ///   Select/Touchpad Full Form, LB/RB or L1/R1 Tabs, B/Circle Back, Start Play);
     /// - Crisp Retina Xbox/PlayStation/Steam Deck button badges on pedestal, tabs & footer controls.
     /// </summary>
@@ -16,7 +16,7 @@ namespace CrimsonCampus
         {
             Grid = 0,
             PresetsBar = 1, // 0..2 = Fav 1..3, 3 = Sauver, 4 = Surprise
-            PedestalBar = 2 // 0 = <, 1 = Walk, 2 = >, 3 = Zoom, 4 = Form+, 5 = Reset (when visible)
+            PedestalBar = 2 // 0 = <, 1 = Walk, 2 = >, 3 = Form+, 4 = Reset (when visible)
         }
 
         private WardrobeFocusZone _wardrobeFocusZone = WardrobeFocusZone.Grid;
@@ -26,7 +26,7 @@ namespace CrimsonCampus
 
         private bool IsWardrobeGridFocused() => _wardrobeFocusZone == WardrobeFocusZone.Grid;
 
-        private int GetWardrobePedestalButtonCount() => HasWardrobeLockedPreview() ? 6 : 5;
+        private int GetWardrobePedestalButtonCount() => HasWardrobeLockedPreview() ? 5 : 4;
 
         private void ResetWardrobeFocusZoneToGrid()
         {
@@ -329,14 +329,10 @@ namespace CrimsonCampus
                         StepWardrobePreviewDir(1);
                         break;
                     case 3:
-                        _wardrobeFaceZoom = !_wardrobeFaceZoom;
-                        _audio?.Play("click");
-                        break;
-                    case 4:
                         _wardrobePreviewFullForm = !_wardrobePreviewFullForm;
                         _audio?.Play("click");
                         break;
-                    case 5:
+                    case 4:
                         if (HasWardrobeLockedPreview())
                         {
                             ResetWardrobeLockedPreview();

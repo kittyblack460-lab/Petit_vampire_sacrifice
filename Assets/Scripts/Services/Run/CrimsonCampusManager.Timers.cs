@@ -54,13 +54,14 @@ namespace CrimsonCampus
             bool atAltar = IsPlayerAtAltar();
             int totalGirls = GetTotalGirls();
             bool altarBlocked = IsAltarBlockedByVarehim() || IsAltarBlockedByMorgana();
+            const float altarChargeDuration = AltarVisualService.ChargeTime;
             if (atAltar && totalGirls > 0 && !altarBlocked)
             {
                 _altarTimer += dt;
                 _altarChargeSr.enabled = true;
-                float prog = Mathf.Clamp01(_altarTimer / 0.65f);
-                _altarChargeSr.transform.localScale = Vector3.one * (WorldConfig.AltarRadius * (0.25f + prog * 0.85f));
-                if (_altarTimer >= 0.65f)
+                float prog = Mathf.Clamp01(_altarTimer / altarChargeDuration);
+                _altarChargeSr.transform.localScale = Vector3.one * (WorldConfig.AltarSanctuaryRadius * (0.25f + prog * 0.75f));
+                if (_altarTimer >= altarChargeDuration)
                 {
                     SacrificeCrowd(true);
                 }
@@ -71,8 +72,8 @@ namespace CrimsonCampus
                 _altarChargeSr.enabled = _altarTimer > 0.02f;
                 if (_altarChargeSr.enabled)
                 {
-                    float prog = Mathf.Clamp01(_altarTimer / 0.65f);
-                    _altarChargeSr.transform.localScale = Vector3.one * (WorldConfig.AltarRadius * (0.25f + prog * 0.85f));
+                    float prog = Mathf.Clamp01(_altarTimer / altarChargeDuration);
+                    _altarChargeSr.transform.localScale = Vector3.one * (WorldConfig.AltarSanctuaryRadius * (0.25f + prog * 0.75f));
                 }
             }
 
@@ -89,7 +90,7 @@ namespace CrimsonCampus
                 ref _altarSanctuaryPulse,
                 dt);
             UpdateAltarAscensionVisual(false);
-            float altarCharge01 = Mathf.Clamp01(_altarTimer / 0.65f);
+            float altarCharge01 = Mathf.Clamp01(_altarTimer / altarChargeDuration);
             _altarGroundMemory?.Tick(dt, altarCharge01);
             if (_altarEvolution != null && _state != null)
             {

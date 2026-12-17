@@ -118,6 +118,13 @@ namespace CrimsonCampus
             new Vector2(68.20f, 44.60f)
         };
 
+        private void ClearNgShockwaves()
+        {
+            for (int i = 0; i < _ngShockwaves.Count; i++)
+                if (_ngShockwaves[i].Go != null) Destroy(_ngShockwaves[i].Go);
+            _ngShockwaves.Clear();
+        }
+
         private void ClearNgPlusHazards()
         {
             for (int i = 0; i < _ngHolyFountains.Count; i++)
@@ -128,9 +135,7 @@ namespace CrimsonCampus
                 if (_ngFloorSpikes[i].Go != null) Destroy(_ngFloorSpikes[i].Go);
             _ngFloorSpikes.Clear();
 
-            for (int i = 0; i < _ngShockwaves.Count; i++)
-                if (_ngShockwaves[i].Go != null) Destroy(_ngShockwaves[i].Go);
-            _ngShockwaves.Clear();
+            ClearNgShockwaves();
 
             for (int i = 0; i < _ngSolarRays.Count; i++)
                 if (_ngSolarRays[i].Go != null) Destroy(_ngSolarRays[i].Go);

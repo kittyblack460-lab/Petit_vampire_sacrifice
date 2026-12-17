@@ -71,6 +71,12 @@ namespace CrimsonCampus
             },
             new MetaUpgradeDef
             {
+                Id = "meta_fov", Name = "Horizon Nocturne", Branch = "Survie",
+                Description = "+7% Champ de vision (FOV) / niv. (max +35%)",
+                BaseCost = 3, CostMult = 1.78, MaxLevel = 5, IconKey = "fov"
+            },
+            new MetaUpgradeDef
+            {
                 Id = "meta_veil", Name = "Voile d'Ombre", Branch = "Risque",
                 Description = "-1 Chasseur | -29% Loups / niv.",
                 BaseCost = 3, CostMult = 2.00, MaxLevel = 5, IconKey = "cloak"

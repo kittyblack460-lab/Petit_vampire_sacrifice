@@ -404,7 +404,6 @@ namespace CrimsonCampus
                     e.LungeDir = dir;
                     if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
                     _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.65f, dir, false);
-                    _audio?.PlayAt("alpha_telegraph", e.Pos, 1.08f);
                     return;
                 }
 
@@ -417,7 +416,6 @@ namespace CrimsonCampus
                 e.LungeDir = ComputePredictiveWolfLeapDir(e, dir, false, activeWolfLungers, true);
                 if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
                 _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.5f, e.LungeDir, false);
-                _audio?.PlayAt("alpha_telegraph", e.Pos);
                 return;
             }
 
@@ -433,7 +431,6 @@ namespace CrimsonCampus
                 e.LungeDir = ComputePredictiveWolfLeapDir(e, dir, isTutorialMode, activeWolfLungers, false);
                 if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
                 _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.5f, e.LungeDir, false);
-                _audio?.PlayAt("alpha_telegraph", e.Pos);
                 return;
             }
 
@@ -448,7 +445,6 @@ namespace CrimsonCampus
             e.LungeDir = ComputePredictiveWolfLeapDir(e, dir, isTutorialMode, activeWolfLungers, true);
             if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
             _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.5f, e.LungeDir, false);
-            _audio?.PlayAt("wolf_telegraph", e.Pos);
         }
 
         private void UpdateWolfTelegraph(
@@ -537,7 +533,6 @@ namespace CrimsonCampus
                 e.LungeActive = isAlpha ? 0.70f : 0.55f;
                 e.AfterimageTimer = 0f;
                 _fx?.SpawnEnemyCue(e.Pos + e.LungeDir * 0.7f, e.LungeDir, false);
-                _audio?.PlayAt("wolf_lunge", e.Pos, isAlpha ? 1.1f : 1.0f);
             }
         }
 
@@ -589,7 +584,6 @@ namespace CrimsonCampus
                     e.LungeDir = ComputePredictiveWolfLeapDir(e, dir, isTutorialMode, 0, false);
                     if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
                     _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.6f, e.LungeDir, false);
-                    _audio?.PlayAt("alpha_telegraph", e.Pos);
                 }
                 else
                 {
@@ -616,7 +610,6 @@ namespace CrimsonCampus
                     e.LungeDir = ComputePredictiveWolfLeapDir(e, dir, false, 0, false);
                     if (e.TelegraphSr != null) e.TelegraphSr.enabled = true;
                     _fx?.SpawnEnemyCue(e.Pos + Vector2.up * 0.6f, e.LungeDir, false);
-                    _audio?.PlayAt("alpha_telegraph", e.Pos);
                 }
                 else
                 {

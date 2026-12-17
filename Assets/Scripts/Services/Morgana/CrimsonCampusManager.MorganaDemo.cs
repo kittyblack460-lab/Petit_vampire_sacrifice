@@ -47,7 +47,8 @@ namespace CrimsonCampus
                 _state.tutorialCompleted = true;
                 _state.tutorialStep = TutorialTotalSteps;
                 _state.eternalNightAchieved = false;
-                _state.morganaTauntStage = 3;
+                _state.morganaTauntStage = 2;
+                _state.morganaPendingTauntStage = 2;
                 _state.morganaFinalDuelPending = true;
                 string[] look = { "hair", "eyes", "fangs", "cape", "rose", "wings", "bat_dash", "charm_pulse" };
                 for (int i = 0; i < look.Length; i++)
@@ -98,9 +99,9 @@ namespace CrimsonCampus
 
             if (_cam != null)
             {
-                _baseCamOrthoSize = 7.4f;
-                _cam.orthographicSize = 7.8f;
-                Vector2 focus = WorldConfig.AltarPos + new Vector2(0f, 1.95f);
+                _baseCamOrthoSize = 8.4f;
+                _cam.orthographicSize = 8.8f;
+                Vector2 focus = WorldConfig.AltarPos + new Vector2(0f, 2.95f);
                 _cam.transform.position = new Vector3(focus.x, focus.y, -10f);
             }
         }
@@ -237,7 +238,7 @@ namespace CrimsonCampus
 
             if (_cam != null)
             {
-                Vector2 focus = Vector2.Lerp(WorldConfig.AltarPos + new Vector2(0f, 1.85f), _morganaPos + new Vector2(0f, -1.2f), 0.30f);
+                Vector2 focus = Vector2.Lerp(WorldConfig.AltarPos + new Vector2(0f, 2.85f), _morganaPos + new Vector2(0f, -0.4f), 0.35f);
                 Vector3 nextPos = Vector3.Lerp(_cam.transform.position, new Vector3(focus.x, focus.y, -10f), Mathf.Min(1f, dt * 5f));
                 if (_shakeTimer > 0f)
                 {

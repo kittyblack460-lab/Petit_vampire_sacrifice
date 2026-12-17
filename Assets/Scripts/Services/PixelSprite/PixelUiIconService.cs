@@ -13,7 +13,7 @@ namespace CrimsonCampus
             "stat_aura", "stat_speed", "stat_combo", "stat_tithe", "stat_charm_speed", "stat_spawn",
             "pact", "sun", "lure",
             "double_dash", "charm_plus", "super_invis", "super_slowmo", "super_freeze", "super_cd",
-            "teddy", "teddy_dark", "varehim"
+            "fov", "teddy", "teddy_dark", "varehim"
         };
 
         internal static Texture2D GetUiTexture(string name)

@@ -154,7 +154,8 @@ namespace CrimsonCampus
                         _bossPendingAction = BossPendingAction.Lunge;
                         _bossTelegraphTimer = _bossPhase2 ? 0.36f : 0.45f;
                         _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.6f, _bossLungeDir, false);
-                        _audio?.PlayAt("alpha_telegraph", _bossWorldPos, _bossSealIndex == 1 ? 1.10f : 0.98f);
+                        if (_bossSealIndex != 1)
+                            _audio?.PlayAt("alpha_telegraph", _bossWorldPos, 0.98f);
                     }
                     else
                     {
@@ -300,7 +301,6 @@ namespace CrimsonCampus
                     _bossPendingAction = BossPendingAction.Lunge;
                     _bossTelegraphTimer = _bossPhase2 ? 0.38f : 0.48f;
                     _fx?.SpawnEnemyCue(_bossWorldPos + Vector2.up * 0.6f, _bossLungeDir, false);
-                    _audio?.PlayAt("alpha_telegraph", _bossWorldPos, 1.10f);
                     break;
 
                 case 2: // Inquisitrice Seraphina : spirale d'orbes sacres + teleportation a l'Autel en P2
@@ -404,7 +404,8 @@ namespace CrimsonCampus
                 case BossPendingAction.Lunge:
                     _bossLungeTimer = _bossPhase2 ? 0.54f : 0.62f;
                     _bossAfterimageTimer = 0f;
-                    _audio?.PlayAt(_bossSealIndex == 1 ? "wolf_lunge" : "solar_ray_ignite", _bossWorldPos, 1.12f);
+                    if (_bossSealIndex != 1)
+                        _audio?.PlayAt("solar_ray_ignite", _bossWorldPos, 1.12f);
                     break;
 
                 case BossPendingAction.SeraphinaTeleport:

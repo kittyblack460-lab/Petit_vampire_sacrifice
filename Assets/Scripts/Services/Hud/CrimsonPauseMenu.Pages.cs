@@ -21,7 +21,7 @@ namespace CrimsonCampus
                 ? 514f
                 : (_pausePage == PausePage.Help
                     ? (_pauseHelpTab == 0 ? 506f : 494f)
-                    : (_pauseOptionsTab == 0 ? 452f : (_pauseOptionsTab == 1 ? 452f : (_pauseOptionsTab == 2 ? 498f : 396f))));
+                    : (_pauseOptionsTab == 0 ? 452f : (_pauseOptionsTab == 1 ? 452f : (_pauseOptionsTab == 2 ? 498f : 358f))));
             float w = Mathf.Min(targetW, maxW);
             float h = Mathf.Min(targetH, maxH);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
@@ -792,21 +792,13 @@ namespace CrimsonCampus
                 _smallStyle);
             GUI.color = prevGodHint;
 
-            // 2. Flag de test : Rose Scellee & Varehim
-            float testY = godY + 38f;
-            GUI.Label(new Rect(x, testY, lw, 28f), CrimsonLoc.Pick("Test : Rose & Varehim", "Test: Rose & Varehim", "Test: Rosa y Varehim"), _boldStyle);
-            if (DrawPauseMenuButton("po_teddy_varehim", new Rect(x + lw, testY, 116f, 28f), _teddyVarehimTestEnabled ? T("OUI") : T("NON"), _teddyVarehimTestEnabled ? _btnRedStyle : _btnDarkStyle, 2))
-            {
-                ToggleTeddyVarehimTestFlag();
-            }
-
-            // 3 & 4. Effacer progression + Retour
+            // 2 & 3. Effacer progression + Retour
             float btnY = r.yMax - 64f;
             float halfW = (totalW - 12f) * 0.5f;
-            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 3))
+            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 2))
                 TriggerEraseConfirm();
 
-            if (DrawPauseMenuButton("po_lang_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 4))
+            if (DrawPauseMenuButton("po_lang_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 3))
             {
                 _pausePage = PausePage.Main;
                 _pauseFocusIdx = 5;

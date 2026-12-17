@@ -240,7 +240,7 @@ namespace CrimsonCampus
             string cdStr = FormatSuperCooldown(curCd);
             string tagStr = def.Id == "super_invis"
                 ? CrimsonLoc.Pick("FURTIF", "STEALTH", "SIGILO")
-                : (def.Id == "super_slowmo" ? "x0.5" : CrimsonLoc.Pick("GLACE", "FREEZE", "HIELO"));
+                : (def.Id == "super_slowmo" ? "x0.2" : CrimsonLoc.Pick("GLACE", "FREEZE", "HIELO"));
 
             DrawPreviewMiniPill(new Rect(panelR.x + 12f, badgeY, b1W, 17f), durStr, accent, alpha);
             DrawPreviewMiniPill(new Rect(panelR.x + 12f + b1W + badgeGap, badgeY, b2W, 17f), cdStr, GameCatalog.Hex("#fbbf24"), alpha, "super_cd");

@@ -624,7 +624,7 @@ namespace CrimsonCampus
             float worldDt = dt * GetSuperWorldTimeScale() * hitstopMult;
             if (!morganaIntroLocked)
                 UpdateSpawning(worldDt);
-            UpdateRoamingGirls(morganaIntroLocked ? worldDt * 0.15f : worldDt);
+            UpdateRoamingGirls(morganaIntroLocked ? worldDt * 0.15f : worldDt, morganaIntroLocked ? worldDt * 0.15f : dt);
             UpdateFollowersFormation(morganaIntroLocked ? worldDt * 0.15f : worldDt);
             UpdateCompanions(dt);
             UpdateSacrificeAnimations(dt);

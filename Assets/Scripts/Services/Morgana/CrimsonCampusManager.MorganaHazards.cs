@@ -113,34 +113,15 @@ namespace CrimsonCampus
                     if (!c.Detonated)
                     {
                         c.Detonated = true;
-                        GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-                        Color crimson = GameCatalog.Hex("#ef1d42");
-                        if (c.IsComet)
-                        {
-                            // Impact de comete : pilier vertical AscensionBeam + eclat or/cramoisi
-                            SpawnParticle(c.Pos, Vector2.zero, 0.58f, accent, ParticleKind.AscensionBeam, 1.55f);
-                            SpawnBurst(c.Pos + Vector2.up * 0.35f, 16, accent);
-                            SpawnBurst(c.Pos + Vector2.up * 0.25f, 10, secondary);
-                            SpawnParticle(c.Pos, Vector2.zero, 0.52f, crimson, ParticleKind.PerfectDodgeRing, 1.78f);
-                            if (CrimsonVfxSettings.ScreenShakeEnabled)
-                                TriggerShake(0.16f, 0.16f);
-                        }
-                        else
-                        {
-                            // Detonation de cercle maudit : double onde cramoisi-violet riche
-                            Color burstCol = _morganaDuelPhase >= 3 ? secondary : primary;
-                            SpawnBurst(c.Pos + Vector2.up * 0.30f, 12, burstCol);
-                            SpawnBurst(c.Pos + Vector2.up * 0.25f, 6, crimson);
-                            SpawnParticle(c.Pos, Vector2.zero, 0.50f, burstCol, ParticleKind.PerfectDodgeRing, 1.42f);
-                            if (CrimsonVfxSettings.DecorativeFxEnabled)
-                                SpawnParticle(c.Pos, Vector2.zero, 0.38f, crimson, ParticleKind.PerfectDodgeRing, 0.96f);
-                        }
+                        SpawnBurst(c.Pos + Vector2.up * 0.25f, c.IsComet ? 8 : 6, MorganaSoftGold);
+                        if (c.IsComet && CrimsonVfxSettings.ScreenShakeEnabled)
+                            TriggerShake(0.12f, 0.12f);
                         _audio?.PlayAt("morgana_curse_boom", c.Pos);
                     }
 
                     float at = Mathf.Clamp01((c.Elapsed - c.WarningDuration) / Mathf.Max(0.05f, c.ActiveDuration));
-                    if (c.Sr != null) c.Sr.color = new Color(1f, 0.92f, 0.65f, 1f - at);
-                    if (c.InnerSr != null) c.InnerSr.color = new Color(1f, 0.92f, 0.65f, 1f - at);
+                    if (c.Sr != null) c.Sr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, (1f - at) * 0.62f);
+                    if (c.InnerSr != null) c.InnerSr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, (1f - at) * 0.45f);
 
                     float checkR = _dashInvulnTimer > 0f ? (c.Radius + 0.25f) : c.Radius;
                     if (!c.HitPlayer && Vector2.Distance(playerCenter, c.Pos) <= checkR)
@@ -219,8 +200,8 @@ namespace CrimsonCampus
                     float at = Mathf.Clamp01((b.Elapsed - b.WarnDuration) / Mathf.Max(0.05f, b.ActiveDuration));
                     float fadeOut = at > 0.85f ? (1f - (at - 0.85f) / 0.15f) : 1f;
                     float activateFlare = at < 0.08f ? Mathf.Lerp(1.38f, 1.0f, at / 0.08f) : 1.0f;
-                    visualW = b.Width * activateFlare * (0.92f + 0.12f * Mathf.Sin(_morganaAnimT * 24f)) * fadeOut;
-                    alpha = 0.88f * fadeOut;
+                    visualW = b.Width * activateFlare * (0.92f + 0.08f * Mathf.Sin(_morganaAnimT * 18f)) * fadeOut;
+                    alpha = 0.56f * fadeOut;
                 }
 
                 b.Go.transform.position = new Vector3(mid.x, mid.y, 0f);
@@ -228,16 +209,15 @@ namespace CrimsonCampus
                 b.Go.transform.localScale = new Vector3(b.Length, Mathf.Max(0.04f, visualW), 1f);
                 if (b.Sr != null)
                 {
-                    Color c = _morganaDuelPhase >= 3 ? secondary : primary;
-                    b.Sr.color = new Color(c.r, c.g, c.b, alpha);
+                    b.Sr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, alpha * 0.72f);
                 }
 
                 if (b.CoreGo != null && b.CoreSr != null)
                 {
                     b.CoreGo.transform.position = new Vector3(mid.x, mid.y, 0f);
                     b.CoreGo.transform.rotation = Quaternion.Euler(0f, 0f, deg);
-                    b.CoreGo.transform.localScale = new Vector3(b.Length, Mathf.Max(0.02f, visualW * 0.44f), 1f);
-                    b.CoreSr.color = new Color(accent.r, accent.g, accent.b, active ? alpha : alpha * 0.72f);
+                    b.CoreGo.transform.localScale = new Vector3(b.Length, Mathf.Max(0.02f, visualW * 0.36f), 1f);
+                    b.CoreSr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, active ? alpha : alpha * 0.55f);
                 }
 
                 if (active && b.HitCooldown <= 0f && !frozen)
@@ -260,15 +240,13 @@ namespace CrimsonCampus
                 }
             }
 
-            // Flash d'activation synchronise + etincelles regulieres au foyer des rayons
+            // Flash d'activation dore doux au foyer des rayons
             if (activatedThisTick && _morganaBeamActivateFxCd <= 0f)
             {
                 _morganaBeamActivateFxCd = 0.35f;
-                Color flareCol = _morganaDuelPhase >= 3 ? secondary : primary;
-                SpawnBurst(origin, 12, accent);
-                SpawnParticle(_morganaPos, Vector2.zero, 0.48f, flareCol, ParticleKind.PerfectDodgeRing, 1.65f);
+                SpawnBurst(origin, 6, MorganaSoftGold);
                 if (CrimsonVfxSettings.ScreenShakeEnabled)
-                    TriggerShake(0.14f, 0.15f);
+                    TriggerShake(0.10f, 0.10f);
             }
             else if (anyActiveBeam && !frozen && CrimsonVfxSettings.DecorativeFxEnabled && _morganaBeamSparkCd <= 0f)
             {
@@ -374,7 +352,7 @@ namespace CrimsonCampus
                 if (w.Sr != null)
                 {
                     Color c = w.Sr.color;
-                    c.a = Mathf.Clamp01((1f - prog * prog) * 0.92f);
+                    c.a = Mathf.Clamp01((1f - prog * prog) * 0.46f);
                     w.Sr.color = c;
                 }
 

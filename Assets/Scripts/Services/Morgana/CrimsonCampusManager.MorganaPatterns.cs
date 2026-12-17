@@ -176,19 +176,14 @@ namespace CrimsonCampus
                         0.42f,
                         Mathf.RoundToInt(-departurePos.y * 100f) + 5);
 
-                    SpawnBurst(departurePos + Vector2.up * 0.65f, 14, primary);
-                    SpawnParticle(departurePos, Vector2.zero, 0.42f, primary, ParticleKind.PerfectDodgeRing, 1.20f);
+                    SpawnBurst(departurePos + Vector2.up * 0.65f, 6, MorganaSoftGold);
 
-                    // Deplacement instantane + pilier AscensionBeam violet a l'arrivee
+                    // Deplacement instantane + discret eclat dore a l'arrivee
                     _morganaPos = _morganaTeleportTarget;
                     Vector2 rel = _morganaPos - WorldConfig.AltarPos;
                     _morganaOrbitAngle = Mathf.Atan2(rel.y, rel.x);
 
-                    Color arrivalViolet = Color.Lerp(primary, GameCatalog.Hex("#a855f7"), 0.50f);
-                    SpawnParticle(_morganaPos, Vector2.zero, 0.58f, arrivalViolet, ParticleKind.AscensionBeam, 1.35f);
-                    SpawnBurst(_morganaPos + Vector2.up * 0.65f, 16, accent);
-                    SpawnBurst(_morganaPos + Vector2.up * 0.55f, 10, _morganaDuelPhase >= 3 ? secondary : arrivalViolet);
-                    SpawnParticle(_morganaPos, Vector2.zero, 0.56f, primary, ParticleKind.PerfectDodgeRing, 1.68f);
+                    SpawnBurst(_morganaPos + Vector2.up * 0.65f, 8, MorganaSoftGold);
                     _audio?.PlayAt("boss_seraphina_teleport", _morganaPos);
                     _morganaCastPoseTimer = 0.45f;
                 }
@@ -277,7 +272,6 @@ namespace CrimsonCampus
             }
 
             _audio?.PlayAt("morgana_orb_cast", _morganaPos);
-            SpawnBurst(origin, 8, GameCatalog.Hex("#f43f5e"));
         }
 
         private void FireMorganaLanceWave(float angleOffsetRad)
@@ -294,8 +288,7 @@ namespace CrimsonCampus
             }
 
             _audio?.PlayAt("boss_dawn_lances", _morganaPos);
-            SpawnBurst(origin, 12, GameCatalog.Hex("#ff2a55"));
-            SpawnParticle(origin, Vector2.zero, 0.40f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.35f);
+            SpawnBurst(origin, 6, MorganaSoftGold);
         }
 
         private void SpawnMorganaOrb(Vector2 origin, Vector2 dir, float speed, bool isLance)
@@ -517,12 +510,10 @@ namespace CrimsonCampus
                 });
             }
 
-            // Eclat dramatique au foyer des rayons autour de Morgana
+            // Eclat dore doux au foyer des rayons autour de Morgana
             Vector2 flareOrigin = _morganaPos + Vector2.up * 0.55f;
-            SpawnBurst(flareOrigin, 14, beamTint);
-            SpawnBurst(flareOrigin, 8, accent);
-            SpawnParticle(_morganaPos, Vector2.zero, 0.65f, beamTint, ParticleKind.PerfectDodgeRing, 1.85f);
-            SpawnParticle(_morganaPos, Vector2.zero, 0.62f, accent, ParticleKind.AscensionBeam, 1.25f);
+            SpawnBurst(flareOrigin, 8, MorganaSoftGold);
+            SpawnMorganaGoldenGleam(_morganaPos, 6.4f, 0.66f, 0.52f);
 
             _morganaCastPoseTimer = 0.70f;
             _audio?.PlayAt("morgana_curse_warn", _morganaPos);
@@ -598,9 +589,8 @@ namespace CrimsonCampus
 
         private void TriggerMorganaSoulStealPulse()
         {
-            GetMorganaThemeColors(out Color primary, out _, out Color accent);
             Vector2 center = WorldConfig.AltarPos;
-            SpawnParticle(center, Vector2.zero, 0.80f, primary, ParticleKind.PerfectDodgeRing, 2.6f);
+            _fx?.SpawnSoftRing(center, "morgana_soul_steal_crimson", GameCatalog.Hex("#c81e3a"), 0.5f, 6.2f, 0.68f, 5150, 0.50f);
             _audio?.PlayAt("varehim_altar_seal", center);
 
             int panicked = 0;
@@ -632,20 +622,18 @@ namespace CrimsonCampus
                         "SEELENRAUB!",
                         "FURTO D'ANIME!",
                         "ROUBO DE ALMAS!"),
-                    accent);
+                    MorganaSoftGold);
             }
         }
 
         private void SpawnMorganaShockwave(Vector2 center, float speed)
         {
-            GetMorganaThemeColors(out Color primary, out Color secondary, out _);
-            Color ringCol = _morganaDuelPhase >= 3 ? secondary : primary;
-
             GameObject go = new GameObject("MorganaEclipseShockwave");
             go.transform.position = new Vector3(center.x, center.y, 0f);
             go.transform.localScale = Vector3.one * 0.8f;
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = PixelSpriteFactory.GetRingSprite("morgana_shockwave_" + _morganaThemeScenario, 64, Color.clear, ringCol, 4.5f);
+            sr.sprite = VfxSpriteAtlas.GetDelicateSingleRingSprite("morgana_gold_shockwave_thin", MorganaSoftGold, 96);
+            sr.color = new Color(1f, 1f, 1f, 0.48f);
             sr.sortingOrder = 5430;
 
             _morganaShockwaves.Add(new MorganaShockwave
@@ -654,7 +642,7 @@ namespace CrimsonCampus
                 Sr = sr,
                 Center = center,
                 CurrentRadius = 0.8f,
-                MaxRadius = MorganaArenaRadius * 1.05f,
+                MaxRadius = MorganaArenaRadius * 0.92f,
                 Speed = speed,
                 HitPlayer = false
             });

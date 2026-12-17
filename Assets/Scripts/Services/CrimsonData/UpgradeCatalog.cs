@@ -137,7 +137,7 @@ namespace CrimsonCampus
             {
                 Id = "super_slowmo", Name = "Temps Ralenti",
                 Cost = 22000, RequiredRank = 3,
-                DurationSec = 3.0f, CooldownSec = 90.0f,
+                DurationSec = 5.0f, CooldownSec = 90.0f,
                 IconKey = "super_slowmo", AccentHex = "#fbbf24"
             },
             new SuperPowerDef

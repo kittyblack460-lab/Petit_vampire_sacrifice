@@ -26,7 +26,7 @@ COPY="/tmp/cc_$ID"                       # chemin court (socket Unity <= 104 car
 OUT="$T7/CrimsonCampus/$ID"
 $SSH "mkdir -p '$COPY' '$OUT'"
 rsync -az --delete -e "ssh ${SSHO[*]}" \
-  --exclude Library --exclude Temp --exclude Builds --exclude .git --exclude /VERSION \
+  --exclude Library --exclude Temp --exclude Builds --exclude .git --exclude .local --exclude /VERSION \
   ./ "$USER_@$TARGET:$COPY/"
 
 case "$MODE" in
@@ -41,6 +41,7 @@ case "$MODE" in
   gameover_demo) METHOD="CrimsonCI.RecordGameOverDemo"; Q="" ;;
   morgana_demo) METHOD="CrimsonCI.RecordMorganaDemo"; Q="" ;;
   dash_demo) METHOD="CrimsonCI.RecordBatDashDemo"; Q="" ;;
+  varehim_portal_demo) METHOD="CrimsonCI.RecordVarehimPortalDemo"; Q="" ;;
   bloodrain_capture) METHOD="CrimsonCI.CaptureBloodRain"; Q="" ;;
   monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
   audit_capture) METHOD="CrimsonCI.ExportTop20Audit"; Q="-quit" ;;

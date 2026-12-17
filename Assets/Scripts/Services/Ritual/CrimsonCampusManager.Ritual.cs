@@ -20,6 +20,7 @@ namespace CrimsonCampus
             _teddyBonusSacrificeBlood = 0.0;
             CountActivePredators(out int activeHunters, out int activeWolves, out _, out _);
             bool wasHunted = (activeHunters + activeWolves) > 0 || _bossActive || IsMorganaDuelActive();
+            _state.runSacrificeCount++;
             if (wasHunted)
             {
                 _state.runHuntedSacrifices++;
@@ -44,8 +45,9 @@ namespace CrimsonCampus
             _packCriticalWarningShownForCycle = false;
             NotifyHudSlotTriggered(2);
 
-            bool cascadeEnabled = SacrificeAudioCascade.Enabled;
+            bool cascadeEnabled = SacrificeAudioCascade.ShouldPlayForCount(count);
             SacrificeCascadePlan cascadePlan = cascadeEnabled ? SacrificeAudioCascade.BuildPlan(count) : null;
+            if (cascadePlan == null) cascadeEnabled = false;
 
             List<GirlEntity> orderedFollowers = _followers;
             if (cascadeEnabled && _followers.Count > 1)
@@ -175,20 +177,34 @@ namespace CrimsonCampus
                 Vector2 pos = g.CenterPos + new Vector2(Mathf.Cos(curAngle) * curRadius, Mathf.Sin(curAngle) * curRadius);
                 g.Go.transform.position = new Vector3(pos.x, pos.y + liftY, 0f);
                 g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, spiralT * spiralT);
-                g.Sr.color = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), t);
+                bool calmDuel = IsMorganaDuelActive();
+                g.Sr.color = calmDuel
+                    ? Color.Lerp(GameCatalog.Hex("#b91c3a"), GameCatalog.Hex("#e11d48"), t)
+                    : Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), t);
                 g.Sr.sortingOrder = 5050;
 
                 g.BeamGo.transform.position = new Vector3(pos.x, pos.y, 0f);
-                float beamHeight = Mathf.Sin(t * Mathf.PI) * 3.8f;
-                g.BeamGo.transform.localScale = new Vector3(Mathf.Lerp(0.9f, 0.2f, t), Mathf.Max(0.05f, beamHeight), 1f);
-                g.BeamSr.color = new Color(1f, 1f, 1f, 1f - t * 0.75f);
+                if (calmDuel)
+                {
+                    g.BeamSr.enabled = false;
+                }
+                else
+                {
+                    g.BeamSr.enabled = true;
+                    float beamHeight = Mathf.Sin(t * Mathf.PI) * 3.8f;
+                    g.BeamGo.transform.localScale = new Vector3(Mathf.Lerp(0.9f, 0.2f, t), Mathf.Max(0.05f, beamHeight), 1f);
+                    g.BeamSr.color = new Color(1f, 1f, 1f, 1f - t * 0.75f);
+                }
 
                 if (t >= 1f)
                 {
-                    SpawnBurst(pos, 4, GameCatalog.Hex("#e11d48"));
-                    _fx?.SpawnSoulWisp(pos, _playerPos + Vector2.up * 0.6f, GameCatalog.Hex("#fb7185"));
-                    for (int k = 0; k < 3; k++)
-                        SpawnParticle(pos + UnityEngine.Random.insideUnitCircle * 0.5f, UnityEngine.Random.insideUnitCircle * 2.5f, 0.75f, GameCatalog.Hex("#e11d48"), ParticleKind.BloodOrb, 1f);
+                    if (!calmDuel)
+                    {
+                        SpawnBurst(pos, 4, GameCatalog.Hex("#e11d48"));
+                        _fx?.SpawnSoulWisp(pos, _playerPos + Vector2.up * 0.6f, GameCatalog.Hex("#fb7185"));
+                        for (int k = 0; k < 3; k++)
+                            SpawnParticle(pos + UnityEngine.Random.insideUnitCircle * 0.5f, UnityEngine.Random.insideUnitCircle * 2.5f, 0.75f, GameCatalog.Hex("#e11d48"), ParticleKind.BloodOrb, 1f);
+                    }
 
                     Destroy(g.Go);
                     Destroy(g.BeamGo);
@@ -210,7 +226,16 @@ namespace CrimsonCampus
                     ? Mathf.Lerp(0.4f, 4.4f, Mathf.Sqrt(preT))
                     : Mathf.Lerp(4.4f, 5.5f, postT);
                 fx.Go.transform.localScale = Vector3.one * (sigilRadius / 4f);
-                fx.Sr.color = new Color(1f, 1f, 1f, !fx.ClimaxDone ? 0.92f : Mathf.Lerp(0.92f, 0f, postT));
+                bool calmDuelSigil = IsMorganaDuelActive();
+                if (calmDuelSigil)
+                {
+                    fx.Sr.enabled = false;
+                }
+                else
+                {
+                    fx.Sr.enabled = true;
+                    fx.Sr.color = new Color(1f, 1f, 1f, !fx.ClimaxDone ? 0.92f : Mathf.Lerp(0.92f, 0f, postT));
+                }
 
                 if (fx.CascadeEnabled && !fx.ClimaxDone && fx.CascadePlan != null && fx.CascadePlan.Events != null)
                 {
@@ -269,21 +294,24 @@ namespace CrimsonCampus
                     while (fx.CascadeNextVisualIdx < events.Count && fx.Elapsed >= events[fx.CascadeNextVisualIdx].TimeSec)
                     {
                         SacrificeCascadeEvent ev = events[fx.CascadeNextVisualIdx];
-                        if (ev.IsMilestone)
+                        if (!calmDuelSigil)
                         {
-                            SpawnBurst(fx.CenterPos, 5, GameCatalog.Hex("#fde047"));
-                        }
-                        else
-                        {
-                            float sparkFrac = events.Count > 1 ? fx.CascadeNextVisualIdx / (float)(events.Count - 1) : 0.5f;
-                            Color sparkColor = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), sparkFrac);
-                            SpawnParticle(
-                                fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.55f,
-                                new Vector2(UnityEngine.Random.Range(-1.1f, 1.1f), UnityEngine.Random.Range(1.4f, 2.8f)),
-                                0.34f,
-                                sparkColor,
-                                ParticleKind.BloodOrb,
-                                0.52f);
+                            if (ev.IsMilestone)
+                            {
+                                SpawnBurst(fx.CenterPos, 5, GameCatalog.Hex("#fde047"));
+                            }
+                            else
+                            {
+                                float sparkFrac = events.Count > 1 ? fx.CascadeNextVisualIdx / (float)(events.Count - 1) : 0.5f;
+                                Color sparkColor = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), sparkFrac);
+                                SpawnParticle(
+                                    fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.55f,
+                                    new Vector2(UnityEngine.Random.Range(-1.1f, 1.1f), UnityEngine.Random.Range(1.4f, 2.8f)),
+                                    0.34f,
+                                    sparkColor,
+                                    ParticleKind.BloodOrb,
+                                    0.52f);
+                            }
                         }
                         fx.CascadeNextVisualIdx++;
                     }
@@ -317,10 +345,15 @@ namespace CrimsonCampus
                     TriggerSacrificeCameraZoomPunch(impact.CameraZoomFactor, impact.CameraZoomDuration);
                     TriggerSacrificeHitstop(impact.HitstopDuration, impact.HitstopTimeScale);
                     TriggerHapticSacrifice(fx.SacrificedCount);
-                    _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, impact.FlashAlpha);
-                    _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar);
-                    Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);
-                    SpawnParticle(bitePos, new Vector2(0f, -1.6f), 0.65f, Color.white, ParticleKind.FangBite, 1.35f);
+                    bool inMorganaDuel = IsMorganaDuelActive();
+                    if (!inMorganaDuel)
+                        _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, impact.FlashAlpha);
+                    _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar, inMorganaDuel);
+                    if (!inMorganaDuel)
+                    {
+                        Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);
+                        SpawnParticle(bitePos, new Vector2(0f, -1.6f), 0.65f, Color.white, ParticleKind.FangBite, 1.35f);
+                    }
 
                     if (_state.moonTimeLeft <= 0f)
                     {
@@ -383,15 +416,23 @@ namespace CrimsonCampus
 
                 if (fx.ClimaxDone)
                 {
-                    float wt = Mathf.Clamp01((fx.Elapsed - climaxAt) / 0.55f);
-                    fx.Wave1Sr.enabled = true;
-                    fx.Wave2Sr.enabled = true;
-                    float w1Max = fx.Wave1MaxRadius > 0.1f ? fx.Wave1MaxRadius : 9.5f;
-                    float w2Max = fx.Wave2MaxRadius > 0.1f ? fx.Wave2MaxRadius : 6.8f;
-                    fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, w1Max, wt);
-                    fx.Wave1Sr.color = new Color(1f, 1f, 1f, 1f - wt);
-                    fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, w2Max, wt);
-                    fx.Wave2Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                    if (IsMorganaDuelActive())
+                    {
+                        fx.Wave1Sr.enabled = false;
+                        fx.Wave2Sr.enabled = false;
+                    }
+                    else
+                    {
+                        float wt = Mathf.Clamp01((fx.Elapsed - climaxAt) / 0.55f);
+                        fx.Wave1Sr.enabled = true;
+                        fx.Wave2Sr.enabled = true;
+                        float w1Max = fx.Wave1MaxRadius > 0.1f ? fx.Wave1MaxRadius : 9.5f;
+                        float w2Max = fx.Wave2MaxRadius > 0.1f ? fx.Wave2MaxRadius : 6.8f;
+                        fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, w1Max, wt);
+                        fx.Wave1Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                        fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, w2Max, wt);
+                        fx.Wave2Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                    }
                 }
 
                 if (fx.Elapsed >= fx.Duration)

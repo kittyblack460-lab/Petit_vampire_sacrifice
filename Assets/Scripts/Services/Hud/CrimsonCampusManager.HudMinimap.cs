@@ -334,6 +334,9 @@ namespace CrimsonCampus
         private Action _modalCancelAction;
         private int _modalFocusIdx = 1;
         private bool _modalClosedFromGui;
+        private int _modalOpenedFrame = -1;
+        private float _modalInputGuardTimer;
+        private Vector2 _modalLastMousePos;
 
         private void OpenConfirm(string title, string body, Action onConfirm, Action onCancel = null, bool defaultCancel = false)
         {
@@ -342,6 +345,9 @@ namespace CrimsonCampus
             _modalAction = onConfirm;
             _modalCancelAction = onCancel;
             _modalFocusIdx = defaultCancel ? 0 : 1;
+            _modalOpenedFrame = Time.frameCount;
+            _modalInputGuardTimer = 0.16f;
+            _modalLastMousePos = new Vector2(-9999f, -9999f);
             _showConfirmModal = true;
         }
 
@@ -361,17 +367,33 @@ namespace CrimsonCampus
             GUI.Label(new Rect(r.x + 18f, r.y + 14f, r.width - 36f, 30f), _modalTitle, _titleStyle);
             GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, 68f), _modalBody, _smallStyle);
 
-            string cancelLbl = _usingGamepad
-                ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("ANNULER")
-                : T("ANNULER") + " [ESC]";
-            string confirmLbl = _usingGamepad
-                ? $"[{CrimsonGamepadLabels.Confirm()}] " + T("CONFIRMER")
-                : T("CONFIRMER") + " [ENTER]";
             float bw = (r.width - 52f) * 0.5f;
             Rect cancelR = new Rect(r.x + 18f, r.yMax - 50f, bw, 36f);
             Rect confirmR = new Rect(r.xMax - 18f - bw, r.yMax - 50f, bw, 36f);
 
-            if (DrawBloodyButton("modal_cancel", cancelR, cancelLbl, _btnDarkStyle))
+            Event ev = Event.current;
+            if (!_usingGamepad && ev != null && ev.type == EventType.Repaint)
+            {
+                Vector2 mp = ev.mousePosition;
+                if ((mp - _modalLastMousePos).sqrMagnitude >= 4f)
+                {
+                    _modalLastMousePos = mp;
+                    if (cancelR.Contains(mp)) _modalFocusIdx = 0;
+                    else if (confirmR.Contains(mp)) _modalFocusIdx = 1;
+                }
+            }
+
+            string cancelLbl = _usingGamepad
+                ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("ANNULER")
+                : T("ANNULER") + " [ESC]";
+            string confirmLbl = _modalFocusIdx == 1
+                ? (_usingGamepad
+                    ? $"[{CrimsonGamepadLabels.Confirm()}] " + T("CONFIRMER")
+                    : T("CONFIRMER") + " [ENTER]")
+                : T("CONFIRMER");
+
+            bool allowClick = Time.frameCount != _modalOpenedFrame;
+            if (DrawBloodyButton("modal_cancel", cancelR, cancelLbl, _btnDarkStyle, allowClick))
             {
                 _showConfirmModal = false;
                 _modalClosedThisFrame = true;
@@ -383,7 +405,7 @@ namespace CrimsonCampus
                 _modalCancelAction = null;
                 cancelCb?.Invoke();
             }
-            if (DrawBloodyButton("modal_confirm", confirmR, confirmLbl, _btnRedStyle))
+            if (DrawBloodyButton("modal_confirm", confirmR, confirmLbl, _btnRedStyle, allowClick))
             {
                 _showConfirmModal = false;
                 _modalClosedThisFrame = true;

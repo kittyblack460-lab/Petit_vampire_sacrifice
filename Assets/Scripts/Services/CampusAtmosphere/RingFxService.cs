@@ -101,6 +101,16 @@ namespace CrimsonCampus
 
         internal void SpawnRing(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed)
         {
+            SpawnRingInternal(pos, key, col, texSize, startR, endR, duration, delay, sortingOrder, rotSpeed, 1f, true);
+        }
+
+        internal void SpawnSoftRing(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed, float peakAlpha = 0.62f)
+        {
+            SpawnRingInternal(pos, key, col, texSize, startR, endR, duration, delay, sortingOrder, rotSpeed, Mathf.Clamp01(peakAlpha), false);
+        }
+
+        private void SpawnRingInternal(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed, float peakAlpha, bool useHdrPulse)
+        {
             if (_rings.Count >= MaxRings)
             {
                 ExpandingRingFx oldest = _rings[0];
@@ -109,12 +119,16 @@ namespace CrimsonCampus
                 _rings.RemoveAt(0);
             }
 
-            Sprite sp = VfxSpriteAtlas.GetShockwaveRingSprite(key, col, texSize);
+            Sprite sp = useHdrPulse
+                ? VfxSpriteAtlas.GetShockwaveRingSprite(key, col, texSize)
+                : VfxSpriteAtlas.GetDelicateSingleRingSprite(key, col, texSize);
             SpriteRenderer sr = _ctx.AcquireTransientRenderer("RingFx", sp, sortingOrder);
-            CrimsonHdrMaterials.ApplyMagicPulse(sr);
+            if (useHdrPulse)
+                CrimsonHdrMaterials.ApplyMagicPulse(sr);
             sr.transform.position = new Vector3(pos.x, pos.y, 0f);
             sr.transform.localScale = Vector3.one * startR;
-            sr.color = startR > endR ? new Color(1f, 1f, 1f, 0.05f) : Color.white;
+            Color startCol = new Color(1f, 1f, 1f, peakAlpha);
+            sr.color = startR > endR ? new Color(1f, 1f, 1f, 0.05f * peakAlpha) : startCol;
             sr.enabled = delay <= 0f;
 
             ExpandingRingFx fx = _pool.Count > 0 ? _pool.Pop() : new ExpandingRingFx();
@@ -126,7 +140,7 @@ namespace CrimsonCampus
             fx.MaxLife = dur;
             fx.Delay = Mathf.Max(0f, delay);
             fx.RotSpeed = rotSpeed;
-            fx.StartColor = Color.white;
+            fx.StartColor = startCol;
             fx.EndColor = new Color(1f, 1f, 1f, 0f);
             _rings.Add(fx);
         }

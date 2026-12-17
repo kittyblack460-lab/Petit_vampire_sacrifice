@@ -30,7 +30,7 @@ namespace CrimsonCampus
 
         public void SpawnDashBurst(Vector2 pos, Vector2 dashDir, bool isStart) => _movement.SpawnDashBurst(pos, dashDir, isStart);
 
-        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar) => _ritual.SpawnSacrificeClimax(center, count, atAltar);
+        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar, bool calmSingleColor = false) => _ritual.SpawnSacrificeClimax(center, count, atAltar, calmSingleColor);
 
         public void SpawnEnemyCue(Vector2 pos, Vector2 dir, bool isHunter) => _combat.SpawnEnemyCue(pos, dir, isHunter);
 

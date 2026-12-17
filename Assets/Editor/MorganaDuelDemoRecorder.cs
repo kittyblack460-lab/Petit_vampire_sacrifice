@@ -4,8 +4,8 @@ using CrimsonCampus;
 
 /// <summary>
 /// Headless orthographic HUD compositor for the Morgana Final Duel GIF preview.
-/// Renders Morgana's Lunar Shield bar (4 seals) and sarcastic Spanish dialogue banner
-/// cleanly on top of the live Play-mode world camera.
+/// Renders the sleek boxless "Morgana" gothic life bar cleanly at the top edge
+/// with smooth life drain, antique-gold filigree border, and diamond tips.
 /// </summary>
 public sealed class MorganaDuelDemoOverlay
 {
@@ -15,24 +15,23 @@ public sealed class MorganaDuelDemoOverlay
 
     private readonly GameObject _root;
     private readonly Camera _uiCam;
-    private readonly SpriteRenderer _barBg;
-    private readonly SpriteRenderer _barTopRim;
-    private readonly SpriteRenderer _barBotRim;
-    private readonly SpriteRenderer[] _segBg = new SpriteRenderer[4];
-    private readonly SpriteRenderer[] _segFill = new SpriteRenderer[4];
+    private readonly SpriteRenderer _barShadow;
+    private readonly SpriteRenderer _barTrack;
+    private readonly SpriteRenderer _barTrail;
+    private readonly SpriteRenderer _barFill;
+    private readonly SpriteRenderer _barSheen;
+    private readonly SpriteRenderer _rimTop;
+    private readonly SpriteRenderer _rimBot;
+    private readonly SpriteRenderer _rimLeft;
+    private readonly SpriteRenderer _rimRight;
+    private readonly SpriteRenderer _tipLeft;
+    private readonly SpriteRenderer _tipRight;
+    private readonly TextMesh _titleShadowTm;
     private readonly TextMesh _titleTm;
-    private readonly TextMesh _phaseTm;
-    private readonly TextMesh _shieldTm;
-    private readonly TextMesh _hintTm;
 
-    private readonly SpriteRenderer _dlgBg;
-    private readonly SpriteRenderer _dlgTopRim;
-    private readonly SpriteRenderer _dlgBotRim;
-    private readonly SpriteRenderer _dlgLeftRim;
-    private readonly SpriteRenderer _portBg;
-    private readonly SpriteRenderer _portSr;
-    private readonly TextMesh _dlgSpeakerTm;
-    private readonly TextMesh _dlgQuoteTm;
+    private float _smoothLife01 = 1f;
+    private float _trailLife01 = 1f;
+    private float _lastSimTime = -1f;
 
     public MorganaDuelDemoOverlay()
     {
@@ -57,28 +56,23 @@ public sealed class MorganaDuelDemoOverlay
 
         Font boldFont = PixelSpriteFactory.GetGothicFont("CrimsonPro-Bold") ?? PixelSpriteFactory.GetGothicFont("Almendra-Bold");
 
-        _barBg = MakeQuad("BarBg", whiteSp, 10);
-        _barTopRim = MakeQuad("BarTop", whiteSp, 12);
-        _barBotRim = MakeQuad("BarBot", whiteSp, 12);
-        for (int i = 0; i < 4; i++)
-        {
-            _segBg[i] = MakeQuad("SegBg_" + i, whiteSp, 14);
-            _segFill[i] = MakeQuad("SegFill_" + i, whiteSp, 16);
-        }
+        _barShadow = MakeQuad("BarShadow", whiteSp, 10);
+        _barTrack = MakeQuad("BarTrack", whiteSp, 12);
+        _barTrail = MakeQuad("BarTrail", whiteSp, 14);
+        _barFill = MakeQuad("BarFill", whiteSp, 16);
+        _barSheen = MakeQuad("BarSheen", whiteSp, 17);
+        _rimTop = MakeQuad("RimTop", whiteSp, 18);
+        _rimBot = MakeQuad("RimBot", whiteSp, 18);
+        _rimLeft = MakeQuad("RimLeft", whiteSp, 18);
+        _rimRight = MakeQuad("RimRight", whiteSp, 18);
+        _tipLeft = MakeQuad("TipLeft", whiteSp, 19);
+        _tipRight = MakeQuad("TipRight", whiteSp, 19);
 
-        _titleTm = MakeText("Title", boldFont, 12, TextAnchor.MiddleLeft, 20);
-        _phaseTm = MakeText("Phase", boldFont, 11, TextAnchor.MiddleRight, 20);
-        _shieldTm = MakeText("Shield", boldFont, 11, TextAnchor.MiddleCenter, 22);
-        _hintTm = MakeText("Hint", boldFont, 9, TextAnchor.MiddleCenter, 20);
+        _tipLeft.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        _tipRight.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-        _dlgBg = MakeQuad("DlgBg", whiteSp, 30);
-        _dlgTopRim = MakeQuad("DlgTop", whiteSp, 32);
-        _dlgBotRim = MakeQuad("DlgBot", whiteSp, 32);
-        _dlgLeftRim = MakeQuad("DlgLeft", whiteSp, 32);
-        _portBg = MakeQuad("PortBg", whiteSp, 32);
-        _portSr = MakeQuad("PortSr", null, 34);
-        _dlgSpeakerTm = MakeText("DlgSpk", boldFont, 10, TextAnchor.MiddleLeft, 36);
-        _dlgQuoteTm = MakeText("DlgQuote", boldFont, 10, TextAnchor.UpperLeft, 36);
+        _titleShadowTm = MakeText("TitleShadow", boldFont, 13, TextAnchor.MiddleCenter, 20);
+        _titleTm = MakeText("Title", boldFont, 13, TextAnchor.MiddleCenter, 22);
     }
 
     private SpriteRenderer MakeQuad(string name, Sprite sp, int order)
@@ -102,7 +96,7 @@ public sealed class MorganaDuelDemoOverlay
         tm.fontSize = fontSize * 2;
         tm.characterSize = 5.0f;
         tm.anchor = anchor;
-        tm.alignment = anchor == TextAnchor.MiddleCenter ? TextAlignment.Center : (anchor == TextAnchor.MiddleRight ? TextAlignment.Right : TextAlignment.Left);
+        tm.alignment = TextAlignment.Center;
         var mr = go.GetComponent<MeshRenderer>();
         if (mr != null)
         {
@@ -114,10 +108,21 @@ public sealed class MorganaDuelDemoOverlay
 
     private static void PlaceRect(SpriteRenderer sr, float x, float yTop, float w, float h, Color col)
     {
+        bool visible = w > 0.25f && h > 0.25f && col.a > 0.002f;
+        sr.enabled = visible;
+        if (!visible) return;
         float cx = x + w * 0.5f - UiW * 0.5f;
         float cy = UiH * 0.5f - (yTop + h * 0.5f);
         sr.transform.localPosition = new Vector3(cx, cy, 0f);
         sr.transform.localScale = new Vector3(w, h, 1f);
+        sr.color = col;
+    }
+
+    private static void PlaceDiamond(SpriteRenderer sr, float cxUi, float cyUi, float size, Color col)
+    {
+        sr.enabled = true;
+        sr.transform.localPosition = new Vector3(cxUi - UiW * 0.5f, UiH * 0.5f - cyUi, 0f);
+        sr.transform.localScale = new Vector3(size, size, 1f);
         sr.color = col;
     }
 
@@ -141,80 +146,69 @@ public sealed class MorganaDuelDemoOverlay
         float quoteAlpha,
         Sprite portraitSprite)
     {
-        Color rimCol = hitFlash > 0f
-            ? GameCatalog.Hex("#fde047")
-            : (phase >= 3 || defeated ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#c084fc"));
+        float dt = _lastSimTime >= 0f ? Mathf.Clamp(simTime - _lastSimTime, 0f, 0.15f) : (1f / 12f);
+        _lastSimTime = simTime;
 
-        // 1. Top Lunar Shield Panel
-        float bw = 430f;
-        float bh = 66f;
-        float bx = (UiW - bw) * 0.5f;
-        float by = 10f;
-
-        PlaceRect(_barBg, bx, by, bw, bh, new Color(0.06f, 0.015f, 0.11f, 0.88f));
-        PlaceRect(_barTopRim, bx + 2f, by, bw - 4f, 2f, rimCol);
-        PlaceRect(_barBotRim, bx + 2f, by + bh - 2f, bw - 4f, 2f, rimCol);
-
-        PlaceText(_titleTm, bx + 12f, by + 13f, "MORGANA - LA BRUJA LUNAR", GameCatalog.Hex("#f5d0fe"));
-        string phaseTxt = defeated ? "DERROTADA!" : (phase == 3 ? "FASE III" : (phase == 2 ? "FASE II" : "FASE I"));
-        PlaceText(_phaseTm, bx + bw - 12f, by + 13f, phaseTxt, phase >= 3 || defeated ? GameCatalog.Hex("#ff4563") : GameCatalog.Hex("#f2cc72"));
-
-        float segX = bx + 12f;
-        float segY = by + 25f;
-        float segTotalW = bw - 24f;
-        float gap = 6f;
-        float segW = (segTotalW - gap * 3f) / 4f;
-        for (int i = 0; i < 4; i++)
+        int safeMax = Mathf.Max(1, shieldsMax);
+        float targetLife01 = defeated ? 0f : Mathf.Clamp01(shieldsLeft / (float)safeMax);
+        if (targetLife01 > _smoothLife01 + 0.01f)
         {
-            float sx = segX + i * (segW + gap);
-            PlaceRect(_segBg[i], sx, segY, segW, 18f, new Color(0.05f, 0.01f, 0.08f, 0.96f));
-            bool intact = !defeated && i < shieldsLeft;
-            Color fillCol = intact
-                ? (hitFlash > 0f ? GameCatalog.Hex("#fde047") : (phase >= 3 ? GameCatalog.Hex("#e11d48") : GameCatalog.Hex("#a855f7")))
-                : new Color(0.28f, 0.14f, 0.32f, 0.30f);
-            PlaceRect(_segFill[i], sx + 2f, segY + 2f, segW - 4f, 14f, fillCol);
+            _smoothLife01 = targetLife01;
+            _trailLife01 = targetLife01;
+        }
+        else
+        {
+            _smoothLife01 = Mathf.MoveTowards(_smoothLife01, targetLife01, dt * 1.45f);
+            float trailSpeed = hitFlash > 0.15f ? 0.18f : 0.55f;
+            _trailLife01 = Mathf.MoveTowards(_trailLife01, targetLife01, dt * trailSpeed);
         }
 
-        PlaceText(_shieldTm, bx + bw * 0.5f, segY + 9f, $"ESCUDO LUNAR: {shieldsLeft} / {shieldsMax}", Color.white);
-        PlaceText(_hintTm, bx + bw * 0.5f, by + 54f, "Sacrifica en el Altar Carmesi para romper su Escudo Lunar", GameCatalog.Hex("#e9d5ff"));
+        Color antiqueGold = GameCatalog.Hex("#d4af63");
+        Color softGold = GameCatalog.Hex("#e6be5c");
+        Color crimsonFill = GameCatalog.Hex("#c81e3a");
+        Color crimsonTop = GameCatalog.Hex("#e85d75");
+        Color nameIvory = GameCatalog.Hex("#f6ebd4");
 
-        // 2. Bottom Dialogue Banner (keeps the center campus action 100% clear!)
-        bool showDlg = quoteAlpha > 0.05f && !string.IsNullOrEmpty(quote);
-        float a = showDlg ? quoteAlpha : 0f;
-        float dw = 500f;
-        float dh = 62f;
-        float dx = (UiW - dw) * 0.5f;
-        float dy = UiH - dh - 10f;
+        // Boxless centered "Morgana" title + sleek slender life bar
+        float bw = 248f;
+        float bh = 8f;
+        float bx = (UiW - bw) * 0.5f;
+        float by = 28f;
 
-        PlaceRect(_dlgBg, dx, dy, dw, dh, new Color(0.07f, 0.02f, 0.13f, 0.90f * a));
-        PlaceRect(_dlgTopRim, dx, dy, dw, 2f, new Color(rimCol.r, rimCol.g, rimCol.b, 0.92f * a));
-        PlaceRect(_dlgBotRim, dx, dy + dh - 2f, dw, 2f, new Color(rimCol.r, rimCol.g, rimCol.b, 0.92f * a));
-        PlaceRect(_dlgLeftRim, dx, dy, 3f, dh, new Color(rimCol.r, rimCol.g, rimCol.b, 0.95f * a));
-        PlaceRect(_portBg, dx + 9f, dy + 7f, 38f, 48f, new Color(0.14f, 0.04f, 0.24f, 0.92f * a));
+        PlaceText(_titleShadowTm, UiW * 0.5f + 1f, 16f, "Morgana", new Color(0.03f, 0.01f, 0.06f, 0.85f));
+        PlaceText(_titleTm, UiW * 0.5f, 15f, "Morgana", nameIvory);
 
-        _portSr.sprite = portraitSprite;
-        float portCx = dx + 28f - UiW * 0.5f;
-        float portCy = UiH * 0.5f - (dy + 49f);
-        _portSr.transform.localPosition = new Vector3(portCx, portCy, 0f);
-        _portSr.transform.localScale = Vector3.one * 20f;
-        _portSr.color = new Color(1f, 1f, 1f, a);
+        PlaceRect(_barShadow, bx - 1f, by + 1f, bw + 2f, bh + 1f, new Color(0.02f, 0.005f, 0.04f, 0.60f));
+        PlaceRect(_barTrack, bx, by, bw, bh, new Color(0.06f, 0.02f, 0.10f, 0.78f));
 
-        string spkLine = string.IsNullOrEmpty(sub) ? "MORGANA - BRUJA LUNAR" : ("MORGANA  |  " + sub);
-        PlaceText(_dlgSpeakerTm, dx + 56f, dy + 14f, showDlg ? spkLine : "", new Color(rimCol.r, rimCol.g, rimCol.b, a));
-        PlaceText(_dlgQuoteTm, dx + 56f, dy + 25f, showDlg ? WrapLine(quote, 56) : "", new Color(0.99f, 0.95f, 1f, a));
+        float innerX = bx + 1f;
+        float innerY = by + 1f;
+        float innerW = bw - 2f;
+        float innerH = bh - 2f;
+
+        float trailW = (_trailLife01 > _smoothLife01 + 0.002f) ? innerW * _trailLife01 : 0f;
+        PlaceRect(_barTrail, innerX, innerY, trailW, innerH, new Color(softGold.r, softGold.g, softGold.b, 0.64f));
+
+        float fillW = innerW * _smoothLife01;
+        Color fillCol = hitFlash > 0f ? Color.Lerp(crimsonFill, softGold, 0.28f) : crimsonFill;
+        PlaceRect(_barFill, innerX, innerY, fillW, innerH, new Color(fillCol.r, fillCol.g, fillCol.b, 0.94f));
+        PlaceRect(_barSheen, innerX, innerY, fillW, 1.5f, new Color(crimsonTop.r, crimsonTop.g, crimsonTop.b, 0.55f));
+
+        Color rimCol = hitFlash > 0f ? Color.Lerp(antiqueGold, softGold, 0.5f) : antiqueGold;
+        Color rimC = new Color(rimCol.r, rimCol.g, rimCol.b, 0.88f);
+        PlaceRect(_rimTop, bx, by, bw, 1f, rimC);
+        PlaceRect(_rimBot, bx, by + bh - 1f, bw, 1f, rimC);
+        PlaceRect(_rimLeft, bx, by, 1f, bh, rimC);
+        PlaceRect(_rimRight, bx + bw - 1f, by, 1f, bh, rimC);
+
+        float tipY = by + bh * 0.5f;
+        PlaceDiamond(_tipLeft, bx - 2f, tipY, 5.5f, rimC);
+        PlaceDiamond(_tipRight, bx + bw + 2f, tipY, 5.5f, rimC);
 
         RenderTexture prev = _uiCam.targetTexture;
         _uiCam.targetTexture = target;
         _uiCam.Render();
         _uiCam.targetTexture = prev;
-    }
-
-    private static string WrapLine(string s, int maxChars)
-    {
-        if (string.IsNullOrEmpty(s) || s.Length <= maxChars) return s ?? "";
-        int split = s.LastIndexOf(' ', maxChars);
-        if (split <= 10) split = maxChars;
-        return s.Substring(0, split).Trim() + "\n" + s.Substring(split).Trim();
     }
 
     public void Dispose()

@@ -169,8 +169,10 @@ namespace CrimsonCampus
             };
         }
 
-        private void UpdateRoamingGirls(float dt)
+        private void UpdateRoamingGirls(float dt, float charmDt = -1f)
         {
+            float effectiveCharmDt = charmDt >= 0f ? charmDt : dt;
+            bool slowMoActive = IsSlowMoSuperActive();
             float auraR = GetCharmAuraRadius();
             float charmSpeed = GetCharmSpeedMult();
             float attractSpeed = CrimsonBalance.CalcGirlAttractionSpeed(_state);
@@ -189,10 +191,10 @@ namespace CrimsonCampus
                     g.Moving = false;
                     float effectiveCharmTime = g.Type.CharmTime * (g.IsTeddyBearGirl ? TeddyCharmTimeMultiplier : 1f);
                     float effectiveCharmSpeed = g.IsTeddyBearGirl ? Mathf.Min(1f, charmSpeed) : charmSpeed;
-                    g.CharmProgress += (dt / effectiveCharmTime) * effectiveCharmSpeed;
-                    if (UnityEngine.Random.value < dt * 5f)
+                    g.CharmProgress += (effectiveCharmDt / effectiveCharmTime) * effectiveCharmSpeed;
+                    if (UnityEngine.Random.value < effectiveCharmDt * 5f)
                         SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, g.IsTeddyBearGirl ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#fda4af"), ParticleKind.Heart, 0.6f);
-                    if (UnityEngine.Random.value < dt * 7f)
+                    if (UnityEngine.Random.value < effectiveCharmDt * 7f)
                         _fx?.SpawnCharmSparkle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(0.4f, 1.3f)));
 
                     if (g.CharmProgress >= 1f)
@@ -296,7 +298,7 @@ namespace CrimsonCampus
                 int order = Mathf.RoundToInt(-g.Pos.y * 100f);
                 g.Sr.sortingOrder = order;
                 g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, false, g.Dir, g.Moving ? g.Frame : 0, g.Variant);
-                g.Sr.color = Color.white;
+                g.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.32f) : Color.white;
 
                 bool showBar = g.CharmProgress > 0.01f;
                 g.BarBgSr.enabled = showBar;

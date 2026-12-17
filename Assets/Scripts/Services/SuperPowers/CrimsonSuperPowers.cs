@@ -100,7 +100,7 @@ namespace CrimsonCampus
 
         private float GetSuperWorldTimeScale()
         {
-            return IsSlowMoSuperActive() ? 0.5f : 1.0f;
+            return IsSlowMoSuperActive() ? 0.20f : 1.0f;
         }
 
         private int GetMaxDashCharges()
@@ -147,7 +147,7 @@ namespace CrimsonCampus
             SuperPowerDef def = FindSuperPowerDef(id);
             if (def != null && def.DurationSec > 0f) return def.DurationSec;
             if (id == "super_invis") return 5.5f;
-            if (id == "super_slowmo") return 3.0f;
+            if (id == "super_slowmo") return 5.0f;
             if (id == "super_freeze") return 5.0f;
             return 0f;
         }

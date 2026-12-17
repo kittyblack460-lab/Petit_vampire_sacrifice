@@ -316,6 +316,8 @@ namespace CrimsonCampus
                 fl.WorldPos += Vector2.up * (1.6f * dt);
                 if (fl.Life <= 0f) _floatLabels.RemoveAt(i);
             }
+
+            UpdateVarehimPortals(dt);
         }
     }
 }

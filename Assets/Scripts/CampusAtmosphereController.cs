@@ -273,17 +273,25 @@ namespace CrimsonCampus
             _weather.SpawnBloodRainShowerAround(center, count, radius);
         }
 
-        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar)
+        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar, bool calmSingleColor = false)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
-            _actions.SpawnSacrificeClimax(center, count, atAltar);
+            _actions.SpawnSacrificeClimax(center, count, atAltar, calmSingleColor);
+            if (calmSingleColor) return;
             SacrificeImpactProfile profile = SacrificeImpactCalculator.Evaluate(count, atAltar);
             AtmosphereSacrificeTierVfx.GetBloodRainShowerParams(profile.Tier, out int showerCount, out float showerRadius);
             if (showerCount > 0)
                 _weather.SpawnBloodRainShowerAround(center, showerCount, showerRadius);
             if (profile.CataclysmDarkenDuration > 0f)
                 TriggerCataclysmDarken(profile.CataclysmDarkenDuration);
+        }
+
+        public void SpawnSoftRing(Vector2 pos, string key, Color col, float startR, float endR, float duration, int sortingOrder = 5430, float peakAlpha = 0.62f)
+        {
+            _ctx.Host = transform;
+            _ctx.EnsureContainers();
+            _transient.SpawnSoftRing(pos, key, col, 96, startR, endR, duration, 0f, sortingOrder, 12f, peakAlpha);
         }
 
         public void SpawnSoulWisp(Vector2 startPos, Vector2 targetPos, Color tint)

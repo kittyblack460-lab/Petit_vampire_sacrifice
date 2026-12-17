@@ -126,6 +126,9 @@ namespace CrimsonCampus
             public bool IsVictoryFleeing;
             public float VictoryPanicDustTimer;
             public bool VarehimSurvivalCounted;
+            public float VarehimHornTimer;
+            public Vector2 VarehimPortalPos;
+            public bool HasVarehimPortal;
             public int BossLungeChainLeft;
             public Vector2 LastProgressPos;
             public float StuckTimer;

@@ -171,6 +171,11 @@ namespace CrimsonCampus
             return CharacterSpriteAtlas.GetVarehimSprite(frame);
         }
 
+        public static Sprite GetVarehimRunicCircleSprite(int frame)
+        {
+            return CharacterSpriteAtlas.GetVarehimRunicCircleSprite(frame);
+        }
+
         // =====================================================================
         // 2. CAMPUS WORLD & ARCHITECTURE (DELEGATED TO EnvironmentSpriteAtlas)
         // =====================================================================

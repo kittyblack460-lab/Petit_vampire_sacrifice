@@ -98,26 +98,31 @@ namespace CrimsonCampus
             return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
         }
 
-        private float GetBaseEnemySpeed(EnemyKind kind, float refPlayerSpd, int threatTier, int rank, bool bloodMoonFrenzy, float survivalTimeSec = 0f)
+        private float GetBaseEnemySpeed(EnemyKind kind, float refPlayerSpd, int threatTier, int rank, bool bloodMoonFrenzy, float survivalTimeSec = 0f, bool isNgPlus = false)
         {
             switch (kind)
             {
                 case EnemyKind.Varehim:
                     return CrimsonBalance.CalcVarehimSpeed(_state, refPlayerSpd, bloodMoonFrenzy);
                 case EnemyKind.PackHound:
-                    return CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTimeSec);
+                    return CrimsonBalance.CalcAdaptiveHoundSpeed(refPlayerSpd, threatTier, rank, survivalTimeSec, 0f, isNgPlus);
                 case EnemyKind.Exorcist:
-                    return CrimsonBalance.CalcAdaptiveExorcistSpeed(refPlayerSpd, threatTier, rank, survivalTimeSec);
+                    return CrimsonBalance.CalcAdaptiveExorcistSpeed(refPlayerSpd, threatTier, rank, survivalTimeSec, 0f, isNgPlus);
                 case EnemyKind.Hunter:
-                    return CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, false, threatTier, rank, survivalTimeSec);
+                    return CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, false, threatTier, rank, survivalTimeSec, 0f, isNgPlus);
                 case EnemyKind.HunterElite:
-                    return CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec);
+                    return CrimsonBalance.CalcAdaptiveHunterSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec, 0f, isNgPlus);
                 case EnemyKind.WerewolfBoss:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec) * 1.06f * (bloodMoonFrenzy ? 1.08f : 1f);
+                {
+                    float bossSpd = CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec, 0f, isNgPlus) * 1.06f;
+                    if (!isNgPlus)
+                        bossSpd = CrimsonBalance.ApplyBaseModeWolfBossSpeedCap(bossSpd, refPlayerSpd);
+                    return bossSpd * (bloodMoonFrenzy ? 1.08f : 1f);
+                }
                 case EnemyKind.WerewolfAlpha:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec) * (bloodMoonFrenzy ? 1.08f : 1f);
+                    return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, true, threatTier, rank, survivalTimeSec, 0f, isNgPlus) * (bloodMoonFrenzy ? 1.08f : 1f);
                 default:
-                    return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, false, threatTier, rank, survivalTimeSec) * (bloodMoonFrenzy ? 1.08f : 1f);
+                    return CrimsonBalance.CalcAdaptiveWolfSpeed(refPlayerSpd, false, threatTier, rank, survivalTimeSec, 0f, isNgPlus) * (bloodMoonFrenzy ? 1.08f : 1f);
             }
         }
 
@@ -682,11 +687,18 @@ namespace CrimsonCampus
 
             GameObject ringGo = new GameObject("ThreatRing");
             ringGo.transform.SetParent(go.transform);
-            ringGo.transform.localPosition = Vector3.zero;
+            ringGo.transform.localPosition = isVarehim ? new Vector3(0f, 0.06f, 0f) : Vector3.zero;
             SpriteRenderer ringSr = ringGo.AddComponent<SpriteRenderer>();
-            Color ringCol = isVarehim ? GameCatalog.Hex("#c026d3") : (isWolfBoss ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#f97316"));
-            string ringKey = isVarehim ? "ring_enemy_varehim" : (isWolfBoss ? "ring_enemy_wolfboss" : "ring_enemy_orange");
-            ringSr.sprite = PixelSpriteFactory.GetRingSprite(ringKey, 48, new Color(ringCol.r, ringCol.g, ringCol.b, (isVarehim || isWolfBoss) ? 0.24f : 0.14f), ringCol, (isVarehim || isWolfBoss) ? 3.2f : 2.5f);
+            if (isVarehim)
+            {
+                ringSr.sprite = PixelSpriteFactory.GetVarehimRunicCircleSprite(0);
+            }
+            else
+            {
+                Color ringCol = isWolfBoss ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#f97316");
+                string ringKey = isWolfBoss ? "ring_enemy_wolfboss" : "ring_enemy_orange";
+                ringSr.sprite = PixelSpriteFactory.GetRingSprite(ringKey, 48, new Color(ringCol.r, ringCol.g, ringCol.b, isWolfBoss ? 0.24f : 0.14f), ringCol, isWolfBoss ? 3.2f : 2.5f);
+            }
             ringSr.sortingOrder = -9960;
 
             GameObject teleGo = new GameObject("Telegraph");
@@ -698,15 +710,14 @@ namespace CrimsonCampus
             teleSr.enabled = false;
 
             SpriteRenderer auraSr = null;
-            if (isVarehim || isWolfBoss || isElite || isAlpha || isExorcist)
+            if (isWolfBoss || isElite || isAlpha || isExorcist)
             {
                 GameObject auraGo = new GameObject("ThreatAura");
                 auraGo.transform.SetParent(go.transform);
                 auraGo.transform.localPosition = new Vector3(0f, 0.55f, 0f);
                 auraSr = auraGo.AddComponent<SpriteRenderer>();
                 auraSr.sprite = PixelSpriteFactory.GetThreatSkullAuraSprite();
-                if (isVarehim) auraSr.color = new Color(0.82f, 0.18f, 0.92f, 0.85f);
-                else if (isWolfBoss) auraSr.color = new Color(1f, 0.42f, 0.14f, 0.95f);
+                if (isWolfBoss) auraSr.color = new Color(1f, 0.42f, 0.14f, 0.95f);
                 auraSr.sortingOrder = -9958;
             }
 
@@ -752,7 +763,7 @@ namespace CrimsonCampus
 
             EnemySpotlightRig spotlightRig = EnemySpotlightService.AttachForEnemy(go.transform, kind.ToString(), isRaidUnit, sr);
 
-            _enemies.Add(new EnemyEntity
+            EnemyEntity spawnedEnemy = new EnemyEntity
             {
                 Kind = kind,
                 Go = go,
@@ -770,8 +781,19 @@ namespace CrimsonCampus
                 LifeLeft = lifeOverride > 0f ? lifeOverride : defaultLife,
                 LungeTimer = IsTutorialEnemiesMode() ? 4.5f : (isWolfBoss ? 2.1f : (isAlpha ? 2.4f : 3.0f)),
                 AttackTimer = isHound ? 0f : (isExorcist ? 1.8f : 2.2f),
+                VarehimHornTimer = isVarehim ? 2.00f : 0f,
                 IsRaidUnit = isRaidUnit
-            });
+            };
+            _enemies.Add(spawnedEnemy);
+
+            if (isVarehim)
+            {
+                Vector2 toPlayer = _playerPos - spawnPos;
+                Vector2 faceDir = toPlayer.sqrMagnitude > 0.001f ? toPlayer.normalized : Vector2.right;
+                sr.flipX = faceDir.x < -0.1f;
+                sr.sortingOrder = Mathf.RoundToInt(-spawnPos.y * 100f);
+                SpawnVarehimDemonicPortal(spawnPos, faceDir, spawnedEnemy);
+            }
 
             if (silentToast) return;
 

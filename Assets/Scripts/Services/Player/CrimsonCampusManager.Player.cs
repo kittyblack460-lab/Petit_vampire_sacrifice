@@ -164,7 +164,8 @@ namespace CrimsonCampus
             NotifyHudSlotTriggered(0);
             NotifyTutorialDashed();
             TelemetryOnDashUsed();
-            _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, true);
+            if (!IsMorganaDuelActive())
+                _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, true);
         }
 
         // Manette unifiee (macOS GameController.framework + repli Unity Input Manager)
@@ -313,7 +314,8 @@ namespace CrimsonCampus
                     _dashArcOffsetY = 0f;
                     _dashLandingTimer = DashLandingDuration;
                     _playerGo.transform.localRotation = Quaternion.identity;
-                    _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, false);
+                    if (!IsMorganaDuelActive())
+                        _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, false);
                 }
 
                 UpdateAuraVisual(dt);
@@ -427,7 +429,7 @@ namespace CrimsonCampus
                 || IsAscensionAnimActive()
                 || IsVictorySequenceActive()
                 || _showVictoryOverlay
-                || _morganaMode == MorganaMode.DuelDefeat;
+                || IsMorganaDuelActive();
             _auraSr.enabled = !hideAura;
             if (hideAura)
             {
@@ -507,6 +509,16 @@ namespace CrimsonCampus
                 Color ac = _auraSr.color;
                 ac.a *= Mathf.Lerp(1f, 0.55f, dimEnv);
                 _auraSr.color = ac;
+            }
+            if (IsMorganaDuelActive())
+            {
+                // Keep the Morgana boss arena calm and eye-friendly: soften the player's charm aura ring
+                Color dc = _auraSr.color;
+                dc.r = Mathf.Lerp(dc.r, 0.85f, 0.45f);
+                dc.g = Mathf.Lerp(dc.g, 0.18f, 0.45f);
+                dc.b = Mathf.Lerp(dc.b, 0.30f, 0.45f);
+                dc.a *= 0.16f;
+                _auraSr.color = dc;
             }
             UpdateBloodShieldVisual(dt);
         }

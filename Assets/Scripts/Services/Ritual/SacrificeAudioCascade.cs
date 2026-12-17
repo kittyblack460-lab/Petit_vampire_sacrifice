@@ -54,10 +54,10 @@ namespace CrimsonCampus
     public static class SacrificeAudioCascade
     {
         public const string PrefKey = "cc_flag_sacrifice_dopamine_audio";
+        public const int MinGroupSize = 6; // Declenche la cascade musicale uniquement pour > 5 filles
         private const float FirstGirlArrivalSec = 0.20f;
 
         // Indices dans BaroqueDmMidi (0=D2, 4=A2, 7=D3, 9=F3, 11=A3, 14=D4, 21=D5, 25=A5, 28=D6)
-        private static readonly int[] Small5Indices = { 0, 4, 7, 9, 11 };                 // D2 -> A2 -> D3 -> F3 -> A3
         private static readonly int[] TenPackIndices = { 0, 2, 3, 4, 6, 7, 9, 10, 11, 14 }; // D2 -> D4 (10 notes)
 
         private static bool _initialized;
@@ -92,6 +92,11 @@ namespace CrimsonCampus
             return _enabled;
         }
 
+        public static bool ShouldPlayForCount(int sacrificedCount)
+        {
+            return Enabled && sacrificedCount >= MinGroupSize;
+        }
+
         public static float GetGhostArrivalTime(int ghostIndex, int totalGhosts, SacrificeCascadePlan plan)
         {
             if (plan == null || plan.Events == null || plan.Events.Count == 0)
@@ -111,40 +116,11 @@ namespace CrimsonCampus
 
         public static SacrificeCascadePlan BuildPlan(int sacrificedCount)
         {
-            int count = Mathf.Max(1, sacrificedCount);
-            if (count == 1) return BuildSingleGirlPlan();
-            if (count <= 5) return BuildSmallPlan(count);
-            if (count <= 15) return BuildTenBandPlan(count);
-            if (count <= 45) return BuildThirtyBandPlan(count);
-            if (count < 200) return BuildHundredBandPlan(count);
-            return BuildFiveHundredBandPlan(count);
-        }
-
-        private static SacrificeCascadePlan BuildSingleGirlPlan()
-        {
-            var events = new List<SacrificeCascadeEvent>(1)
-            {
-                new SacrificeCascadeEvent(0.24f, 7, 0.94f, 0f, false, -1, -1, false) // D3 chaleureux
-            };
-            return new SacrificeCascadePlan(events, 0.56f);
-        }
-
-        // 2..5 filles : notes de clavecin graves -> medium parfaitement comptables (D2 -> A3)
-        private static SacrificeCascadePlan BuildSmallPlan(int count)
-        {
-            var events = new List<SacrificeCascadeEvent>(count);
-            float t = FirstGirlArrivalSec;
-            for (int i = 0; i < count; i++)
-            {
-                float frac = count > 1 ? i / (float)(count - 1) : 1f;
-                int scaleIdx = Small5Indices[Mathf.Clamp(i, 0, Small5Indices.Length - 1)];
-                float vol = Mathf.Lerp(0.86f, 1.04f, frac);
-                float pan = Mathf.Lerp(-2.6f, 2.6f, frac);
-                events.Add(new SacrificeCascadeEvent(t, scaleIdx, vol, pan, i == count - 1, -1, -1, false));
-                if (i < count - 1)
-                    t += Mathf.Lerp(0.124f, 0.098f, frac);
-            }
-            return new SacrificeCascadePlan(events, t + 0.130f);
+            if (sacrificedCount < MinGroupSize) return null;
+            if (sacrificedCount <= 15) return BuildTenBandPlan(sacrificedCount);
+            if (sacrificedCount <= 45) return BuildThirtyBandPlan(sacrificedCount);
+            if (sacrificedCount < 200) return BuildHundredBandPlan(sacrificedCount);
+            return BuildFiveHundredBandPlan(sacrificedCount);
         }
 
         // 6..15 filles : 1 note par fille en phrase baroque (5 + 5...), D2 -> D4/F4 + cloche bronze a 10+

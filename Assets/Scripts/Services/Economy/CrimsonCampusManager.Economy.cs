@@ -214,6 +214,25 @@ namespace CrimsonCampus
                     $"{T(def.Name)} MAX: entire map revealed!",
                     $"{T(def.Name)} MAX: todo el mapa revelado!"));
             }
+            else if (def.Id == "meta_fov")
+            {
+                int fovPct = Mathf.RoundToInt((CrimsonBalance.CalcCameraFovMultForLevel(lvl + 1) - 1f) * 100f);
+                SpawnFloatLabel(_playerPos + Vector2.up * 1.65f, $"+{fovPct}% FOV", GameCatalog.Hex("#a5b4fc"));
+                if (lvl + 1 >= def.MaxLevel)
+                {
+                    ShowToast(CrimsonLoc.Pick6(
+                        $"{T(def.Name)} MAX : champ de vision +{fovPct}% !",
+                        $"{T(def.Name)} MAX: +{fovPct}% field of view!",
+                        $"{T(def.Name)} MAX: campo de vision +{fovPct}%!",
+                        $"{T(def.Name)} MAX: Sichtfeld +{fovPct}%!",
+                        $"{T(def.Name)} MAX: campo visivo +{fovPct}%!",
+                        $"{T(def.Name)} MAX: campo de visao +{fovPct}%!"));
+                }
+                else
+                {
+                    ShowToast($"{T(def.Name)} {CrimsonLoc.Pick6("Niv.", "Lv.", "Nv.", "St.", "Liv.", "Nv.")}{lvl + 1}/{def.MaxLevel} (+{fovPct}% FOV)");
+                }
+            }
             else
             {
                 ShowToast($"{T(def.Name)} {CrimsonLoc.Pick("Niv.", "Lv.", "Nv.")}{lvl + 1}/{def.MaxLevel}");
@@ -234,6 +253,8 @@ namespace CrimsonCampus
             }
             int gain = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, atAltar, false), GetTutorialGuaranteedAscensionRoses());
             if (gain < 1) return;
+
+            RecordMorganaTauntMilestoneProgress(CrimsonBalance.CalcBloodGoalProgress01(Math.Max(_state.runBlood, _state.bestRunBlood)));
 
             _state.roses += gain;
             _state.lifetimeRoses += gain;

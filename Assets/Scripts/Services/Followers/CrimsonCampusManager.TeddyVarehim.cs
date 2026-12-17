@@ -7,23 +7,22 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         // =====================================================================
-        // MECANIQUE EXPERIMENTALE (FLAG) : ETUDIANTE TEDDY BEAR & TRAQUE VAREHIM
+        // MECANIQUE PERMANENTE : ETUDIANTE A LA ROSE SCELLEE & TRAQUE VAREHIM
         // =====================================================================
-        private const string PrefTeddyVarehimTest = "cc_flag_teddy_varehim";
         private const float TeddyCharmTimeMultiplier = 4f;
         private const float TeddyCharmDecayRate = 0.45f;
-        private const float VarehimHuntDurationSec = 10f;
+        private const float VarehimHuntDurationSec = 11.5f;
         private const float VarehimSurvivalStepSec = 1.0f;
-        private const float VarehimMaxHuntDurationSec = 18.0f;
+        private const float VarehimMaxHuntDurationSec = 19.5f;
         private const float VarehimSpawnRampSec = 0.75f;
         private const float TeddyRespawnDelaySec = 25f;
 
-        private bool _teddyVarehimTestEnabled;
+        private bool _teddyVarehimTestEnabled = true;
         private float _teddyRespawnTimer;
         private double _teddyBonusSacrificeBlood;
         private float _activeVarehimMaxDurationSec = VarehimHuntDurationSec;
 
-        private bool IsTeddyVarehimTestEnabled() => _teddyVarehimTestEnabled;
+        private bool IsTeddyVarehimTestEnabled() => true;
 
         private float GetCurrentVarehimHuntDurationSec()
         {
@@ -58,86 +57,18 @@ namespace CrimsonCampus
 
         private void InitTeddyVarehimFlag()
         {
-            _teddyVarehimTestEnabled = PlayerPrefs.GetInt(PrefTeddyVarehimTest, 0) == 1;
+            _teddyVarehimTestEnabled = true;
             _teddyRespawnTimer = 0f;
             _teddyBonusSacrificeBlood = 0.0;
-        }
-
-        private void ToggleTeddyVarehimTestFlag()
-        {
-            _teddyVarehimTestEnabled = !_teddyVarehimTestEnabled;
-            PlayerPrefs.SetInt(PrefTeddyVarehimTest, _teddyVarehimTestEnabled ? 1 : 0);
-            PlayerPrefs.Save();
-
-            if (_teddyVarehimTestEnabled)
-            {
-                _teddyRespawnTimer = 0f;
-                if (!HasRoamingTeddyBearGirl() && !HasActiveVarehim())
-                    SpawnTeddyBearGirl(true);
-                ShowToast(CrimsonLoc.Pick(
-                    "Test Rose Scellee & Varehim ACTIVE : une etudiante a la Rose Blanche apparait sur la carte !",
-                    "Test Sealed Rose & Varehim ON: a White Rose student appeared on the map!",
-                    "Prueba Rosa Sellada y Varehim ACTIVA: aparecio una estudiante con Rosa Blanca!"));
-            }
-            else
-            {
-                CleanupTeddyVarehimEntities();
-                ShowToast(CrimsonLoc.Pick(
-                    "Test Rose Scellee & Varehim DESACTIVE.",
-                    "Test Sealed Rose & Varehim OFF.",
-                    "Prueba Rosa Sellada y Varehim DESACTIVADA."));
-            }
         }
 
         private void ResetTeddyVarehimRunState(bool spawnIfEnabled)
         {
+            CleanupVarehimPortals();
             _teddyBonusSacrificeBlood = 0.0;
             _teddyRespawnTimer = 0f;
             if (spawnIfEnabled && _teddyVarehimTestEnabled && !_bossActive)
                 SpawnTeddyBearGirl(true);
-        }
-
-        private void CleanupTeddyVarehimEntities()
-        {
-            for (int i = _roamingGirls.Count - 1; i >= 0; i--)
-            {
-                GirlEntity g = _roamingGirls[i];
-                if (g != null && g.IsTeddyBearGirl)
-                {
-                    _panickedGirls.Remove(g);
-                    if (g.Go != null) Destroy(g.Go);
-                    _roamingGirls.RemoveAt(i);
-                }
-            }
-
-            for (int i = 0; i < _followers.Count; i++)
-            {
-                GirlEntity f = _followers[i];
-                if (f != null && f.IsTeddyBearGirl)
-                {
-                    f.IsTeddyBearGirl = false;
-                    if (f.TeddyIndicatorSr != null)
-                    {
-                        Destroy(f.TeddyIndicatorSr.gameObject);
-                        f.TeddyIndicatorSr = null;
-                    }
-                    if (f.HeartIndicatorSr != null)
-                        f.HeartIndicatorSr.enabled = true;
-                }
-            }
-            _teddyBonusSacrificeBlood = 0.0;
-
-            for (int i = _enemies.Count - 1; i >= 0; i--)
-            {
-                EnemyEntity e = _enemies[i];
-                if (e != null && e.Kind == EnemyKind.Varehim)
-                {
-                    _wolfTreeStates.Remove(e);
-                    if (e.Go != null) Destroy(e.Go);
-                    _enemies.RemoveAt(i);
-                }
-            }
-            _teddyRespawnTimer = 0f;
         }
 
         private bool HasRoamingTeddyBearGirl()
@@ -468,20 +399,23 @@ namespace CrimsonCampus
             if (!_teddyVarehimTestEnabled || _bossActive || _isDead) return;
 
             bool sanctuaryActive = IsAltarSanctuaryActive();
-            Vector2 spawnPos = _playerPos + Vector2.right * 14f;
+            const float spawnDistMult = 1.25f; // +25% plus loin du joueur
+            Vector2 toCenter = new Vector2(WorldConfig.WorldW * 0.5f, WorldConfig.WorldH * 0.5f) - _playerPos;
+            Vector2 fallbackDir = toCenter.sqrMagnitude > 0.01f ? toCenter.normalized : Vector2.right;
+            Vector2 spawnPos = _playerPos + fallbackDir * (14f * spawnDistMult);
             bool found = false;
 
             float refPlayerSpd = CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state);
             float spdT = Mathf.Clamp01((refPlayerSpd - 7.8f) / 13.7f);
-            float spawnMinDist = Mathf.Lerp(13.0f, 18.0f, spdT);
-            float spawnMaxDist = Mathf.Lerp(15.5f, 22.0f, spdT);
-            float spawnSafeFloor = Mathf.Lerp(11.0f, 15.5f, spdT);
+            float spawnMinDist = Mathf.Lerp(13.0f, 18.0f, spdT) * spawnDistMult;
+            float spawnMaxDist = Mathf.Lerp(15.5f, 22.0f, spdT) * spawnDistMult;
+            float spawnSafeFloor = Mathf.Lerp(11.0f, 15.5f, spdT) * spawnDistMult;
 
             float baseAngle = _playerVelocity.sqrMagnitude > 0.25f
                 ? Mathf.Atan2(_playerVelocity.y, _playerVelocity.x) + Mathf.PI
                 : UnityEngine.Random.Range(0f, Mathf.PI * 2f);
 
-            for (int tries = 0; tries < 32; tries++)
+            for (int tries = 0; tries < 40; tries++)
             {
                 float ang = baseAngle + tries * 0.42f + UnityEngine.Random.Range(-0.2f, 0.2f);
                 float dist = UnityEngine.Random.Range(spawnMinDist, spawnMaxDist);
@@ -522,7 +456,6 @@ namespace CrimsonCampus
                 CrimsonGamepad.TriggerHapticPulse(0.74f, 0.65f, 0.22f);
 
             SpawnBurst(girlPos + Vector2.up * 0.9f, 8, GameCatalog.Hex("#c026d3"));
-            SpawnBurst(spawnPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#ef1d42"));
             int survived = _state != null ? Math.Max(0, _state.varehimSurvivedCount) : 0;
             string durStr = $"{huntDuration:0.#}s";
             if (survived > 0)
@@ -542,6 +475,39 @@ namespace CrimsonCampus
                     $"VAREHIM IS COMING! Survive {durStr}!",
                     $"VAREHIM VIENE! Sobrevive {durStr}!"));
             }
+        }
+
+        // Rappels du Cor de Traque des Ombres pendant la poursuite :
+        // meme note exacte que l'apparition, intensite plus faible et intervalle de plus en plus court a mesure que Varehim se rapproche.
+        private void UpdateVarehimApproachHorn(EnemyEntity e, float distToPlayer, float dt)
+        {
+            if (e == null || e.Kind != EnemyKind.Varehim || e.IsRetreating || e.LifeLeft <= 0f || _isDead)
+                return;
+
+            const float farDist = 21.25f; // +25% aligne avec la nouvelle distance d'apparition de Varehim
+            const float closeDist = 2.6f;
+            float closeness = Mathf.Clamp01(1f - (distToPlayer - closeDist) / (farDist - closeDist));
+            // Progression exponentielle fidele a la simulation validee : 2.10s au loin -> 0.34s proche -> 0.22s au contact
+            float targetInterval = 2.10f * Mathf.Pow(0.22f / 2.10f, closeness);
+
+            // Une fois l'appel d'apparition ecoule, si Varehim fonce sur le joueur, on resserre immediatement l'intervalle
+            if (e.AliveTime >= 1.80f && e.VarehimHornTimer > targetInterval)
+                e.VarehimHornTimer = targetInterval;
+
+            e.VarehimHornTimer -= dt;
+            if (e.VarehimHornTimer > 0f)
+                return;
+
+            if (closeness < 0.28f)
+                _audio?.PlayAt("varehim_chase_far", e.Pos);
+            else if (closeness < 0.56f)
+                _audio?.PlayAt("varehim_chase_mid", e.Pos);
+            else if (closeness < 0.80f)
+                _audio?.PlayAt("varehim_chase_near", e.Pos);
+            else
+                _audio?.PlayAt("varehim_chase_close", e.Pos);
+
+            e.VarehimHornTimer = targetInterval;
         }
 
         private float DrawVarehimHuntBanner(float cx, float y)

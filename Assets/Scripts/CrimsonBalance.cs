@@ -42,6 +42,9 @@ namespace CrimsonCampus
         public static bool IsRadarFullMap(SaveState s) => CrimsonMovementBalance.IsRadarFullMap(s);
         public static float CalcRadarRadiusForLevel(int level) => CrimsonMovementBalance.CalcRadarRadiusForLevel(level);
         public static float CalcRadarRadius(SaveState s) => CrimsonMovementBalance.CalcRadarRadius(s);
+        public const int FovMaxLevel = CrimsonMovementBalance.FovMaxLevel;
+        public static float CalcCameraFovMultForLevel(int level) => CrimsonMovementBalance.CalcCameraFovMultForLevel(level);
+        public static float CalcCameraFovMult(SaveState s) => CrimsonMovementBalance.CalcCameraFovMult(s);
 
         // RANG VAMPIRE (7 AMELIORATIONS = +1 RANG, MAX 9)
         public const int UpgradesPerRank = CrimsonRankBalance.UpgradesPerRank;
@@ -64,6 +67,8 @@ namespace CrimsonCampus
         public static float CalcPlayerPowerPressure(SaveState s, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcPlayerPowerPressure(s, ignoreEternalNight);
         public static int CalcPackExtraEnemyCap(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcPackExtraEnemyCap(s, followers, ignoreEternalNight);
         public static int CalcPackExtraWerewolves(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcPackExtraWerewolves(s, followers, ignoreEternalNight);
+        public static bool ShouldEnsureSecondWerewolf(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.ShouldEnsureSecondWerewolf(s, followers, ignoreEternalNight);
+        public static bool ShouldSpawnWerewolfBoss(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.ShouldSpawnWerewolfBoss(s, followers, ignoreEternalNight);
         public static float CalcPackEnemySpeedBonus(int followers, int hunterThreshold, float survivalTimeSec = 0f) => CrimsonThreatBalance.CalcPackEnemySpeedBonus(followers, hunterThreshold, survivalTimeSec);
         public static float CalcTimeDifficultyCurve(float survivalTimeSec) => CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
         public static float CalcOvertimeBonus(float survivalTimeSec) => CrimsonThreatBalance.CalcOvertimeBonus(survivalTimeSec);
@@ -80,12 +85,13 @@ namespace CrimsonCampus
         public static int CalcEffectiveThreatTier(SaveState s, int followers = 0, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcEffectiveThreatTier(s, followers, ignoreEternalNight);
         public static int CalcMaxWerewolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false, int followers = 0) => CrimsonThreatBalance.CalcMaxWerewolves(threatTier, s, ignoreEternalNight, followers);
         public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcTargetAlphaWolves(threatTier, s, ignoreEternalNight);
-        public static float CalcAdaptiveHunterSpeed(float nonMoonPlayerSpeed, bool isElite, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(nonMoonPlayerSpeed, isElite, threatTier, rank, survivalTimeSec, packSpeedBonus);
-        public static float CalcAdaptiveWolfSpeed(float nonMoonPlayerSpeed, bool isAlpha, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(nonMoonPlayerSpeed, isAlpha, threatTier, rank, survivalTimeSec, packSpeedBonus);
-        public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec, packSpeedBonus);
-        public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec, packSpeedBonus);
+        public static float CalcAdaptiveHunterSpeed(float nonMoonPlayerSpeed, bool isElite, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f, bool isNgPlus = false) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(nonMoonPlayerSpeed, isElite, threatTier, rank, survivalTimeSec, packSpeedBonus, isNgPlus);
+        public static float CalcAdaptiveWolfSpeed(float nonMoonPlayerSpeed, bool isAlpha, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f, bool isNgPlus = false) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(nonMoonPlayerSpeed, isAlpha, threatTier, rank, survivalTimeSec, packSpeedBonus, isNgPlus);
+        public static float ApplyBaseModeWolfBossSpeedCap(float rawSpeed, float nonMoonPlayerSpeed) => CrimsonThreatBalance.ApplyBaseModeWolfBossSpeedCap(rawSpeed, nonMoonPlayerSpeed);
+        public static float CalcAdaptiveHoundSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f, bool isNgPlus = false) => CrimsonNightPactBalance.CalcAdaptiveHoundSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec, packSpeedBonus, isNgPlus);
+        public static float CalcAdaptiveExorcistSpeed(float nonMoonPlayerSpeed, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f, bool isNgPlus = false) => CrimsonNightPactBalance.CalcAdaptiveExorcistSpeed(nonMoonPlayerSpeed, threatTier, rank, survivalTimeSec, packSpeedBonus, isNgPlus);
         public static float CalcVarehimSpeed(SaveState s, float nonMoonPlayerSpeed, bool bloodMoonFrenzy) => CrimsonThreatBalance.CalcVarehimSpeed(s, nonMoonPlayerSpeed, bloodMoonFrenzy);
-        public static float CalcWolfLeapSpeedMult(bool isAlpha, float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTimeSec);
+        public static float CalcWolfLeapSpeedMult(bool isAlpha, float survivalTimeSec, bool isNgPlus = false) => CrimsonThreatBalance.CalcWolfLeapSpeedMult(isAlpha, survivalTimeSec, isNgPlus);
         public static float CalcWolfLeapTelegraphSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapTelegraphSec(survivalTimeSec);
         public static float CalcWolfLeapCooldownSec(float survivalTimeSec) => CrimsonThreatBalance.CalcWolfLeapCooldownSec(survivalTimeSec);
         public static int CalcMaxSimultaneousWolfLeaps(float survivalTimeSec, int rank = 1, int followers = 0, int hunterThreshold = 6) => CrimsonThreatBalance.CalcMaxSimultaneousWolfLeaps(survivalTimeSec, rank, followers, hunterThreshold);

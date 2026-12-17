@@ -11,7 +11,7 @@ namespace CrimsonCampus
         // Autel Cramoisi au centre de la cour (+50% sang & zone sanctuaire protectrice)
         public static readonly Vector2 AltarPos = new Vector2(WorldW * 0.5f, WorldH * 0.5f);
         public const float AltarRadius = 4.0f;
-        public const float AltarSanctuaryRadius = AltarRadius + 0.6f;
+        public const float AltarSanctuaryRadius = AltarRadius + 1.1f;
         public const bool AltarSanctuaryEnabled = false;
         public const bool SacrificeOutsideAltarEnabled = false;
         public static readonly bool TreesEnabled = false;

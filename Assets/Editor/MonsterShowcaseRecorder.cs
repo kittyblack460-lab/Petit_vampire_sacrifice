@@ -2,13 +2,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using UnityEngine;
 using CrimsonCampus;
 
 /// <summary>
-/// Exporte les frames PNG pixel-perfect de tous les monstres (6 ennemis du campus + 5 boss des sceaux)
-/// en mode marche/repos (4 frames) et attaque/bond/incantation (4 frames), plus manifest.json.
+/// Exporte les frames PNG pixel-perfect de tous les monstres (ennemis du campus,
+/// Varehim, Morgana normale/eveillee et anciens boss des sceaux) en mode marche/repos
+/// (4 frames), attaque/bond/incantation (4 frames) et paliers d'evolution, plus manifest.json.
 /// </summary>
 public static class MonsterShowcaseRecorder
 {
@@ -19,6 +21,19 @@ public static class MonsterShowcaseRecorder
         public string Category;
         public string AttackLabel;
         public Func<int, bool, Sprite> Fetch;
+        public Func<int, bool, Sprite> FetchTier2;
+    }
+
+    private static Sprite GetMorganaDuelSprite(int poseIndex, int frame, bool phase3Awakened)
+    {
+        Assembly asm = typeof(CrimsonCampusManager).Assembly;
+        Type atlasType = asm.GetType("CrimsonCampus.MorganaDuelSpriteAtlas");
+        Type poseType = asm.GetType("CrimsonCampus.MorganaAnimPose");
+        if (atlasType == null || poseType == null) return null;
+        MethodInfo m = atlasType.GetMethod("GetSprite", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        if (m == null) return null;
+        object poseVal = Enum.ToObject(poseType, poseIndex);
+        return (Sprite)m.Invoke(null, new object[] { poseVal, frame, phase3Awakened });
     }
 
     public static void Export(string outDir)
@@ -28,18 +43,21 @@ public static class MonsterShowcaseRecorder
 
         var specs = new List<MonsterSpec>
         {
-            new MonsterSpec { Id = "hunter", Label = "Chasseur de Vampire", Category = "enemy", AttackLabel = "Visee", Fetch = (f, atk) => PixelSpriteFactory.GetHunterSprite(f, atk) },
-            new MonsterSpec { Id = "hunter_elite", Label = "Chasseur d'Elite", Category = "enemy", AttackLabel = "Visee", Fetch = (f, atk) => PixelSpriteFactory.GetHunterEliteSprite(f, atk) },
-            new MonsterSpec { Id = "werewolf", Label = "Loup-Garou", Category = "enemy", AttackLabel = "Bond", Fetch = (f, atk) => atk ? PixelSpriteFactory.GetWerewolfLungeSprite(f) : PixelSpriteFactory.GetWerewolfSprite(f, false) },
-            new MonsterSpec { Id = "werewolf_alpha", Label = "Loup-Garou Alpha", Category = "enemy", AttackLabel = "Bond", Fetch = (f, atk) => PixelSpriteFactory.GetWerewolfAlphaSprite(f, atk) },
-            new MonsterSpec { Id = "pack_hound", Label = "Limier", Category = "enemy", AttackLabel = "Sprint", Fetch = (f, atk) => PixelSpriteFactory.GetPackHoundSprite(f, atk) },
-            new MonsterSpec { Id = "exorcist", Label = "Exorciste", Category = "enemy", AttackLabel = "Incantation", Fetch = (f, atk) => PixelSpriteFactory.GetExorcistSprite(f, atk) },
+            new MonsterSpec { Id = "hunter", Label = "Chasseur de Vampire", Category = "enemy", AttackLabel = "Visee", Fetch = (f, atk) => PixelSpriteFactory.GetHunterSprite(f, atk, 0), FetchTier2 = (f, atk) => PixelSpriteFactory.GetHunterSprite(f, atk, 2) },
+            new MonsterSpec { Id = "hunter_elite", Label = "Chasseur d'Elite", Category = "enemy", AttackLabel = "Visee", Fetch = (f, atk) => PixelSpriteFactory.GetHunterEliteSprite(f, atk, 0), FetchTier2 = (f, atk) => PixelSpriteFactory.GetHunterEliteSprite(f, atk, 2) },
+            new MonsterSpec { Id = "exorcist", Label = "Exorciste", Category = "enemy", AttackLabel = "Incantation", Fetch = (f, atk) => PixelSpriteFactory.GetExorcistSprite(f, atk, 0), FetchTier2 = (f, atk) => PixelSpriteFactory.GetExorcistSprite(f, atk, 2) },
+            new MonsterSpec { Id = "werewolf", Label = "Loup-Garou", Category = "enemy", AttackLabel = "Bond", Fetch = (f, atk) => atk ? PixelSpriteFactory.GetWerewolfLungeSprite(f, 0) : PixelSpriteFactory.GetWerewolfSprite(f, false, 0), FetchTier2 = (f, atk) => atk ? PixelSpriteFactory.GetWerewolfLungeSprite(f, 2) : PixelSpriteFactory.GetWerewolfSprite(f, false, 2) },
+            new MonsterSpec { Id = "werewolf_alpha", Label = "Loup-Garou Alpha", Category = "enemy", AttackLabel = "Bond", Fetch = (f, atk) => PixelSpriteFactory.GetWerewolfAlphaSprite(f, atk, 0), FetchTier2 = (f, atk) => PixelSpriteFactory.GetWerewolfAlphaSprite(f, atk, 2) },
+            new MonsterSpec { Id = "boss_fenrir", Label = "Boss Loup-Garou (Fenrir)", Category = "enemy_boss", AttackLabel = "Carnage", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(1, f, atk) },
+            new MonsterSpec { Id = "varehim", Label = "Varehim, Demon Amoureux", Category = "special", AttackLabel = "Traque", Fetch = (f, atk) => PixelSpriteFactory.GetVarehimSprite(atk ? (f + 2) % 4 : f) },
+            new MonsterSpec { Id = "morgana", Label = "Morgana, Sorciere Lunaire", Category = "final_boss", AttackLabel = "Incantation", Fetch = (f, atk) => GetMorganaDuelSprite(atk ? 3 : 0, f, false) },
+            new MonsterSpec { Id = "morgana_awakened", Label = "Morgana Eveillee (Phase III)", Category = "final_boss", AttackLabel = "Eclipse", Fetch = (f, atk) => GetMorganaDuelSprite(atk ? 3 : 5, f, true) },
+            new MonsterSpec { Id = "pack_hound", Label = "Limier", Category = "archive", AttackLabel = "Sprint", Fetch = (f, atk) => PixelSpriteFactory.GetPackHoundSprite(f, atk) },
 
-            new MonsterSpec { Id = "boss_valen", Label = "Valen, Chasseur-Chef", Category = "boss", AttackLabel = "Salve", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(0, f, atk) },
-            new MonsterSpec { Id = "boss_fenrir", Label = "Fenrir, Alpha Primordial", Category = "boss", AttackLabel = "Carnage", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(1, f, atk) },
-            new MonsterSpec { Id = "boss_seraphina", Label = "Seraphina, Inquisitrice", Category = "boss", AttackLabel = "Lance", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(2, f, atk) },
-            new MonsterSpec { Id = "boss_solarius", Label = "Seigneur Solarius", Category = "boss", AttackLabel = "Eruption", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(3, f, atk) },
-            new MonsterSpec { Id = "boss_avatar", Label = "Avatar de l'Aube", Category = "boss", AttackLabel = "Jugement", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(4, f, atk) },
+            new MonsterSpec { Id = "boss_valen", Label = "Valen, Chasseur-Chef", Category = "archive_boss", AttackLabel = "Salve", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(0, f, atk) },
+            new MonsterSpec { Id = "boss_seraphina", Label = "Seraphina, Inquisitrice", Category = "archive_boss", AttackLabel = "Lance", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(2, f, atk) },
+            new MonsterSpec { Id = "boss_solarius", Label = "Seigneur Solarius", Category = "archive_boss", AttackLabel = "Eruption", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(3, f, atk) },
+            new MonsterSpec { Id = "boss_avatar", Label = "Avatar de l'Aube", Category = "archive_boss", AttackLabel = "Jugement", Fetch = (f, atk) => BossMysterySpriteAtlas.GetBossSprite(4, f, atk) },
         };
 
         var sb = new StringBuilder();
@@ -74,10 +92,19 @@ public static class MonsterShowcaseRecorder
                 {
                     SaveSpritePng(spAtk, Path.Combine(dir, $"atk_{f}.png"));
                 }
+
+                if (m.FetchTier2 != null)
+                {
+                    Sprite spT2 = m.FetchTier2(f, false);
+                    if (spT2 != null) SaveSpritePng(spT2, Path.Combine(dir, $"t2_walk_{f}.png"));
+                    Sprite spT2Atk = m.FetchTier2(f, true);
+                    if (spT2Atk != null) SaveSpritePng(spT2Atk, Path.Combine(dir, $"t2_atk_{f}.png"));
+                }
             }
 
             string comma = i < specs.Count - 1 ? "," : "";
-            sb.AppendLine($"    {{ \"id\": \"{m.Id}\", \"label\": \"{EscapeJson(m.Label)}\", \"category\": \"{m.Category}\", \"attackLabel\": \"{EscapeJson(m.AttackLabel)}\", \"width\": {w}, \"height\": {h}, \"ppu\": {ppu.ToString(System.Globalization.CultureInfo.InvariantCulture)} }}{comma}");
+            string hasTier2 = m.FetchTier2 != null ? "true" : "false";
+            sb.AppendLine($"    {{ \"id\": \"{m.Id}\", \"label\": \"{EscapeJson(m.Label)}\", \"category\": \"{m.Category}\", \"attackLabel\": \"{EscapeJson(m.AttackLabel)}\", \"hasTier2\": {hasTier2}, \"width\": {w}, \"height\": {h}, \"ppu\": {ppu.ToString(System.Globalization.CultureInfo.InvariantCulture)} }}{comma}");
         }
 
         sb.AppendLine("  ]");

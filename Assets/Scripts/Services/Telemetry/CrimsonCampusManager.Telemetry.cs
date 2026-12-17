@@ -420,11 +420,12 @@ namespace CrimsonCampus
             playerSpd = SafeFloat(CrimsonBalance.CalcPlayerSpeed(_state));
             float nonMoonSpd = SafeFloat(CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state));
             int rank = CrimsonBalance.CalcVampireRank(_state);
-            wolfSpd = SafeFloat(CrimsonBalance.CalcAdaptiveWolfSpeed(nonMoonSpd, false, threatTier, rank, _state.runSurvivalTimeSec));
+            bool isNgPlus = IsNgPlusMapActive();
+            wolfSpd = SafeFloat(CrimsonBalance.CalcAdaptiveWolfSpeed(nonMoonSpd, false, threatTier, rank, _state.runSurvivalTimeSec, 0f, isNgPlus));
             if (_state.moonTimeLeft > 0f && !_state.eternalNightAchieved)
                 wolfSpd *= 1.08f;
             speedRatio = playerSpd > 0.01f ? (wolfSpd / playerSpd) : 0f;
-            maxEnemiesCap = CrimsonBalance.CalcMaxTotalEnemies(_state, raidActive, GetTotalGirls());
+            maxEnemiesCap = CrimsonBalance.CalcMaxTotalEnemies(_state, raidActive, GetTotalGirls(), isNgPlus);
         }
 
         private void CaptureTimelineSample()

@@ -331,6 +331,10 @@ namespace CrimsonCampus
         // PUBLIC DRAW 1: GOTHIC VIOLET BOSS BAR
         // =====================================================================
 
+        private static float _smoothLife01 = 1f;
+        private static float _trailLife01 = 1f;
+        private static float _lastBarDrawTime = -1f;
+
         internal static void DrawGothicVioletBossBar(
             Rect panelR, Texture2D whiteTex, string bossTitle, string phaseBadge, string sealsCountText,
             string objectiveText, Color objectiveColor, int sealsLeft, int maxSeals, int prevSealsGhost,
@@ -342,118 +346,84 @@ namespace CrimsonCampus
             EnsureAssets();
 
             float t = Time.unscaledTime;
+            float dt = _lastBarDrawTime >= 0f ? Mathf.Clamp(t - _lastBarDrawTime, 0f, 0.08f) : 0.016f;
+            _lastBarDrawTime = t;
+
+            int safeMax = Mathf.Max(1, maxSeals);
+            float targetLife01 = isDefeated ? 0f : Mathf.Clamp01(sealsLeft / (float)safeMax);
+            if (targetLife01 > _smoothLife01 + 0.01f)
+            {
+                // Fresh duel start / reset
+                _smoothLife01 = targetLife01;
+                _trailLife01 = targetLife01;
+            }
+            else
+            {
+                _smoothLife01 = Mathf.MoveTowards(_smoothLife01, targetLife01, dt * 1.45f);
+                float trailSpeed = hitFlash > 0.15f ? 0.18f : 0.55f;
+                _trailLife01 = Mathf.MoveTowards(_trailLife01, targetLife01, dt * trailSpeed);
+            }
+
             Color prev = GUI.color;
             float baseAlpha = prev.a;
-            float pulse = 0.5f + 0.5f * Mathf.Sin(t * (duelPhase >= 3 ? 6.8f : 3.8f));
-            Color themeRim = hitFlash > 0f
-                ? Color.Lerp(accent, Color.white, 0.45f)
-                : (duelPhase >= 3 ? Color.Lerp(secondary, accent, pulse * 0.35f) : Color.Lerp(primary, accent, pulse * 0.22f));
+            Color antiqueGold = GameCatalog.Hex("#d4af63");
+            Color softGold = GameCatalog.Hex("#e6be5c");
+            Color crimsonFill = GameCatalog.Hex("#c81e3a");
+            Color crimsonTop = GameCatalog.Hex("#e85d75");
+            Color nameIvory = GameCatalog.Hex("#f6ebd4");
 
-            // 1. Subtle outer drop shadow + ambient eclipse rim glow (compact footprint)
-            GUI.color = new Color(0.03f, 0.005f, 0.06f, 0.68f * baseAlpha);
-            GUI.DrawTexture(new Rect(panelR.x - 2f, panelR.y + 2f, panelR.width + 4f, panelR.height + 3f), whiteTex);
-            GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, (0.12f + 0.08f * pulse + (hitFlash > 0f ? 0.18f : 0f)) * baseAlpha);
-            GUI.DrawTexture(new Rect(panelR.x - 3f, panelR.y - 2f, panelR.width + 6f, panelR.height + 4f), whiteTex);
+            // 1. Floating gothic boss name only ("Morgana") — zero heavy black box
+            string cleanName = string.IsNullOrEmpty(bossTitle) ? "Morgana" : bossTitle;
+            Rect nameR = new Rect(panelR.x, panelR.y, panelR.width, 15f);
+            DrawShadowedText(nameR, cleanName, titleStyle, nameIvory, baseAlpha);
 
-            // 2. Layered gothic violet frame + recessed quilted amethyst velvet + compact corner filigree
-            DrawGothicVioletFrame(panelR, whiteTex, themeRim, baseAlpha, 10f);
+            // 2. Slender boxless continuous health bar with antique-gold filigree tips
+            float sidePad = 12f;
+            float barX = panelR.x + sidePad;
+            float barW = Mathf.Max(90f, panelR.width - sidePad * 2f);
+            float barY = panelR.y + 17f;
+            float barH = 7f;
+            Rect barR = new Rect(barX, barY, barW, barH);
 
-            // 3. Compact top lunar crest (stays tucked neatly near top edge)
-            if (_lunarCrownTex != null)
+            // Subtle dark drop shadow beneath bar for crisp readability over any courtyard tile
+            GUI.color = new Color(0.02f, 0.005f, 0.04f, 0.58f * baseAlpha);
+            GUI.DrawTexture(new Rect(barR.x - 1f, barR.y + 1f, barR.width + 2f, barR.height + 1f), whiteTex);
+
+            // Translucent dark track
+            GUI.color = new Color(0.06f, 0.02f, 0.10f, 0.78f * baseAlpha);
+            GUI.DrawTexture(barR, whiteTex);
+
+            Rect innerR = new Rect(barR.x + 1f, barR.y + 1f, Mathf.Max(0f, barR.width - 2f), Mathf.Max(1f, barR.height - 2f));
+
+            // Trailing warm gold damage drain (shows life dropping smoothly)
+            if (_trailLife01 > _smoothLife01 + 0.002f)
             {
-                float cw = Mathf.Min(52f, panelR.width * 0.16f), ch = cw * (30f / 112f);
-                float cx = panelR.x + (panelR.width - cw) * 0.5f, cy = panelR.y - ch * 0.44f;
-                GUI.color = new Color(1f, 1f, 1f, 0.92f * baseAlpha);
-                GUI.DrawTexture(new Rect(cx, cy, cw, ch), _lunarCrownTex, ScaleMode.StretchToFill);
+                float trailW = innerR.width * _trailLife01;
+                GUI.color = new Color(softGold.r, softGold.g, softGold.b, 0.62f * baseAlpha);
+                GUI.DrawTexture(new Rect(innerR.x, innerR.y, trailW, innerR.height), whiteTex);
             }
 
-            // 4. Row 1 (Compact Header: Boss Name left | Phase Badge + Seals Counter right)
-            float padX = 8f, row1Y = panelR.y + 4f, row1H = 15f;
-            float counterW = MeasureWidth(counterStyle, sealsCountText, 38f, 54f, 10f);
-            Rect counterR = new Rect(panelR.xMax - padX - counterW, row1Y, counterW, row1H);
-            DrawCarvedPill(counterR, whiteTex, new Color(0.08f, 0.02f, 0.15f, 0.96f * baseAlpha), accent, baseAlpha);
-            DrawShadowedText(counterR, sealsCountText, counterStyle, GameCatalog.Hex("#fef08a"), baseAlpha);
-
-            float badgeW = MeasureWidth(badgeStyle, phaseBadge, 48f, 92f, 12f);
-            Rect badgeR = new Rect(counterR.x - 5f - badgeW, row1Y, badgeW, row1H);
-            Color badgeRim = isDefeated ? GameCatalog.Hex("#fde047") : (isInvuln ? GameCatalog.Hex("#d8b4fe") : (duelPhase >= 3 ? secondary : accent));
-            DrawCarvedPill(badgeR, whiteTex, new Color(0.11f, 0.03f, 0.19f, 0.94f * baseAlpha), badgeRim, baseAlpha);
-            DrawShadowedText(badgeR, phaseBadge, badgeStyle, Color.Lerp(badgeRim, Color.white, 0.35f), baseAlpha);
-
-            DrawDiamondPip(panelR.x + padX + 3.5f, row1Y + row1H * 0.5f, 3.0f, whiteTex, themeRim, Color.white, baseAlpha);
-            float titleX = panelR.x + padX + 11f;
-            DrawShadowedText(new Rect(titleX, row1Y - 0.5f, Mathf.Max(40f, badgeR.x - titleX - 6f), row1H + 1f), bossTitle, titleStyle, GameCatalog.Hex("#f5d0fe"), baseAlpha);
-
-            // 5. Row 2 (Sleek Stained-Glass Lunar Seals Gauge spanning full width)
-            int safeMax = Mathf.Max(3, maxSeals), sealsPerAct = Mathf.Max(1, safeMax / 3);
-            float barY = panelR.y + 21f, barH = 10f;
-            float gaugeX = panelR.x + padX, gaugeW = Mathf.Max(80f, panelR.width - padX * 2f);
-            float actGap = 6f, segGap = safeMax > 6 ? 2f : 3f;
-            float segW = Mathf.Max(5f, (gaugeW - (actGap * 2f + segGap * Mathf.Max(0, safeMax - 3))) / safeMax);
-            int fIdx = Mathf.FloorToInt(t * (duelPhase >= 3 ? 15f : 11f)) % ConduitFrames;
-            if (fIdx < 0) fIdx += ConduitFrames;
-            Texture2D conduitTex = _eclipseFrames[fIdx];
-
-            float curX = gaugeX;
-            for (int act = 0; act < 3; act++)
+            // Smooth continuous crimson life fill
+            if (_smoothLife01 > 0.001f)
             {
-                for (int s = 0; s < sealsPerAct; s++)
-                {
-                    int i = act * sealsPerAct + s;
-                    if (i >= safeMax) break;
-                    if (s > 0) curX += segGap;
-                    Rect segR = new Rect(curX, barY, segW, barH);
-                    bool intact = i < sealsLeft && !isDefeated;
-                    bool isGhost = !intact && ghostTimer > 0.01f && i >= sealsLeft && i < prevSealsGhost;
+                float fillW = innerR.width * _smoothLife01;
+                Color fillCol = hitFlash > 0f ? Color.Lerp(crimsonFill, softGold, 0.30f) : crimsonFill;
+                GUI.color = new Color(fillCol.r, fillCol.g, fillCol.b, 0.94f * baseAlpha);
+                GUI.DrawTexture(new Rect(innerR.x, innerR.y, fillW, innerR.height), whiteTex);
 
-                    GUI.color = new Color(0.05f, 0.01f, 0.09f, 0.96f * baseAlpha);
-                    GUI.DrawTexture(segR, whiteTex);
-                    Rect innerR = new Rect(segR.x + 1f, segR.y + 1f, segR.width - 2f, segR.height - 2f);
-
-                    if (intact)
-                    {
-                        Color actTint = GetActConduitTint(act, primary, secondary, accent, hitFlash, pulse);
-                        GUI.color = new Color(actTint.r, actTint.g, actTint.b, baseAlpha);
-                        GUI.DrawTextureWithTexCoords(innerR, conduitTex, new Rect(i * 0.19f, 0f, Mathf.Max(0.20f, innerR.width / 82f), 1f), true);
-                        GUI.color = new Color(1f, 0.96f, 0.90f, 0.34f * baseAlpha);
-                        GUI.DrawTexture(new Rect(innerR.x, innerR.y, innerR.width, 2f), whiteTex);
-                        DrawBevelBorder(segR, new Color(0.84f, 0.72f, 0.98f, 0.78f * baseAlpha), new Color(0.24f, 0.10f, 0.36f, 0.92f * baseAlpha), 1f, whiteTex);
-                    }
-                    else
-                    {
-                        GUI.color = new Color(0.11f, 0.04f, 0.18f, 0.78f * baseAlpha);
-                        GUI.DrawTexture(innerR, whiteTex);
-                        if (_shatteredCrackTex != null)
-                        {
-                            GUI.color = new Color(1f, 1f, 1f, 0.85f * baseAlpha);
-                            GUI.DrawTexture(innerR, _shatteredCrackTex, ScaleMode.StretchToFill);
-                        }
-                        if (isGhost)
-                        {
-                            float g = Mathf.Clamp01(ghostTimer / 0.90f);
-                            GUI.color = new Color(1f, 0.93f, 0.62f, g * 0.92f * baseAlpha);
-                            GUI.DrawTexture(innerR, whiteTex);
-                        }
-                        GUI.color = new Color(0.32f, 0.20f, 0.44f, 0.55f * baseAlpha);
-                        DrawRectBorder(segR, 1f, whiteTex);
-                    }
-                    curX += segW;
-                }
-
-                if (act < 2)
-                {
-                    DrawGothicActDivider(curX + actGap * 0.5f, barY - 1f, barH + 2f, whiteTex, accent, baseAlpha);
-                    curX += actGap;
-                }
+                // Delicate top sheen line
+                GUI.color = new Color(crimsonTop.r, crimsonTop.g, crimsonTop.b, 0.55f * baseAlpha);
+                GUI.DrawTexture(new Rect(innerR.x, innerR.y, fillW, 1.5f), whiteTex);
             }
 
-            // 6. Row 3 (Compact single-line objective strip)
-            Rect objR = new Rect(panelR.x + padX, panelR.y + 33f, panelR.width - padX * 2f, 12f);
-            GUI.color = new Color(0.05f, 0.015f, 0.095f, 0.82f * baseAlpha);
-            GUI.DrawTexture(objR, whiteTex);
-            GUI.color = new Color(themeRim.r, themeRim.g, themeRim.b, 0.38f * baseAlpha);
-            GUI.DrawTexture(new Rect(objR.x, objR.y, objR.width, 1f), whiteTex);
-            DrawShadowedText(new Rect(objR.x + 4f, objR.y - 1f, objR.width - 8f, objR.height + 2f), objectiveText, objStyle, objectiveColor, baseAlpha);
+            // Hair-thin antique-gold outer border + delicate diamond tips on both ends
+            Color rimCol = hitFlash > 0f ? Color.Lerp(antiqueGold, softGold, 0.55f) : antiqueGold;
+            GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.86f * baseAlpha);
+            DrawRectBorder(barR, 1f, whiteTex);
+
+            float tipY = barR.y + barR.height * 0.5f;
+            DrawDiamondPip(barR.x - 2f, tipY, 3.2f, whiteTex, rimCol, nameIvory, baseAlpha);
+            DrawDiamondPip(barR.xMax + 2f, tipY, 3.2f, whiteTex, rimCol, nameIvory, baseAlpha);
 
             GUI.color = prev;
         }

@@ -68,12 +68,12 @@ namespace CrimsonCampus
             Color antiqueGold = GameCatalog.Hex("#fbbf24");
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.9f,
-                CrimsonLoc.Pick("TEMPS RALENTI ! (3.0s)", "SLOW TIME! (3.0s)", "TIEMPO LENTO! (3.0s)"),
+                CrimsonLoc.Pick("TEMPS RALENTI ! (5.0s)", "SLOW TIME! (5.0s)", "TIEMPO LENTO! (5.0s)"),
                 antiqueGold);
             ShowToast(CrimsonLoc.Pick(
-                "Temps Ralenti : le campus tourne a 50% de vitesse (3.0s) !",
-                "Slow Time: campus slowed to 50% speed (3.0s)!",
-                "Tiempo Lento: el campus corre al 50% de velocidad (3.0s)!"));
+                "Temps Ralenti : le campus tourne a 20% de vitesse (5.0s) !",
+                "Slow Time: campus slowed to 20% speed (5.0s)!",
+                "Tiempo Lento: el campus corre al 20% de velocidad (5.0s)!"));
             NotifyVarehimImmuneToSuperPower();
         }
 

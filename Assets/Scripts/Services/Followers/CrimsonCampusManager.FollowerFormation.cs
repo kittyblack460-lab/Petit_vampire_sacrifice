@@ -17,8 +17,11 @@ namespace CrimsonCampus
             NotifyMissionEvent(MissionEventType.GirlCharmed, 1.0);
             NotifyGirlCharmedForTreeWeakness(g);
 
-            SpawnBurst(g.Pos + Vector2.up * 0.7f, 6, GameCatalog.Hex("#fb7185"));
-            _fx?.SpawnCharmBurst(g.Pos + Vector2.up * 0.6f, g.Type.AccentColor);
+            if (!IsMorganaDuelActive())
+            {
+                SpawnBurst(g.Pos + Vector2.up * 0.7f, 6, GameCatalog.Hex("#fb7185"));
+                _fx?.SpawnCharmBurst(g.Pos + Vector2.up * 0.6f, g.Type.AccentColor);
+            }
             SpawnFloatLabel(g.Pos + Vector2.up * 1.3f, GirlDiversity.GetCharmLabel(g.Type, g.Variant), GameCatalog.Hex("#fda4af"));
 
             if (_followers.Count < 65)
@@ -119,6 +122,7 @@ namespace CrimsonCampus
             int count = _followers.Count;
             bool playerInTree = IsPlayerInTree();
             bool victoryCeremony = IsVictorySequenceActive() || _morganaMode == MorganaMode.DuelDefeat;
+            bool slowMoActive = IsSlowMoSuperActive();
             Vector2 treeCenter = playerInTree ? GetActiveClimbTreePos() : _playerPos;
 
             for (int i = 0; i < count; i++)
@@ -159,14 +163,14 @@ namespace CrimsonCampus
 
                 if (dist > 0.16f)
                 {
-                    float boost = playerInTree ? 1.42f : (victoryCeremony ? 1.45f : (dist > 3.5f ? 1.6f : 1.05f));
+                    float boost = playerInTree ? 1.42f : (victoryCeremony ? 1.45f : (!slowMoActive && dist > 3.5f ? 1.6f : 1.05f));
                     float step = Mathf.Min(dist, followSpeed * dt * boost);
                     Vector2 next = f.Pos + (delta / dist) * step;
 
                     if (!IsPointBlocked(next.x, f.Pos.y, 0.45f)) f.Pos.x = next.x;
                     if (!IsPointBlocked(f.Pos.x, next.y, 0.45f)) f.Pos.y = next.y;
 
-                    if (!playerInTree && !victoryCeremony && Vector2.Distance(f.Pos, _playerPos) > 14f)
+                    if (!playerInTree && !victoryCeremony && !slowMoActive && Vector2.Distance(f.Pos, _playerPos) > 14f)
                         f.Pos = _playerPos + UnityEngine.Random.insideUnitCircle * 1.2f;
 
                     f.Moving = true;
@@ -202,6 +206,7 @@ namespace CrimsonCampus
                 int order = Mathf.RoundToInt(-f.Pos.y * 100f);
                 f.Sr.sortingOrder = order;
                 f.Sr.sprite = PixelSpriteFactory.GetGirlSprite(f.Type, true, f.Dir, f.Moving ? f.Frame : 0, f.Variant);
+                f.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
 
                 if (f.HeartIndicatorSr != null)
                 {

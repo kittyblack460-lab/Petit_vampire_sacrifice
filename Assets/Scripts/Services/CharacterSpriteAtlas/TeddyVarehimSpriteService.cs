@@ -154,130 +154,16 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // 2. VAREHIM PREDATOR SPRITE (48x54, 4 frames, ppu=28, pivot=(0.5, 0.08))
+        // 2. VAREHIM PREDATOR SPRITE & ELLIPTICAL RUNIC CIRCLE (VarehimPixelArtService)
         // =====================================================================
         public static Sprite GetVarehimSprite(int frame)
         {
-            int f = WrapIndex(frame, 4);
-            string key = $"varehim_predator_{f}";
-            if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
+            return VarehimPixelArtService.GetVarehimSprite(frame);
+        }
 
-            Texture2D tex = PixelDraw.CreateBlank(48, 54);
-
-            Color voidBlack = PixelDraw.Hex("#09040e");
-            Color cloakDeep = PixelDraw.Hex("#170a24");
-            Color cloakMid = PixelDraw.Hex("#2e1142");
-            Color cloakHi = PixelDraw.Hex("#581c78");
-            Color trimCrimson = PixelDraw.Hex("#9f1239");
-            Color trimBright = PixelDraw.Hex("#ef1d42");
-            Color wispCol = new Color(0.58f, 0.10f, 0.42f, 0.55f);
-            Color maskDark = PixelDraw.Hex("#1b1024");
-            Color maskPale = PixelDraw.Hex("#cfc2da");
-            Color eyeGlow = PixelDraw.Hex("#ff1e42");
-            Color eyeCore = PixelDraw.Hex("#fff1f2");
-            Color clawDark = PixelDraw.Hex("#3b0724");
-            Color clawEdge = PixelDraw.Hex("#ff385c");
-
-            // Fast forward-leaning hover bob & cape billow
-            int hoverY = (f == 1 ? 2 : (f == 3 ? 1 : 0));
-            int billow = (f == 0 ? 0 : (f == 1 ? 2 : (f == 2 ? -1 : 1)));
-            int clawReach = (f == 1 || f == 2) ? 2 : 0;
-
-            // Shadow pool under Varehim
-            DrawGroundShadow(tex, 24f, 4.0f, 13.5f, 2.8f, 0.52f);
-
-            // Trailing shadow wisps sweeping backward (left)
-            for (int w = 0; w < 3; w++)
-            {
-                int wy = 10 + w * 9 + hoverY + (f % 2 == 0 ? 1 : -1);
-                int wx = 4 + w * 2 - (f == 1 ? 2 : 0);
-                PixelDraw.FillRectBlend(tex, wx, wy, 10 - w, 2, wispCol);
-                PixelDraw.FillRectBlend(tex, wx - 2, wy + 1, 5, 1, new Color(0.92f, 0.11f, 0.28f, 0.35f));
-            }
-
-            // Flowing tattered mantle swept backward
-            int hemY = 7 + hoverY;
-            for (int row = 0; row < 29; row++)
-            {
-                float t = row / 28f;
-                int y = hemY + row;
-                int leftX = Mathf.RoundToInt(Mathf.Lerp(7f + billow, 18f, t));
-                int rightX = Mathf.RoundToInt(Mathf.Lerp(29f, 33f, t));
-                int w = Mathf.Max(3, rightX - leftX);
-                Color col = t < 0.25f ? voidBlack : (t < 0.65f ? cloakDeep : cloakMid);
-                PixelDraw.FillRect(tex, leftX, y, w, 1, col);
-                if (row > 5 && row < 25)
-                {
-                    PixelDraw.SetPx(tex, rightX - 1, y, trimCrimson);
-                    if (row % 3 == 0) PixelDraw.SetPx(tex, leftX + 2, y, cloakHi);
-                }
-            }
-
-            // Jagged shadow tendrils at bottom of cloak
-            PixelDraw.DrawLine(tex, 9 + billow, hemY + 2, 5 + billow, hemY - 2, voidBlack);
-            PixelDraw.DrawLine(tex, 15 + billow, hemY + 2, 12 + billow, hemY - 3, cloakDeep);
-            PixelDraw.DrawLine(tex, 22, hemY + 2, 20, hemY - 2, voidBlack);
-            PixelDraw.DrawLine(tex, 28, hemY + 2, 27, hemY - 1, cloakDeep);
-
-            // High gothic spiked shoulders / collar leaning forward
-            int shY = 33 + hoverY;
-            PixelDraw.FillRect(tex, 16, shY, 18, 6, cloakDeep);
-            PixelDraw.FillRect(tex, 18, shY + 2, 14, 4, cloakMid);
-            // Left high collar spike
-            PixelDraw.FillRect(tex, 15, shY + 4, 4, 6, cloakDeep);
-            PixelDraw.FillRect(tex, 14, shY + 8, 3, 4, voidBlack);
-            PixelDraw.SetPx(tex, 16, shY + 9, trimBright);
-            // Right collar spike
-            PixelDraw.FillRect(tex, 30, shY + 4, 4, 5, cloakDeep);
-            PixelDraw.SetPx(tex, 32, shY + 8, trimBright);
-
-            // Crimson chest sigil / glowing slit
-            PixelDraw.FillRect(tex, 25, 23 + hoverY, 2, 9, trimCrimson);
-            PixelDraw.FillRect(tex, 26, 25 + hoverY, 1, 5, trimBright);
-
-            // Hooded shadow head + pale spectral half-mask
-            int headY = 38 + hoverY;
-            PixelDraw.FillEllipse(tex, 26.5f, headY + 5.2f, 6.2f, 6.4f, voidBlack);
-            PixelDraw.FillEllipse(tex, 26.0f, headY + 5.6f, 5.2f, 5.4f, cloakDeep);
-            // Pointed hood crown sweeping back
-            PixelDraw.DrawLine(tex, 24, headY + 11, 17 + billow, headY + 13, cloakDeep);
-            PixelDraw.DrawLine(tex, 25, headY + 10, 18 + billow, headY + 12, cloakMid);
-
-            // Shadow face cavity & pale cracked mask rim
-            PixelDraw.FillEllipse(tex, 28.0f, headY + 4.4f, 3.8f, 4.2f, voidBlack);
-            PixelDraw.FillRect(tex, 25, headY + 7, 6, 1, maskDark);
-            PixelDraw.SetPx(tex, 26, headY + 2, maskPale);
-            PixelDraw.SetPx(tex, 28, headY + 1, maskPale);
-            PixelDraw.SetPx(tex, 30, headY + 2, maskPale);
-
-            // Blazing blood-red eyes with streak trail
-            PixelDraw.FillCircle(tex, 27.0f, headY + 5.0f, 1.8f, new Color(1f, 0.10f, 0.24f, 0.35f), true);
-            PixelDraw.FillCircle(tex, 30.2f, headY + 5.0f, 1.8f, new Color(1f, 0.10f, 0.24f, 0.35f), true);
-            PixelDraw.FillRect(tex, 26, headY + 4, 2, 2, eyeGlow);
-            PixelDraw.FillRect(tex, 29, headY + 4, 2, 2, eyeGlow);
-            PixelDraw.SetPx(tex, 27, headY + 5, eyeCore);
-            PixelDraw.SetPx(tex, 30, headY + 5, eyeCore);
-            // Eye energy trail sweeping left
-            PixelDraw.FillRectBlend(tex, 22, headY + 5, 4, 1, new Color(1f, 0.18f, 0.36f, 0.65f));
-
-            // Outstretched predatory shadow claws reaching forward (right)
-            int armY = 27 + hoverY;
-            // Upper arm & blade claws
-            PixelDraw.DrawLine(tex, 28, armY + 4, 37 + clawReach, armY + 5, cloakDeep);
-            PixelDraw.DrawLine(tex, 28, armY + 3, 37 + clawReach, armY + 4, clawDark);
-            PixelDraw.DrawLine(tex, 37 + clawReach, armY + 5, 44 + clawReach / 2, armY + 7, clawEdge);
-            PixelDraw.DrawLine(tex, 37 + clawReach, armY + 4, 45 + clawReach / 2, armY + 4, clawEdge);
-            PixelDraw.DrawLine(tex, 37 + clawReach, armY + 3, 43 + clawReach / 2, armY + 1, trimCrimson);
-
-            // Lower secondary claw reaching forward
-            PixelDraw.DrawLine(tex, 26, armY - 1, 35 + clawReach, armY - 3, voidBlack);
-            PixelDraw.DrawLine(tex, 35 + clawReach, armY - 3, 42 + clawReach / 2, armY - 2, clawEdge);
-            PixelDraw.DrawLine(tex, 35 + clawReach, armY - 4, 41 + clawReach / 2, armY - 5, trimCrimson);
-
-            PixelDraw.AddPixelOutline(tex, OutlineCol, 0);
-            Sprite sp = PixelDraw.ToSprite(tex, 28f, new Vector2(0.5f, 0.08f));
-            SpriteCache[key] = sp;
-            return sp;
+        public static Sprite GetVarehimRunicCircleSprite(int frame)
+        {
+            return VarehimPixelArtService.GetVarehimRunicCircleSprite(frame);
         }
 
         // =====================================================================
@@ -352,30 +238,54 @@ namespace CrimsonCampus
                 }
                 case "varehim":
                 {
-                    Color hoodVoid = PixelDraw.Hex("#0b0512");
-                    Color hoodMid = PixelDraw.Hex("#2e1142");
-                    Color hoodHi = PixelDraw.Hex("#6d2899");
-                    Color rimRed = PixelDraw.Hex("#ef1d42");
-                    Color eyeRed = PixelDraw.Hex("#ff1e42");
-                    Color eyeCore = PixelDraw.Hex("#fff1f2");
+                    Color voidBlack = PixelDraw.Hex("#08020d");
+                    Color hoodDark = PixelDraw.Hex("#1e0a2f");
+                    Color hoodMid = PixelDraw.Hex("#3b1559");
+                    Color hoodRim = PixelDraw.Hex("#a84bc4");
+                    Color trimRed = PixelDraw.Hex("#cc143a");
+                    Color trimBright = PixelDraw.Hex("#f4244e");
+                    Color eyeRed = PixelDraw.Hex("#ff1e3e");
+                    Color eyeCore = PixelDraw.Hex("#ffe6ef");
+                    Color fangCol = PixelDraw.Hex("#f5c6d8");
+                    Color clawRed = PixelDraw.Hex("#e01538");
+                    Color clawHi = PixelDraw.Hex("#ff6b86");
 
-                    // Pointed shadow hood silhouette
-                    PixelDraw.FillRect(tex, 3, 2, 10, 10, hoodVoid);
-                    PixelDraw.FillRect(tex, 4, 11, 8, 2, hoodMid);
-                    PixelDraw.FillRect(tex, 6, 13, 4, 2, hoodMid);
-                    PixelDraw.FillRect(tex, 7, 14, 2, 1, hoodHi);
-                    // Crimson mantle edges
-                    PixelDraw.FillRect(tex, 2, 2, 2, 7, hoodMid);
-                    PixelDraw.FillRect(tex, 12, 2, 2, 7, hoodMid);
-                    PixelDraw.SetPx(tex, 3, 4, rimRed);
-                    PixelDraw.SetPx(tex, 12, 4, rimRed);
-                    // Glowing red eyes inside void hood
-                    PixelDraw.FillRect(tex, 5, 7, 2, 2, eyeRed);
-                    PixelDraw.FillRect(tex, 9, 7, 2, 2, eyeRed);
+                    // Cloak & shoulder base
+                    PixelDraw.FillRect(tex, 4, 1, 9, 4, hoodDark);
+                    PixelDraw.FillRect(tex, 5, 2, 6, 2, hoodMid);
+                    // Crimson collar & back cloak trim
+                    PixelDraw.FillRect(tex, 5, 4, 8, 1, trimRed);
+                    PixelDraw.FillRect(tex, 12, 2, 1, 7, trimRed);
+                    PixelDraw.SetPx(tex, 13, 6, trimBright);
+                    PixelDraw.SetPx(tex, 13, 7, trimRed);
+
+                    // Pointed curved gothic hood with luminous violet-plum rim
+                    PixelDraw.FillRect(tex, 4, 5, 8, 7, hoodDark);
+                    PixelDraw.FillRect(tex, 5, 11, 6, 2, hoodMid);
+                    PixelDraw.FillRect(tex, 7, 13, 5, 2, hoodMid);
+                    // Violet-plum highlight rim along front arch & pointed tip
+                    PixelDraw.FillRect(tex, 4, 7, 1, 4, hoodRim);
+                    PixelDraw.SetPx(tex, 5, 11, hoodRim);
+                    PixelDraw.SetPx(tex, 6, 12, hoodRim);
+                    PixelDraw.FillRect(tex, 7, 14, 5, 1, hoodRim);
+                    PixelDraw.SetPx(tex, 12, 13, hoodRim);
+
+                    // Deep void face cavity
+                    PixelDraw.FillRect(tex, 5, 5, 6, 6, voidBlack);
+                    // Blazing red eyes with pink-white cores
+                    PixelDraw.FillRect(tex, 5, 8, 2, 2, eyeRed);
+                    PixelDraw.FillRect(tex, 9, 8, 2, 2, eyeRed);
                     PixelDraw.SetPx(tex, 6, 8, eyeCore);
                     PixelDraw.SetPx(tex, 10, 8, eyeCore);
-                    // Subtle crimson fang/slash below
-                    PixelDraw.FillRect(tex, 6, 4, 4, 1, rimRed);
+                    // 2 pale rose-white fangs right beneath the eyes
+                    PixelDraw.SetPx(tex, 6, 6, fangCol);
+                    PixelDraw.SetPx(tex, 9, 6, fangCol);
+
+                    // Reaching blood-red demon claw glint at lower-left
+                    PixelDraw.FillRect(tex, 2, 3, 3, 2, clawRed);
+                    PixelDraw.SetPx(tex, 1, 4, clawHi);
+                    PixelDraw.SetPx(tex, 1, 2, clawRed);
+                    PixelDraw.SetPx(tex, 3, 4, clawHi);
                     return true;
                 }
                 default:

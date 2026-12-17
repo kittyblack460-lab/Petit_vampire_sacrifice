@@ -246,6 +246,10 @@ namespace CrimsonCampus
             bool useHeavy = target.HeavyRain || CurrentRainDensity >= 0.58f;
             float windSlope = Mathf.Tan(_currentRainAngleDeg * Mathf.Deg2Rad);
             float densityAlpha = Mathf.Lerp(0.72f, 1.0f, CurrentRainDensity);
+            Camera cam = Camera.main;
+            float fovScale = cam != null ? Mathf.Clamp(cam.orthographicSize / 9.8f, 1f, 1.5f) : 1f;
+            float activeHalfW = FieldHalfW * fovScale;
+            float activeHalfH = FieldHalfH * fovScale;
 
             for (int i = 0; i < MaxRainDrops; i++)
             {
@@ -253,17 +257,17 @@ namespace CrimsonCampus
                 if (!drop.Active)
                 {
                     if (!vfxOff && i < desiredDrops)
-                        SpawnAmbientRainDrop(ref drop, cameraPos, windSlope, useBlood, useHeavy, true);
+                        SpawnAmbientRainDrop(ref drop, cameraPos, windSlope, useBlood, useHeavy, true, activeHalfW, activeHalfH);
                     continue;
                 }
                 if (vfxOff) { DeactivateRainDrop(ref drop); continue; }
 
                 if (!drop.OneShot)
                 {
-                    if (Mathf.Abs(drop.ImpactPos.x - cameraPos.x) > FieldHalfW + 5.5f
-                        || Mathf.Abs(drop.ImpactPos.y - cameraPos.y) > FieldHalfH + 5.5f)
+                    if (Mathf.Abs(drop.ImpactPos.x - cameraPos.x) > activeHalfW + 5.5f
+                        || Mathf.Abs(drop.ImpactPos.y - cameraPos.y) > activeHalfH + 5.5f)
                     {
-                        if (i < desiredDrops) SpawnAmbientRainDrop(ref drop, cameraPos, windSlope, useBlood, useHeavy, true);
+                        if (i < desiredDrops) SpawnAmbientRainDrop(ref drop, cameraPos, windSlope, useBlood, useHeavy, true, activeHalfW, activeHalfH);
                         else DeactivateRainDrop(ref drop);
                         continue;
                     }
@@ -279,7 +283,7 @@ namespace CrimsonCampus
                     if (drop.OneShot || i >= desiredDrops || CurrentRainDensity <= 0.005f)
                         DeactivateRainDrop(ref drop);
                     else
-                        SpawnAmbientRainDrop(ref drop, cameraPos, windSlope, useBlood, useHeavy, false);
+                        SpawnAmbientRainDrop(ref drop, cameraPos, windSlope, useBlood, useHeavy, false, activeHalfW, activeHalfH);
                     continue;
                 }
 
@@ -287,9 +291,9 @@ namespace CrimsonCampus
             }
         }
 
-        private void SpawnAmbientRainDrop(ref RainDrop drop, Vector2 cameraPos, float windSlope, bool isBlood, bool heavy, bool staggerHeight)
+        private void SpawnAmbientRainDrop(ref RainDrop drop, Vector2 cameraPos, float windSlope, bool isBlood, bool heavy, bool staggerHeight, float halfW, float halfH)
         {
-            Vector2 impact = new Vector2(cameraPos.x + URandom.Range(-FieldHalfW, FieldHalfW), cameraPos.y + URandom.Range(-FieldHalfH, FieldHalfH));
+            Vector2 impact = new Vector2(cameraPos.x + URandom.Range(-halfW, halfW), cameraPos.y + URandom.Range(-halfH, halfH));
             float startHeight = staggerHeight ? URandom.Range(1.5f, 11.0f) : URandom.Range(6.0f, 11.0f);
             float baseSpeed = isBlood ? Mathf.Max(15.5f, _currentRainSpeed * 1.10f) : Mathf.Max(11.5f, _currentRainSpeed);
             ConfigureRainDrop(ref drop, impact, startHeight,

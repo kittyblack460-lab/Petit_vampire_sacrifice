@@ -46,6 +46,9 @@ namespace CrimsonCampus
         internal void SpawnRing(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed)
             => _rings.SpawnRing(pos, key, col, texSize, startR, endR, duration, delay, sortingOrder, rotSpeed);
 
+        internal void SpawnSoftRing(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed, float peakAlpha = 0.62f)
+            => _rings.SpawnSoftRing(pos, key, col, texSize, startR, endR, duration, delay, sortingOrder, rotSpeed, peakAlpha);
+
         internal void SpawnCue(Sprite sprite, Vector2 pos, Vector2 travelVel, float startRotDeg, float startScale, float peakScale, float endScale, float rotSpeed, Color startCol, Color endCol, float duration, int sortingOrder)
             => _cueFx.SpawnCue(sprite, pos, travelVel, startRotDeg, startScale, peakScale, endScale, rotSpeed, startCol, endCol, duration, sortingOrder);
     }

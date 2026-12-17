@@ -431,7 +431,7 @@ namespace CrimsonCampus
                     if (_pauseOptionsTab == 0) return 8;
                     if (_pauseOptionsTab == 1) return 7;
                     if (_pauseOptionsTab == 2) return GetPauseHdrTabItemCount();
-                    return 5;
+                    return 4;
                 default: return 1;
             }
         }
@@ -614,8 +614,8 @@ namespace CrimsonCampus
                         _pauseFocusIdx = _pauseFocusIdx == 6 ? 7 : 6;
                     else if (_pauseOptionsTab == 2 && _pauseFocusIdx >= 8)
                         _pauseFocusIdx = 8 + ((_pauseFocusIdx - 8 + navH + 3) % 3);
-                    else if (_pauseOptionsTab == 3 && _pauseFocusIdx >= 3)
-                        _pauseFocusIdx = _pauseFocusIdx == 3 ? 4 : 3;
+                    else if (_pauseOptionsTab == 3 && _pauseFocusIdx >= 2)
+                        _pauseFocusIdx = _pauseFocusIdx == 2 ? 3 : 2;
                     else
                         AdjustOptionByStep(_pauseFocusIdx, navH);
                 }
@@ -713,10 +713,6 @@ namespace CrimsonCampus
                 {
                     ToggleGodModeSetting();
                 }
-                else if (idx == 2)
-                {
-                    ToggleTeddyVarehimTestFlag();
-                }
             }
         }
 
@@ -794,9 +790,9 @@ namespace CrimsonCampus
                 }
                 else
                 {
-                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1 || _pauseFocusIdx == 2) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 3) TriggerEraseConfirm();
-                    else if (_pauseFocusIdx == 4) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
+                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1) AdjustOptionByStep(_pauseFocusIdx, 1);
+                    else if (_pauseFocusIdx == 2) TriggerEraseConfirm();
+                    else if (_pauseFocusIdx == 3) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
                 }
             }
         }
@@ -859,8 +855,7 @@ namespace CrimsonCampus
                     ResetEverythingInternal();
                     ShowToast(T("Partie reinitialisee."));
                 },
-                onCancel,
-                defaultCancel: true);
+                onCancel);
         }
 
         private void TriggerSaveFromPause()

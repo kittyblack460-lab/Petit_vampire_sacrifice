@@ -121,6 +121,11 @@ namespace CrimsonCampus
             return TeddyVarehimSpriteService.GetVarehimSprite(frame);
         }
 
+        public static Sprite GetVarehimRunicCircleSprite(int frame)
+        {
+            return TeddyVarehimSpriteService.GetVarehimRunicCircleSprite(frame);
+        }
+
         public static Texture2D GetUiIcon(string iconKey)
         {
             return UiIconService.GetUiIcon(iconKey);

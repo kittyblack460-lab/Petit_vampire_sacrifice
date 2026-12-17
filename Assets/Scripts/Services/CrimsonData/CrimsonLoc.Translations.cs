@@ -239,6 +239,8 @@ namespace CrimsonCampus
             { "+8% Vitesse Vampire / niv.", new[] { "+8% Vampire Speed / lv.", "+8% Velocidad Vampiro / nv.", "+8% Vampir-Tempo / St.", "+8% Velocita Vampiro / liv.", "+8% Velocidade Vampiro / nv." } },
             { "Vision Nocturne", new[] { "Night Vision", "Vision Nocturna", "Nachtsicht", "Visione Notturna", "Visao Noturna" } },
             { "Portee radar map + (Niv.4 : toute la map)", new[] { "Map radar range + (Lv.4: full map)", "Alcance radar mapa + (Nv.4: todo el mapa)", "Kartenradar-Reichweite + (St.4: ganze Karte)", "Portata radar mappa + (Liv.4: tutta la mappa)", "Alcance radar mapa + (Nv.4: mapa todo)" } },
+            { "Horizon Nocturne", new[] { "Night Horizon", "Horizonte Nocturno", "Nachthorizont", "Orizzonte Notturno", "Horizonte Noturno" } },
+            { "+7% Champ de vision (FOV) / niv. (max +35%)", new[] { "+7% Field of view (FOV) / lv. (max +35%)", "+7% Campo de vision (FOV) / nv. (max +35%)", "+7% Sichtfeld (FOV) / St. (max +35%)", "+7% Campo visivo (FOV) / liv. (max +35%)", "+7% Campo de visao (FOV) / nv. (max +35%)" } },
             { "Voile d'Ombre", new[] { "Shadow Veil", "Velo de Sombra", "Schattenschleier", "Velo d'Ombra", "Veu de Sombra" } },
             { "-1 Chasseur | -29% Loups / niv.", new[] { "-1 Hunter | -29% Wolves / lv.", "-1 Cazador | -29% Lobos / nv.", "-1 Jager | -29% Wolfe / St.", "-1 Cacciatore | -29% Lupi / liv.", "-1 Cacador | -29% Lobos / nv." } },
             { "Soif d'Adrenaline", new[] { "Adrenaline Thirst", "Sed de Adrenalina", "Adrenalindurst", "Sete di Adrenalina", "Sede de Adrenalina" } },
