@@ -51,8 +51,26 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
+            DrawBloodMoonGaugeCaption(barX, barY, barW);
+
             // Bouton d'incitation a depenser son sang en ameliorations (hors arbre et hors Grimoire)
             DrawUpgradeIncentiveButton(dock);
+        }
+
+        // Nom permanent sous la barrette du bas, pour ne pas la confondre avec l'objectif du haut
+        private void DrawBloodMoonGaugeCaption(float barX, float barY, float barW)
+        {
+            Color prev = GUI.color;
+            bool active = _state.moonTimeLeft > 0f;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(barX - 19f, barY - 4f, 15f, 15f), PixelSpriteFactory.GetUiIcon("moon"), ScaleMode.ScaleToFit);
+
+            string name = CrimsonLoc.Pick6("LUNE DE SANG", "BLOOD MOON", "LUNA DE SANGRE", "BLUTMOND", "LUNA DI SANGUE", "LUA DE SANGUE");
+            string txt = active ? name + " !" : $"{name} x2 : {Mathf.FloorToInt(Mathf.Clamp(_state.moonCharge, 0f, 100f))}%";
+            DrawShadowedLabel(
+                new Rect(barX - 40f, barY + 7f, barW + 80f, 15f), txt, _keyStyle,
+                active ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#d4b4be"), 0.9f);
+            GUI.color = prev;
         }
     }
 }
