@@ -77,7 +77,7 @@ namespace CrimsonCampus
         {
             if (!_godModeEnabled || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
                 return Rect.zero;
-            Rect sw = GetMapQuickSwitcherRect();
+            Rect sw = IsMapSwitcherAvailable() ? GetMapQuickSwitcherRect() : GetSurvivalTimerRect();
             float topY = sw.yMax + (IsMap1NgPlusVarehimActive() ? 32f : 5f);
             return new Rect(sw.x, topY, sw.width, 22f);
         }

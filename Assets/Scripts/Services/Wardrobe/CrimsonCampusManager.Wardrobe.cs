@@ -133,7 +133,7 @@ namespace CrimsonCampus
             if (!resumeGameDirectly && _wardrobeReturnToPause)
             {
                 SetPaused(true);
-                _pauseFocusIdx = 2;
+                _pauseFocusIdx = PauseItemWardrobe;
             }
         }
 

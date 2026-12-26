@@ -39,17 +39,9 @@ namespace CrimsonCampus
                 return;
             }
 
-            Rect dock = GetBottomDockRect();
-            float slotS = 64f;
-            float gap = 16f;
-            float startX = dock.x + (dock.width - (slotS * 2f + gap)) * 0.5f;
-            float slotY = dock.y + 15f;
-            Rect sr = new Rect(startX + (slotS + gap) * slotIndex, slotY, slotS, slotS);
-
+            // Les 2 slots d'action (Dash & Baiser) sont masques du HUD pour epurer l'ecran
             if (slotIndex == 0) _slotDashRecoil = 1f;
             else _slotPulseRecoil = 1f;
-
-            SpawnHudBloodBurst(sr, 6);
         }
 
         private void UpdateHudAnimations(float dt)

@@ -645,55 +645,17 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // EXORCISTE : Aspersion en Eventail / Cercle Consacre / Chapelet de Sceaux
+        // EXORCISTE : Jet unique d'eau benite (sans eventail ni marques au sol)
         // =====================================================================
         private void UpdateExorcistPendingBurst(EnemyEntity e, float dt)
         {
-            if (e.PendingBurstShots <= 0) return;
-
-            e.PendingBurstTimer -= dt;
-            if (e.PendingBurstTimer > 0f) return;
-
-            e.PendingBurstShots--;
-            if (e.ActivePatternId == 0)
-            {
-                Vector2 origin = e.Pos + Vector2.up * 0.65f;
-                Vector2 baseDir = e.PendingBurstDir.sqrMagnitude > 0.001f ? e.PendingBurstDir.normalized : Vector2.right;
-                float spread = EnemyAttackConfig.ExorcistDoubleWaveSpreadDeg;
-                SpawnTypedProjectile(
-                    ProjectileKind.HolyWaterJet,
-                    origin,
-                    RotateVec2(baseDir, -spread),
-                    EnemyAttackConfig.ExorcistJetSpeed,
-                    EnemyAttackConfig.ExorcistJetLife,
-                    EnemyAttackConfig.ExorcistJetHitRadius,
-                    true);
-                SpawnTypedProjectile(
-                    ProjectileKind.HolyWaterJet,
-                    origin,
-                    RotateVec2(baseDir, spread),
-                    EnemyAttackConfig.ExorcistJetSpeed,
-                    EnemyAttackConfig.ExorcistJetLife,
-                    EnemyAttackConfig.ExorcistJetHitRadius,
-                    false);
-            }
-            else if (e.ActivePatternId == 2)
-            {
-                SpawnHolyWaterZone(
-                    e.PendingBurstDir,
-                    EnemyAttackConfig.ExorcistChainCircleRadius,
-                    e.Pos,
-                    EnemyAttackConfig.ExorcistZoneDurationSec,
-                    EnemyAttackConfig.ExorcistZoneTelegraphSec);
-                _audio?.PlayAt("holy_water_throw", e.Pos, 0.86f);
-            }
+            e.PendingBurstShots = 0;
         }
 
         private void StartExorcistCast(EnemyEntity e, Vector2 dir, int threatTier, int nightPhase, int rank)
         {
-            bool highTier = threatTier >= 4 || nightPhase >= 2 || rank >= 4;
-            int patternCount = highTier ? 3 : 2;
-            e.ActivePatternId = e.PatternCycle++ % patternCount;
+            e.ActivePatternId = 0;
+            e.PendingBurstShots = 0;
             e.TelegraphDuration = EnemyAttackConfig.ExorcistCastTelegraphSec;
             e.TelegraphTimer = e.TelegraphDuration;
             e.LungeDir = dir;
@@ -703,62 +665,22 @@ namespace CrimsonCampus
 
         private void ExecuteExorcistPattern(EnemyEntity e, Vector2 dir, int threatTier, int nightPhase, int rank, float nightIntervalMult)
         {
-            bool highTier = threatTier >= 4 || nightPhase >= 2 || rank >= 4;
             Vector2 throwDir = (_playerPos - e.Pos).sqrMagnitude > 0.01f ? (_playerPos - e.Pos).normalized : dir;
             Vector2 origin = e.Pos + Vector2.up * 0.65f;
 
-            if (e.ActivePatternId == 0)
-            {
-                // Sort 0 : Aspersion en Eventail (3 jets -18, 0, +18 deg + 2e vague a Menace 4+ / Nuit 2+)
-                float spread = EnemyAttackConfig.ExorcistFanSpreadDeg;
-                SpawnHolyWaterThrowSplash(e.Pos, _playerPos);
-                SpawnTypedProjectile(ProjectileKind.HolyWaterJet, origin, RotateVec2(throwDir, -spread), EnemyAttackConfig.ExorcistJetSpeed, EnemyAttackConfig.ExorcistJetLife, EnemyAttackConfig.ExorcistJetHitRadius, false);
-                SpawnTypedProjectile(ProjectileKind.HolyWaterJet, origin, throwDir, EnemyAttackConfig.ExorcistJetSpeed, EnemyAttackConfig.ExorcistJetLife, EnemyAttackConfig.ExorcistJetHitRadius, false);
-                SpawnTypedProjectile(ProjectileKind.HolyWaterJet, origin, RotateVec2(throwDir, spread), EnemyAttackConfig.ExorcistJetSpeed, EnemyAttackConfig.ExorcistJetLife, EnemyAttackConfig.ExorcistJetHitRadius, false);
-                _audio?.PlayAt("holy_water_throw", e.Pos);
+            // Une seule goutte / jet d'eau benite vers le joueur, aucune zone consacree au sol
+            SpawnHolyWaterThrowSplash(e.Pos, _playerPos);
+            SpawnTypedProjectile(
+                ProjectileKind.HolyWaterJet,
+                origin,
+                throwDir,
+                EnemyAttackConfig.ExorcistJetSpeed,
+                EnemyAttackConfig.ExorcistJetLife,
+                EnemyAttackConfig.ExorcistJetHitRadius,
+                false);
+            _audio?.PlayAt("holy_water_throw", e.Pos);
 
-                if (highTier)
-                {
-                    e.PendingBurstShots = 1;
-                    e.PendingBurstTimer = EnemyAttackConfig.ExorcistDoubleWaveDelaySec;
-                    e.PendingBurstDir = throwDir;
-                }
-            }
-            else if (e.ActivePatternId == 1)
-            {
-                // Sort 1 : Cercle Consacre (controle de zone sur la route vers l'Autel)
-                Vector2 zoneTarget = ChooseExorcistZoneTarget();
-                SpawnHolyWaterZone(
-                    zoneTarget,
-                    EnemyAttackConfig.ExorcistZoneRadius,
-                    e.Pos,
-                    EnemyAttackConfig.ExorcistZoneDurationSec,
-                    EnemyAttackConfig.ExorcistZoneTelegraphSec);
-                _audio?.PlayAt("holy_water_throw", e.Pos);
-            }
-            else
-            {
-                // Sort 2 : Chapelet de 2 Sceaux en quinconce devant la trajectoire du joueur
-                Vector2 ahead = _playerVelocity.sqrMagnitude > 0.25f
-                    ? _playerVelocity.normalized
-                    : new Vector2(Mathf.Cos(_facingAngle), Mathf.Sin(_facingAngle));
-                Vector2 perp = new Vector2(-ahead.y, ahead.x);
-                float sideSign = (e.PatternCycle % 2 == 0) ? 1f : -1f;
-                Vector2 firstPos = _playerPos + ahead * 2.1f + perp * (sideSign * 1.15f);
-                Vector2 secondPos = _playerPos + ahead * 4.8f - perp * (sideSign * 1.15f);
-
-                SpawnHolyWaterZone(
-                    firstPos,
-                    EnemyAttackConfig.ExorcistChainCircleRadius,
-                    e.Pos,
-                    EnemyAttackConfig.ExorcistZoneDurationSec,
-                    EnemyAttackConfig.ExorcistZoneTelegraphSec);
-                e.PendingBurstShots = 1;
-                e.PendingBurstTimer = EnemyAttackConfig.ExorcistChainDelaySec;
-                e.PendingBurstDir = secondPos;
-                _audio?.PlayAt("holy_water_throw", e.Pos);
-            }
-
+            e.PendingBurstShots = 0;
             e.AttackTimer = Mathf.Max(2.8f, 5.2f * nightIntervalMult);
         }
     }

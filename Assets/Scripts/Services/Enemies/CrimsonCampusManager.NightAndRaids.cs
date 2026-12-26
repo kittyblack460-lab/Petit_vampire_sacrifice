@@ -135,11 +135,18 @@ namespace CrimsonCampus
             Vector2 center = Vector2.Lerp(WorldConfig.AltarPos, _playerPos, 0.55f);
 
             float survivalTime = Mathf.Max(0f, _state.runSurvivalTimeSec);
+            bool allowAlphaInRaid = CrimsonBalance.ShouldSpawnAlphaWerewolf(_state, GetTotalGirls(), IsNgPlusMapActive());
             EnemyKind[] squad;
             if (highRankTier >= 2 || raidPhase >= 2 || survivalTime >= 360f)
             {
-                // Escouade equilibree : au maximum 1 Chasseur, 1 Exorciste, 1 Loup Alpha + Loups
-                squad = new[] { EnemyKind.HunterElite, EnemyKind.Exorcist, EnemyKind.WerewolfAlpha, EnemyKind.Werewolf };
+                // Escouade equilibree : au maximum 1 Chasseur, 1 Exorciste, 1 Loup Alpha (si > 15 filles) + Loups
+                squad = new[]
+                {
+                    EnemyKind.HunterElite,
+                    EnemyKind.Exorcist,
+                    allowAlphaInRaid ? EnemyKind.WerewolfAlpha : EnemyKind.Werewolf,
+                    EnemyKind.Werewolf
+                };
             }
             else
             {

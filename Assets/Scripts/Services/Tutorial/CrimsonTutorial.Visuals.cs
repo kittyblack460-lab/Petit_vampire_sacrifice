@@ -96,7 +96,8 @@ namespace CrimsonCampus
                 && !_showWardrobeModal
                 && !_showVictoryOverlay
                 && !IsVictorySequenceActive()
-                && !IsAscensionAnimActive();
+                && !IsAscensionAnimActive()
+                && !IsMorganaOpeningVisitBlocking();
         }
 
         private bool TutorialStepHasIconFlow(int step)

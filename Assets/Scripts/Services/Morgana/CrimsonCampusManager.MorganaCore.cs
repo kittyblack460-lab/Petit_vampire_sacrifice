@@ -678,7 +678,9 @@ namespace CrimsonCampus
             switch (_morganaMode)
             {
                 case MorganaMode.Inactive:
-                    TickPendingMorganaPostAscensionVisit(uiDt);
+                    TickPendingMorganaOpeningVisit(uiDt);
+                    if (_morganaMode == MorganaMode.Inactive)
+                        TickPendingMorganaPostAscensionVisit(uiDt);
                     break;
                 case MorganaMode.CampusTaunt:
                     UpdateMorganaCampusVisit(uiDt);

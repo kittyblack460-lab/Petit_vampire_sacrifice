@@ -34,6 +34,7 @@ namespace CrimsonCampus
                 case EnemyKind.PackHound:
                     return 0;
                 case EnemyKind.HunterElite:
+                case EnemyKind.WerewolfAlpha:
                     return 1;
                 case EnemyKind.Exorcist:
                 case EnemyKind.Werewolf:
@@ -189,7 +190,7 @@ namespace CrimsonCampus
             if (kind == EnemyKind.PackHound) return false;
             if (kind == EnemyKind.Exorcist) return CountActiveExorcists() < 1;
             if (kind == EnemyKind.Hunter || kind == EnemyKind.HunterElite) return CountActiveCoreHunters() < 1;
-            if (kind == EnemyKind.WerewolfBoss) return CountActiveWerewolfBosses() < 1;
+            if (kind == EnemyKind.WerewolfBoss) return false;
             if (kind == EnemyKind.WerewolfAlpha) return CountActiveAlphaWolves() < 1;
             return true;
         }
@@ -352,20 +353,19 @@ namespace CrimsonCampus
             bool bloodMoonFrenzy = _state.moonTimeLeft > 0f;
             bool packScentActive = packExcess >= 3;
             bool ensureSecondWolf = CrimsonBalance.ShouldEnsureSecondWerewolf(_state, followersCount, isNgPlus);
-            bool bossWolfTriggered = CrimsonBalance.ShouldSpawnWerewolfBoss(_state, followersCount, isNgPlus);
-            int activeWolfBosses = CountActiveWerewolfBosses();
-            bool needWolfBoss = !spawnPausedAfterSacrifice && bossWolfTriggered && activeWolfBosses < 1;
+            bool alphaWolfTriggered = CrimsonBalance.ShouldSpawnAlphaWerewolf(_state, followersCount, isNgPlus);
+            bool needAlphaWolf = !spawnPausedAfterSacrifice && alphaWolfTriggered && activeAlphas < 1;
             bool needSecondWolf = !spawnPausedAfterSacrifice && ensureSecondWolf && activeWolves < 2;
-            bool werewolfGracePassed = survivalTime >= 45f || permHunt || packExcess >= 1 || ensureSecondWolf || bossWolfTriggered;
+            bool werewolfGracePassed = survivalTime >= 45f || permHunt || packExcess >= 1 || ensureSecondWolf || alphaWolfTriggered;
             int maxWolves = CrimsonBalance.CalcMaxWerewolves(threatTier, _state, isNgPlus, followersCount);
-            int targetAlphas = Math.Min(1, CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus));
+            int targetAlphas = Math.Min(1, CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus, followersCount));
             bool needGuaranteedWolf = activeWolves == 0 && maxWolves >= 1;
             bool canSpawnAdditionalWolf = !spawnPausedAfterSacrifice && werewolfGracePassed && activeWolves < maxWolves && activeTotal < maxTotal;
             if (!inTree && (needGuaranteedWolf || canSpawnAdditionalWolf))
             {
                 if (needGuaranteedWolf)
                     _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 1.25f);
-                else if (needWolfBoss)
+                else if (needAlphaWolf)
                     _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 1.50f);
                 else if (needSecondWolf)
                     _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 2.00f);
@@ -380,23 +380,15 @@ namespace CrimsonCampus
                     _werewolfCheckTimer = Mathf.Max(minWolfCd, werewolfCheckInterval * 0.78f - threatTier * 0.26f - rankTier * 0.28f);
                     float packChanceBonus = packExcess >= 1 ? Mathf.Min(0.32f, packExcess * 0.02f) : 0f;
                     float chance = Mathf.Min(0.96f, werewolfSpawnChance + threatTier * 0.05f + rankTier * 0.045f + (bloodMoonFrenzy ? 0.12f : 0f) + packChanceBonus);
-                    bool guaranteedSpawn = needGuaranteedWolf || needWolfBoss || needSecondWolf;
+                    bool guaranteedSpawn = needGuaranteedWolf || needAlphaWolf || needSecondWolf;
                     if (needGuaranteedWolf || (activeTotal < maxTotal && (guaranteedSpawn || UnityEngine.Random.value < chance)))
                     {
-                        bool spawnBoss = needWolfBoss && activeWolves >= 1;
-                        bool spawnAlpha = !spawnBoss && activeAlphas < targetAlphas;
-                        EnemyKind wolfKind = spawnBoss
-                            ? EnemyKind.WerewolfBoss
-                            : (spawnAlpha ? EnemyKind.WerewolfAlpha : EnemyKind.Werewolf);
+                        bool spawnAlpha = needAlphaWolf && activeWolves >= 1 && activeAlphas < targetAlphas;
+                        EnemyKind wolfKind = spawnAlpha ? EnemyKind.WerewolfAlpha : EnemyKind.Werewolf;
                         SpawnEnemy(wolfKind);
                         activeWolves++;
                         activeTotal++;
-                        if (spawnBoss)
-                        {
-                            activeWolfBosses++;
-                            activeAlphas++;
-                        }
-                        else if (spawnAlpha)
+                        if (spawnAlpha)
                         {
                             activeAlphas++;
                         }

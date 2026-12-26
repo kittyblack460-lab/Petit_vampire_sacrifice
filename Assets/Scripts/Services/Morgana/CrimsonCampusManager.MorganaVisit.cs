@@ -6,37 +6,84 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         // =====================================================================
-        // APPARITIONS PHYSIQUES DE MORGANA APRES ASCENSION (50% ET 80%)
-        // - Uniquement 2 apparitions dans toute la progression : 50% et 80%
-        // - Ne coupe jamais la partie en cours : se met en attente jusqu'a
-        //   l'Ascension suivante, quand la cour est vide d'ennemis
-        // - Duree courte et fixe (4.0s), texte tres court en 6 langues,
-        //   aucune invocation d'ennemis, pause complete des spawns pendant la visite
+        // APPARITIONS PHYSIQUES DE MORGANA (OUVERTURE + APRES ASCENSION 50% / 80%)
+        // - 1 apparition d'ouverture tres courte (4.0s) la toute premiere fois sur le campus,
+        //   juste avant le debut du tutoriel
+        // - 2 apparitions post-Ascension dans toute la progression : 50% et 80%
+        // - Ne coupe jamais la partie en cours : les visites 50%/80% attendent l'Ascension suivante
+        // - Texte tres court en 6 langues, aucune invocation d'ennemis, pause des spawns pendant la visite
         // =====================================================================
         private const float MorganaVisitArriveSec = 0.40f;
         private const float MorganaVisitHoldEndSec = 3.50f;
         private const float MorganaVisitTotalSec = 4.00f;
         private const float MorganaVisitPostAscensionDelaySec = 0.25f;
+        private const float MorganaOpeningVisitDelaySec = 0.08f;
 
         private static readonly float[] MorganaVisitThresholds = { 0.50f, 0.80f };
 
         private bool _morganaPostAscensionVisitArmed;
         private float _morganaPostAscensionDelay;
+        private float _morganaOpeningVisitDelay = MorganaOpeningVisitDelaySec;
 
         private bool IsMorganaCampusVisitActive()
         {
             return _morganaMode == MorganaMode.CampusTaunt;
         }
 
+        private bool IsMorganaOpeningVisitPending()
+        {
+            return _state != null
+                && !_state.morganaIntroVisitSeen
+                && !_isDead
+                && !_state.eternalNightAchieved
+                && !IsNgPlusMapActive();
+        }
+
+        private bool IsMorganaOpeningVisitActive()
+        {
+            return _morganaMode == MorganaMode.CampusTaunt && _morganaActiveTauntStage == 0;
+        }
+
+        private bool IsMorganaOpeningVisitBlocking()
+        {
+            return IsMorganaOpeningVisitActive() || IsMorganaOpeningVisitPending();
+        }
+
         private bool ShouldPauseEnemiesForMorganaVisit()
         {
-            return _morganaMode == MorganaMode.CampusTaunt || _morganaPostAscensionVisitArmed;
+            return _morganaMode == MorganaMode.CampusTaunt
+                || _morganaPostAscensionVisitArmed
+                || IsMorganaOpeningVisitPending();
         }
 
         private void ResetMorganaVisitRuntimeState()
         {
             _morganaPostAscensionVisitArmed = false;
             _morganaPostAscensionDelay = 0f;
+            _morganaOpeningVisitDelay = MorganaOpeningVisitDelaySec;
+        }
+
+        private void TickPendingMorganaOpeningVisit(float uiDt)
+        {
+            if (!IsMorganaOpeningVisitPending()) return;
+
+            if (IsVictorySequenceActive() || IsAscensionAnimActive() || _drawerOpen || _paused
+                || _showConfirmModal || _showWardrobeModal || _showMapSelectorModal
+                || _onLandingScreen || _onSplashScreen || _onStoryScreen || _bossActive || IsMorganaDuelActive())
+            {
+                _morganaOpeningVisitDelay = MorganaOpeningVisitDelaySec;
+                return;
+            }
+
+            if (_morganaMode != MorganaMode.Inactive) return;
+
+            _morganaOpeningVisitDelay -= uiDt;
+            if (_morganaOpeningVisitDelay > 0f) return;
+
+            _state.morganaIntroVisitSeen = true;
+            _morganaOpeningVisitDelay = MorganaOpeningVisitDelaySec;
+            StartMorganaCampusVisit(0);
+            SaveGame(false);
         }
 
         private void ArmMorganaVisitIfPendingAfterAscension()
@@ -156,7 +203,7 @@ namespace CrimsonCampus
         {
             _morganaMode = MorganaMode.CampusTaunt;
             _morganaModeElapsed = 0f;
-            _morganaActiveTauntStage = Mathf.Clamp(stage, 1, MorganaVisitThresholds.Length);
+            _morganaActiveTauntStage = Mathf.Clamp(stage, 0, MorganaVisitThresholds.Length);
             _hunterHeat = 0f;
 
             Vector2 spot = FindMorganaVisitSpotNearPlayer();
@@ -170,7 +217,17 @@ namespace CrimsonCampus
 
             string quote;
             bool tense = _morganaActiveTauntStage >= 2;
-            if (_morganaActiveTauntStage == 1)
+            if (_morganaActiveTauntStage == 0)
+            {
+                quote = CrimsonLoc.Pick6(
+                    "Tu n'y arriveras jamais... Mes sbires t'arreteront.",
+                    "You will never make it... My minions will stop you.",
+                    "Jamas lo lograras... Mis secuaces te detendran.",
+                    "Du wirst es nie schaffen... Meine Schergen halten dich auf.",
+                    "Non ci riuscirai mai... I miei seguaci ti fermeranno.",
+                    "Jamais conseguiras... Meus lacaios vao te deter.");
+            }
+            else if (_morganaActiveTauntStage == 1)
             {
                 quote = CrimsonLoc.Pick6(
                     "Deja a moitie ? Amusant...",
@@ -252,12 +309,20 @@ namespace CrimsonCampus
 
             if (_morganaModeElapsed >= MorganaVisitTotalSec)
             {
+                bool wasOpeningVisit = _morganaActiveTauntStage == 0;
                 Color exitCol = stage2 ? GameCatalog.Hex("#fb7185") : GameCatalog.Hex("#c084fc");
                 SpawnBurst(_morganaPos + Vector2.up * 0.6f, 14, exitCol);
                 DestroyMorganaVisuals();
                 _morganaMode = MorganaMode.Inactive;
                 _morganaDialogueTimer = 0f;
                 _morganaDialogueText = "";
+                if (wasOpeningVisit)
+                {
+                    _tutorialStepAnimT = 0f;
+                    _tutorialStepElapsed = 0f;
+                    _tutorialLastPlayerPos = _playerPos;
+                    _tutorialPosInit = true;
+                }
                 // Courte grace apres le depart de Morgana pour eviter une embuscade immediate
                 _postSacrificeSpawnGraceTimer = Mathf.Max(_postSacrificeSpawnGraceTimer, 1.8f);
                 _werewolfCheckTimer = Mathf.Max(_werewolfCheckTimer, 2.0f);

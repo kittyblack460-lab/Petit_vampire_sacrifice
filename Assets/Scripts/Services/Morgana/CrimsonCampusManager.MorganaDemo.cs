@@ -47,6 +47,7 @@ namespace CrimsonCampus
                 _state.tutorialCompleted = true;
                 _state.tutorialStep = TutorialTotalSteps;
                 _state.eternalNightAchieved = false;
+                _state.morganaIntroVisitSeen = true;
                 _state.morganaTauntStage = 2;
                 _state.morganaPendingTauntStage = 2;
                 _state.morganaFinalDuelPending = true;

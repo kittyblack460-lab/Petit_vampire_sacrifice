@@ -16,11 +16,19 @@ namespace CrimsonCampus
         private const float VarehimMaxHuntDurationSec = 19.5f;
         private const float VarehimSpawnRampSec = 0.75f;
         private const float TeddyRespawnDelaySec = 25f;
+        private const float RoseRoamSpeed = 3.25f;
+        private const float RoseRoamAltarKeepout = 13.5f;
+        private const float RoseRoamWaypointArriveDist = 2.2f;
 
         private bool _teddyVarehimTestEnabled = true;
         private float _teddyRespawnTimer;
         private double _teddyBonusSacrificeBlood;
         private float _activeVarehimMaxDurationSec = VarehimHuntDurationSec;
+        private Vector2 _roseRoamTarget;
+        private bool _roseRoamHasTarget;
+        private float _roseRoamLegTimer;
+        private float _roseRoamStuckTimer;
+        private Vector2 _roseRoamLastProgressPos;
 
         private bool IsTeddyVarehimTestEnabled() => true;
 
@@ -62,13 +70,23 @@ namespace CrimsonCampus
             _teddyBonusSacrificeBlood = 0.0;
         }
 
+        private void ResetRoseRoamState()
+        {
+            _roseRoamHasTarget = false;
+            _roseRoamLegTimer = 0f;
+            _roseRoamStuckTimer = 0f;
+            _roseRoamTarget = Vector2.zero;
+            _roseRoamLastProgressPos = Vector2.zero;
+        }
+
         private void ResetTeddyVarehimRunState(bool spawnIfEnabled)
         {
             CleanupVarehimPortals();
+            ResetRoseRoamState();
             _teddyBonusSacrificeBlood = 0.0;
             _teddyRespawnTimer = 0f;
             if (spawnIfEnabled && _teddyVarehimTestEnabled && !_bossActive)
-                SpawnTeddyBearGirl(true);
+                SpawnTeddyBearGirl(false);
         }
 
         private bool HasRoamingTeddyBearGirl()
@@ -198,61 +216,35 @@ namespace CrimsonCampus
             bool found = false;
 
             float currentAuraR = GetCharmAuraRadius();
-            float nearMinDist = Mathf.Max(8.0f, currentAuraR + 2.5f);
-            float nearMaxDist = Mathf.Max(14.5f, nearMinDist + 5.5f);
-            float farMinDist = Mathf.Max(14.0f, currentAuraR + 4.0f);
-            float farMaxDist = Mathf.Max(32.0f, farMinDist + 12.0f);
+            float minPlayerDist = Mathf.Max(10.0f, currentAuraR + 4.0f);
+            float minX = WorldConfig.BorderPad + 4.0f;
+            float maxX = WorldConfig.WorldW - WorldConfig.BorderPad - 4.0f;
+            float minY = WorldConfig.BorderPad + 4.0f;
+            float maxY = WorldConfig.WorldH - WorldConfig.BorderPad - 4.0f;
 
-            if (preferNearPlayer)
+            // Fait apparaitre l'etudiante a la Rose n'importe ou sur tout le campus, loin de l'Autel
+            for (int tries = 0; tries < 48; tries++)
             {
-                for (int tries = 0; tries < 28; tries++)
+                Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
+                if (!IsPointBlocked(cand.x, cand.y, 0.9f)
+                    && IsNavReachableFromPlayer(cand)
+                    && Vector2.Distance(cand, _playerPos) >= minPlayerDist
+                    && Vector2.Distance(cand, WorldConfig.AltarPos) >= RoseRoamAltarKeepout)
                 {
-                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float dist = UnityEngine.Random.Range(nearMinDist, nearMaxDist);
-                    Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
-                    cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
-                    cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-                    if (!IsPointBlocked(cand.x, cand.y, 0.9f)
-                        && Vector2.Distance(cand, _playerPos) >= nearMinDist - 0.5f
-                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 8.5f)
-                    {
-                        spawnPos = cand;
-                        found = true;
-                        break;
-                    }
+                    spawnPos = cand;
+                    found = true;
+                    break;
                 }
             }
 
             if (!found)
             {
-                for (int tries = 0; tries < 36; tries++)
+                for (int tries = 0; tries < 32; tries++)
                 {
-                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float dist = UnityEngine.Random.Range(farMinDist, farMaxDist);
-                    Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
-                    cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
-                    cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
+                    Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
                     if (!IsPointBlocked(cand.x, cand.y, 0.9f)
-                        && Vector2.Distance(cand, _playerPos) >= farMinDist - 0.5f
-                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 10.0f)
-                    {
-                        spawnPos = cand;
-                        found = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!found)
-            {
-                for (int tries = 0; tries < 25; tries++)
-                {
-                    float x = UnityEngine.Random.Range(chosen.SpawnBox.xMin, chosen.SpawnBox.xMax);
-                    float y = UnityEngine.Random.Range(chosen.SpawnBox.yMin, chosen.SpawnBox.yMax);
-                    Vector2 cand = new Vector2(x, y);
-                    if (!IsPointBlocked(x, y, 0.9f)
                         && Vector2.Distance(cand, _playerPos) >= currentAuraR + 2.0f
-                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 8.0f)
+                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 10.0f)
                     {
                         spawnPos = cand;
                         found = true;
@@ -280,6 +272,8 @@ namespace CrimsonCampus
 
             GirlEntity g = CreateGirlEntity(chosen, spawnPos, false);
             g.IsTeddyBearGirl = true;
+            g.HasCliqueAnchor = false;
+            g.CliqueCohesionLeft = 0f;
 
             GameObject teddyGo = new GameObject("SealedRoseIndicator");
             teddyGo.transform.SetParent(g.Go.transform);
@@ -290,8 +284,139 @@ namespace CrimsonCampus
             teddySr.sortingOrder = Mathf.RoundToInt(-spawnPos.y * 100f) + 55;
             g.TeddyIndicatorSr = teddySr;
 
+            ResetRoseRoamState();
+            _roseRoamTarget = PickRoseGirlCampusWaypoint(spawnPos);
+            _roseRoamHasTarget = true;
+            _roseRoamLegTimer = UnityEngine.Random.Range(12f, 18f);
+            _roseRoamLastProgressPos = spawnPos;
+
             _roamingGirls.Add(g);
             UpdateTeddyBearIndicatorVisual(g, Mathf.RoundToInt(-g.Pos.y * 100f));
+        }
+
+        private Vector2 PickRoseGirlCampusWaypoint(Vector2 currentPos)
+        {
+            float minX = WorldConfig.BorderPad + 4.0f;
+            float maxX = WorldConfig.WorldW - WorldConfig.BorderPad - 4.0f;
+            float minY = WorldConfig.BorderPad + 4.0f;
+            float maxY = WorldConfig.WorldH - WorldConfig.BorderPad - 4.0f;
+            bool curRight = currentPos.x >= WorldConfig.AltarPos.x;
+            bool curTop = currentPos.y >= WorldConfig.AltarPos.y;
+
+            // Passe 1 : point eloigne sur tout le campus, dans un autre secteur et loin de l'Autel
+            for (int tries = 0; tries < 40; tries++)
+            {
+                Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
+                bool sameQuad = (cand.x >= WorldConfig.AltarPos.x) == curRight && (cand.y >= WorldConfig.AltarPos.y) == curTop;
+                if (sameQuad && tries < 28) continue;
+                float dist = Vector2.Distance(cand, currentPos);
+                if (dist < 20f || dist > 48f) continue;
+                if (Vector2.Distance(cand, WorldConfig.AltarPos) < RoseRoamAltarKeepout) continue;
+                if (!IsPointBlocked(cand.x, cand.y, 0.85f) && IsNavReachableFromPlayer(cand))
+                    return cand;
+            }
+
+            // Passe 2 : n'importe quel point libre loin de l'Autel
+            for (int tries = 0; tries < 30; tries++)
+            {
+                Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
+                if (Vector2.Distance(cand, currentPos) < 12f) continue;
+                if (Vector2.Distance(cand, WorldConfig.AltarPos) < 10.5f) continue;
+                if (!IsPointBlocked(cand.x, cand.y, 0.85f))
+                    return cand;
+            }
+
+            return new Vector2(
+                curRight ? minX + 8f : maxX - 8f,
+                curTop ? minY + 8f : maxY - 8f);
+        }
+
+        private void UpdateRoseGirlCampusRoam(GirlEntity g, float dt)
+        {
+            if (g == null || dt <= 0f) return;
+
+            g.HasCliqueAnchor = false;
+            g.CliqueCohesionLeft = 0f;
+
+            _roseRoamLegTimer -= dt;
+            bool needNewWaypoint = !_roseRoamHasTarget
+                || _roseRoamLegTimer <= 0f
+                || Vector2.Distance(g.Pos, _roseRoamTarget) <= RoseRoamWaypointArriveDist;
+
+            if (needNewWaypoint)
+            {
+                _roseRoamTarget = PickRoseGirlCampusWaypoint(g.Pos);
+                _roseRoamHasTarget = true;
+                _roseRoamLegTimer = UnityEngine.Random.Range(12f, 18f);
+                _roseRoamStuckTimer = 0f;
+                _roseRoamLastProgressPos = g.Pos;
+            }
+
+            Vector2 toTarget = _roseRoamTarget - g.Pos;
+            Vector2 desiredDir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : Vector2.right;
+            Vector2 moveDir = desiredDir;
+
+            if (HasClearLineOfSight(g.Pos, _roseRoamTarget, 0.6f))
+            {
+                moveDir = desiredDir;
+            }
+            else if (_navGrid.IsBuilt && _navGrid.TryFindPathDirection(g.Pos, _roseRoamTarget, IsPointBlocked, 0.6f, out Vector2 pathDir))
+            {
+                moveDir = pathDir;
+            }
+
+            // Evite de rester ou de tourner autour de l'Autel de sacrifices
+            Vector2 fromAltar = g.Pos - WorldConfig.AltarPos;
+            float distAltar = fromAltar.magnitude;
+            if (distAltar < 10.5f)
+            {
+                Vector2 awayAltar = distAltar > 0.01f ? (fromAltar / distAltar) : Vector2.right;
+                float weight = Mathf.Clamp01((10.5f - distAltar) / 4.5f) * 0.85f;
+                Vector2 blended = moveDir * (1f - weight) + awayAltar * weight;
+                if (blended.sqrMagnitude > 0.001f)
+                    moveDir = blended.normalized;
+            }
+
+            moveDir = AvoidImmediateObstacle(g.Pos, moveDir, 0.6f);
+
+            Vector2 prevPos = g.Pos;
+            MoveEntityWithSlide(ref g.Pos, moveDir, RoseRoamSpeed, dt, 0.6f, out bool movedAny);
+            Vector2 actualDelta = g.Pos - prevPos;
+            bool moved = movedAny && actualDelta.sqrMagnitude > 0.000001f;
+
+            if (moved)
+            {
+                g.Vel = actualDelta / dt;
+                g.Moving = true;
+                g.WalkTimer += dt * 7.8f;
+                g.Frame = Mathf.FloorToInt(g.WalkTimer) % 4;
+                g.Dir = Mathf.Abs(actualDelta.x) > Mathf.Abs(actualDelta.y)
+                    ? (actualDelta.x > 0f ? 3 : 2)
+                    : (actualDelta.y > 0f ? 1 : 0);
+            }
+            else
+            {
+                g.Vel = Vector2.zero;
+                g.Moving = false;
+            }
+
+            if ((g.Pos - _roseRoamLastProgressPos).sqrMagnitude >= 0.49f)
+            {
+                _roseRoamLastProgressPos = g.Pos;
+                _roseRoamStuckTimer = 0f;
+            }
+            else
+            {
+                _roseRoamStuckTimer += dt;
+                if (!moved || _roseRoamStuckTimer >= 1.1f)
+                {
+                    _roseRoamTarget = PickRoseGirlCampusWaypoint(g.Pos);
+                    _roseRoamHasTarget = true;
+                    _roseRoamLegTimer = UnityEngine.Random.Range(12f, 18f);
+                    _roseRoamStuckTimer = 0f;
+                    _roseRoamLastProgressPos = g.Pos;
+                }
+            }
         }
 
         private static int GetSealedRoseWiltStage(float progress, bool isFollowing)
@@ -375,6 +500,7 @@ namespace CrimsonCampus
             if (g.Type != null)
                 _teddyBonusSacrificeBlood += 9.0 * g.Type.SacrificeBlood;
             _teddyRespawnTimer = TeddyRespawnDelaySec;
+            ResetRoseRoamState();
 
             if (g.HeartIndicatorSr != null)
                 g.HeartIndicatorSr.enabled = false;

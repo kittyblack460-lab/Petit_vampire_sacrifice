@@ -65,7 +65,7 @@ namespace CrimsonCampus
 
         private void OpenGrimoireTab(int tab, int subTab = 0)
         {
-            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
+            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || IsMorganaOpeningVisitBlocking() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
                 return;
             if (IsPlayerClimbingOrDropping())
             {
@@ -541,10 +541,9 @@ namespace CrimsonCampus
                     && (IsMorganaDuelActive() || _bossActive || !GetBloodGoalBarRect().Contains(mp))
                     && !(firstAscR.width > 1f && firstAscR.Contains(mp))
                     && !GetSurvivalTimerRect().Contains(mp)
-                    && !GetMapQuickSwitcherRect().Contains(mp)
+                    && !(IsMapSwitcherAvailable() && GetMapQuickSwitcherRect().Contains(mp))
                     && !(varehimR.width > 1f && varehimR.Contains(mp))
                     && !(godR.width > 1f && godR.Contains(mp))
-                    && !GetBottomDockRect().Contains(mp)
                     && !(HasAnySuperPowerOwned() && GetSuperPowersDockRect().Contains(mp))
                     && !(tutoR.width > 1f && tutoR.Contains(mp))
                     && !(tipR.width > 1f && tipR.Contains(mp)))

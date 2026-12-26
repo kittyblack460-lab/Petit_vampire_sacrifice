@@ -54,6 +54,8 @@ namespace CrimsonCampus
         {
             MapVariantDefinition next = MapVariantCatalog.GetById(mapId);
             if (next == null) return;
+            if (!IsMapSwitcherAvailable() && !string.Equals(next.Id, "classic", StringComparison.OrdinalIgnoreCase))
+                return;
 
             MapVariantDefinition prevMap = _activeMap;
             _activeMap = next;

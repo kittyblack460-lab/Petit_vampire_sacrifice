@@ -35,6 +35,10 @@ namespace CrimsonCampus
             public bool HasCliqueAnchor;
             public Vector2 CliqueAnchor;
             public float CliqueCohesionLeft;
+            public Vector2 LastProgressPos;
+            public float StuckTimer;
+            public float NavForceTimer;
+            public Vector2 SmoothMoveDir;
         }
 
         private class SacrificeGhost

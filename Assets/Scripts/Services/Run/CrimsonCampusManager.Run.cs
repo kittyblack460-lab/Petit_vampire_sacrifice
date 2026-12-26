@@ -116,9 +116,9 @@ namespace CrimsonCampus
                     "Un Inquisidor de Plata te atraveso. Esquiva sus rafagas de plata con el Bat Dash!");
             else if (killer == EnemyKind.Exorcist)
                 _deathReason = CrimsonLoc.Pick(
-                    "Un Exorciste vous a purifie par l'eau benite. Contournez ou survolez les cercles au Bat Dash !",
-                    "An Exorcist purified you with holy water. Curve around or Bat Dash over the circles!",
-                    "Un Exorcista te purifico con agua bendita. Rodea o cruza los circulos con Bat Dash!");
+                    "Un Exorciste vous a purifie par l'eau benite. Esquivez son jet ou traversez-le au Bat Dash !",
+                    "An Exorcist purified you with holy water. Sidestep the drop or Bat Dash right through it!",
+                    "Un Exorcista te purifico con agua bendita. Esquiva su gota o cruzala con Bat Dash!");
             else if (killer == EnemyKind.PackHound)
                 _deathReason = CrimsonLoc.Pick(
                     "Un Limier de Meute vous a rattrape et dechiquete. Esquivez ses charges au Bat Dash !",
@@ -495,11 +495,11 @@ namespace CrimsonCampus
         private Rect GetBottomDockRect()
         {
             float dockW = 168f;
-            float dockH = 84f;
+            float dockH = 14f;
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * 98f;
-            return new Rect(cx - dockW * 0.5f, UiH - dockH - 14f + introSlide, dockW, dockH);
+            return new Rect(cx - dockW * 0.5f, UiH - dockH - 12f + introSlide, dockW, dockH);
         }
 
         private bool IsPointerOverUi()
@@ -516,7 +516,7 @@ namespace CrimsonCampus
             }
             if (GetTopLeftHudRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
-            if (!_isDead && !_showVictoryOverlay && GetMapQuickSwitcherRect().Contains(m)) return true;
+            if (!_isDead && !_showVictoryOverlay && IsMapSwitcherAvailable() && GetMapQuickSwitcherRect().Contains(m)) return true;
             Rect varehimR = GetNgPlusVarehimCountdownRect();
             if (varehimR.width > 1f && varehimR.Contains(m)) return true;
             Rect godR = GetGodModeBadgeRect();
@@ -524,7 +524,6 @@ namespace CrimsonCampus
             if (!IsMorganaDuelActive() && !_bossActive && GetBloodGoalBarRect().Contains(m)) return true;
             Rect firstAscR = GetFirstAscensionIndicatorRect();
             if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
-            if (GetBottomDockRect().Contains(m)) return true;
             if (HasAnySuperPowerOwned())
             {
                 Rect spR = GetSuperPowersDockRect();

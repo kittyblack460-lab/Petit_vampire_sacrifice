@@ -119,7 +119,8 @@ namespace CrimsonCampus
         // --- Flag de test Ours & Varehim : escalade +10% de duree par survie (conserve en Ascension, reinitialise a la mort) ---
         public int varehimSurvivedCount;
 
-        // --- Antagoniste Morgana : 2 apparitions physiques post-Ascension (50%, 80%) & duel final de rituel ---
+        // --- Antagoniste Morgana : apparition d'ouverture (1 fois), 2 visites post-Ascension (50%, 80%) & duel final ---
+        public bool morganaIntroVisitSeen;
         public int morganaTauntStage;
         public int morganaPendingTauntStage;
         public bool morganaFinalDuelPending;
@@ -243,9 +244,13 @@ namespace CrimsonCampus
             activeBloodPacts &= validPactMask;
             pendingBloodPacts &= validPactMask;
             if (string.IsNullOrEmpty(selectedMapId)) selectedMapId = "classic";
+            if (!gameCompletedOnce && !eternalNightAchieved && !vampireKingUnlocked)
+                selectedMapId = "classic";
             if (varehimSurvivedCount < 0) varehimSurvivedCount = 0;
             morganaTauntStage = Mathf.Clamp(morganaTauntStage, 0, 2);
             morganaPendingTauntStage = Mathf.Clamp(morganaPendingTauntStage, morganaTauntStage, 2);
+            if (!morganaIntroVisitSeen && (tutorialCompleted || tutorialStep > 0 || semesters > 0 || totalRuns > 0 || eternalNightAchieved || morganaTauntStage > 0 || lifetimeBlood > 0.0 || lifetimeSacrificed > 0))
+                morganaIntroVisitSeen = true;
             if (eternalNightAchieved) morganaFinalDuelPending = false;
             if (float.IsNaN(savedPlayerPosX) || float.IsInfinity(savedPlayerPosX) ||
                 float.IsNaN(savedPlayerPosY) || float.IsInfinity(savedPlayerPosY))

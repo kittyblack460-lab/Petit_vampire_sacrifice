@@ -233,6 +233,12 @@ namespace CrimsonCampus
                 return;
             }
 
+            if (IsAscensionAnimActive() || IsMorganaOpeningVisitBlocking())
+            {
+                SetTutorialArrowVisible(false);
+                return;
+            }
+
             _tutorialStepElapsed += udt;
             _tutorialStepAnimT = Mathf.MoveTowards(_tutorialStepAnimT, 1f, udt * 4.8f);
             UpdateTutorialCameraGlance(udt);
@@ -248,12 +254,6 @@ namespace CrimsonCampus
                 return;
             }
             _tutorialSkipChordPrev = skipChord;
-
-            if (IsAscensionAnimActive())
-            {
-                SetTutorialArrowVisible(false);
-                return;
-            }
 
             int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
             _state.tutorialStep = step;

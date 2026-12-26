@@ -14,8 +14,6 @@ namespace CrimsonCampus
         // =====================================================================
         private const string CloudSaveFileName = "crimson_save.json";
         private bool _hasSavedThisSession;
-        private float _lastSaveUnscaledTime;
-        private float _pauseSaveFeedbackTimer;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
@@ -256,16 +254,6 @@ namespace CrimsonCampus
             _state.savedHunterHeat = Mathf.Clamp(_hunterHeat, 0f, 100f);
         }
 
-        private bool SaveAliveRunManually()
-        {
-            if (!CanSaveCurrentAliveRun()) return false;
-            CaptureAliveRunSnapshotToState();
-            SaveGame(true);
-            _pauseSaveFeedbackTimer = 3.0f;
-            _audio?.Play("mystery_chime");
-            return true;
-        }
-
         private void SaveGame(bool toast)
         {
             if (_state == null || _menuCaptureActive) return;
@@ -294,7 +282,6 @@ namespace CrimsonCampus
 
             _saveAccum = 0f;
             _hasSavedThisSession = true;
-            _lastSaveUnscaledTime = Time.unscaledTime;
 
             if (toast) ShowToast(CrimsonLoc.Pick("Partie sauvegardee !", "Game saved!", "Partida guardada!"));
         }

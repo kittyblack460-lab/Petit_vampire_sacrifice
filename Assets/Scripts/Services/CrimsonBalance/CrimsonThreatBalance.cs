@@ -93,11 +93,18 @@ namespace CrimsonCampus
             return false;
         }
 
-        // Fait apparaitre le Chef Loup-Garou (Fenrir) uniquement lorsque le joueur porte 15 filles ou plus avec lui
-        public static bool ShouldSpawnWerewolfBoss(SaveState s, int followers, bool ignoreEternalNight = false)
+        // Le Chef Loup-Garou (Fenrir) est desactive ; seul le Loup-Garou Alpha apparait au-dela de 15 filles portees (> 15, soit 16+).
+        public const int AlphaWerewolfMinFollowersExclusive = 15;
+
+        public static bool ShouldSpawnAlphaWerewolf(SaveState s, int followers, bool ignoreEternalNight = false)
         {
             if (s != null && !ignoreEternalNight && s.eternalNightAchieved) return false;
-            return followers >= 15;
+            return followers > AlphaWerewolfMinFollowersExclusive;
+        }
+
+        public static bool ShouldSpawnWerewolfBoss(SaveState s, int followers, bool ignoreEternalNight = false)
+        {
+            return false;
         }
 
         // Bonus progressif de vitesse ennemie lie a la meute (+0.5% par fille des safeStart, cap +12%, amorti en fin de run)
@@ -124,6 +131,19 @@ namespace CrimsonCampus
                 : 0f;
         }
 
+        // Multiplicateur progressif du nombre de Loups-Garous selon la puissance du vampire :
+        // +10% par Rang Vampire gagne (tous les 7 achats) ou palier de Reliques (toutes les 8 reliques), plafonne a +30% pour rester equitable.
+        public static float CalcPowerWerewolfMultiplier(SaveState s, bool ignoreEternalNight = false)
+        {
+            if (s == null || (!ignoreEternalNight && s.eternalNightAchieved)) return 1f;
+            int rankSteps = Math.Max(0, CrimsonRankBalance.CalcVampireRank(s) - 1);
+            int totalMeta = CrimsonProgressionBalance.CalcTotalMetaLevelsBought(s);
+            int veilMeta = GetMetaLevel(s, "meta_veil");
+            int relicSteps = Math.Max(0, totalMeta - veilMeta) / 8;
+            int steps = Math.Min(3, rankSteps + relicSteps);
+            return 1f + steps * 0.10f;
+        }
+
         // Plafond global d'ennemis actifs : temps + puissance du joueur + meute + 2 rangs d'escalade (Rang 5 / Rang 6+)
         public static int CalcMaxTotalEnemies(SaveState s, bool isRaidActive = false, int followers = 0, bool ignoreEternalNight = false)
         {
@@ -147,12 +167,14 @@ namespace CrimsonCampus
             int packBonus = CalcPackExtraEnemyCap(s, followers, ignoreEternalNight);
             int pactBonus = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.NoShield) ? 1 : 0;
             bool ensureSecondWolf = ShouldEnsureSecondWerewolf(s, followers, ignoreEternalNight);
-            bool bossWolfActive = ShouldSpawnWerewolfBoss(s, followers, ignoreEternalNight);
-            int bossBonus = bossWolfActive ? 1 : 0;
-            int minTotal = bossWolfActive ? 3 : (ensureSecondWolf ? 2 : 1);
+            bool alphaWolfActive = ShouldSpawnAlphaWerewolf(s, followers, ignoreEternalNight);
+            int alphaBonus = alphaWolfActive ? 1 : 0;
+            float powerWolfMult = CalcPowerWerewolfMultiplier(s, ignoreEternalNight);
+            int powerWolfExtraCap = powerWolfMult > 1.001f ? Math.Min(3, Mathf.RoundToInt((powerWolfMult - 1f) * 10f)) : 0;
+            int minTotal = alphaWolfActive ? 3 : (ensureSecondWolf ? 2 : 1);
 
-            int hardCap = (isRaidActive ? 20 : 18) + highRankBonus + bossBonus;
-            return Math.Min(hardCap, Math.Max(minTotal, baseCap + powerBonus + packBonus + highRankBonus + pactBonus + bossBonus));
+            int hardCap = (isRaidActive ? 20 : 18) + highRankBonus + alphaBonus + powerWolfExtraCap;
+            return Math.Min(hardCap, Math.Max(minTotal, baseCap + powerBonus + packBonus + highRankBonus + pactBonus + alphaBonus + powerWolfExtraCap));
         }
 
         // Palier d'escalade combine : temps de survie + puissance joueur reelle (debridee apres 45s)
@@ -280,13 +302,13 @@ namespace CrimsonCampus
             float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 0f;
             int packWolfBonus = followers > 0 ? CalcPackExtraWerewolves(s, followers, ignoreEternalNight) : 0;
             bool ensureSecondWolf = ShouldEnsureSecondWerewolf(s, followers, ignoreEternalNight);
-            bool bossWolfActive = ShouldSpawnWerewolfBoss(s, followers, ignoreEternalNight);
-            int minWolves = bossWolfActive ? 3 : (ensureSecondWolf ? 2 : 1);
+            bool alphaWolfActive = ShouldSpawnAlphaWerewolf(s, followers, ignoreEternalNight);
+            int minWolves = alphaWolfActive ? 3 : (ensureSecondWolf ? 2 : 1);
 
-            if (s != null && t < 45f && !permHunt && !ensureSecondWolf && !bossWolfActive) return 1 + packWolfBonus;
+            if (s != null && t < 45f && !permHunt && !ensureSecondWolf && !alphaWolfActive) return 1 + packWolfBonus;
 
             bool bloodMoonFrenzy = s != null && s.moonTimeLeft > 0f;
-            if (threatTier <= 0 && !bloodMoonFrenzy && !permHunt && packWolfBonus <= 0 && !ensureSecondWolf && !bossWolfActive) return 1;
+            if (threatTier <= 0 && !bloodMoonFrenzy && !permHunt && packWolfBonus <= 0 && !ensureSecondWolf && !alphaWolfActive) return 1;
 
             int timeCap;
             if (s == null) timeCap = 10;
@@ -307,7 +329,7 @@ namespace CrimsonCampus
                 if (t >= 1140f) desired = Math.Max(desired, 8);
             }
             desired += packWolfBonus;
-            if (bossWolfActive) desired += 1;
+            if (alphaWolfActive) desired += 1;
             desired = Math.Max(minWolves, desired);
             if (bloodMoonFrenzy) desired += 1;
             int enragedBonus = CrimsonNightPactBalance.HasPact(s, BloodPactFlags.NoShield) ? 1 : 0;
@@ -315,34 +337,23 @@ namespace CrimsonCampus
 
             int highRankBonus = s != null && t >= 45f ? CrimsonRankBalance.CalcHighRankDifficultyTier(CrimsonRankBalance.CalcVampireRank(s)) : 0;
             desired += highRankBonus;
-            int bossCapBonus = bossWolfActive ? 1 : 0;
+            int alphaCapBonus = alphaWolfActive ? 1 : 0;
             int finalCap = Math.Min(
-                7 + highRankBonus + enragedBonus + bossCapBonus,
-                Math.Max(minWolves, timeCap + powerWolfCap + packWolfBonus + highRankBonus + enragedBonus + bossCapBonus));
-            return Math.Min(finalCap, desired);
+                7 + highRankBonus + enragedBonus + alphaCapBonus,
+                Math.Max(minWolves, timeCap + powerWolfCap + packWolfBonus + highRankBonus + enragedBonus + alphaCapBonus));
+            int baseWolves = Math.Min(finalCap, desired);
+            float powerMult = CalcPowerWerewolfMultiplier(s, ignoreEternalNight);
+            if (powerMult <= 1.001f || baseWolves <= 1) return baseWolves;
+            int scaledWolves = Mathf.RoundToInt(baseWolves * powerMult);
+            if (baseWolves >= 3 && scaledWolves <= baseWolves) scaledWolves = baseWolves + 1;
+            int maxWithPower = 11 + enragedBonus + alphaCapBonus;
+            return Math.Min(maxWithPower, scaledWolves);
         }
 
-        public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false)
+        public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false, int followers = 0)
         {
-            if (s != null && !ignoreEternalNight && s.eternalNightAchieved) return 0;
-            float t = s != null ? Mathf.Max(0f, s.runSurvivalTimeSec) : 960f;
-            int rank = s != null ? CrimsonRankBalance.CalcVampireRank(s) : 1;
-            int highRankTier = CrimsonRankBalance.CalcHighRankDifficultyTier(rank);
-            bool alphaUnlocked = t >= 420f || (t >= 105f && (rank >= 3 || threatTier >= 3));
-            if (!alphaUnlocked) return 0;
-
-            int maxWolves = CalcMaxWerewolves(threatTier, s, ignoreEternalNight);
-            if (maxWolves < 2 || threatTier < 2) return 0;
-
-            int target;
-            if (t < 660f && rank < 4) target = threatTier >= 5 ? 2 : 1;
-            else if (t < 900f) target = threatTier >= 4 ? 2 : 1;
-            else target = threatTier >= 5 ? 3 : (threatTier >= 3 ? 2 : 1);
-
-            if (highRankTier >= 2) target = Math.Max(target + 1, 3);
-            else if (highRankTier == 1) target = Math.Max(target, 2);
-
-            return Math.Min(Math.Max(0, maxWolves - 1), target);
+            if (!ShouldSpawnAlphaWerewolf(s, followers, ignoreEternalNight)) return 0;
+            return 1;
         }
 
         // Vitesses d'ennemis guidees par temps + puissance joueur (amortie avant 45s) + 2 rangs d'escalade (Rang 5 / 6+)

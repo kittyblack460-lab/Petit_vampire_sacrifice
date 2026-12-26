@@ -579,7 +579,6 @@ namespace CrimsonCampus
 
             float survivalTime = _state != null ? Mathf.Max(0f, _state.runSurvivalTimeSec) : 0f;
             int rank = CrimsonBalance.CalcVampireRank(_state);
-            int threatTier = CrimsonBalance.CalcEffectiveThreatTier(_state, followers, isNgPlus);
             int hunterThresh = CrimsonBalance.CalcHunterThreshold(_state);
             int packExcess = Math.Max(0, followers - hunterThresh);
 
@@ -590,7 +589,9 @@ namespace CrimsonCampus
                 if (kind == EnemyKind.HunterElite)
                     kind = EnemyKind.Hunter;
             }
-            if (kind == EnemyKind.WerewolfAlpha && !(survivalTime >= 420f || (survivalTime >= 105f && (rank >= 3 || threatTier >= 3))))
+            if (kind == EnemyKind.WerewolfBoss)
+                kind = EnemyKind.Werewolf;
+            if (kind == EnemyKind.WerewolfAlpha && !CrimsonBalance.ShouldSpawnAlphaWerewolf(_state, followers, isNgPlus))
                 kind = EnemyKind.Werewolf;
             if (kind == EnemyKind.HunterElite && !(survivalTime >= 210f || (survivalTime >= 75f && (rank >= 2 || packExcess >= 5))))
                 kind = EnemyKind.Hunter;
@@ -815,7 +816,7 @@ namespace CrimsonCampus
             else if (isExorcist)
             {
                 _audio?.PlayAt("exorcist_spawn", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Exorciste benit le sol autour de l'Autel !", "DANGER: An Exorcist is consecrating the ground!", "PELIGRO: Un Exorcista consagra el suelo alrededor del Altar!"));
+                ShowToast(CrimsonLoc.Pick("DANGER : Un Exorciste t'asperge d'eau benite !", "DANGER: An Exorcist is hunting you with holy water!", "PELIGRO: Un Exorcista te lanza agua bendita!"));
             }
             else if (isHunter)
             {

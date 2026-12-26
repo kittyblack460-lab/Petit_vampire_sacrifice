@@ -16,6 +16,11 @@ namespace CrimsonCampus
         private Vector2 _mapSelectorLastMousePos;
         private bool _mapSelectorReturnToPause;
 
+        private bool IsMapSwitcherAvailable()
+        {
+            return HasUnlockedPostGame();
+        }
+
         private Rect GetMapQuickSwitcherRect()
         {
             Rect timerR = GetSurvivalTimerRect();
@@ -24,6 +29,7 @@ namespace CrimsonCampus
 
         private void OpenMapSelectorModal(bool returnToPause = false)
         {
+            if (!IsMapSwitcherAvailable()) return;
             if (_isDead || _showVictoryOverlay || IsVictorySequenceActive() || IsAscensionAnimActive() || IsMorganaIntroLocked()) return;
             CloseDrawerAndMerchant();
             _showMapSelectorModal = true;
@@ -46,7 +52,7 @@ namespace CrimsonCampus
             if (goPause)
             {
                 SetPaused(true);
-                _pauseFocusIdx = 3;
+                _pauseFocusIdx = PauseItemMaps;
             }
         }
 
@@ -143,13 +149,55 @@ namespace CrimsonCampus
                 Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A))
             {
                 int idx = Mathf.Clamp(_mapSelectorFocusIdx, 0, maps.Length - 1);
-                SwitchMapVariant(maps[idx].Id, true);
-                CloseMapSelectorModal(restorePause: false);
+                ActivateMapSelection(maps[idx]);
             }
+        }
+
+        // Carte en cours deja gagnee : la choisir propose de la rejouer a zero
+        private bool CanReplayActiveMap(MapVariantDefinition m)
+        {
+            return m != null && _state != null && _state.eternalNightAchieved
+                && string.Equals(m.Id, GetActiveMap().Id, System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void ActivateMapSelection(MapVariantDefinition m)
+        {
+            bool returnToPause = _mapSelectorReturnToPause;
+            if (!CanReplayActiveMap(m))
+            {
+                SwitchMapVariant(m.Id, true);
+                CloseMapSelectorModal(restorePause: false);
+                return;
+            }
+
+            CloseMapSelectorModal(restorePause: false);
+            OpenConfirm(
+                CrimsonLoc.Pick6(
+                    "Rejouer cette carte ?", "Replay this map?", "Volver a jugar este mapa?",
+                    "Diese Karte neu spielen?", "Rigiocare questa mappa?", "Jogar este mapa de novo?"),
+                CrimsonLoc.Pick6(
+                    "Lancer une nouvelle partie sur cette carte ? Sang, Ameliorations, Roses et Reliques repartent a zero (tes recompenses et ton Armoire sont conservees).",
+                    "Start a fresh run on this map? Blood, Upgrades, Roses and Relics reset to zero (your rewards and Wardrobe are kept).",
+                    "Empezar una nueva partida en este mapa? Sangre, Mejoras, Rosas y Reliquias vuelven a cero (tus premios y Armario se conservan).",
+                    "Neuen Lauf auf dieser Karte starten? Blut, Upgrades, Rosen und Relikte werden zuruckgesetzt (Belohnungen und Garderobe bleiben erhalten).",
+                    "Avviare una nuova partita su questa mappa? Sangue, Potenziamenti, Rose e Reliquie tornano a zero (premi e Guardaroba restano salvati).",
+                    "Iniciar uma nova partida neste mapa? Sangue, Melhorias, Rosas e Reliquias voltam a zero (recompensas e Guarda-Roupa sao mantidos)."),
+                () =>
+                {
+                    ResetMapChallengeKeepRewards();
+                    SaveGame(false);
+                    ShowToast(CrimsonLoc.Pick(
+                        "Nouvelle partie commencee !",
+                        "New run started!",
+                        "Partida reiniciada!"));
+                },
+                () => OpenMapSelectorModal(returnToPause),
+                defaultCancel: true);
         }
 
         private void DrawMapQuickSwitcherPill()
         {
+            if (!IsMapSwitcherAvailable()) return;
             if (_isDead || _showVictoryOverlay || IsVictorySequenceActive() || IsAscensionAnimActive() || IsMorganaIntroLocked()) return;
 
             MapVariantDefinition active = GetActiveMap();
@@ -343,15 +391,18 @@ namespace CrimsonCampus
                 GUI.Label(new Rect(tx, featureY, cardR.width - 24f, featureH), featureTxt, descStyle);
 
                 // Bottom action button / active pill
-                string btnLbl = isCurrent
+                string btnLbl = CanReplayActiveMap(m)
+                    ? CrimsonLoc.Pick6("REJOUER CETTE CARTE", "REPLAY THIS MAP", "VOLVER A JUGAR",
+                        "NEU SPIELEN", "RIGIOCA QUESTA MAPPA", "JOGAR DE NOVO")
+                    : isCurrent
                     ? CrimsonLoc.Pick("CARTE ACTIVE (RECENTRER)", "ACTIVE MAP (RECENTER)", "MAPA ACTIVO (CENTRAR)")
-                    : CrimsonLoc.Pick("TESTER CETTE CARTE", "TEST THIS MAP", "PROBAR ESTE MAPA");
+                    : CrimsonLoc.Pick6("JOUER CETTE CARTE", "PLAY THIS MAP", "JUGAR ESTE MAPA",
+                        "DIESE KARTE SPIELEN", "GIOCA QUESTA MAPPA", "JOGAR ESTE MAPA");
 
                 if (DrawBloodyButton("map_pick_" + m.Id, btnR, btnLbl, isCurrent ? _btnGoldStyle : (isFocused ? _btnRedStyle : _btnDarkStyle)))
                 {
                     _blockWorldMouseUntilRelease = true;
-                    SwitchMapVariant(m.Id, true);
-                    CloseMapSelectorModal(restorePause: false);
+                    ActivateMapSelection(m);
                 }
 
                 // Allow clicking anywhere on the card body on MouseUp (prevents held LMB click-to-move leak)
@@ -359,8 +410,7 @@ namespace CrimsonCampus
                     cardR.Contains(Event.current.mousePosition) && !btnR.Contains(Event.current.mousePosition))
                 {
                     _blockWorldMouseUntilRelease = true;
-                    SwitchMapVariant(m.Id, true);
-                    CloseMapSelectorModal(restorePause: false);
+                    ActivateMapSelection(m);
                     Event.current.Use();
                 }
 

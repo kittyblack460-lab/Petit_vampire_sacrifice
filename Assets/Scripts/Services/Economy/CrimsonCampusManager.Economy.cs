@@ -131,7 +131,6 @@ namespace CrimsonCampus
             if (spawnBurstFx)
             {
                 SpawnBurst(_playerPos + Vector2.up * 0.8f, 8, floatColor);
-                _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
             }
             if (!string.IsNullOrEmpty(floatEffectText))
                 SpawnFloatLabel(_playerPos + Vector2.up * 1.65f, floatEffectText, floatColor);
@@ -206,7 +205,6 @@ namespace CrimsonCampus
 
             _audio.Play("meta_buy");
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#f2cc72"));
-            _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
             if (def.Id == "meta_radar" && lvl + 1 >= def.MaxLevel)
             {
                 ShowToast(CrimsonLoc.Pick(

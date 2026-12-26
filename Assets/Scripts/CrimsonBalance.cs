@@ -68,6 +68,7 @@ namespace CrimsonCampus
         public static int CalcPackExtraEnemyCap(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcPackExtraEnemyCap(s, followers, ignoreEternalNight);
         public static int CalcPackExtraWerewolves(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcPackExtraWerewolves(s, followers, ignoreEternalNight);
         public static bool ShouldEnsureSecondWerewolf(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.ShouldEnsureSecondWerewolf(s, followers, ignoreEternalNight);
+        public static bool ShouldSpawnAlphaWerewolf(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.ShouldSpawnAlphaWerewolf(s, followers, ignoreEternalNight);
         public static bool ShouldSpawnWerewolfBoss(SaveState s, int followers, bool ignoreEternalNight = false) => CrimsonThreatBalance.ShouldSpawnWerewolfBoss(s, followers, ignoreEternalNight);
         public static float CalcPackEnemySpeedBonus(int followers, int hunterThreshold, float survivalTimeSec = 0f) => CrimsonThreatBalance.CalcPackEnemySpeedBonus(followers, hunterThreshold, survivalTimeSec);
         public static float CalcTimeDifficultyCurve(float survivalTimeSec) => CrimsonThreatBalance.CalcTimeDifficultyCurve(survivalTimeSec);
@@ -84,7 +85,8 @@ namespace CrimsonCampus
         public static int CalcNightThreatTier(SaveState s) => CrimsonThreatBalance.CalcNightThreatTier(s);
         public static int CalcEffectiveThreatTier(SaveState s, int followers = 0, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcEffectiveThreatTier(s, followers, ignoreEternalNight);
         public static int CalcMaxWerewolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false, int followers = 0) => CrimsonThreatBalance.CalcMaxWerewolves(threatTier, s, ignoreEternalNight, followers);
-        public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcTargetAlphaWolves(threatTier, s, ignoreEternalNight);
+        public static float CalcPowerWerewolfMultiplier(SaveState s, bool ignoreEternalNight = false) => CrimsonThreatBalance.CalcPowerWerewolfMultiplier(s, ignoreEternalNight);
+        public static int CalcTargetAlphaWolves(int threatTier, SaveState s = null, bool ignoreEternalNight = false, int followers = 0) => CrimsonThreatBalance.CalcTargetAlphaWolves(threatTier, s, ignoreEternalNight, followers);
         public static float CalcAdaptiveHunterSpeed(float nonMoonPlayerSpeed, bool isElite, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f, bool isNgPlus = false) => CrimsonThreatBalance.CalcAdaptiveHunterSpeed(nonMoonPlayerSpeed, isElite, threatTier, rank, survivalTimeSec, packSpeedBonus, isNgPlus);
         public static float CalcAdaptiveWolfSpeed(float nonMoonPlayerSpeed, bool isAlpha, int threatTier, int rank = 1, float survivalTimeSec = 0f, float packSpeedBonus = 0f, bool isNgPlus = false) => CrimsonThreatBalance.CalcAdaptiveWolfSpeed(nonMoonPlayerSpeed, isAlpha, threatTier, rank, survivalTimeSec, packSpeedBonus, isNgPlus);
         public static float ApplyBaseModeWolfBossSpeedCap(float rawSpeed, float nonMoonPlayerSpeed) => CrimsonThreatBalance.ApplyBaseModeWolfBossSpeedCap(rawSpeed, nonMoonPlayerSpeed);

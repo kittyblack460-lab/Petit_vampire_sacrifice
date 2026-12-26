@@ -142,7 +142,7 @@ namespace CrimsonCampus
 
             // 1. Position preferee : a droite du dock principal (slot [X] + mini-liste a droite)
             float rightX = dock.xMax + 14f;
-            float alignedSlotY = dock.y + 15f + (64f - SuperSlotSize);
+            float alignedSlotY = dock.yMax - SuperSlotSize - 2f;
             if (rightX + horizW <= availRight)
             {
                 slotRect = new Rect(rightX, alignedSlotY, SuperSlotSize, SuperSlotSize);

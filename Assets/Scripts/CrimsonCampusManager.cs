@@ -327,8 +327,6 @@ namespace CrimsonCampus
             CrimsonGamepad.Poll();
             UpdateInputDeviceDetection();
             UpdateHudAnimations(Time.unscaledDeltaTime);
-            if (_pauseSaveFeedbackTimer > 0f)
-                _pauseSaveFeedbackTimer = Mathf.Max(0f, _pauseSaveFeedbackTimer - Mathf.Min(0.06f, Time.unscaledDeltaTime));
 
             if (_audio != null)
             {
