@@ -167,20 +167,8 @@ namespace CrimsonCampus
                         string roseWord = FormatRoseWord(gainAltar).ToUpperInvariant();
                         string grimKey = GetActionHint("grimoire");
                         txt = atAltar
-                            ? CrimsonLoc.Pick6(
-                                $"SACRIFIE-TOI (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"SACRIFICE YOURSELF (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"SACRIFICATE (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"OPFERE DICH (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"SACRIFICATI (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"SACRIFIQUE-SE (+{gainAltar} {roseWord}) [{grimKey}]")
-                            : CrimsonLoc.Pick6(
-                                $"AUTEL : SACRIFIE-TOI (+{gainAltar} {roseWord})",
-                                $"ALTAR: SACRIFICE YOURSELF (+{gainAltar} {roseWord})",
-                                $"ALTAR: SACRIFICATE (+{gainAltar} {roseWord})",
-                                $"ALTAR: OPFERE DICH (+{gainAltar} {roseWord})",
-                                $"ALTARE: SACRIFICATI (+{gainAltar} {roseWord})",
-                                $"ALTAR: SACRIFIQUE-SE (+{gainAltar} {roseWord})");
+                            ? $"{GetAscendVerbLabel()} (+{gainAltar} {roseWord}) [{grimKey}]"
+                            : $"{T("AUTEL")}: {GetAscendVerbLabel()} (+{gainAltar} {roseWord})";
                         highlightGold = true;
                     }
                     else if (atAltar && IsAltarSanctuaryActive() && _enemies.Count > 0)

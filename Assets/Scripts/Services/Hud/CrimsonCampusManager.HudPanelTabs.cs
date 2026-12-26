@@ -352,10 +352,13 @@ namespace CrimsonCampus
                 Color prevFirst = GUI.color;
                 float fp = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f);
                 GUI.color = Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.25f * fp);
-                GUILayout.Label(CrimsonLoc.Pick(
-                    "1er auto-sacrifice : offre-toi pour gagner tes premieres Roses Eternelles !",
-                    "1st self-sacrifice: sacrifice yourself to earn your first Eternal Roses!",
-                    "1er autosacrificio: sacrificate para ganar tus primeras Rosas Eternas!"), _boldStyle);
+                GUILayout.Label(CrimsonLoc.Pick6(
+                    "1re Ascension : gagne tes premieres Roses Eternelles !",
+                    "1st Ascension: earn your first Eternal Roses!",
+                    "1a Ascension: gana tus primeras Rosas Eternas!",
+                    "1. Aufstieg: Verdiene deine ersten Ewigen Rosen!",
+                    "1a Ascensione: ottieni le tue prime Rose Eterne!",
+                    "1a Ascensao: ganhe suas primeiras Rosas Eternas!"), _boldStyle);
                 GUI.color = prevFirst;
                 GUILayout.Space(4);
             }
@@ -374,8 +377,8 @@ namespace CrimsonCampus
             else if (firstSelfSac)
             {
                 ascendLabel = atAltar
-                    ? CrimsonLoc.Pick6($"SE SACRIFIER - AUTEL (+{gainHere} {roseWord})", $"ALTAR SELF-SACRIFICE (+{gainHere} {roseWord})", $"SACRIFICIO ALTAR (+{gainHere} {roseWord})", $"SELBSTOPFER AM ALTAR (+{gainHere} {roseWord})", $"SACRIFICIO ALL'ALTARE (+{gainHere} {roseWord})", $"SACRIFICIO NO ALTAR (+{gainHere} {roseWord})")
-                    : CrimsonLoc.Pick6($"SE SACRIFIER (+{gainHere} {roseWord})", $"SACRIFICE YOURSELF (+{gainHere} {roseWord})", $"SACRIFICARSE (+{gainHere} {roseWord})", $"DICH OPFERN (+{gainHere} {roseWord})", $"SACRIFICATI (+{gainHere} {roseWord})", $"SACRIFICAR-SE (+{gainHere} {roseWord})");
+                    ? $"{T("ASCENSION AUTEL")} (+{gainHere} {roseWord})"
+                    : $"{GetAscendVerbLabel()} (+{gainHere} {roseWord})";
             }
             else
             {

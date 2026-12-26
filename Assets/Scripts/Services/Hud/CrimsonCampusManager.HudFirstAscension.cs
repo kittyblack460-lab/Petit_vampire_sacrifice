@@ -98,12 +98,18 @@ namespace CrimsonCampus
             string keyHint = GetActionHint("grimoire");
             string roseWord = FormatRoseWord(gain);
             ShowToast(CrimsonLoc.Pick6(
-                $"Premiere Ascension prete ! Sacrifie-toi dans ETERNEL [{keyHint}] (+{gain} {roseWord}).",
-                $"First Ascension ready! Sacrifice yourself in ETERNAL [{keyHint}] (+{gain} {roseWord}).",
-                $"Primera Ascension lista! Sacrificate en ETERNO [{keyHint}] (+{gain} {roseWord}).",
-                $"Erster Aufstieg bereit! Opfere dich unter EWIG [{keyHint}] (+{gain} {roseWord}).",
-                $"Prima Ascensione pronta! Sacrificati in ETERNO [{keyHint}] (+{gain} {roseWord}).",
-                $"Primeira Ascensao pronta! Sacrifique-se em ETERNO [{keyHint}] (+{gain} {roseWord})."));
+                $"Premiere Ascension prete ! Va dans ETERNEL [{keyHint}] (+{gain} {roseWord}).",
+                $"First Ascension ready! Go to ETERNAL [{keyHint}] (+{gain} {roseWord}).",
+                $"Primera Ascension lista! Ve a ETERNO [{keyHint}] (+{gain} {roseWord}).",
+                $"Erster Aufstieg bereit! Geh zu EWIG [{keyHint}] (+{gain} {roseWord}).",
+                $"Prima Ascensione pronta! Vai in ETERNO [{keyHint}] (+{gain} {roseWord}).",
+                $"Primeira Ascensao pronta! Va em ETERNO [{keyHint}] (+{gain} {roseWord})."));
+        }
+
+        // Verbe unique pour le joueur : "ascender" (le mot "sacrifier" est reserve aux filles)
+        private static string GetAscendVerbLabel()
+        {
+            return CrimsonLoc.Pick6("FAIS TON ASCENSION", "ASCEND", "ASCIENDE", "STEIG AUF", "ASCENDI", "ASCENDA");
         }
 
         private static string FormatRoseWord(int count)
@@ -194,13 +200,7 @@ namespace CrimsonCampus
             string roseWord = FormatRoseWord(gainNow).ToUpperInvariant();
             string keyHint = GetActionHint("grimoire");
 
-            string title = CrimsonLoc.Pick6(
-                $"SACRIFIE-TOI  (+{gainNow} {roseWord})",
-                $"SACRIFICE YOURSELF (+{gainNow} {roseWord})",
-                $"SACRIFICATE (+{gainNow} {roseWord})",
-                $"OPFERE DICH (+{gainNow} {roseWord})",
-                $"SACRIFICATI (+{gainNow} {roseWord})",
-                $"SACRIFIQUE-SE (+{gainNow} {roseWord})");
+            string title = $"{GetAscendVerbLabel()} (+{gainNow} {roseWord})";
 
             string sub;
             if (_usingGamepad)
@@ -287,12 +287,12 @@ namespace CrimsonCampus
             GUI.color = new Color(1f, 1f, 1f, alpha);
 
             string title = CrimsonLoc.Pick6(
-                $"PREMIER AUTO-SACRIFICE PRET !  (+{gain} {roseWord})",
-                $"FIRST SELF-SACRIFICE READY!  (+{gain} {roseWord})",
-                $"PRIMER AUTOSACRIFICIO LISTO!  (+{gain} {roseWord})",
-                $"ERSTES SELBSTOPFER BEREIT!  (+{gain} {roseWord})",
-                $"PRIMO AUTOSACRIFICIO PRONTO!  (+{gain} {roseWord})",
-                $"PRIMEIRO AUTOSSACRIFICIO PRONTO!  (+{gain} {roseWord})");
+                $"PREMIERE ASCENSION PRETE !  (+{gain} {roseWord})",
+                $"FIRST ASCENSION READY!  (+{gain} {roseWord})",
+                $"PRIMERA ASCENSION LISTA!  (+{gain} {roseWord})",
+                $"ERSTER AUFSTIEG BEREIT!  (+{gain} {roseWord})",
+                $"PRIMA ASCENSIONE PRONTA!  (+{gain} {roseWord})",
+                $"PRIMEIRA ASCENSAO PRONTA!  (+{gain} {roseWord})");
             string sub = CrimsonLoc.Pick6(
                 $"Ouvre ETERNEL [{keyHint}] ou clique le badge dore pour tes Roses Eternelles",
                 $"Open ETERNAL [{keyHint}] or click the gold badge to claim Eternal Roses",
