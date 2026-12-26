@@ -386,6 +386,7 @@ namespace CrimsonCampus
             _superZoomBlend = 0f;
             _freezeZoomPunch = 0f;
             _superCdToastCooldown = 0f;
+            ResetSuperReadyCue();
 
             ResetSuperInvisState();
             ResetSuperSlowMoState();

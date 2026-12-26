@@ -238,7 +238,8 @@ namespace CrimsonCampus
             InitSplashScreen();
             InitStoryCinematic();
             InitTelemetry();
-            TryStartMenuComparisonCapture();
+            if (!TryStartSuperReadyCapture())
+                TryStartMenuComparisonCapture();
         }
 
         private const float MenuSlowMotionScale = 0.02f;

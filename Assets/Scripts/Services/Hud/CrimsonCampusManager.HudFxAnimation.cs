@@ -177,6 +177,8 @@ namespace CrimsonCampus
             _slotDashReadyFlash = Mathf.Max(0f, _slotDashReadyFlash - udt * 2.4f);
             _slotPulseReadyFlash = Mathf.Max(0f, _slotPulseReadyFlash - udt * 2.4f);
 
+            UpdateSuperReadyCue(udt);
+
             // Flash lumineux quand une competence finit de recharger
             bool dashCooling = _dashCooldown > 0f;
             if (_wasDashCooling && !dashCooling) _slotDashReadyFlash = 1f;

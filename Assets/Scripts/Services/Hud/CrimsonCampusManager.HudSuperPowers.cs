@@ -5,13 +5,8 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private const float SuperSlotSize = 58f;
-        private const float SuperMiniSize = 28f;
-        private const float SuperMiniGap = 4f;
-        private const float SuperSlotToListGap = 8f;
-        private const float SuperMiniLabelH = 14f;
-
-        private GUIStyle _spMiniLabelStyle;
+        private GUIStyle _spTileLabelStyle;
+        private GUIStyle _spTileTimerStyle;
         private GUIStyle _spBannerTitleStyle;
         private GUIStyle _spEquipBadgeTopStyle;
         private GUIStyle _spEquipBadgeSubStyle;
@@ -19,18 +14,19 @@ namespace CrimsonCampus
 
         private void EnsureSuperHudStyles()
         {
-            if (_spMiniLabelStyle != null || !_stylesInit) return;
+            if (_spTileLabelStyle != null || !_stylesInit) return;
 
-            _spMiniLabelStyle = new GUIStyle(_keyStyle)
+            _spTileLabelStyle = new GUIStyle(_keyStyle)
             {
                 fontSize = 9,
-                alignment = TextAnchor.MiddleLeft,
+                alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
-                clipping = TextClipping.Clip,
+                clipping = TextClipping.Overflow,
                 padding = new RectOffset(0, 0, 0, 0),
                 margin = new RectOffset(0, 0, 0, 0)
             };
-            ApplyGothicFont(_spMiniLabelStyle, _gothicBodyBoldFont, FontStyle.Bold);
+            ApplyGothicFont(_spTileLabelStyle, _gothicBodyBoldFont, FontStyle.Bold);
+            _spTileTimerStyle = new GUIStyle(_spTileLabelStyle) { fontSize = 11 };
 
             _spBannerTitleStyle = new GUIStyle(_keyStyle)
             {
@@ -119,269 +115,6 @@ namespace CrimsonCampus
             if (total >= 60)
                 return $"{total / 60}:{total % 60:00}";
             return $"{total}s";
-        }
-
-        private void ComputeSuperPowersDockLayout(out Rect slotRect, out Rect listRect, out Rect totalRect)
-        {
-            slotRect = Rect.zero;
-            listRect = Rect.zero;
-            totalRect = Rect.zero;
-
-            if (_state == null || !HasAnySuperPowerOwned()) return;
-            int ownedCount = CountOwnedSuperPowers();
-            if (ownedCount <= 0) return;
-
-            Rect dock = GetBottomDockRect();
-            float tilesW = ownedCount * SuperMiniSize + (ownedCount - 1) * SuperMiniGap;
-            float listW = Mathf.Max(48f, tilesW);
-            float listH = SuperMiniLabelH + 2f + SuperMiniSize;
-
-            float horizW = SuperSlotSize + SuperSlotToListGap + listW;
-            float drawerEase = EaseOutCubic(_drawerAnimT);
-            float availRight = HudRight - GetDrawerWidth() * drawerEase - 14f;
-
-            // 1. Position preferee : a droite du dock principal (slot [X] + mini-liste a droite)
-            float rightX = dock.xMax + 14f;
-            float alignedSlotY = dock.yMax - SuperSlotSize - 2f;
-            if (rightX + horizW <= availRight)
-            {
-                slotRect = new Rect(rightX, alignedSlotY, SuperSlotSize, SuperSlotSize);
-                listRect = new Rect(slotRect.xMax + SuperSlotToListGap, slotRect.yMax - listH, listW, listH);
-                totalRect = new Rect(rightX, alignedSlotY, horizW, SuperSlotSize);
-                return;
-            }
-
-            // 2. Repli compact a droite du dock : mini-liste au-dessus du slot [X]
-            float stackedW = Mathf.Max(SuperSlotSize, listW);
-            float stackedH = listH + 4f + SuperSlotSize;
-            if (rightX + stackedW <= availRight && alignedSlotY - listH - 4f >= 14f)
-            {
-                slotRect = new Rect(rightX, alignedSlotY, SuperSlotSize, SuperSlotSize);
-                listRect = new Rect(rightX, alignedSlotY - listH - 4f, listW, listH);
-                totalRect = new Rect(rightX, listRect.y, stackedW, stackedH);
-                return;
-            }
-
-            // 3. Repli centre au-dessus du dock (ecran etroit ou Grimoire ouvert)
-            float maxLeft = Mathf.Max(HudLeft + 14f, availRight - horizW);
-            float fallbackX = Mathf.Clamp(dock.center.x - horizW * 0.5f, HudLeft + 14f, maxLeft);
-            float extraLift = 10f;
-            if (ShouldShowUpgradeIncentive())
-                extraLift = (_state.moonTimeLeft > 0f || IsAltarBottomPillVisible()) ? 84f : 64f;
-            else if (_state.moonTimeLeft > 0f)
-                extraLift = 24f;
-
-            float fallbackY = Mathf.Max(14f, dock.y - SuperSlotSize - extraLift);
-            slotRect = new Rect(fallbackX, fallbackY, SuperSlotSize, SuperSlotSize);
-            listRect = new Rect(slotRect.xMax + SuperSlotToListGap, slotRect.yMax - listH, listW, listH);
-            totalRect = new Rect(fallbackX, fallbackY, horizW, SuperSlotSize);
-        }
-
-        private Rect GetSuperPowersDockRect()
-        {
-            ComputeSuperPowersDockLayout(out _, out _, out Rect totalRect);
-            return totalRect;
-        }
-
-        private void DrawSuperPowersDock()
-        {
-            if (_state == null || _isDead || _showVictoryOverlay || !HasAnySuperPowerOwned()) return;
-
-            EnsureSuperHudStyles();
-            ComputeSuperPowersDockLayout(out Rect slotBase, out Rect listArea, out Rect totalArea);
-            if (totalArea.width <= 1f || totalArea.height <= 1f) return;
-
-            SuperPowerDef equipped = ResolveEquippedSuperPower();
-            if (equipped == null) return;
-
-            bool prevEn = GUI.enabled;
-            Color prevCol = GUI.color;
-
-            float timeLeft = GetSuperPowerTimeLeft(equipped.Id);
-            float maxDur = Mathf.Max(0.1f, GetSuperPowerMaxDuration(equipped.Id));
-            float cdLeft = GetSharedSuperPowerCooldownLeft();
-            float maxCd = Mathf.Max(0.1f, GetSuperPowerMaxCooldown(equipped.Id));
-
-            bool isActive = timeLeft > 0.01f;
-            bool isAnyActive = IsAnySuperPowerActive();
-            bool isCooling = !isActive && cdLeft > 0.01f;
-            bool isReady = !isActive && !isCooling && !isAnyActive;
-            Color accent = GameCatalog.Hex(equipped.AccentHex);
-            string keyHint = GetSuperPowerActivateKeyHint();
-
-            // 1. Slot principal [X] (58x58 px) du Super Pouvoir equipe
-            float hov = TrackHudHover("slot_sp_equipped", slotBase, prevEn && isReady);
-            Rect r = ApplyHoverTransform(slotBase, hov, 3f, 2f);
-
-            GUI.enabled = prevEn && isReady;
-            bool clicked = GUI.Button(r, GUIContent.none, _btnDarkStyle);
-            GUI.enabled = prevEn;
-
-            if (clicked)
-            {
-                TriggerEquippedSuperPower();
-                SpawnHudBloodBurst(r, 8);
-            }
-
-            if (isActive)
-            {
-                float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 10f);
-                GUI.color = Color.Lerp(Color.white, accent, 0.35f + 0.35f * pulse);
-            }
-            else if (isReady)
-            {
-                GUI.color = Color.Lerp(Color.white, accent, 0.18f);
-            }
-            else
-            {
-                GUI.color = new Color(0.42f, 0.36f, 0.46f, 0.85f);
-            }
-
-            if (_hudSlotTex != null) GUI.DrawTexture(r, _hudSlotTex);
-
-            Texture2D icon = PixelSpriteFactory.GetUiIcon(equipped.IconKey);
-            if (icon != null)
-            {
-                float iconGrow = hov * 3f + (isActive ? Mathf.Sin(Time.unscaledTime * 9f) * 1.5f : 0f);
-                float iconS = 30f + iconGrow;
-                GUI.color = isCooling ? new Color(0.55f, 0.50f, 0.62f, 0.82f) : Color.white;
-                GUI.DrawTexture(new Rect(r.x + (r.width - iconS) * 0.5f, r.y + 8f - iconGrow * 0.5f, iconS, iconS), icon);
-            }
-
-            if (hov > 0.01f)
-                DrawBloodyHoverOverlay(r, hov, true);
-
-            if (isActive)
-            {
-                float pulse = 0.60f + 0.40f * Mathf.Sin(Time.unscaledTime * 11f);
-                GUI.color = new Color(accent.r, accent.g, accent.b, 0.28f * pulse);
-                GUI.DrawTexture(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), _whiteTex);
-
-                GUI.color = Color.Lerp(accent, Color.white, 0.22f * pulse);
-                DrawRectOutline(r, 2f);
-
-                float durFrac = Mathf.Clamp01(timeLeft / maxDur);
-                Rect barBg = new Rect(r.x + 4f, r.y + 3f, r.width - 8f, 4f);
-                GUI.color = new Color(0.05f, 0.01f, 0.07f, 0.90f);
-                GUI.DrawTexture(barBg, _whiteTex);
-                GUI.color = Color.Lerp(accent, Color.white, 0.30f);
-                GUI.DrawTexture(new Rect(barBg.x, barBg.y, barBg.width * durFrac, barBg.height), _whiteTex);
-
-                Rect timerBg = new Rect(r.x + 3f, r.yMax - 18f, r.width - 6f, 15f);
-                GUI.color = new Color(0.05f, 0.01f, 0.07f, 0.84f);
-                GUI.DrawTexture(timerBg, _whiteTex);
-                GUI.color = Color.Lerp(accent, Color.white, 0.45f);
-                GUI.Label(new Rect(r.x, r.yMax - 19f, r.width, 17f), timeLeft.ToString("0.0") + "s", _keyStyle);
-            }
-            else if (isCooling)
-            {
-                float cdRatio = Mathf.Clamp01(cdLeft / maxCd);
-                float sweepH = (r.height - 6f) * cdRatio;
-                GUI.color = new Color(0.04f, 0.01f, 0.06f, 0.76f);
-                GUI.DrawTexture(new Rect(r.x + 3f, r.yMax - 3f - sweepH, r.width - 6f, sweepH), _whiteTex);
-
-                GUI.color = GameCatalog.Hex("#ff9eb2");
-                GUI.Label(new Rect(r.x, r.y + 14f, r.width, 22f), FormatSuperCooldown(cdLeft), _centerBoldStyle);
-
-                GUI.color = new Color(0.70f, 0.62f, 0.72f, 0.68f);
-                GUI.Label(new Rect(r.x, r.yMax - 16f, r.width, 15f), keyHint, _keyStyle);
-            }
-            else
-            {
-                float readyPulse = 0.76f + 0.24f * Mathf.Sin(Time.unscaledTime * 4.6f);
-                GUI.color = new Color(accent.r, accent.g, accent.b, readyPulse);
-                DrawRectOutline(new Rect(r.x + 1f, r.y + 1f, r.width - 2f, r.height - 2f), 1.5f);
-
-                GUI.color = hov > 0.1f ? Color.white : Color.Lerp(accent, Color.white, 0.48f);
-                GUI.Label(new Rect(r.x, r.yMax - 17f, r.width, 16f), keyHint, _keyStyle);
-            }
-
-            // 2. Liste compacte des pouvoirs debloques / equipe (mini-tuiles 28x28)
-            DrawSuperPowerMiniList(listArea, prevEn, isAnyActive);
-
-            GUI.color = prevCol;
-            GUI.enabled = prevEn;
-        }
-
-        private void DrawSuperPowerMiniList(Rect listArea, bool prevEn, bool isAnyActive)
-        {
-            if (listArea.width <= 1f || listArea.height <= 1f) return;
-
-            string eqHeader = CrimsonLoc.Pick("EQUIPE", "EQUIPPED", "EQUIPADO");
-            DrawShadowedLabel(
-                new Rect(listArea.x, listArea.y, listArea.width + 14f, SuperMiniLabelH),
-                eqHeader,
-                _spMiniLabelStyle ?? _keyStyle,
-                GameCatalog.Hex("#f2cc72"),
-                0.85f);
-
-            float tileY = listArea.y + SuperMiniLabelH + 2f;
-            int visIdx = 0;
-            for (int i = 0; i < GameCatalog.SuperPowers.Length; i++)
-            {
-                SuperPowerDef sp = GameCatalog.SuperPowers[i];
-                if (!IsSuperPowerOwned(sp.Id)) continue;
-
-                Rect miniR = new Rect(
-                    listArea.x + visIdx * (SuperMiniSize + SuperMiniGap),
-                    tileY,
-                    SuperMiniSize,
-                    SuperMiniSize);
-                visIdx++;
-
-                bool isEq = IsSuperPowerEquipped(sp.Id);
-                bool canSwitch = prevEn && !isEq && !isAnyActive;
-                Color spAccent = GameCatalog.Hex(sp.AccentHex);
-
-                float miniHov = TrackHudHover("slot_sp_mini_" + sp.Id, miniR, canSwitch, false);
-
-                GUI.enabled = canSwitch;
-                bool miniClicked = GUI.Button(miniR, GUIContent.none, _btnDarkStyle);
-                GUI.enabled = prevEn;
-
-                if (miniClicked)
-                    EquipSuperPower(sp.Id);
-
-                // Fond obsidienne + cadre slot
-                GUI.color = isEq
-                    ? new Color(0.13f, 0.08f, 0.18f, 0.96f)
-                    : new Color(0.07f, 0.04f, 0.10f, isAnyActive ? 0.55f : 0.88f);
-                GUI.DrawTexture(miniR, _whiteTex);
-
-                if (_hudSlotTex != null)
-                {
-                    GUI.color = isEq
-                        ? Color.Lerp(Color.white, GameCatalog.Hex("#fde047"), 0.32f)
-                        : new Color(0.68f, 0.62f, 0.72f, isAnyActive ? 0.45f : 0.78f);
-                    GUI.DrawTexture(miniR, _hudSlotTex);
-                }
-
-                Texture2D spIcon = PixelSpriteFactory.GetUiIcon(sp.IconKey);
-                if (spIcon != null)
-                {
-                    float icS = isEq ? 19f : 17f;
-                    float icAlpha = isEq ? 1f : (isAnyActive ? 0.42f : 0.82f);
-                    GUI.color = new Color(1f, 1f, 1f, icAlpha);
-                    GUI.DrawTexture(new Rect(miniR.x + (miniR.width - icS) * 0.5f, miniR.y + (miniR.height - icS) * 0.5f, icS, icS), spIcon);
-                }
-
-                if (isEq)
-                {
-                    float goldPulse = 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 5.2f);
-                    GUI.color = Color.Lerp(GameCatalog.Hex("#f59e0b"), GameCatalog.Hex("#fef08a"), goldPulse);
-                    DrawRectOutline(miniR, 2f);
-
-                    GUI.color = spAccent;
-                    GUI.DrawTexture(new Rect(miniR.x + 5f, miniR.yMax - 3f, miniR.width - 10f, 2f), _whiteTex);
-                }
-                else
-                {
-                    GUI.color = new Color(spAccent.r, spAccent.g, spAccent.b, isAnyActive ? 0.22f : 0.46f);
-                    DrawRectOutline(miniR, 1f);
-                    if (miniHov > 0.01f && canSwitch)
-                        DrawCleanHoverOverlay(miniR, miniHov, GameCatalog.Hex("#fde047"));
-                }
-            }
         }
 
         private void DrawRectOutline(Rect r, float thickness)
