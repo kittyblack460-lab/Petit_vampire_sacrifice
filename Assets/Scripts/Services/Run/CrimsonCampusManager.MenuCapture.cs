@@ -29,6 +29,15 @@ namespace CrimsonCampus
                 return;
             }
 
+            string clarityDir = GetCliArgValue("-captureProgressClarity");
+            if (!string.IsNullOrEmpty(clarityDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunProgressClarityCapture(clarityDir));
+                return;
+            }
+
             string outDir = GetCliArgValue("-captureMenuComparison");
             if (string.IsNullOrEmpty(outDir)) return;
 
