@@ -134,7 +134,7 @@ namespace CrimsonCampus
 
             float availW = Mathf.Max(220f, maxRight - minX);
             float w = Mathf.Min(440f, availW);
-            float h = 54f;
+            float h = 60f;
             float x = cx - w * 0.5f;
             if (minX + w <= maxRight)
                 x = Mathf.Clamp(x, minX, maxRight - w);
@@ -174,35 +174,14 @@ namespace CrimsonCampus
 
             // Lune cible ancree a droite du conduit liquide
             float moonSize = 32f;
-            Rect moonR = new Rect(r.xMax - moonSize - 9f, r.y + 10f, moonSize, moonSize);
+            Rect moonR = new Rect(r.xMax - moonSize - 9f, r.y + 16f, moonSize, moonSize);
 
-            // Texte principal au-dessus du conduit liquide
-            string curTxt = GameCatalog.FormatNumber(_state.runBlood);
-            string leftTxt = CrimsonLoc.Pick6(
-                $"{curTxt} / 10T Sang",
-                $"{curTxt} / 10T Blood",
-                $"{curTxt} / 10T Sangre",
-                $"{curTxt} / 10T Blut",
-                $"{curTxt} / 10T Sangue",
-                $"{curTxt} / 10T Sangue");
-            GUI.color = won
-                ? GameCatalog.Hex("#fde047")
-                : Color.Lerp(GameCatalog.Hex("#f5e6e8"), GameCatalog.Hex("#ff8095"), _bloodGoalPulseT * 0.6f);
-            GUI.Label(new Rect(r.x + 30f, r.y + 3f, Mathf.Max(90f, moonR.x - (r.x + 88f)), 17f), leftTxt, _bloodGoalLeftStyle);
-
-            string rightTxt = IsMorganaDuelActive()
-                ? "MORGANA!"
-                : (won
-                    ? CrimsonLoc.Pick("10T !", "10T!", "10T!")
-                    : $"{Mathf.RoundToInt(frac * 100f)}%");
-            GUI.color = IsMorganaDuelActive()
-                ? GameCatalog.Hex("#d8b4fe")
-                : (won ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#f2cc72"));
-            GUI.Label(new Rect(moonR.x - 68f, r.y + 3f, 60f, 17f), rightTxt, _bloodGoalRightStyle);
+            // Run en cours a gauche, progression permanente (Roses + Ascension) a droite
+            DrawBloodGoalHeaderRow(r, moonR, won);
 
             // Source de sang animee a gauche du conduit
             HudBloodDropPainter.DrawAnimatedBlood(
-                new Rect(r.x + 9f, r.y + 16f, 19f, 19f),
+                new Rect(r.x + 9f, r.y + 22f, 19f, 19f),
                 _whiteTex,
                 1f,
                 Mathf.Max(_bloodPopT, _bloodGoalPulseT),
@@ -213,7 +192,7 @@ namespace CrimsonCampus
             // Conduit de sang liquide anime qui coule jusqu'a la Lune a droite
             float tubeX = r.x + 30f;
             float tubeW = Mathf.Max(100f, (moonR.x + 4f) - tubeX);
-            float tubeY = r.y + 21f;
+            float tubeY = r.y + 26f;
             float tubeH = 14f;
             Rect tubeR = new Rect(tubeX, tubeY, tubeW, tubeH);
 
@@ -226,6 +205,7 @@ namespace CrimsonCampus
                 _bloodGoalPulseT,
                 won,
                 segments);
+            DrawBloodGoalRecordMarker(tubeR);
 
             // Etiquettes de paliers bien espacees sous le grand conduit (0 -> 1K -> 1M -> 1B -> 1T -> 10T)
             float innerX = tubeR.x + 1.5f;
@@ -241,7 +221,7 @@ namespace CrimsonCampus
                 float lx = mx - lblW * 0.5f;
                 if (i == 0) lx = innerX - 4f;
                 else if (i == segments) lx = moonR.center.x - lblW * 0.5f;
-                GUI.Label(new Rect(lx, r.yMax - 15f, lblW, 13f), BloodGoalMilestoneLabels[i], _bloodGoalTickStyle);
+                GUI.Label(new Rect(lx, r.yMax - 20f, lblW, 13f), BloodGoalMilestoneLabels[i], _bloodGoalTickStyle);
             }
 
             GUI.color = prev;
