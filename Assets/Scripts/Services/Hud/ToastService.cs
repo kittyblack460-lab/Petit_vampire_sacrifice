@@ -46,35 +46,53 @@ namespace CrimsonCampus
         {
             if (string.IsNullOrEmpty(msg)) return "";
 
-            if (msg.Contains("Inquisiteur d'Argent traque") || msg.Contains("Silver Inquisitor") || msg.Contains("Inquisidor de Plata"))
-                return CrimsonLoc.Pick("INQUISITEUR !", "INQUISITOR!", "INQUISIDOR!");
-            if (msg.Contains("Chasseur de Vampire a repere") || msg.Contains("Vampire Hunter spotted") || msg.Contains("Cazador de Vampiros"))
-                return CrimsonLoc.Pick("CHASSEUR !", "HUNTER!", "CAZADOR!");
-            if (msg.Contains("Loup-Garou ALPHA entre") || msg.Contains("ALPHA Werewolf") || msg.Contains("Hombre Lobo ALFA"))
-                return CrimsonLoc.Pick("LOUP ALPHA !", "ALPHA WOLF!", "LOBO ALFA!");
-            if (msg.Contains("Loup-Garou est attire") || msg.Contains("Werewolf is drawn") || msg.Contains("Hombre Lobo atraido"))
-                return CrimsonLoc.Pick("LOUP-GAROU !", "WEREWOLF!", "HOMBRE LOBO!");
-            if (msg.Contains("Inquisiteur d'Argent a perdu") || msg.Contains("Silver Inquisitor lost") || msg.Contains("Inquisidor perdio"))
+            // Comparaison avec le texte traduit : fonctionne dans les 6 langues.
+            if (msg == CrimsonLoc.Pick("L'Inquisiteur d'Argent a perdu ta trace.",
+                    "The Silver Inquisitor lost your trail.",
+                    "El Inquisidor de Plata perdio tu rastro."))
                 return CrimsonLoc.Pick("INQUISITEUR SEME", "INQUISITOR LOST", "INQUISIDOR PERDIDO");
-            if (msg.Contains("Chasseur de Vampire a perdu") || msg.Contains("Vampire Hunter lost") || msg.Contains("Cazador perdio"))
+            if (msg == CrimsonLoc.Pick("Le Chasseur de Vampire a perdu ta trace.",
+                    "The Vampire Hunter lost your trail.",
+                    "El Cazador de Vampiros perdio tu rastro."))
                 return CrimsonLoc.Pick("CHASSEUR SEME", "HUNTER LOST", "CAZADOR PERDIDO");
-            if (msg.Contains("Loup-Garou Alpha s'est retire") || msg.Contains("Alpha Werewolf retreated") || msg.Contains("Lobo Alfa se retiro"))
+            if (msg == CrimsonLoc.Pick("Un Loup-Garou Alpha s'est retire dans la nuit.",
+                    "An Alpha Werewolf retreated into the night.",
+                    "Un Hombre Lobo Alfa se retiro en la noche."))
                 return CrimsonLoc.Pick("ALPHA RETIRE", "ALPHA RETREATED", "ALFA RETIRADO");
-            if (msg.Contains("Loup-Garou s'est retire") || msg.Contains("Werewolf retreated") || msg.Contains("Hombre Lobo se retiro"))
+            if (msg == CrimsonLoc.Pick("Un Loup-Garou s'est retire dans la nuit.",
+                    "A Werewolf retreated into the night.",
+                    "Un Hombre Lobo se retiro en la noche."))
                 return CrimsonLoc.Pick("LOUP RETIRE", "WOLF RETREATED", "LOBO RETIRADO");
-            if (msg.StartsWith("LUNE DE SANG !") || msg.StartsWith("BLOOD MOON!") || msg.StartsWith("LUNA DE SANGRE!"))
+            if (msg == CrimsonLoc.Pick("DANGER : Un Inquisiteur d'Argent traque ta meute !",
+                    "DANGER: A Silver Inquisitor is hunting your pack!",
+                    "PELIGRO: Un Inquisidor de Plata caza tu manada!"))
+                return CrimsonLoc.Pick("INQUISITEUR !", "INQUISITOR!", "INQUISIDOR!");
+            if (msg == CrimsonLoc.Pick("DANGER : Un Chasseur de Vampire a repere ta meute !",
+                    "DANGER: A Vampire Hunter spotted your pack!",
+                    "PELIGRO: Un Cazador de Vampiros avisto tu manada!"))
+                return CrimsonLoc.Pick("CHASSEUR !", "HUNTER!", "CAZADOR!");
+            if (msg == CrimsonLoc.Pick("DANGER : Un Loup-Garou ALPHA entre en chasse !",
+                    "DANGER: An ALPHA Werewolf joins the hunt!",
+                    "PELIGRO: Un Hombre Lobo ALFA entra en caza!"))
+                return CrimsonLoc.Pick("LOUP ALPHA !", "ALPHA WOLF!", "LOBO ALFA!");
+            if (msg == CrimsonLoc.Pick("DANGER : Un Loup-Garou est attire par ton sang !",
+                    "DANGER: A Werewolf is drawn to your blood!",
+                    "PELIGRO: Un Hombre Lobo es atraido por tu sangre!"))
+                return CrimsonLoc.Pick("LOUP-GAROU !", "WEREWOLF!", "HOMBRE LOBO!");
+            if (msg == CrimsonLoc.Pick("LUNE DE SANG (FRENESIE) ! x2 Sang & Vitesse, mais les Loups s'enragent (18s) !",
+                    "BLOOD MOON FRENZY! x2 Blood & Speed, but Werewolves go berserk (18s)!",
+                    "LUNA DE SANGRE (FRENESI)! x2 Sangre y Velocidad, pero los Lobos se enfurecen (18s)!"))
                 return CrimsonLoc.Pick("LUNE DE SANG x2 (18s)", "BLOOD MOON x2 (18s)", "LUNA DE SANGRE x2 (18s)");
-            if (msg.StartsWith("Nouvelle run commencee") || msg.StartsWith("New run started") || msg.StartsWith("Nueva partida iniciada"))
+            if (msg == CrimsonLoc.Pick("Nouvelle run a zero ! Fais une Ascension volontaire avant de mourir pour garder tes Roses.",
+                    "Fresh run from scratch! Trigger a voluntary Ascension before dying to keep your Roses.",
+                    "Nueva partida desde cero! Haz una Ascension voluntaria antes de morir para conservar tus Rosas."))
                 return CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA");
-            if (msg.StartsWith("Grimoire Eternel ouvert") || msg.StartsWith("Eternal Grimoire opened") || msg.StartsWith("Grimorio Eterno abierto"))
+            if (msg == CrimsonLoc.Pick("Grimoire Eternel ouvert. Investis tes Roses Eternelles !",
+                    "Eternal Grimoire opened. Invest your Eternal Roses!",
+                    "Grimorio Eterno abierto. Invierte tus Rosas Eternas!"))
                 return CrimsonLoc.Pick("GRIMOIRE ETERNEL", "ETERNAL GRIMOIRE", "GRIMORIO ETERNO");
-            if (msg.StartsWith("Amelioration acquise : "))
-                return msg.Substring("Amelioration acquise : ".Length);
-            if (msg.StartsWith("Upgrade acquired: "))
-                return msg.Substring("Upgrade acquired: ".Length);
-            if (msg.StartsWith("Mejora adquirida: "))
-                return msg.Substring("Mejora adquirida: ".Length);
-            if (msg.StartsWith("MENACE NIV.") || msg.StartsWith("THREAT LV.") || msg.StartsWith("AMENAZA NV."))
+            string threatPrefix = CrimsonLoc.Pick6("MENACE NIV.", "THREAT LV.", "AMENAZA NV.", "GEFAHR ST.", "MINACCIA LIV.", "AMEACA NV.");
+            if (msg.StartsWith(threatPrefix, System.StringComparison.Ordinal))
             {
                 int bang = msg.IndexOf('!');
                 if (bang > 0) return msg.Substring(0, bang + 1);

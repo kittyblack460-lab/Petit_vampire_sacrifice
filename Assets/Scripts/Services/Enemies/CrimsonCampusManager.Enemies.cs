@@ -103,7 +103,7 @@ namespace CrimsonCampus
             {
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 2.55f,
-                    CrimsonLoc.Pick($"-{retreated} ENNEMI(S) REPOUSSE(S) !", $"-{retreated} ENEMY(S) DISPERSED!", $"-{retreated} ENEMIGO(S) DISPERSADO(S)!"),
+                    CrimsonLoc.Pick6($"-{retreated} ENNEMI(S) REPOUSSE(S) !", $"-{retreated} ENEMY(S) DISPERSED!", $"-{retreated} ENEMIGO(S) DISPERSADO(S)!", $"-{retreated} FEIND(E) VERTRIEBEN!", $"-{retreated} NEMICO(I) RESPINTO(I)!", $"-{retreated} INIMIGO(S) DISPERSADO(S)!"),
                     GameCatalog.Hex("#86efac"));
             }
 
@@ -341,10 +341,13 @@ namespace CrimsonCampus
             {
                 TelemetryOnThreatTierChanged(threatTier);
                 _audio.Play("threat_up");
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"MENACE NIV.{threatTier} ! La meute de Loups-Garous s'intensifie !",
                     $"THREAT LV.{threatTier}! The Werewolf pack intensifies!",
-                    $"AMENAZA NV.{threatTier}! La manada de Hombres Lobo se intensifica!"));
+                    $"AMENAZA NV.{threatTier}! La manada de Hombres Lobo se intensifica!",
+                    $"GEFAHR ST.{threatTier}! Das Werwolfsrudel wird starker!",
+                    $"MINACCIA LIV.{threatTier}! Il branco di Lupi Mannari si intensifica!",
+                    $"AMEACA NV.{threatTier}! A alcateia de Lobisomens se intensifica!"));
                 NotifyMissionEvent(MissionEventType.ThreatChanged, threatTier);
             }
             _lastThreatTier = threatTier;

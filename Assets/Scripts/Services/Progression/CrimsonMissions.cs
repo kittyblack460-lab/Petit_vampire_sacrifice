@@ -135,10 +135,13 @@ namespace CrimsonCampus
 
             _audio?.Play("mission_complete");
             SpawnBurst(_playerPos + Vector2.up * 0.9f, 10, GameCatalog.Hex("#f2cc72"));
-            SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, $"CONTRAT +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R", GameCatalog.Hex("#f2cc72"));
-            ShowToast(CrimsonLoc.Pick(
+            SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick6("CONTRAT", "CONTRACT", "CONTRATO", "AUFTRAG", "CONTRATTO", "CONTRATO") + $" +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R", GameCatalog.Hex("#f2cc72"));
+            ShowToast(CrimsonLoc.Pick6(
                 $"Contrat OK : +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
                 $"Contract OK: +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
+                $"Contrato OK: +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
+                $"Auftrag OK: +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
+                $"Contratto OK: +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
                 $"Contrato OK: +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R"));
 
             RollNextRunContract(true);
@@ -190,12 +193,12 @@ namespace CrimsonCampus
         {
             switch (contractType)
             {
-                case 1: return CrimsonLoc.Pick($"Charmer {target} etudiantes", $"Charm {target} students", $"Encantar {target} estudiantes");
-                case 2: return CrimsonLoc.Pick($"{target} Esquives Parfaites", $"{target} Perfect Dodges", $"{target} Esquives Perfectos");
+                case 1: return CrimsonLoc.Pick6($"Charmer {target} etudiantes", $"Charm {target} students", $"Encantar {target} estudiantes", $"Bezaubere {target} Studentinnen", $"Affascina {target} studentesse", $"Encante {target} estudantes");
+                case 2: return CrimsonLoc.Pick6($"{target} Esquives Parfaites", $"{target} Perfect Dodges", $"{target} Esquives Perfectos", $"{target} Perfekte Ausweicher", $"{target} Schivate Perfette", $"{target} Esquivas Perfeitas");
                 case 3: return target > 1
-                    ? CrimsonLoc.Pick($"{target} Lunes de Sang", $"{target} Blood Moons", $"{target} Lunas de Sangre")
+                    ? CrimsonLoc.Pick6($"{target} Lunes de Sang", $"{target} Blood Moons", $"{target} Lunas de Sangre", $"{target} Blutmonde", $"{target} Lune di Sangue", $"{target} Luas de Sangue")
                     : CrimsonLoc.Pick("1 Lune de Sang", "1 Blood Moon", "1 Luna de Sangre");
-                default: return CrimsonLoc.Pick($"Sacrifier {target} fideles", $"Sacrifice {target} followers", $"Sacrificar {target} fieles");
+                default: return CrimsonLoc.Pick6($"Sacrifier {target} fideles", $"Sacrifice {target} followers", $"Sacrificar {target} fieles", $"Opfere {target} Anhangerinnen", $"Sacrifica {target} seguaci", $"Sacrifique {target} fieis");
             }
         }
 

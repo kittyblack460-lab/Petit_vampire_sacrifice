@@ -507,10 +507,13 @@ namespace CrimsonCampus
                 float nextDur = GetCurrentVarehimHuntDurationSec();
                 bool atCap = nextDur >= VarehimMaxHuntDurationSec - 0.05f;
                 string suffix = atCap ? " (MAX)" : " (+1s)";
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Varehim s'est evanoui ! Prochaine traque : {nextDur:0.#}s{suffix} !",
                     $"Varehim vanished! Next hunt: {nextDur:0.#}s{suffix}!",
-                    $"Varehim se desvanecio! Proxima caza: {nextDur:0.#}s{suffix}!"));
+                    $"Varehim se desvanecio! Proxima caza: {nextDur:0.#}s{suffix}!",
+                    $"Varehim ist verschwunden! Nachste Jagd: {nextDur:0.#}s{suffix}!",
+                    $"Varehim e svanito! Prossima caccia: {nextDur:0.#}s{suffix}!",
+                    $"Varehim desapareceu! Proxima caca: {nextDur:0.#}s{suffix}!"));
             }
             else if (kind == EnemyKind.HunterElite)
                 ShowToast(CrimsonLoc.Pick("L'Inquisiteur d'Argent a perdu ta trace.", "The Silver Inquisitor lost your trail.", "El Inquisidor de Plata perdio tu rastro."));

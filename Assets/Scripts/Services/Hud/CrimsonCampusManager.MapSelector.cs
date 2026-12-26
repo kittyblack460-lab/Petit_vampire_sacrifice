@@ -254,7 +254,7 @@ namespace CrimsonCampus
 
             string header = active.IsNgPlus
                 ? $"{active.GetLocalizedNgPlusBadge()} [M]"
-                : CrimsonLoc.Pick($"HISTOIRE {idx}/{total} [M]", $"STORY {idx}/{total} [M]", $"HISTORIA {idx}/{total} [M]");
+                : CrimsonLoc.Pick6($"HISTOIRE {idx}/{total} [M]", $"STORY {idx}/{total} [M]", $"HISTORIA {idx}/{total} [M]", $"STORY {idx}/{total} [M]", $"STORIA {idx}/{total} [M]", $"HISTORIA {idx}/{total} [M]");
             GUI.Label(new Rect(midR.x, midR.y + 1f, midR.width, 13f), header, topLbl);
             GUI.Label(new Rect(midR.x, midR.y + 12f, midR.width, 16f), active.GetLocalizedName(), nameLbl);
 
@@ -424,7 +424,7 @@ namespace CrimsonCampus
                 Rect closeR = new Rect(r.x + (w - closeW) * 0.5f, r.yMax - 48f, closeW, 28f);
                 string closeLbl = _usingGamepad
                     ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("FERMER")
-                    : T("FERMER") + " [M / Echap]";
+                    : T("FERMER") + CrimsonLoc.Pick6(" [M / Echap]", " [M / Esc]", " [M / Esc]", " [M / Esc]", " [M / Esc]", " [M / Esc]");
                 if (DrawBloodyButton("map_modal_close", closeR, closeLbl, _btnDarkStyle))
                 {
                     _blockWorldMouseUntilRelease = true;
@@ -433,10 +433,13 @@ namespace CrimsonCampus
             }
 
             string footer = _usingGamepad
-                ? CrimsonLoc.Pick(
+                ? CrimsonLoc.Pick6(
                     $"[{CrimsonGamepadLabels.Confirm()}] Charger la carte   [{CrimsonGamepadLabels.Cancel()}] Fermer",
                     $"[{CrimsonGamepadLabels.Confirm()}] Load map   [{CrimsonGamepadLabels.Cancel()}] Close",
-                    $"[{CrimsonGamepadLabels.Confirm()}] Cargar mapa   [{CrimsonGamepadLabels.Cancel()}] Cerrar")
+                    $"[{CrimsonGamepadLabels.Confirm()}] Cargar mapa   [{CrimsonGamepadLabels.Cancel()}] Cerrar",
+                    $"[{CrimsonGamepadLabels.Confirm()}] Karte laden   [{CrimsonGamepadLabels.Cancel()}] Schliessen",
+                    $"[{CrimsonGamepadLabels.Confirm()}] Carica mappa   [{CrimsonGamepadLabels.Cancel()}] Chiudi",
+                    $"[{CrimsonGamepadLabels.Confirm()}] Carregar mapa   [{CrimsonGamepadLabels.Cancel()}] Fechar")
                 : CrimsonLoc.Pick(
                     "Astuce : utilise aussi les fleches < > sous le chrono en haut a droite.",
                     "Tip: you can also use the < > arrows under the top-right timer.",

@@ -227,7 +227,7 @@ namespace CrimsonCampus
                 polledNative = true;
                 UsingNativeMacGC = true;
                 IsConnected = true;
-                ConnectedName = string.IsNullOrEmpty(gcName) ? "Manette macOS" : gcName;
+                ConnectedName = string.IsNullOrEmpty(gcName) ? CrimsonLoc.Pick6("Manette macOS", "macOS Controller", "Mando macOS", "macOS-Controller", "Controller macOS", "Controle macOS") : gcName;
                 Family = gcIsPlayStation ? GamepadFamily.PlayStation : DetectFamily(ConnectedName);
                 MoveVector = gcMove;
                 LeftStick = gcStick;

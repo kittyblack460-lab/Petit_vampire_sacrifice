@@ -50,7 +50,7 @@ namespace CrimsonCampus
                 _deathReason = CrimsonLoc.Pick(
                     "Un jet d'Eau Benite vous a touche ! Esquivez les projectiles des Pretres et des Fontaines !",
                     "A Holy Water jet struck you! Dodge projectiles from Priests and Fountains!",
-                    "Un chorro de Agua Bendita te alcanzo! Esquiva los ataques de Padres y Fuentes!");
+                    "Un chorro de Agua Bendita te alcanzo! Esquiva los ataques de Sacerdotes y Fuentes!");
             }
             else if (deathSource == "wood_spikes")
             {
@@ -104,10 +104,13 @@ namespace CrimsonCampus
             else if (killer == EnemyKind.Varehim)
             {
                 float huntDur = Mathf.Max(VarehimHuntDurationSec, _activeVarehimMaxDurationSec);
-                _deathReason = CrimsonLoc.Pick(
+                _deathReason = CrimsonLoc.Pick6(
                     $"Varehim vous a rattrape et execute ! Fuyez ou esquivez au Bat Dash pendant {huntDur:0.#}s !",
                     $"Varehim caught and executed you! Flee or dodge with Bat Dash for {huntDur:0.#}s!",
-                    $"Varehim te alcanzo y ejecuto! Huye o esquiva con Bat Dash durante {huntDur:0.#}s!");
+                    $"Varehim te alcanzo y ejecuto! Huye o esquiva con Bat Dash durante {huntDur:0.#}s!",
+                    $"Varehim hat dich eingeholt und hingerichtet! Flieh oder weiche {huntDur:0.#}s lang mit dem Dash aus!",
+                    $"Varehim ti ha raggiunto e giustiziato! Fuggi o schiva con lo Scatto per {huntDur:0.#}s!",
+                    $"Varehim alcancou e executou voce! Fuja ou desvie com o Dash por {huntDur:0.#}s!");
             }
             else if (killer == EnemyKind.HunterElite)
                 _deathReason = CrimsonLoc.Pick(
@@ -428,7 +431,7 @@ namespace CrimsonCampus
                 }
                 return CrimsonLoc.Pick(map.DefaultZoneFr, map.DefaultZoneEn, map.DefaultZoneEs);
             }
-            return "COUR CENTRALE";
+            return CrimsonLoc.Pick("COUR CENTRALE", "CENTRAL COURTYARD", "PATIO CENTRAL");
         }
 
         private bool HasAffordableUpgrade()

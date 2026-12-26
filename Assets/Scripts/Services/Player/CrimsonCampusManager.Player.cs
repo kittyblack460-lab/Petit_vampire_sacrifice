@@ -100,10 +100,13 @@ namespace CrimsonCampus
                 if (Time.unscaledTime >= _dashLockToastCooldown)
                 {
                     _dashLockToastCooldown = Time.unscaledTime + 2.2f;
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"Dash verrouille : debloque Forme Chauve-Souris ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sang)",
                         $"Dash locked: unlock Bat Form ({GameCatalog.FormatNumber(BatDashUnlockCost)} Blood)",
-                        $"Dash bloqueado: desbloquea Forma Murcielago ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sangre)"));
+                        $"Dash bloqueado: desbloquea Forma Murcielago ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sangre)",
+                        $"Dash gesperrt: Schalte die Fledermausform frei ({GameCatalog.FormatNumber(BatDashUnlockCost)} Blut)",
+                        $"Scatto bloccato: sblocca la Forma Pipistrello ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sangue)",
+                        $"Dash bloqueado: desbloqueie a Forma Morcego ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sangue)"));
                 }
                 return;
             }

@@ -117,7 +117,7 @@ namespace CrimsonCampus
                     IconKey = "eye",
                     Title = pulseUnlocked
                         ? CrimsonLoc.Pick("Baiser de Charme", "Charm Kiss", "Beso de Encanto")
-                        : CrimsonLoc.Pick($"Baiser de Charme  [{pulseKey}]", $"Charm Kiss  [{pulseKey}]", $"Beso de Encanto  [{pulseKey}]"),
+                        : CrimsonLoc.Pick6($"Baiser de Charme  [{pulseKey}]", $"Charm Kiss  [{pulseKey}]", $"Beso de Encanto  [{pulseKey}]", $"Charme-Kuss  [{pulseKey}]", $"Bacio di Fascino  [{pulseKey}]", $"Beijo de Charme  [{pulseKey}]"),
                     RoleColor = GetUpgradeRoleColor("charm_pulse"),
                     Badges = GetCharmPulseBadges(),
                     Tagline = GetSimpleUpgradeTagline("charm_pulse"),
@@ -166,7 +166,7 @@ namespace CrimsonCampus
                     string repPrice = maxed
                         ? "MAX"
                         : (!rankOk
-                            ? CrimsonLoc.Pick($"RANG {rep.RequiredRank}", $"RANK {rep.RequiredRank}", $"RANGO {rep.RequiredRank}")
+                            ? CrimsonLoc.Pick6($"RANG {rep.RequiredRank}", $"RANK {rep.RequiredRank}", $"RANGO {rep.RequiredRank}", $"RANG {rep.RequiredRank}", $"RANGO {rep.RequiredRank}", $"RANK {rep.RequiredRank}")
                             : GameCatalog.FormatNumber(cost));
 
                     if (DrawUnifiedUpgradeCard(new UpgradeCardSpec
@@ -207,11 +207,11 @@ namespace CrimsonCampus
                     bool rankOk = CrimsonBalance.IsRankUnlocked(_state, u.RequiredRank);
                     bool locked = !owned && !rankOk;
                     bool canBuy = rankOk && !owned && _state.blood >= u.Cost;
-                    string titleSuffix = u.ChangesSprite ? "  [LOOK]" : "";
+                    string titleSuffix = u.ChangesSprite ? "  [" + T("LOOK") + "]" : "";
                     string priceTxt = owned
                         ? T("EQUIPE")
                         : (!rankOk
-                            ? CrimsonLoc.Pick($"RANG {u.RequiredRank}", $"RANK {u.RequiredRank}", $"RANGO {u.RequiredRank}")
+                            ? CrimsonLoc.Pick6($"RANG {u.RequiredRank}", $"RANK {u.RequiredRank}", $"RANGO {u.RequiredRank}", $"RANG {u.RequiredRank}", $"RANGO {u.RequiredRank}", $"RANK {u.RequiredRank}")
                             : GameCatalog.FormatNumber(u.Cost));
 
                     if (DrawUnifiedUpgradeCard(new UpgradeCardSpec
@@ -304,17 +304,20 @@ namespace CrimsonCampus
                 $"Rosas: {_state.roses}  (+{rosePct:0}% Sangue)"), _boldStyle);
             int altarPct = 10 + 15 * CrimsonBalance.GetMetaLevel(_state, "meta_testament");
             string altarHint = atAltar
-                ? CrimsonLoc.Pick($"BONUS AUTEL +{altarPct}% ACTIF", $"ALTAR +{altarPct}% BONUS ACTIVE", $"BONO ALTAR +{altarPct}% ACTIVO")
-                : CrimsonLoc.Pick($"Ici : +{gainHere}  |  Autel (+{altarPct}%) : +{gainAltar}", $"Here: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}");
+                ? CrimsonLoc.Pick6($"BONUS AUTEL +{altarPct}% ACTIF", $"ALTAR +{altarPct}% BONUS ACTIVE", $"BONO ALTAR +{altarPct}% ACTIVO", $"ALTARBONUS +{altarPct}% AKTIV", $"BONUS ALTARE +{altarPct}% ATTIVO", $"BONUS DO ALTAR +{altarPct}% ATIVO")
+                : CrimsonLoc.Pick6($"Ici : +{gainHere}  |  Autel (+{altarPct}%) : +{gainAltar}", $"Here: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Hier: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Qui: +{gainHere}  |  Altare (+{altarPct}%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}");
             int pactPct = CrimsonBalance.CalcBloodPactBonusPct(_state.activeBloodPacts);
             if (pactPct > 0)
-                altarHint += CrimsonLoc.Pick($"  |  Pactes +{pactPct}%", $"  |  Pacts +{pactPct}%", $"  |  Pactos +{pactPct}%");
+                altarHint += CrimsonLoc.Pick6($"  |  Pactes +{pactPct}%", $"  |  Pacts +{pactPct}%", $"  |  Pactos +{pactPct}%", $"  |  Pakte +{pactPct}%", $"  |  Patti +{pactPct}%", $"  |  Pactos +{pactPct}%");
             GUILayout.Label(altarHint, _smallStyle);
 
             float progFrac = nextTarget > 0.0 ? Mathf.Clamp01((float)(_state.runBlood / nextTarget)) : 0f;
-            GUILayout.Label(CrimsonLoc.Pick(
+            GUILayout.Label(CrimsonLoc.Pick6(
                 $"Prochaine Rose : {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
                 $"Next Rose: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
+                $"Proxima Rosa: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
+                $"Nachste Rose: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
+                $"Prossima Rosa: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
                 $"Proxima Rosa: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}"), _smallStyle);
             Rect barRect = GUILayoutUtility.GetRect(10f, 8f, GUILayout.ExpandWidth(true));
             Color prev = GUI.color;
@@ -334,10 +337,13 @@ namespace CrimsonCampus
                 Color prevVar = GUI.color;
                 float vp = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 8f);
                 GUI.color = Color.Lerp(GameCatalog.Hex("#f472b6"), Color.white, 0.28f * vp);
-                GUILayout.Label(CrimsonLoc.Pick(
+                GUILayout.Label(CrimsonLoc.Pick6(
                     $"Varehim est la : impossible de faire une Ascension tant qu'il n'est pas parti ({varehimSecs}s) !",
                     $"Varehim is here: Ascension blocked until he leaves ({varehimSecs}s)!",
-                    $"Varehim esta aqui: Ascension bloqueada hasta que se vaya ({varehimSecs}s)!"), _boldStyle);
+                    $"Varehim esta aqui: Ascension bloqueada hasta que se vaya ({varehimSecs}s)!",
+                    $"Varehim ist hier: Aufstieg gesperrt, bis er geht ({varehimSecs}s)!",
+                    $"Varehim e qui: Ascensione bloccata finche non se ne va ({varehimSecs}s)!",
+                    $"Varehim esta aqui: Ascensao bloqueada ate ele sair ({varehimSecs}s)!"), _boldStyle);
                 GUI.color = prevVar;
                 GUILayout.Space(4);
             }
@@ -357,16 +363,19 @@ namespace CrimsonCampus
             string ascendLabel;
             if (varehimBlocked)
             {
-                ascendLabel = CrimsonLoc.Pick(
+                ascendLabel = CrimsonLoc.Pick6(
                     $"ASCENSION BLOQUEE - VAREHIM ({varehimSecs}s)",
                     $"ASCENSION BLOCKED - VAREHIM ({varehimSecs}s)",
-                    $"ASCENSION BLOQUEADA - VAREHIM ({varehimSecs}s)");
+                    $"ASCENSION BLOQUEADA - VAREHIM ({varehimSecs}s)",
+                    $"AUFSTIEG GESPERRT - VAREHIM ({varehimSecs}s)",
+                    $"ASCENSIONE BLOCCATA - VAREHIM ({varehimSecs}s)",
+                    $"ASCENSAO BLOQUEADA - VAREHIM ({varehimSecs}s)");
             }
             else if (firstSelfSac)
             {
                 ascendLabel = atAltar
-                    ? CrimsonLoc.Pick($"SE SACRIFIER - AUTEL (+{gainHere} {roseWord})", $"ALTAR SELF-SACRIFICE (+{gainHere} {roseWord})", $"SACRIFICIO ALTAR (+{gainHere} {roseWord})")
-                    : CrimsonLoc.Pick($"SE SACRIFIER (+{gainHere} {roseWord})", $"SACRIFICE YOURSELF (+{gainHere} {roseWord})", $"SACRIFICARSE (+{gainHere} {roseWord})");
+                    ? CrimsonLoc.Pick6($"SE SACRIFIER - AUTEL (+{gainHere} {roseWord})", $"ALTAR SELF-SACRIFICE (+{gainHere} {roseWord})", $"SACRIFICIO ALTAR (+{gainHere} {roseWord})", $"SELBSTOPFER AM ALTAR (+{gainHere} {roseWord})", $"SACRIFICIO ALL'ALTARE (+{gainHere} {roseWord})", $"SACRIFICIO NO ALTAR (+{gainHere} {roseWord})")
+                    : CrimsonLoc.Pick6($"SE SACRIFIER (+{gainHere} {roseWord})", $"SACRIFICE YOURSELF (+{gainHere} {roseWord})", $"SACRIFICARSE (+{gainHere} {roseWord})", $"DICH OPFERN (+{gainHere} {roseWord})", $"SACRIFICATI (+{gainHere} {roseWord})", $"SACRIFICAR-SE (+{gainHere} {roseWord})");
             }
             else
             {
@@ -390,8 +399,8 @@ namespace CrimsonCampus
             if (DrawGrimoireActionButton("btn_ascend", ascendLabel, ascendBtnStyle, canAscendNow, GUILayout.Height(34)))
             {
                 string body = atAltar
-                    ? CrimsonLoc.Pick($"Ascension Autel (+10%) : +{gainHere} Rose(s) ?\nRun reinitialisee, Reliques conservees.", $"Altar Ascension (+10%): +{gainHere} Rose(s)?\nRun reset, Relics kept.", $"Ascension Altar (+10%): +{gainHere} Rosa(s)?\nPartida reiniciada, Reliquias conservadas.")
-                    : CrimsonLoc.Pick($"Ascension : +{gainHere} Rose(s) ?\n(+10% sur l'Autel)", $"Ascension: +{gainHere} Rose(s)?\n(+10% at Altar)", $"Ascension: +{gainHere} Rosa(s)?\n(+10% en el Altar)");
+                    ? CrimsonLoc.Pick6($"Ascension Autel (+10%) : +{gainHere} Rose(s) ?\nRun reinitialisee, Reliques conservees.", $"Altar Ascension (+10%): +{gainHere} Rose(s)?\nRun reset, Relics kept.", $"Ascension Altar (+10%): +{gainHere} Rosa(s)?\nPartida reiniciada, Reliquias conservadas.", $"Altar-Aufstieg (+10%): +{gainHere} Rose(n)?\nLauf zuruckgesetzt, Relikte bleiben.", $"Ascensione all'Altare (+10%): +{gainHere} Rosa(e)?\nPartita azzerata, Reliquie conservate.", $"Ascensao no Altar (+10%): +{gainHere} Rosa(s)?\nPartida zerada, Reliquias mantidas.")
+                    : CrimsonLoc.Pick6($"Ascension : +{gainHere} Rose(s) ?\n(+10% sur l'Autel)", $"Ascension: +{gainHere} Rose(s)?\n(+10% at Altar)", $"Ascension: +{gainHere} Rosa(s)?\n(+10% en el Altar)", $"Aufstieg: +{gainHere} Rose(n)?\n(+10% am Altar)", $"Ascensione: +{gainHere} Rosa(e)?\n(+10% all'Altare)", $"Ascensao: +{gainHere} Rosa(s)?\n(+10% no Altar)");
                 OpenConfirm(T("ASCENSION"), body, () => PerformAscension(atAltar));
             }
             if (canAscendNow && IsTutorialHighlightAscendButton())

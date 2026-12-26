@@ -367,11 +367,11 @@ namespace CrimsonCampus
 
             string dashAction = dashUnlocked
                 ? "Dash"
-                : CrimsonLoc.Pick($"Dash ({GameCatalog.FormatNumber(dashCost)} Sang)", $"Dash ({GameCatalog.FormatNumber(dashCost)} Blood)", $"Dash ({GameCatalog.FormatNumber(dashCost)} Sangre)");
+                : CrimsonLoc.Pick6($"Dash ({GameCatalog.FormatNumber(dashCost)} Sang)", $"Dash ({GameCatalog.FormatNumber(dashCost)} Blood)", $"Dash ({GameCatalog.FormatNumber(dashCost)} Sangre)", $"Dash ({GameCatalog.FormatNumber(dashCost)} Blut)", $"Scatto ({GameCatalog.FormatNumber(dashCost)} Sangue)", $"Dash ({GameCatalog.FormatNumber(dashCost)} Sangue)");
             Color dashCol = dashUnlocked ? GameCatalog.Hex("#c084fc") : GameCatalog.Hex("#a78bfa");
             string pulseAction = pulseUnlocked
                 ? CrimsonLoc.Pick("Baiser / OK", "Kiss / OK", "Beso / OK")
-                : CrimsonLoc.Pick($"Baiser ({GameCatalog.FormatNumber(pulseCost)} Sang)", $"Kiss ({GameCatalog.FormatNumber(pulseCost)} Blood)", $"Beso ({GameCatalog.FormatNumber(pulseCost)} Sangre)");
+                : CrimsonLoc.Pick6($"Baiser ({GameCatalog.FormatNumber(pulseCost)} Sang)", $"Kiss ({GameCatalog.FormatNumber(pulseCost)} Blood)", $"Beso ({GameCatalog.FormatNumber(pulseCost)} Sangre)", $"Kuss ({GameCatalog.FormatNumber(pulseCost)} Blut)", $"Bacio ({GameCatalog.FormatNumber(pulseCost)} Sangue)", $"Beijo ({GameCatalog.FormatNumber(pulseCost)} Sangue)");
 
             Color colY = GetColorFor(DiagBtn.Y, profile);
             Color colX = GetColorFor(DiagBtn.X, profile);

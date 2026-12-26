@@ -727,17 +727,23 @@ namespace CrimsonCampus
                 string footerHint;
                 if (HasActiveTabSubTabs())
                 {
-                    footerHint = CrimsonLoc.Pick(
+                    footerHint = CrimsonLoc.Pick6(
                         $"[{lbRb}] Onglet   [{ltRt}] Sous-onglet   [{okBtn}] Valider   [{backBtn}] Fermer",
                         $"[{lbRb}] Tab   [{ltRt}] Sub-tab   [{okBtn}] Confirm   [{backBtn}] Close",
-                        $"[{lbRb}] Pestana   [{ltRt}] Subpestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar");
+                        $"[{lbRb}] Pestana   [{ltRt}] Subpestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar",
+                        $"[{lbRb}] Tab   [{ltRt}] Untertab   [{okBtn}] Bestatigen   [{backBtn}] Schliessen",
+                        $"[{lbRb}] Scheda   [{ltRt}] Sottoscheda   [{okBtn}] Conferma   [{backBtn}] Chiudi",
+                        $"[{lbRb}] Aba   [{ltRt}] Subaba   [{okBtn}] Confirmar   [{backBtn}] Fechar");
                 }
                 else
                 {
-                    footerHint = CrimsonLoc.Pick(
+                    footerHint = CrimsonLoc.Pick6(
                         $"[{lbRb}] Onglet   [{okBtn}] Valider   [{backBtn}] Fermer",
                         $"[{lbRb}] Tab   [{okBtn}] Confirm   [{backBtn}] Close",
-                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar");
+                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar",
+                        $"[{lbRb}] Tab   [{okBtn}] Bestatigen   [{backBtn}] Schliessen",
+                        $"[{lbRb}] Scheda   [{okBtn}] Conferma   [{backBtn}] Chiudi",
+                        $"[{lbRb}] Aba   [{okBtn}] Confirmar   [{backBtn}] Fechar");
                 }
                 GUI.Label(new Rect(x + 8f, y + h - 22f, w - 16f, 18f), footerHint, _keyStyle);
                 GUI.color = prev;

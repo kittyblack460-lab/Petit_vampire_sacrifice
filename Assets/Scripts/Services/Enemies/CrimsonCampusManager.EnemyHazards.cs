@@ -303,12 +303,15 @@ namespace CrimsonCampus
                 _audio?.PlayAt("hound_scatter", impactPos);
                 SpawnFloatLabel(
                     impactPos + Vector2.up * 1.45f,
-                    CrimsonLoc.Pick($"MEUTE DISPERSEE ! -{dispersed}", $"PACK SCATTERED! -{dispersed}", $"MANADA DISPERSA! -{dispersed}"),
+                    CrimsonLoc.Pick6($"MEUTE DISPERSEE ! -{dispersed}", $"PACK SCATTERED! -{dispersed}", $"MANADA DISPERSA! -{dispersed}", $"GEFOLGE ZERSTREUT! -{dispersed}", $"SEGUACI DISPERSI! -{dispersed}", $"BANDO DISPERSO! -{dispersed}"),
                     GameCatalog.Hex("#a3e635"));
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Un Limier a disperse {dispersed} fidele(s) ! Protege ta file au Dash !",
                     $"A Pack Hound scattered {dispersed} follower(s)! Protect your pack with Dash!",
-                    $"Un Sabueso disperso {dispersed} fiel(es)! Protege tu fila con Dash!"));
+                    $"Un Sabueso disperso {dispersed} fiel(es)! Protege tu fila con Dash!",
+                    $"Ein Bluthund hat {dispersed} Anhangerin(nen) zerstreut! Schutze dein Gefolge mit dem Dash!",
+                    $"Un Segugio ha disperso {dispersed} seguace(i)! Proteggi il gruppo con lo Scatto!",
+                    $"Um Sabujo dispersou {dispersed} fiel(eis)! Proteja seu bando com o Dash!"));
             }
 
             return dispersed;

@@ -486,10 +486,13 @@ namespace CrimsonCampus
             if (_usingGamepad && !subModalOpen && _whiteTex != null && _keyStyle != null)
             {
                 string okBtn = CrimsonGamepadLabels.Confirm();
-                string hint = CrimsonLoc.Pick(
+                string hint = CrimsonLoc.Pick6(
                     $"[STICK / CROIX] Naviguer    [{okBtn}] Valider",
                     $"[STICK / D-PAD] Navigate    [{okBtn}] Confirm",
-                    $"[STICK / CRUZ] Navegar    [{okBtn}] Aceptar");
+                    $"[STICK / CRUZ] Navegar    [{okBtn}] Aceptar",
+                    $"[STICK / KREUZ] Navigieren    [{okBtn}] Bestatigen",
+                    $"[STICK / CROCE] Naviga    [{okBtn}] Conferma",
+                    $"[STICK / D-PAD] Navegar    [{okBtn}] Confirmar");
                 float hintW = Mathf.Min(360f, stage.width - 40f);
                 Rect hintBg = new Rect(stage.x + (stage.width - hintW) * 0.5f, stage.yMax - 28f, hintW, 22f);
                 GUI.color = new Color(0.05f, 0.02f, 0.07f, 0.78f);

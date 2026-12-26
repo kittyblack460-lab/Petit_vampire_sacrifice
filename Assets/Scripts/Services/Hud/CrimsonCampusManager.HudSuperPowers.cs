@@ -444,9 +444,12 @@ namespace CrimsonCampus
             Rect hdrR = GUILayoutUtility.GetRect(120f, 16f, GUILayout.ExpandWidth(true));
             if (isRepaint)
             {
-                string leftTitle = CrimsonLoc.Pick(
+                string leftTitle = CrimsonLoc.Pick6(
                     $"POUVOIR EQUIPE {keyHint}",
                     $"EQUIPPED POWER {keyHint}",
+                    $"PODER EQUIPADO {keyHint}",
+                    $"AUSGERUSTETE KRAFT {keyHint}",
+                    $"POTERE EQUIPAGGIATO {keyHint}",
                     $"PODER EQUIPADO {keyHint}");
                 DrawShadowedLabel(hdrR, leftTitle, _spBannerTitleStyle ?? _keyStyle, GameCatalog.Hex("#fde047"), 0.85f);
             }
@@ -726,7 +729,7 @@ namespace CrimsonCampus
                 if (owned)
                     priceTxt = T("ACTIF");
                 else if (!rankOk)
-                    priceTxt = CrimsonLoc.Pick($"RANG {evo.RequiredRank}", $"RANK {evo.RequiredRank}", $"RANGO {evo.RequiredRank}");
+                    priceTxt = CrimsonLoc.Pick6($"RANG {evo.RequiredRank}", $"RANK {evo.RequiredRank}", $"RANGO {evo.RequiredRank}", $"RANG {evo.RequiredRank}", $"RANGO {evo.RequiredRank}", $"RANK {evo.RequiredRank}");
                 else if (!prereqOk)
                     priceTxt = CrimsonLoc.Pick("VERR.", "LOCKED", "BLOQ.");
                 else
@@ -785,7 +788,7 @@ namespace CrimsonCampus
                 bool locked = !rankOk;
 
                 string priceTxt = !rankOk
-                    ? CrimsonLoc.Pick($"RANG {sp.RequiredRank}", $"RANK {sp.RequiredRank}", $"RANGO {sp.RequiredRank}")
+                    ? CrimsonLoc.Pick6($"RANG {sp.RequiredRank}", $"RANK {sp.RequiredRank}", $"RANGO {sp.RequiredRank}", $"RANG {sp.RequiredRank}", $"RANGO {sp.RequiredRank}", $"RANK {sp.RequiredRank}")
                     : GameCatalog.FormatNumber(sp.Cost);
 
                 int spActionIdx = _grimoireFrameActionCursor;

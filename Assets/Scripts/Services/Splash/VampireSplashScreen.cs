@@ -340,12 +340,18 @@ namespace CrimsonCampus
                     string skipBtn = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "ESPACE";
                     string skipBtnEn = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "SPACE";
                     string skipBtnEs = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "ESPACIO";
+                    string skipBtnDe = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "LEERTASTE";
+                    string skipBtnIt = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "SPAZIO";
+                    string skipBtnPt = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "ESPACO";
                     GUI.Label(
                         new Rect(uiW - 290f, uiH - 30f, 274f, 20f),
-                        CrimsonLoc.Pick(
+                        CrimsonLoc.Pick6(
                             $"Cliquer ou [{skipBtn}] pour passer",
                             $"Click or [{skipBtnEn}] to skip",
-                            $"Clic o [{skipBtnEs}] para omitir"),
+                            $"Clic o [{skipBtnEs}] para omitir",
+                            $"Klick oder [{skipBtnDe}] zum Uberspringen",
+                            $"Clicca o [{skipBtnIt}] per saltare",
+                            $"Clique ou [{skipBtnPt}] para pular"),
                         _cachedHintStyle);
                 }
             }

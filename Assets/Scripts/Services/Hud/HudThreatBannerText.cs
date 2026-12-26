@@ -8,14 +8,22 @@ namespace CrimsonCampus
             if (activeElites > 0 && activeHunters > activeElites)
                 return $"INQ. x{activeElites} + {activeHunters - activeElites}";
             if (activeElites > 0)
-                return activeElites > 1 ? $"INQUISITEURS x{activeElites}" : "INQUISITEUR";
+                return activeElites > 1
+                    ? CrimsonLoc.Pick6("INQUISITEURS", "INQUISITORS", "INQUISIDORES", "INQUISITOREN", "INQUISITORI", "INQUISIDORES") + $" x{activeElites}"
+                    : CrimsonLoc.Pick6("INQUISITEUR", "INQUISITOR", "INQUISIDOR", "INQUISITOR", "INQUISITORE", "INQUISIDOR");
             if (activeExorcists > 0 && activeExorcists == activeHunters)
-                return activeExorcists > 1 ? $"EXORCISTES x{activeExorcists}" : "EXORCISTE";
+                return activeExorcists > 1
+                    ? CrimsonLoc.Pick6("EXORCISTES", "EXORCISTS", "EXORCISTAS", "EXORZISTEN", "ESORCISTI", "EXORCISTAS") + $" x{activeExorcists}"
+                    : CrimsonLoc.Pick6("EXORCISTE", "EXORCIST", "EXORCISTA", "EXORZIST", "ESORCISTA", "EXORCISTA");
             if (activeHounds > 0 && activeHounds == activeHunters)
-                return activeHounds > 1 ? $"LIMIERS x{activeHounds}" : "LIMIER";
+                return activeHounds > 1
+                    ? CrimsonLoc.Pick6("LIMIERS", "HOUNDS", "SABUESOS", "BLUTHUNDE", "SEGUGI", "SABUJOS") + $" x{activeHounds}"
+                    : CrimsonLoc.Pick6("LIMIER", "HOUND", "SABUESO", "BLUTHUND", "SEGUGIO", "SABUJO");
             if (activeExorcists > 0 || activeHounds > 0)
-                return $"INQUISITION x{activeHunters}";
-            return activeHunters > 1 ? $"CHASSEURS x{activeHunters}" : "CHASSEUR";
+                return CrimsonLoc.Pick6("INQUISITION", "INQUISITION", "INQUISICION", "INQUISITION", "INQUISIZIONE", "INQUISICAO") + $" x{activeHunters}";
+            return activeHunters > 1
+                ? CrimsonLoc.Pick6("CHASSEURS", "HUNTERS", "CAZADORES", "JAGER", "CACCIATORI", "CACADORES") + $" x{activeHunters}"
+                : CrimsonLoc.Pick6("CHASSEUR", "HUNTER", "CAZADOR", "JAGER", "CACCIATORE", "CACADOR");
         }
 
         public static string Wolves(int activeWolves, int activeAlphas, int activeWolfBosses = 0)
@@ -28,10 +36,11 @@ namespace CrimsonCampus
                     return $"{bossLabel} +{others}";
                 return activeWolfBosses > 1 ? $"{bossLabel} x{activeWolfBosses}" : bossLabel;
             }
+            string alpha = CrimsonLoc.Pick6("ALPHA", "ALPHA", "ALFA", "ALPHA", "ALFA", "ALFA");
             if (activeAlphas > 0 && activeWolves > activeAlphas)
-                return $"ALPHA x{activeAlphas} + {activeWolves - activeAlphas}";
+                return $"{alpha} x{activeAlphas} + {activeWolves - activeAlphas}";
             if (activeAlphas > 0)
-                return activeAlphas > 1 ? $"ALPHAS x{activeAlphas}" : CrimsonLoc.Pick6("LOUP ALPHA", "ALPHA WOLF", "LOBO ALFA", "ALPHA-WOLF", "LUPO ALFA", "LOBO ALFA");
+                return activeAlphas > 1 ? CrimsonLoc.Pick6("ALPHAS", "ALPHAS", "ALFAS", "ALPHAS", "ALFA", "ALFAS") + $" x{activeAlphas}" : CrimsonLoc.Pick6("LOUP ALPHA", "ALPHA WOLF", "LOBO ALFA", "ALPHA-WOLF", "LUPO ALFA", "LOBO ALFA");
             return activeWolves > 1
                 ? $"{CrimsonLoc.Pick6("LOUPS", "WOLVES", "LOBOS", "WOLFE", "LUPI", "LOBOS")} x{activeWolves}"
                 : CrimsonLoc.Pick6("LOUP-GAROU", "WEREWOLF", "HOMBRE LOBO", "WERWOLF", "LUPO MANNARO", "LOBISOMEM");

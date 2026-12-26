@@ -13,10 +13,13 @@ namespace CrimsonCampus
             EnsureStatBadgeStyles();
 
             Color accent = CrimsonBalance.GetRankAccentColor(requiredRank);
-            string txt = CrimsonLoc.Pick(
+            string txt = CrimsonLoc.Pick6(
                 $"[RANG {requiredRank}]",
                 $"[RANK {requiredRank}]",
-                $"[RANGO {requiredRank}]");
+                $"[RANGO {requiredRank}]",
+                $"[RANG {requiredRank}]",
+                $"[RANGO {requiredRank}]",
+                $"[RANK {requiredRank}]");
 
             const float pillH = 21f;
             const float iconSize = 14f;

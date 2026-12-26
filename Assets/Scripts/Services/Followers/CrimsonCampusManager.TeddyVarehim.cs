@@ -138,15 +138,21 @@ namespace CrimsonCampus
             _audio?.Play("altar_sealed_deny");
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.75f,
-                CrimsonLoc.Pick(
+                CrimsonLoc.Pick6(
                     $"ASCENSION BLOQUEE ({secs}s) !",
                     $"ASCENSION BLOCKED ({secs}s)!",
-                    $"ASCENSION BLOQUEADA ({secs}s)!"),
+                    $"ASCENSION BLOQUEADA ({secs}s)!",
+                    $"AUFSTIEG BLOCKIERT ({secs}s)!",
+                    $"ASCENSIONE BLOCCATA ({secs}s)!",
+                    $"ASCENSAO BLOQUEADA ({secs}s)!"),
                 GameCatalog.Hex("#f472b6"));
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"Impossible de faire une Ascension tant que Varehim est la ({secs}s) !",
                 $"Cannot Ascend while Varehim is here ({secs}s)!",
-                $"No puedes Ascender mientras Varehim este aqui ({secs}s)!"));
+                $"No puedes Ascender mientras Varehim este aqui ({secs}s)!",
+                $"Kein Aufstieg moglich, solange Varehim hier ist ({secs}s)!",
+                $"Impossibile ascendere finche Varehim e qui ({secs}s)!",
+                $"Impossivel ascender enquanto Varehim estiver aqui ({secs}s)!"));
         }
 
         private void ClearNonVarehimEnemies()
@@ -589,17 +595,23 @@ namespace CrimsonCampus
                 bool atCap = huntDuration >= VarehimMaxHuntDurationSec - 0.05f;
                 int extraSec = Mathf.RoundToInt(huntDuration - VarehimHuntDurationSec);
                 string tag = atCap ? "MAX" : $"+{extraSec}s";
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"VAREHIM ARRIVE ! Survivez {durStr} ({tag}) !",
                     $"VAREHIM IS COMING! Survive {durStr} ({tag})!",
-                    $"VAREHIM VIENE! Sobrevive {durStr} ({tag})!"));
+                    $"VAREHIM VIENE! Sobrevive {durStr} ({tag})!",
+                    $"VAREHIM KOMMT! Uberlebe {durStr} ({tag})!",
+                    $"ARRIVA VAREHIM! Sopravvivi {durStr} ({tag})!",
+                    $"VAREHIM ESTA VINDO! Sobreviva {durStr} ({tag})!"));
             }
             else
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"VAREHIM ARRIVE ! Survivez {durStr} !",
                     $"VAREHIM IS COMING! Survive {durStr}!",
-                    $"VAREHIM VIENE! Sobrevive {durStr}!"));
+                    $"VAREHIM VIENE! Sobrevive {durStr}!",
+                    $"VAREHIM KOMMT! Uberlebe {durStr}!",
+                    $"ARRIVA VAREHIM! Sopravvivi {durStr}!",
+                    $"VAREHIM ESTA VINDO! Sobreviva {durStr}!"));
             }
         }
 
@@ -665,7 +677,10 @@ namespace CrimsonCampus
 
             // Live countdown text
             GUI.color = Color.Lerp(GameCatalog.Hex("#fda4af"), Color.white, pulse * 0.45f);
-            string lbl = CrimsonLoc.Pick(
+            string lbl = CrimsonLoc.Pick6(
+                $"VAREHIM  -  {timeLeft:0.0}s",
+                $"VAREHIM  -  {timeLeft:0.0}s",
+                $"VAREHIM  -  {timeLeft:0.0}s",
                 $"VAREHIM  -  {timeLeft:0.0}s",
                 $"VAREHIM  -  {timeLeft:0.0}s",
                 $"VAREHIM  -  {timeLeft:0.0}s");

@@ -44,14 +44,20 @@ namespace CrimsonCampus
                 string backBtn = CrimsonGamepadLabels.Cancel();
                 string lbRb = $"{CrimsonGamepadLabels.LeftBumper()}/{CrimsonGamepadLabels.RightBumper()}";
                 footer = mainPage
-                    ? CrimsonLoc.Pick(
+                    ? CrimsonLoc.Pick6(
                         $"[{okBtn}] Valider   [{backBtn}] Reprendre   [{CrimsonGamepadLabels.StartLong()}] Reprendre",
                         $"[{okBtn}] Confirm   [{backBtn}] Resume   [{CrimsonGamepadLabels.StartLong()}] Resume",
-                        $"[{okBtn}] Aceptar   [{backBtn}] Reanudar   [{CrimsonGamepadLabels.StartLong()}] Reanudar")
-                    : CrimsonLoc.Pick(
+                        $"[{okBtn}] Aceptar   [{backBtn}] Reanudar   [{CrimsonGamepadLabels.StartLong()}] Reanudar",
+                        $"[{okBtn}] Bestatigen   [{backBtn}] Fortsetzen   [{CrimsonGamepadLabels.StartLong()}] Fortsetzen",
+                        $"[{okBtn}] Conferma   [{backBtn}] Riprendi   [{CrimsonGamepadLabels.StartLong()}] Riprendi",
+                        $"[{okBtn}] Confirmar   [{backBtn}] Continuar   [{CrimsonGamepadLabels.StartLong()}] Continuar")
+                    : CrimsonLoc.Pick6(
                         $"[{lbRb}] Onglet   [{okBtn}] Valider   [{backBtn}] Retour",
                         $"[{lbRb}] Tab   [{okBtn}] Confirm   [{backBtn}] Back",
-                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Volver");
+                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Volver",
+                        $"[{lbRb}] Tab   [{okBtn}] Bestatigen   [{backBtn}] Zuruck",
+                        $"[{lbRb}] Scheda   [{okBtn}] Conferma   [{backBtn}] Indietro",
+                        $"[{lbRb}] Aba   [{okBtn}] Confirmar   [{backBtn}] Voltar");
             }
             else
             {
@@ -94,7 +100,7 @@ namespace CrimsonCampus
 
             int unseenWardrobe = GetWardrobeUnseenCount();
             string wardrobeLbl = unseenWardrobe > 0
-                ? CrimsonLoc.Pick($"ARMOIRE (+{unseenWardrobe} NOUVEAU)", $"WARDROBE (+{unseenWardrobe} NEW)", $"ARMARIO (+{unseenWardrobe} NUEVO)")
+                ? CrimsonLoc.Pick6($"ARMOIRE (+{unseenWardrobe} NOUVEAU)", $"WARDROBE (+{unseenWardrobe} NEW)", $"ARMARIO (+{unseenWardrobe} NUEVO)", $"GARDEROBE (+{unseenWardrobe} NEU)", $"GUARDAROBA (+{unseenWardrobe} NUOVI)", $"GUARDA-ROUPA (+{unseenWardrobe} NOVO)")
                 : CrimsonLoc.Pick("ARMOIRE DU CHATEAU", "CASTLE WARDROBE", "ARMARIO DEL CASTILLO");
             DrawPauseMainItem(r, ref y, "pm_wardrobe", wardrobeLbl, PauseItemWardrobe, highlight: unseenWardrobe > 0);
 
@@ -142,10 +148,13 @@ namespace CrimsonCampus
                     ? (!string.IsNullOrEmpty(featureTag) ? $" ({badge} - {featureTag})" : $" ({badge})")
                     : (!string.IsNullOrEmpty(featureTag) ? $" ({featureTag})" : ""));
             string padStatus = CrimsonGamepad.IsConnected
-                ? CrimsonLoc.Pick(
+                ? CrimsonLoc.Pick6(
                     $"Manette : {CrimsonGamepad.ConnectedName}{platformTag} — Appuie ou survole une commande",
                     $"Controller: {CrimsonGamepad.ConnectedName}{platformTag} — Press or hover any control",
-                    $"Mando: {CrimsonGamepad.ConnectedName}{platformTag} — Pulsa o pasa sobre un control")
+                    $"Mando: {CrimsonGamepad.ConnectedName}{platformTag} — Pulsa o pasa sobre un control",
+                    $"Controller: {CrimsonGamepad.ConnectedName}{platformTag} — Taste drucken oder Steuerung beruhren",
+                    $"Controller: {CrimsonGamepad.ConnectedName}{platformTag} — Premi o passa su un comando",
+                    $"Controle: {CrimsonGamepad.ConnectedName}{platformTag} — Pressione ou passe sobre um comando")
                 : CrimsonLoc.Pick(
                     "Clavier & Manette — Appuie sur une touche ou survole une commande pour l'animer",
                     "Keyboard & Controller — Press any key or hover any control to animate it",

@@ -513,7 +513,7 @@ namespace CrimsonCampus
             {
                 SpawnFloatLabel(
                     _morganaPos + Vector2.up * 2.4f,
-                    CrimsonLoc.Pick($"CORTEGE TROP FAIBLE ({effectiveCount}/{minReq})", $"COVEN TOO SMALL ({effectiveCount}/{minReq})", $"SEQUITO MUY PEQUENO ({effectiveCount}/{minReq})"),
+                    CrimsonLoc.Pick6($"CORTEGE TROP FAIBLE ({effectiveCount}/{minReq})", $"COVEN TOO SMALL ({effectiveCount}/{minReq})", $"SEQUITO MUY PEQUENO ({effectiveCount}/{minReq})", $"GEFOLGE ZU KLEIN ({effectiveCount}/{minReq})", $"CORTEO TROPPO DEBOLE ({effectiveCount}/{minReq})", $"CORTEJO MUITO PEQUENO ({effectiveCount}/{minReq})"),
                     GameCatalog.Hex("#fb7185"));
                 return;
             }

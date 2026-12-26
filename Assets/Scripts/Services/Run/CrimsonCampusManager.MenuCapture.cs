@@ -61,6 +61,7 @@ namespace CrimsonCampus
             _showConfirmModal = false;
             _saveAccum = -99999f;
 
+            ResetRunKeepMeta(); // efface un duel de Morgana charge depuis la vraie sauvegarde
             _state = new SaveState { soundOn = false };
             _state.EnsureValid();
             _state.tutorialCompleted = true;
@@ -161,8 +162,10 @@ namespace CrimsonCampus
         private IEnumerator RunPauseMenuCapture(string outDir)
         {
             Directory.CreateDirectory(outDir);
-            CrimsonLoc.SetLanguage(1);
-            _language = 1;
+            // -captureLang 0..5 (FR, EN, ES, DE, IT, PT) ; anglais par defaut
+            if (!int.TryParse(GetCliArgValue("-captureLang"), out int captureLang)) captureLang = 1;
+            CrimsonLoc.SetLanguage(captureLang);
+            _language = CrimsonLoc.Language;
             _onSplashScreen = false;
             _onStoryScreen = false;
             _onLandingScreen = false;
@@ -208,6 +211,9 @@ namespace CrimsonCampus
             ActivateLandingAction(LandingAction.Settings, new Rect(0f, 0f, 10f, 10f));
             SelectPauseOptionsTab(PauseTabControls);
             yield return CapturePauseShot(outDir, "07_titre_commandes.png");
+            OpenStoryCinematic(false);
+            yield return WaitUnscaledFrames(150);
+            yield return CapturePauseShot(outDir, "08_histoire.png");
             Application.Quit();
         }
 

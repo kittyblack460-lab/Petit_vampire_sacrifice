@@ -45,6 +45,7 @@ namespace CrimsonCampus
             { "RETOUR", new[] { "BACK", "VOLVER", "ZURUCK", "INDIETRO", "VOLTAR" } },
             { "Quitter le jeu ?", new[] { "Quit game?", "Salir del juego?", "Spiel beenden?", "Uscire dal gioco?", "Sair do jogo?" } },
             { "Ta progression est sauvegardee automatiquement.", new[] { "Your progress is saved automatically.", "Tu progreso se guarda automaticamente.", "Dein Fortschritt wird automatisch gespeichert.", "I tuoi progressi vengono salvati automaticamente.", "Seu progresso e salvo automaticamente." } },
+            { "FERMER", new[] { "CLOSE", "CERRAR", "SCHLIESSEN", "CHIUDI", "FECHAR" } },
             { "Echap / P : reprendre", new[] { "Esc / P: resume", "Esc / P: reanudar", "Esc / P: fortsetzen", "Esc / P: riprendi", "Esc / P: continuar" } },
             { "[A] Valider   [B] Retour   [START] Reprendre", new[] { "[A] Confirm   [B] Back   [START] Resume", "[A] Aceptar   [B] Volver   [START] Reanudar", "[A] Bestatigen   [B] Zuruck   [START] Weiter", "[A] Conferma   [B] Indietro   [START] Riprendi", "[A] Confirmar   [B] Voltar   [START] Continuar" } },
             { "OUI", new[] { "ON", "SI", "AN", "SI", "SIM" } },
@@ -154,6 +155,20 @@ namespace CrimsonCampus
             { "CAFE LUNAIRE", new[] { "LUNAR CAFE", "CAFE LUNAR", "MOND-CAFE", "CAFE LUNARE", "CAFE LUNAR" } },
             { "SORORITE", new[] { "SORORITY", "HERMANDAD", "SCHWESTERNHAUS", "SORORITA", "IRMANDADE" } },
             { "OBSERVATOIRE", new[] { "OBSERVATORY", "OBSERVATORIO", "OBSERVATORIUM", "OSSERVATORIO", "OBSERVATORIO" } },
+            // Batiments des cartes extra (Cloitre, Ruelles, Bal)
+            { "SERRE DE VERRE", new[] { "GLASS CONSERVATORY", "INVERNADERO DE CRISTAL", "GLASHAUS", "SERRA DI VETRO", "ESTUFA DE VIDRO" } },
+            { "CHAPELLE OUBLIEE", new[] { "FORGOTTEN CHAPEL", "CAPILLA OLVIDADA", "VERGESSENE KAPELLE", "CAPPELLA DIMENTICATA", "CAPELA ESQUECIDA" } },
+            { "CRYPTE AUX LANTERNES", new[] { "LANTERN CRYPT", "CRIPTA DE LOS FAROLES", "LATERNENGRUFT", "CRIPTA DELLE LANTERNE", "CRIPTA DAS LANTERNAS" } },
+            { "PAVILLON DU BASSIN", new[] { "BASIN PAVILION", "PABELLON DEL ESTANQUE", "TEICHPAVILLON", "PADIGLIONE DELLO STAGNO", "PAVILHAO DO LAGO" } },
+            { "LIBRAIRIE D'ANGLE", new[] { "CORNER BOOKSHOP", "LIBRERIA DE LA ESQUINA", "ECKBUCHLADEN", "LIBRERIA D'ANGOLO", "LIVRARIA DA ESQUINA" } },
+            { "CLUB DE BAL", new[] { "BALLROOM CLUB", "CLUB DE BAILE", "BALLCLUB", "CLUB DA BALLO", "CLUBE DE BAILE" } },
+            { "IMPRIMERIE NOCTURNE", new[] { "NIGHT PRINT SHOP", "IMPRENTA NOCTURNA", "NACHTDRUCKEREI", "TIPOGRAFIA NOTTURNA", "GRAFICA NOTURNA" } },
+            { "CAFE DES BRUMES", new[] { "MISTY CAFE", "CAFE DE LAS BRUMAS", "NEBELCAFE", "CAFFE DELLE NEBBIE", "CAFE DAS BRUMAS" } },
+            { "RESIDENCE ETUDIANTE", new[] { "STUDENT RESIDENCE", "RESIDENCIA ESTUDIANTIL", "STUDENTENWOHNHEIM", "RESIDENZA STUDENTESCA", "RESIDENCIA ESTUDANTIL" } },
+            { "DORTOIRS VICTORIENS", new[] { "VICTORIAN DORMS", "DORMITORIOS VICTORIANOS", "VIKTORIANISCHE SCHLAFSALE", "DORMITORI VITTORIANI", "DORMITORIOS VITORIANOS" } },
+            { "TOUR DE L'HORLOGE", new[] { "CLOCKTOWER", "TORRE DEL RELOJ", "UHRENTURM", "TORRE DELL'OROLOGIO", "TORRE DO RELOGIO" } },
+            { "GALERIE DES PORTRAITS", new[] { "PORTRAIT GALLERY", "GALERIA DE RETRATOS", "PORTRATGALERIE", "GALLERIA DEI RITRATTI", "GALERIA DE RETRATOS" } },
+            { "GRANDE ORANGERIE", new[] { "GRAND ORANGERY", "GRAN INVERNADERO", "GROSSE ORANGERIE", "GRANDE ARANCIERA", "GRANDE ESTUFA" } },
 
             // Archetypes d'etudiantes
             { "Etudiante Serieuse", new[] { "Studious Student", "Estudiante Aplicada", "Fleissige Studentin", "Studentessa Studiosa", "Estudante Dedicada" } },

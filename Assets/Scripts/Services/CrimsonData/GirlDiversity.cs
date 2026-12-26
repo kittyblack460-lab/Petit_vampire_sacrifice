@@ -191,10 +191,10 @@ namespace CrimsonCampus
             string baseName = type != null ? CrimsonLoc.T(type.Name) : CrimsonLoc.T("Etudiante");
             string originLbl = GetOriginLabel(origin);
             if (body == GirlBodyType.Curvy)
-                return CrimsonLoc.Pick($"{baseName} {originLbl} (Ronde) charmee !", $"{baseName} {originLbl} (Curvy) charmed!", $"{baseName} {originLbl} (Curvy) encantada!");
+                return CrimsonLoc.Pick6($"{baseName} {originLbl} (Ronde) charmee !", $"{baseName} {originLbl} (Curvy) charmed!", $"{baseName} {originLbl} (Curvy) encantada!", $"{baseName} {originLbl} (Kurvig) bezaubert!", $"{baseName} {originLbl} (Formosa) affascinata!", $"{baseName} {originLbl} (Curvilinea) encantada!");
             if (body == GirlBodyType.Slim)
-                return CrimsonLoc.Pick($"{baseName} {originLbl} (Mince) charmee !", $"{baseName} {originLbl} (Slim) charmed!", $"{baseName} {originLbl} (Esbelta) encantada!");
-            return CrimsonLoc.Pick($"{baseName} {originLbl} charmee !", $"{baseName} {originLbl} charmed!", $"{baseName} {originLbl} encantada!");
+                return CrimsonLoc.Pick6($"{baseName} {originLbl} (Mince) charmee !", $"{baseName} {originLbl} (Slim) charmed!", $"{baseName} {originLbl} (Esbelta) encantada!", $"{baseName} {originLbl} (Schlank) bezaubert!", $"{baseName} {originLbl} (Snella) affascinata!", $"{baseName} {originLbl} (Esguia) encantada!");
+            return CrimsonLoc.Pick6($"{baseName} {originLbl} charmee !", $"{baseName} {originLbl} charmed!", $"{baseName} {originLbl} encantada!", $"{baseName} {originLbl} bezaubert!", $"{baseName} {originLbl} affascinata!", $"{baseName} {originLbl} encantada!");
         }
 
         /// <summary>

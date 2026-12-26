@@ -63,7 +63,6 @@ namespace CrimsonCampus
             { "VICTOIRE !", new[] { "SIEG!", "VITTORIA!", "VITORIA!" } },
             { "PASSER", new[] { "UBERSPRINGEN", "SALTA", "PULAR" } },
             { "SUIVANT", new[] { "WEITER", "AVANTI", "PROXIMO" } },
-            { "FERMER", new[] { "SCHLIESSEN", "CHIUDI", "FECHAR" } },
             { "ACTIVER", new[] { "AKTIVIEREN", "ATTIVA", "ATIVAR" } },
             { "DESACTIVER", new[] { "DEAKTIVIEREN", "DISATTIVA", "DESATIVAR" } },
             { "DEBLOQUE", new[] { "FREIGESCHALTET", "SBLOCCATO", "DESBLOQUEADO" } },
@@ -84,6 +83,11 @@ namespace CrimsonCampus
             if (slot < 0 || slot > 2) return false;
 
             if (!string.IsNullOrEmpty(fr) && ExtraPickTr.TryGetValue(fr, out string[] arr) && arr != null && slot < arr.Length)
+            {
+                translated = arr[slot];
+                return true;
+            }
+            if (!string.IsNullOrEmpty(fr) && ExtraPhrasesTr.TryGetValue(fr, out arr) && arr != null && slot < arr.Length)
             {
                 translated = arr[slot];
                 return true;

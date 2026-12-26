@@ -267,10 +267,13 @@ namespace CrimsonCampus
                 _spiderPreviewId);
 
             // Ligne records compacte en pied du Radar deplie (remplace l'ancien sous-onglet STATS)
-            string recLine = CrimsonLoc.Pick(
+            string recLine = CrimsonLoc.Pick6(
                 $"Record : {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc. : {_state.semesters}   |   Boss : {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}",
                 $"Best: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Boss: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}",
-                $"Record: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Jefes: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}");
+                $"Record: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Jefes: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}",
+                $"Rekord: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Aufst.: {_state.semesters}   |   Bosse: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}",
+                $"Record: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Boss: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}",
+                $"Recorde: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Chefes: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}");
             GUI.color = GameCatalog.Hex("#d4b4be");
             GUI.Label(new Rect(cardR.x + 8f, cardR.yMax - 18f, cardR.width - 16f, 15f), recLine, _spiderCenterStyle);
 

@@ -93,10 +93,13 @@ namespace CrimsonCampus
                 {
                     string lbl = BloodGoalMilestoneLabels[milestoneIdx];
                     _audio?.Play("woo");
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"Palier de Sang atteint : {lbl} / 10T !",
                         $"Blood milestone reached: {lbl} / 10T!",
-                        $"Meta de Sangre alcanzada: {lbl} / 10T!"));
+                        $"Meta de Sangre alcanzada: {lbl} / 10T!",
+                        $"Blut-Etappe erreicht: {lbl} / 10T!",
+                        $"Traguardo di Sangue raggiunto: {lbl} / 10T!",
+                        $"Meta de Sangue alcancada: {lbl} / 10T!"));
                 }
             }
             else if (milestoneIdx < _lastBloodGoalMilestoneIdx)
@@ -175,10 +178,13 @@ namespace CrimsonCampus
 
             // Texte principal au-dessus du conduit liquide
             string curTxt = GameCatalog.FormatNumber(_state.runBlood);
-            string leftTxt = CrimsonLoc.Pick(
+            string leftTxt = CrimsonLoc.Pick6(
                 $"{curTxt} / 10T Sang",
                 $"{curTxt} / 10T Blood",
-                $"{curTxt} / 10T Sangre");
+                $"{curTxt} / 10T Sangre",
+                $"{curTxt} / 10T Blut",
+                $"{curTxt} / 10T Sangue",
+                $"{curTxt} / 10T Sangue");
             GUI.color = won
                 ? GameCatalog.Hex("#fde047")
                 : Color.Lerp(GameCatalog.Hex("#f5e6e8"), GameCatalog.Hex("#ff8095"), _bloodGoalPulseT * 0.6f);

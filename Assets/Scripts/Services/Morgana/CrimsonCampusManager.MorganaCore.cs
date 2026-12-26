@@ -260,12 +260,15 @@ namespace CrimsonCampus
             {
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 1.85f,
-                    CrimsonLoc.Pick($"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !", $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!", $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!"),
+                    CrimsonLoc.Pick6($"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !", $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!", $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!", $"ALTAR VERSIEGELT: BRICH {anchors} ANKER!", $"ALTARE SIGILLATO: SPEZZA {anchors} ANCORA(E)!", $"ALTAR SELADO: QUEBRE {anchors} ANCORA(S)!"),
                     GameCatalog.Hex("#fde047"));
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Autel scelle ! Brise les {anchors} Ancre(s) d'Eclipse (Bat Dash, Onde <= 7.5u ou 0.55s dedans) !",
                     $"Altar sealed! Shatter the {anchors} Eclipse Anchor(s) (Bat Dash, Wave <= 7.5u, or stand 0.55s)!",
-                    $"Altar sellado! Rompe {anchors} Ancla(s) de Eclipse (Bat Dash, Onda <= 7.5u o 0.55s dentro)!"));
+                    $"Altar sellado! Rompe {anchors} Ancla(s) de Eclipse (Bat Dash, Onda <= 7.5u o 0.55s dentro)!",
+                    $"Altar versiegelt! Brich {anchors} Finsternis-Anker (Fledermaus-Dash, Welle <= 7.5u oder 0.55s darin)!",
+                    $"Altare sigillato! Spezza {anchors} Ancora(e) d'Eclissi (Scatto Pipistrello, Onda <= 7.5u o 0.55s dentro)!",
+                    $"Altar selado! Quebre {anchors} Ancora(s) do Eclipse (Dash Morcego, Onda <= 7.5u ou 0.55s dentro)!"));
                 return;
             }
 
@@ -273,12 +276,15 @@ namespace CrimsonCampus
             int need = GetMorganaMinRitualFollowers();
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.85f,
-                CrimsonLoc.Pick($"CORTEGE REQUIS : {have} / {need}", $"COVEN REQUIRED: {have} / {need}", $"SEQUITO REQUERIDO: {have} / {need}"),
+                CrimsonLoc.Pick6($"CORTEGE REQUIS : {have} / {need}", $"COVEN REQUIRED: {have} / {need}", $"SEQUITO REQUERIDO: {have} / {need}", $"GEFOLGE BENOTIGT: {have} / {need}", $"CORTEO RICHIESTO: {have} / {need}", $"CORTEJO NECESSARIO: {have} / {need}"),
                 GameCatalog.Hex("#fb7185"));
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"Il faut au moins {need} fideles ({have}/{need}) pour percer le Bouclier Lunaire de Morgana !",
                 $"You need at least {need} followers ({have}/{need}) to pierce Morgana's Lunar Shield!",
-                $"Necesitas al menos {need} fieles ({have}/{need}) para atravesar el Escudo Lunar de Morgana!"));
+                $"Necesitas al menos {need} fieles ({have}/{need}) para atravesar el Escudo Lunar de Morgana!",
+                $"Du brauchst mindestens {need} Anhangerinnen ({have}/{need}), um Morganas Mondschild zu durchbrechen!",
+                $"Servono almeno {need} fedeli ({have}/{need}) per spezzare lo Scudo Lunare di Morgana!",
+                $"Voce precisa de pelo menos {need} fieis ({have}/{need}) para romper o Escudo Lunar de Morgana!"));
         }
 
         private void GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent)
@@ -317,7 +323,7 @@ namespace CrimsonCampus
             if (_morganaThemeScenario == NgPlusScenarioKind.HolyFountains)
                 return CrimsonLoc.Pick("MORGANA, GARDIENNE DES FONTAINES", "MORGANA, WARDEN OF THE FOUNTAINS", "MORGANA, GUARDIANA DE LAS FUENTES");
             if (_morganaThemeScenario == NgPlusScenarioKind.HunterSpikes)
-                return CrimsonLoc.Pick("MORGANA, MAITRESSE DES RONCES", "MORGANA, MISTRESS OF THORNS", "MORGANA, SENORA DE LAS ESPINAS");
+                return CrimsonLoc.Pick("MORGANA, MAITRESSE DES RONCES", "MORGANA, MISTRESS OF THORNS", "MORGANA, DAMA DE LAS ESPINAS");
             return CrimsonLoc.Pick("MORGANA, AVATAR DE L'AUBE", "MORGANA, AVATAR OF DAWN", "MORGANA, AVATAR DEL ALBA");
         }
 

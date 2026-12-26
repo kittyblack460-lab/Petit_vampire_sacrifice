@@ -112,10 +112,13 @@ namespace CrimsonCampus
                 {
                     if (_roamingGirls.Count < GetMaxRoamingGirls() + 2)
                         SpawnRoamingGirl(g);
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"Nouvelles etudiantes sur le campus : {g.Name} !",
                         $"New students on campus: {T(g.Name)}!",
-                        $"Nuevas estudiantes en el campus: {T(g.Name)}!"));
+                        $"Nuevas estudiantes en el campus: {T(g.Name)}!",
+                        $"Neue Studentinnen auf dem Campus: {T(g.Name)}!",
+                        $"Nuove studentesse nel campus: {T(g.Name)}!",
+                        $"Novas estudantes no campus: {T(g.Name)}!"));
                 }
             }
         }

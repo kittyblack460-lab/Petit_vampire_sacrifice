@@ -123,14 +123,20 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(statsBox.x, statsBox.yMax - 1f, statsBox.width, 1f), _whiteTex);
             }
 
-            string line0 = CrimsonLoc.Pick(
+            string line0 = CrimsonLoc.Pick6(
                 $"Survie : {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record : {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
                 $"Survived: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Best: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Supervivencia: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}");
-            string line1 = CrimsonLoc.Pick(
+                $"Supervivencia: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
+                $"Uberlebt: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Rekord: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
+                $"Sopravvivenza: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
+                $"Sobrevivencia: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Recorde: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}");
+            string line1 = CrimsonLoc.Pick6(
                 $"Sang : {GameCatalog.FormatNumber(_state.runBlood)}  |  Menace N.{_state.runMaxThreatTier}  |  Esquives : {_state.runPerfectDodges}",
                 $"Blood: {GameCatalog.FormatNumber(_state.runBlood)}  |  Threat Lv.{_state.runMaxThreatTier}  |  Dodges: {_state.runPerfectDodges}",
-                $"Sangre: {GameCatalog.FormatNumber(_state.runBlood)}  |  Amenaza Nv.{_state.runMaxThreatTier}  |  Esquives: {_state.runPerfectDodges}");
+                $"Sangre: {GameCatalog.FormatNumber(_state.runBlood)}  |  Amenaza Nv.{_state.runMaxThreatTier}  |  Esquives: {_state.runPerfectDodges}",
+                $"Blut: {GameCatalog.FormatNumber(_state.runBlood)}  |  Gefahr St.{_state.runMaxThreatTier}  |  Ausgewichen: {_state.runPerfectDodges}",
+                $"Sangue: {GameCatalog.FormatNumber(_state.runBlood)}  |  Minaccia Liv.{_state.runMaxThreatTier}  |  Schivate: {_state.runPerfectDodges}",
+                $"Sangue: {GameCatalog.FormatNumber(_state.runBlood)}  |  Ameaca Nv.{_state.runMaxThreatTier}  |  Esquivas: {_state.runPerfectDodges}");
 
             GUI.color = new Color(0.95f, 0.82f, 0.48f, pe);
             GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 6f, statsBox.width - 16f, 24f), line0, _centerBoldStyle);
@@ -189,24 +195,33 @@ namespace CrimsonCampus
         {
             if (_deathLostRoses > 0 && _deathLostRelics > 0)
             {
-                return CrimsonLoc.Pick(
+                return CrimsonLoc.Pick6(
                     $"TOUT PERDU : {_deathLostRoses} Rose(s)  |  {_deathLostRelics} niv. Relique(s)",
                     $"ALL LOST: {_deathLostRoses} Rose(s)  |  {_deathLostRelics} Relic Lv.",
-                    $"TODO PERDIDO: {_deathLostRoses} Rosa(s)  |  {_deathLostRelics} Nv. Reliquia");
+                    $"TODO PERDIDO: {_deathLostRoses} Rosa(s)  |  {_deathLostRelics} Nv. Reliquia",
+                    $"ALLES VERLOREN: {_deathLostRoses} Rose(n)  |  {_deathLostRelics} Reliktstufe(n)",
+                    $"TUTTO PERSO: {_deathLostRoses} Rosa(e)  |  {_deathLostRelics} liv. Reliquie",
+                    $"TUDO PERDIDO: {_deathLostRoses} Rosa(s)  |  {_deathLostRelics} nv. Reliquia(s)");
             }
             if (_deathLostRoses > 0)
             {
-                return CrimsonLoc.Pick(
+                return CrimsonLoc.Pick6(
                     $"TOUT PERDU : {_deathLostRoses} Rose(s) et toutes les ameliorations",
                     $"ALL LOST: {_deathLostRoses} Rose(s) and all upgrades",
-                    $"TODO PERDIDO: {_deathLostRoses} Rosa(s) y todas las mejoras");
+                    $"TODO PERDIDO: {_deathLostRoses} Rosa(s) y todas las mejoras",
+                    $"ALLES VERLOREN: {_deathLostRoses} Rose(n) und alle Upgrades",
+                    $"TUTTO PERSO: {_deathLostRoses} Rosa(e) e tutti i potenziamenti",
+                    $"TUDO PERDIDO: {_deathLostRoses} Rosa(s) e todas as melhorias");
             }
             if (_deathLostRelics > 0)
             {
-                return CrimsonLoc.Pick(
+                return CrimsonLoc.Pick6(
                     $"TOUT PERDU : {_deathLostRelics} niv. Relique(s) et ameliorations",
                     $"ALL LOST: {_deathLostRelics} Relic Lv. and all upgrades",
-                    $"TODO PERDIDO: {_deathLostRelics} Nv. Reliquia y mejoras");
+                    $"TODO PERDIDO: {_deathLostRelics} Nv. Reliquia y mejoras",
+                    $"ALLES VERLOREN: {_deathLostRelics} Reliktstufe(n) und alle Upgrades",
+                    $"TUTTO PERSO: {_deathLostRelics} liv. Reliquie e potenziamenti",
+                    $"TUDO PERDIDO: {_deathLostRelics} nv. Reliquia(s) e melhorias");
             }
             return CrimsonLoc.Pick(
                 "Toutes les ameliorations et Roses ont ete perdues",

@@ -594,10 +594,13 @@ namespace CrimsonCampus
 
             int unlockedCnt = WardrobeCatalog.CountUnlockedTotal(_state);
             int totalCnt = WardrobeCatalog.CountTotalItems();
-            string statsLine = CrimsonLoc.Pick(
+            string statsLine = CrimsonLoc.Pick6(
                 $"Sang total : {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Collection : {unlockedCnt}/{totalCnt}",
                 $"Total Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Unlocked: {unlockedCnt}/{totalCnt}",
-                $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Coleccion: {unlockedCnt}/{totalCnt}");
+                $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Coleccion: {unlockedCnt}/{totalCnt}",
+                $"Blut gesamt: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Freigeschaltet: {unlockedCnt}/{totalCnt}",
+                $"Sangue totale: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Sbloccati: {unlockedCnt}/{totalCnt}",
+                $"Sangue total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Desbloqueados: {unlockedCnt}/{totalCnt}");
             GUI.Label(infoR, statsLine, new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
 
             GUI.color = new Color(0.86f, 0.66f, 0.36f, 0.42f);

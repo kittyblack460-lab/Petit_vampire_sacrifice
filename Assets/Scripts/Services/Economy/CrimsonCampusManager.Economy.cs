@@ -147,12 +147,15 @@ namespace CrimsonCampus
             _state.upgrades.Add(u.Id);
             _audio.Play("buy");
             int pct = Mathf.RoundToInt((float)((u.BloodMult - 1.0) * 100.0));
-            string fxTxt = CrimsonLoc.Pick($"+{pct}% SANG  +{u.Allure} CHARME", $"+{pct}% BLOOD  +{u.Allure} CHARM", $"+{pct}% SANGRE  +{u.Allure} ENCANTO");
+            string fxTxt = CrimsonLoc.Pick6($"+{pct}% SANG  +{u.Allure} CHARME", $"+{pct}% BLOOD  +{u.Allure} CHARM", $"+{pct}% SANGRE  +{u.Allure} ENCANTO", $"+{pct}% BLUT  +{u.Allure} CHARME", $"+{pct}% SANGUE  +{u.Allure} FASCINO", $"+{pct}% SANGUE  +{u.Allure} CHARME");
             OnRunUpgradePurchased(fxTxt, GameCatalog.Hex("#fde047"), true);
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 "Look acquis : " + u.Name + " (+" + pct + "% Sang, +" + u.Allure + " Charme)",
                 "Look acquired: " + T(u.Name) + " (+" + pct + "% Blood, +" + u.Allure + " Charm)",
-                "Estilo adquirido: " + T(u.Name) + " (+" + pct + "% Sangre, +" + u.Allure + " Encanto)"));
+                "Estilo adquirido: " + T(u.Name) + " (+" + pct + "% Sangre, +" + u.Allure + " Encanto)",
+                "Neuer Look: " + T(u.Name) + " (+" + pct + "% Blut, +" + u.Allure + " Charme)",
+                "Nuovo stile: " + T(u.Name) + " (+" + pct + "% Sangue, +" + u.Allure + " Fascino)",
+                "Novo estilo: " + T(u.Name) + " (+" + pct + "% Sangue, +" + u.Allure + " Charme)"));
             NotifyNewGirlArchetypesUnlocked(prevAllure);
             RefreshPlayerSprite();
             NotifyTutorialUpgradeBought();
@@ -207,10 +210,13 @@ namespace CrimsonCampus
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#f2cc72"));
             if (def.Id == "meta_radar" && lvl + 1 >= def.MaxLevel)
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"{T(def.Name)} MAX : toute la carte revelee !",
                     $"{T(def.Name)} MAX: entire map revealed!",
-                    $"{T(def.Name)} MAX: todo el mapa revelado!"));
+                    $"{T(def.Name)} MAX: todo el mapa revelado!",
+                    $"{T(def.Name)} MAX: ganze Karte aufgedeckt!",
+                    $"{T(def.Name)} MAX: tutta la mappa rivelata!",
+                    $"{T(def.Name)} MAX: mapa inteiro revelado!"));
             }
             else if (def.Id == "meta_fov")
             {

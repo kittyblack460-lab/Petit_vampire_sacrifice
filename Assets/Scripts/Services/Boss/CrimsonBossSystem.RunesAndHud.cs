@@ -123,7 +123,7 @@ namespace CrimsonCampus
 
             int dmg = Math.Max(1, Mathf.RoundToInt(_bossMaxHp * 0.12f));
             _audio?.Play("boss_hit");
-            SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.1f, $"RUNE LUNAIRE ! -{dmg} HP", GameCatalog.Hex("#38bdf8"));
+            SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.1f, CrimsonLoc.Pick6("RUNE LUNAIRE !", "LUNAR RUNE!", "RUNA LUNAR!", "MONDRUNE!", "RUNA LUNARE!", "RUNA LUNAR!") + $" -{dmg} HP", GameCatalog.Hex("#38bdf8"));
             DamageBoss(dmg);
         }
 
@@ -147,7 +147,7 @@ namespace CrimsonCampus
             }
 
             _audio?.Play("boss_hit");
-            SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.2f, $"RITUEL ! -{dmg} HP", GameCatalog.Hex("#ff4563"));
+            SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.2f, CrimsonLoc.Pick6("RITUEL !", "RITUAL!", "RITUAL!", "RITUAL!", "RITUALE!", "RITUAL!") + $" -{dmg} HP", GameCatalog.Hex("#ff4563"));
             DamageBoss(dmg);
         }
 
@@ -170,7 +170,7 @@ namespace CrimsonCampus
                 int dmg = Math.Max(1, Mathf.RoundToInt(_bossMaxHp * 0.04f));
                 _bossStunTimer = Mathf.Max(_bossStunTimer, 0.45f);
                 _audio?.Play("boss_hit");
-                SpawnFloatLabel(_bossWorldPos + Vector2.up * 1.9f, $"CHARME ! -{dmg} HP", GameCatalog.Hex("#fb7185"));
+                SpawnFloatLabel(_bossWorldPos + Vector2.up * 1.9f, CrimsonLoc.Pick6("CHARME !", "CHARM!", "ENCANTO!", "CHARME!", "FASCINO!", "CHARME!") + $" -{dmg} HP", GameCatalog.Hex("#fb7185"));
                 DamageBoss(dmg);
             }
         }
@@ -227,7 +227,7 @@ namespace CrimsonCampus
             string titleLine = $"{T(_bossDef.Name)} - {T(_bossDef.Title)}";
             GUI.Label(new Rect(nameX, y + 5f, w - (nameX - x) - 82f, 22f), titleLine, _boldStyle);
 
-            string phaseTag = _bossPhase2 ? "PHASE II" : "PHASE I";
+            string phaseTag = (_bossPhase2 ? CrimsonLoc.Pick6("PHASE II", "PHASE II", "FASE II", "PHASE II", "FASE II", "FASE II") : CrimsonLoc.Pick6("PHASE I", "PHASE I", "FASE I", "PHASE I", "FASE I", "FASE I"));
             GUI.color = _bossPhase2
                 ? Color.Lerp(GameCatalog.Hex("#ff4563"), GameCatalog.Hex("#fde047"), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f))
                 : GameCatalog.Hex("#f2cc72");

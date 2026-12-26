@@ -304,7 +304,7 @@ namespace CrimsonCampus
             Vector2 uiPt = WorldToUiPoint(worldAnchor);
             float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 8f);
             string interactKey = GetActionHint("interact");
-            string prompt = CrimsonLoc.Pick($"[{interactKey}] GRIMPER !", $"[{interactKey}] CLIMB!", $"[{interactKey}] SUBIR AL ARBOL!");
+            string prompt = CrimsonLoc.Pick6($"[{interactKey}] GRIMPER !", $"[{interactKey}] CLIMB!", $"[{interactKey}] SUBIR AL ARBOL!", $"[{interactKey}] KLETTERN!", $"[{interactKey}] ARRAMPICATI!", $"[{interactKey}] SUBIR!");
 
             float w = 186f;
             float h = 28f;
@@ -383,7 +383,7 @@ namespace CrimsonCampus
 
             GUI.color = GameCatalog.Hex("#d4b4be");
             string dropKey = GetActionHint("interact");
-            string dropTxt = CrimsonLoc.Pick($"[{dropKey}] DESCENDRE", $"[{dropKey}] DROP", $"[{dropKey}] BAJAR");
+            string dropTxt = CrimsonLoc.Pick6($"[{dropKey}] DESCENDRE", $"[{dropKey}] DROP", $"[{dropKey}] BAJAR", $"[{dropKey}] RUNTER", $"[{dropKey}] SCENDI", $"[{dropKey}] DESCER");
             GUI.Label(new Rect(r.x + 6f, nextY, r.width - 12f, 16f), dropTxt, _keyStyle);
             GUI.color = prev;
         }
@@ -419,10 +419,13 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(r.x + 9f, r.y + 5f, 13f, 17f), bangSpr.texture);
             }
 
-            string label = CrimsonLoc.Pick(
+            string label = CrimsonLoc.Pick6(
                 $"AFFAIBLI (-{pct}%) : retrouve {remaining}/{total} filles",
                 $"WEAKENED (-{pct}%): find {remaining}/{total} girls",
-                $"DEBILITADO (-{pct}%): busca {remaining}/{total} chicas");
+                $"DEBILITADO (-{pct}%): busca {remaining}/{total} chicas",
+                $"GESCHWACHT (-{pct}%): finde {remaining}/{total} Studentinnen",
+                $"INDEBOLITO (-{pct}%): trova {remaining}/{total} ragazze",
+                $"ENFRAQUECIDO (-{pct}%): ache {remaining}/{total} garotas");
 
             GUI.color = Color.Lerp(GameCatalog.Hex("#fde047"), Color.white, 0.35f * pulse);
             GUI.Label(new Rect(r.x + 26f, r.y + 4f, r.width - 32f, r.height - 8f), label, _keyStyle);

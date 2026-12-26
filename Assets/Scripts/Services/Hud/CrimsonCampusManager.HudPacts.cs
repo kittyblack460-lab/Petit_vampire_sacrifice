@@ -102,13 +102,16 @@ namespace CrimsonCampus
             GUILayout.BeginHorizontal();
             GUILayout.Box(PixelSpriteFactory.GetUiIcon("pact"), GUIStyle.none, GUILayout.Width(22), GUILayout.Height(22));
             GUILayout.BeginVertical();
-            GUILayout.Label(CrimsonLoc.Pick(
+            GUILayout.Label(CrimsonLoc.Pick6(
                 $"PACTES DE SANG  (+{activePct}% Roses actifs)",
                 $"BLOOD PACTS  (+{activePct}% active Roses)",
-                $"PACTOS DE SANGRE  (+{activePct}% Rosas activas)"), _boldStyle);
+                $"PACTOS DE SANGRE  (+{activePct}% Rosas activas)",
+                $"BLUTPAKTE  (+{activePct}% Rosen aktiv)",
+                $"PATTI DI SANGUE  (+{activePct}% Rose attive)",
+                $"PACTOS DE SANGUE  (+{activePct}% Rosas ativas)"), _boldStyle);
             string modeTxt = liveEdit
                 ? CrimsonLoc.Pick("Debut de run : les pactes s'appliquent immediatement.", "Run start: pacts apply immediately.", "Inicio de partida: se aplican al instante.")
-                : CrimsonLoc.Pick($"En cours de run : selectionne pour la prochaine run (+{pendingPct}%).", $"Mid-run: selections apply on next run (+{pendingPct}%).", $"En curso: se aplican en la proxima partida (+{pendingPct}%).");
+                : CrimsonLoc.Pick6($"En cours de run : selectionne pour la prochaine run (+{pendingPct}%).", $"Mid-run: selections apply on next run (+{pendingPct}%).", $"En curso: se aplican en la proxima partida (+{pendingPct}%).", $"Laufender Lauf: Auswahl gilt ab dem nachsten Lauf (+{pendingPct}%).", $"Partita in corso: valgono dalla prossima partita (+{pendingPct}%).", $"Em andamento: valem na proxima partida (+{pendingPct}%).");
             GUILayout.Label(modeTxt, _smallStyle);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
@@ -165,24 +168,30 @@ namespace CrimsonCampus
             if (!liveEdit && _state.pendingBloodPacts != _state.activeBloodPacts)
             {
                 GUILayout.Space(4);
-                string restartLbl = CrimsonLoc.Pick(
+                string restartLbl = CrimsonLoc.Pick6(
                     $"APPLIQUER & NOUVELLE RUN (+{pendingPct}%)",
                     $"APPLY & NEW RUN (+{pendingPct}%)",
-                    $"APLICAR Y NUEVA PARTIDA (+{pendingPct}%)");
+                    $"APLICAR Y NUEVA PARTIDA (+{pendingPct}%)",
+                    $"ANWENDEN & NEUER LAUF (+{pendingPct}%)",
+                    $"APPLICA E NUOVA PARTITA (+{pendingPct}%)",
+                    $"APLICAR E NOVA PARTIDA (+{pendingPct}%)");
                 if (DrawGrimoireActionButton("pact_apply_restart", restartLbl, _btnGoldStyle, true, GUILayout.Height(34)))
                 {
                     OpenConfirm(
                         T("PACTES DE SANG"),
-                        CrimsonLoc.Pick(
+                        CrimsonLoc.Pick6(
                             $"Recommencer une run avec +{pendingPct}% Roses ?\nLe sang de la run en cours sera reinitialise.",
                             $"Start a new run with +{pendingPct}% Roses?\nCurrent run blood will be reset.",
-                            $"Reiniciar partida con +{pendingPct}% Rosas?\nSe reiniciara la sangre actual."),
+                            $"Reiniciar partida con +{pendingPct}% Rosas?\nSe reiniciara la sangre actual.",
+                            $"Neuen Lauf mit +{pendingPct}% Rosen starten?\nDas Blut des aktuellen Laufs wird zuruckgesetzt.",
+                            $"Iniziare una nuova partita con +{pendingPct}% Rose?\nIl sangue della partita attuale sara azzerato.",
+                            $"Comecar nova partida com +{pendingPct}% Rosas?\nO sangue da partida atual sera zerado."),
                         () =>
                         {
                             CloseDrawerAndMerchant();
                             ResetRunKeepMeta();
                             SaveGame(false);
-                            ShowToast(CrimsonLoc.Pick($"Pactes de Sang scelles (+{pendingPct}% Roses) !", $"Blood Pacts sealed (+{pendingPct}% Roses)!", $"Pactos de Sangre sellados (+{pendingPct}% Rosas)!"));
+                            ShowToast(CrimsonLoc.Pick6($"Pactes de Sang scelles (+{pendingPct}% Roses) !", $"Blood Pacts sealed (+{pendingPct}% Roses)!", $"Pactos de Sangre sellados (+{pendingPct}% Rosas)!", $"Blutpakte besiegelt (+{pendingPct}% Rosen)!", $"Patti di Sangue sigillati (+{pendingPct}% Rose)!", $"Pactos de Sangue selados (+{pendingPct}% Rosas)!"));
                         });
                 }
             }
@@ -233,14 +242,20 @@ namespace CrimsonCampus
             string lbRb = $"{CrimsonGamepadLabels.LeftBumper()}/{CrimsonGamepadLabels.RightBumper()}";
             string toggleBtn = CrimsonGamepadLabels.North();
             string hdr = _usingGamepad
-                ? CrimsonLoc.Pick(
+                ? CrimsonLoc.Pick6(
                     $"Pactes (+{pendingPct}% Roses)  |  [{lbRb}] Choisir  [{toggleBtn}] Activer",
                     $"Pacts (+{pendingPct}% Roses)  |  [{lbRb}] Select  [{toggleBtn}] Toggle",
-                    $"Pactos (+{pendingPct}% Rosas)  |  [{lbRb}] Elegir  [{toggleBtn}] Activar")
-                : CrimsonLoc.Pick(
+                    $"Pactos (+{pendingPct}% Rosas)  |  [{lbRb}] Elegir  [{toggleBtn}] Activar",
+                    $"Pakte (+{pendingPct}% Rosen)  |  [{lbRb}] Wahlen  [{toggleBtn}] Aktivieren",
+                    $"Patti (+{pendingPct}% Rose)  |  [{lbRb}] Scegli  [{toggleBtn}] Attiva",
+                    $"Pactos (+{pendingPct}% Rosas)  |  [{lbRb}] Escolher  [{toggleBtn}] Ativar")
+                : CrimsonLoc.Pick6(
                     $"Pactes de Sang (prochaine run) : +{pendingPct}% Roses",
                     $"Blood Pacts (next run): +{pendingPct}% Roses",
-                    $"Pactos de Sangre (proxima): +{pendingPct}% Rosas");
+                    $"Pactos de Sangre (proxima): +{pendingPct}% Rosas",
+                    $"Blutpakte (nachster Lauf): +{pendingPct}% Rosen",
+                    $"Patti di Sangue (prossima partita): +{pendingPct}% Rose",
+                    $"Pactos de Sangue (proxima partida): +{pendingPct}% Rosas");
             GUI.Label(new Rect(r.x + 8f, r.y + 3f, r.width - 16f, 18f), hdr, _centerBoldStyle);
             GUI.color = Color.white;
 

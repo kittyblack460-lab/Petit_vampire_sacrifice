@@ -165,7 +165,7 @@ namespace CrimsonCampus
                         "Le Halo d'Eclipse couronne l'Autel Cramoisi !",
                         "The Eclipse Halo crowns the Crimson Altar!",
                         "El Halo de Eclipse corona el Altar Carmesi!",
-                        "Der Finsternis-Halo kront den Purpuraltar!",
+                        "Der Finsternis-Halo kront den Karmesin-Altar!",
                         "L'Alone d'Eclissi corona l'Altare Cremisi!",
                         "O Halo de Eclipse coroa o Altar Carmesim!");
                 default:

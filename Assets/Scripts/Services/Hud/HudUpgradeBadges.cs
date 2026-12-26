@@ -280,11 +280,11 @@ namespace CrimsonCampus
 
             if (u.Allure > 0)
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick6($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto", $"+{u.Allure} Charme", $"+{u.Allure} Fascino", $"+{u.Allure} Charme")));
             }
             if (u.BloodMult > 1.001)
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick($"x{u.BloodMult:0.00} Sang", $"x{u.BloodMult:0.00} Blood", $"x{u.BloodMult:0.00} Sangre")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick6($"x{u.BloodMult:0.00} Sang", $"x{u.BloodMult:0.00} Blood", $"x{u.BloodMult:0.00} Sangre", $"x{u.BloodMult:0.00} Blut", $"x{u.BloodMult:0.00} Sangue", $"x{u.BloodMult:0.00} Sangue")));
             }
             if (u.AuraBonus > 0.001f)
             {
@@ -296,7 +296,7 @@ namespace CrimsonCampus
             if (u.SpeedBonus > 0.001f)
             {
                 int pct = Mathf.RoundToInt(u.SpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick($"+{pct}% Vit.", $"+{pct}% Spd.", $"+{pct}% Vel.")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick6($"+{pct}% Vit.", $"+{pct}% Spd.", $"+{pct}% Vel.", $"+{pct}% Tempo", $"+{pct}% Vel.", $"+{pct}% Vel.")));
             }
             if (u.Id == "wings")
             {
@@ -305,7 +305,7 @@ namespace CrimsonCampus
             if (u.CharmSpeedBonus > 0.001f)
             {
                 int pct = Mathf.RoundToInt(u.CharmSpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick6($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto", $"+{pct}% Charme-Tempo", $"+{pct}% Vel. Fascino", $"+{pct}% Vel. Charme")));
             }
 
             UpgradeStatBadge[] res = list.ToArray();
@@ -489,7 +489,7 @@ namespace CrimsonCampus
             if (SuperPowerBadgeCache.TryGetValue(cacheKey, out UpgradeStatBadge[] cached)) return cached;
 
             string cdStr = FormatBadgeCooldown(actualCooldownSec);
-            string cdBadge = CrimsonLoc.Pick($"Recharge {cdStr}", $"Cooldown {cdStr}", $"Recarga {cdStr}");
+            string cdBadge = CrimsonLoc.Pick6($"Recharge {cdStr}", $"Cooldown {cdStr}", $"Recarga {cdStr}", $"Abklingzeit {cdStr}", $"Ricarica {cdStr}", $"Recarga {cdStr}");
 
             UpgradeStatBadge[] res;
             switch (def.Id)

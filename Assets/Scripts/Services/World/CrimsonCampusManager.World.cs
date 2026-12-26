@@ -121,10 +121,13 @@ namespace CrimsonCampus
 
             if (showToast)
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     "Carte chargee : " + next.DisplayNameFr,
                     "Map loaded: " + next.DisplayNameEn,
-                    "Mapa cargado: " + next.DisplayNameEs));
+                    "Mapa cargado: " + next.DisplayNameEs,
+                    "Karte geladen: " + next.GetLocalizedName(),
+                    "Mappa caricata: " + next.GetLocalizedName(),
+                    "Mapa carregado: " + next.GetLocalizedName()));
             }
         }
 

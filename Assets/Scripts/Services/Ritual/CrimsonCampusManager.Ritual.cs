@@ -401,16 +401,22 @@ namespace CrimsonCampus
                         + (fx.AtAltar ? CrimsonLoc.Pick(" (AUTEL +50%)", " (ALTAR +50%)", " (ALTAR +50%)") : "")
                         + (fx.WasHunted ? CrimsonLoc.Pick(" (TRAQUE !)", " (HUNTED!)", " (CAZADO!)") : "");
                     string retreatTag = retreatedEnemies > 0
-                        ? CrimsonLoc.Pick(
+                        ? CrimsonLoc.Pick6(
                             $" | {retreatedEnemies} ennemi(s) quittent le campus !",
                             $" | {retreatedEnemies} enemy(s) leave campus!",
-                            $" | {retreatedEnemies} enemigo(s) se retiran!")
+                            $" | {retreatedEnemies} enemigo(s) se retiran!",
+                            $" | {retreatedEnemies} Feind(e) verlassen den Campus!",
+                            $" | {retreatedEnemies} nemico(i) lasciano il campus!",
+                            $" | {retreatedEnemies} inimigo(s) deixam o campus!")
                         : "";
                     SpawnFloatLabel(_playerPos + Vector2.up * 1.8f, "+" + GameCatalog.FormatNumber(fx.PendingPayout) + " " + T("Sang").ToUpperInvariant() + tag, GameCatalog.Hex("#fde047"));
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"{fx.SacrificedCount} fidele(s) sacrifiee(s) : +{GameCatalog.FormatNumber(fx.PendingPayout)} Sang{tag}{retreatTag}",
                         $"{fx.SacrificedCount} follower(s) sacrificed: +{GameCatalog.FormatNumber(fx.PendingPayout)} Blood{tag}{retreatTag}",
-                        $"{fx.SacrificedCount} fiel(es) sacrificado(s): +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangre{tag}{retreatTag}"));
+                        $"{fx.SacrificedCount} fiel(es) sacrificado(s): +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangre{tag}{retreatTag}",
+                        $"{fx.SacrificedCount} Anhangerin(nen) geopfert: +{GameCatalog.FormatNumber(fx.PendingPayout)} Blut{tag}{retreatTag}",
+                        $"{fx.SacrificedCount} seguace(i) sacrificati: +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangue{tag}{retreatTag}",
+                        $"{fx.SacrificedCount} fiel(eis) sacrificado(s): +{GameCatalog.FormatNumber(fx.PendingPayout)} Sangue{tag}{retreatTag}"));
                     SaveGame(false);
                 }
 

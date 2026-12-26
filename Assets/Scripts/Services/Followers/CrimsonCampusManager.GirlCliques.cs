@@ -246,9 +246,12 @@ namespace CrimsonCampus
             string zoneName = GetZoneNameAt(anchor);
             string pluralName = GetCliquePluralName(chosen);
             int count = positions.Count;
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"Groupe de {count} {pluralName} - {zoneName} !",
                 $"Group of {count} {pluralName} - {zoneName}!",
+                $"Grupo de {count} {pluralName} - {zoneName}!",
+                $"Gruppe von {count} {pluralName} - {zoneName}!",
+                $"Gruppo di {count} {pluralName} - {zoneName}!",
                 $"Grupo de {count} {pluralName} - {zoneName}!"));
 
             return true;
