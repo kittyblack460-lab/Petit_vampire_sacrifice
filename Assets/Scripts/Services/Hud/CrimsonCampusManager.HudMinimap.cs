@@ -340,6 +340,7 @@ namespace CrimsonCampus
 
         private void OpenConfirm(string title, string body, Action onConfirm, Action onCancel = null, bool defaultCancel = false)
         {
+            _modalAscensionSummary = false;
             _modalTitle = title;
             _modalBody = body;
             _modalAction = onConfirm;
@@ -360,12 +361,13 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _whiteTex);
             GUI.color = Color.white;
 
-            float w = Mathf.Min(430f, UiW - 28f);
-            float h = 190f;
+            float w = Mathf.Min(_modalAscensionSummary ? 500f : 430f, UiW - 28f);
+            float h = _modalAscensionSummary ? 272f : 190f;
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
             DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
             GUI.Label(new Rect(r.x + 18f, r.y + 14f, r.width - 36f, 30f), _modalTitle, _titleStyle);
-            GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, 68f), _modalBody, _smallStyle);
+            if (_modalAscensionSummary) DrawAscensionSummaryBody(r);
+            else GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, 68f), _modalBody, _smallStyle);
 
             float bw = (r.width - 52f) * 0.5f;
             Rect cancelR = new Rect(r.x + 18f, r.yMax - 50f, bw, 36f);

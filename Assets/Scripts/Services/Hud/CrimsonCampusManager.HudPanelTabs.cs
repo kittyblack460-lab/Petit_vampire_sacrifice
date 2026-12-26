@@ -398,10 +398,7 @@ namespace CrimsonCampus
             GUIStyle ascendBtnStyle = varehimBlocked ? _btnDarkStyle : _btnGoldStyle;
             if (DrawGrimoireActionButton("btn_ascend", ascendLabel, ascendBtnStyle, canAscendNow, GUILayout.Height(34)))
             {
-                string body = atAltar
-                    ? CrimsonLoc.Pick6($"Ascension Autel (+10%) : +{gainHere} Rose(s) ?\nRun reinitialisee, Reliques conservees.", $"Altar Ascension (+10%): +{gainHere} Rose(s)?\nRun reset, Relics kept.", $"Ascension Altar (+10%): +{gainHere} Rosa(s)?\nPartida reiniciada, Reliquias conservadas.", $"Altar-Aufstieg (+10%): +{gainHere} Rose(n)?\nLauf zuruckgesetzt, Relikte bleiben.", $"Ascensione all'Altare (+10%): +{gainHere} Rosa(e)?\nPartita azzerata, Reliquie conservate.", $"Ascensao no Altar (+10%): +{gainHere} Rosa(s)?\nPartida zerada, Reliquias mantidas.")
-                    : CrimsonLoc.Pick6($"Ascension : +{gainHere} Rose(s) ?\n(+10% sur l'Autel)", $"Ascension: +{gainHere} Rose(s)?\n(+10% at Altar)", $"Ascension: +{gainHere} Rosa(s)?\n(+10% en el Altar)", $"Aufstieg: +{gainHere} Rose(n)?\n(+10% am Altar)", $"Ascensione: +{gainHere} Rosa(e)?\n(+10% all'Altare)", $"Ascensao: +{gainHere} Rosa(s)?\n(+10% no Altar)");
-                OpenConfirm(T("ASCENSION"), body, () => PerformAscension(atAltar));
+                OpenAscensionConfirm(atAltar, gainHere, gainAltar);
             }
             if (canAscendNow && IsTutorialHighlightAscendButton())
                 DrawTutorialInlineButtonHighlight(GUILayoutUtility.GetLastRect(), GameCatalog.Hex("#fde047"));
