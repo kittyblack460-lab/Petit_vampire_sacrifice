@@ -4,7 +4,7 @@ Ce fichier liste chaque version officielle du jeu pour pouvoir facilement reveni
 
 ## En cours (depuis v1.0.0)
 - **Identité & narration** : renommage du jeu en **Vampire Ascension** (nouvelle icône, écran d'accueil animé, livre d'intro, cinématique de couronnement et livre de victoire en 4 pages).
-- **Morgana & Duel Final** : arrivée de l'antagoniste **Morgana** (apparitions par portails puis Duel Final en 3 phases à 10T Sang), remplaçant l'onglet Lune, les anciens sceaux et les PNJ mystères.
+- **Morgana & Duel Final** : arrivée de l'antagoniste **Morgana** (apparitions par portails puis Duel Final en 3 phases à 10T Sang), remplaçant l'onglet Lune, les anciens sceaux et les PNJ mystères ; cartes-titres du duel en sarcophage gothique, placées en bas pour laisser voir Morgana.
 - **Mode NG+ & compagnons** : 3 cartes supplémentaires (*Cloître*, *Ruelles*, *Bal*) avec dangers dédiés et 2 compagnons (*Nightmare* et *Escorte de 3 Chauves-Souris*).
 - **Armoire du Château & Mode God** : personnalisation complète (tenues, accessoires sur 3 emplacements, coiffures, couleurs, 3 favoris) et ajout du **Mode God**.
 - **Pouvoirs & contenu** : 3 Super-Pouvoirs (`Invisibilité`, `Temps Ralenti`, `Gel Glacial`), 14 reliques méta et cliques d'étudiantes.

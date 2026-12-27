@@ -82,7 +82,8 @@ namespace CrimsonCampus
 
         private void UpdateMissions(float dt)
         {
-            if (_missionBannerTimer > 0f)
+            // Attend la fin de la carte-titre de Morgana (meme zone d'ecran)
+            if (_missionBannerTimer > 0f && _morganaBannerTimer <= 0f)
                 _missionBannerTimer = Mathf.Max(0f, _missionBannerTimer - dt);
 
             if (_state == null) return;
@@ -331,7 +332,7 @@ namespace CrimsonCampus
 
             // Affiche uniquement la banniere ephemere de mission accomplie (les details restent dans le Grimoire > MISSIONS).
             // Evite tout empilement si une banniere de Sceau est deja visible.
-            if (_missionBannerTimer > 0f && _sealBreakBannerTimer <= 0f && !string.IsNullOrEmpty(_missionBannerTitle))
+            if (_missionBannerTimer > 0f && _morganaBannerTimer <= 0f && _sealBreakBannerTimer <= 0f && !string.IsNullOrEmpty(_missionBannerTitle))
             {
                 float alpha = Mathf.Clamp01(_missionBannerTimer * 1.4f) * Mathf.Clamp01((3.6f - _missionBannerTimer) * 4.5f);
                 float bw = Mathf.Min(370f, UiW - 32f);
