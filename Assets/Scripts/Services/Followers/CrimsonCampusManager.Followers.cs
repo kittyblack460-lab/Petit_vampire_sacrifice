@@ -132,6 +132,7 @@ namespace CrimsonCampus
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = PixelSpriteFactory.GetGirlSprite(type, following, 0, 0, resolvedVariant);
+            SpriteRim.Attach(sr, SpriteRimStyle.Soft);
 
             GameObject hGo = new GameObject("HeartIcon");
             hGo.transform.SetParent(go.transform);

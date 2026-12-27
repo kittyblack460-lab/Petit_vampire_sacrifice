@@ -265,6 +265,7 @@ namespace CrimsonCampus
             if (_isQuitting) return;
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
             LateUpdateSlowMoTargets();
+            LateUpdateVisualPolish(Time.unscaledDeltaTime);
         }
 
         private bool IsMenuSlowMotionActive()

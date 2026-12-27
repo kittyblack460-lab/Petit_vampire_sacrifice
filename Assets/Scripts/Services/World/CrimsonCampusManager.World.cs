@@ -194,6 +194,7 @@ namespace CrimsonCampus
             GameObject worldRoot = new GameObject("CampusWorld_" + map.Id);
             _campusWorldRoot = worldRoot;
             _fx.Initialize(worldRoot.transform);
+            _pavedRects.Clear();
 
             // Pourtour nocturne etendu (empeche toute bordure abrupte lors d'un zoom arriere en 21:9 / 32:9)
             GameObject outerBackdrop = new GameObject("OuterVoidBackdrop");
@@ -383,6 +384,8 @@ namespace CrimsonCampus
                     glowSr.sortingOrder = -9980;
                     _fx.RegisterFlickerLight(glowSr, 0.92f, 2.8f, 3.8f, 0.10f);
                     _fx.RegisterLampPoint(lp);
+                    AddLightPool(lGo.transform, new Vector3(0f, 0.15f, 0f), "lamp_" + map.Id,
+                        new Color(map.LampGlowColor.r, map.LampGlowColor.g, map.LampGlowColor.b, 0.26f), 3.0f);
                 }
             }
 
@@ -412,6 +415,7 @@ namespace CrimsonCampus
                     if (p.Kind == "brazier" || p.Kind == "candelabra")
                     {
                         _fx.RegisterBrazierPoint(p.Pos + Vector2.up * 0.8f);
+                        AddLightPool(pGo.transform, new Vector3(0f, 0.1f, 0f), "brazier", new Color(1f, 0.44f, 0.18f, 0.24f), 3.2f);
                     }
                     else if (p.Kind == "ground_puddle")
                     {
@@ -446,6 +450,7 @@ namespace CrimsonCampus
                 }
             }
 
+            BuildGothicGarden(worldRoot.transform, map);
             RebuildNavGrid();
         }
 
@@ -515,6 +520,7 @@ namespace CrimsonCampus
             SpriteRenderer altarBaseSr = altarBaseGo.AddComponent<SpriteRenderer>();
             altarBaseSr.sprite = EnvironmentSpriteAtlas.GetAltarBaseSprite();
             altarBaseSr.sortingOrder = -9978;
+            _altarBaseVisualSr = altarBaseSr;
 
             GameObject altarSanctuaryGo = new GameObject("AltarSanctuaryAura");
             altarSanctuaryGo.transform.SetParent(altarGo.transform);
@@ -573,6 +579,7 @@ namespace CrimsonCampus
             go.transform.SetParent(parent);
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            if (surfaceKind != "grass") RegisterPavedRect(pos, size);
             sr.sprite = EnvironmentSpriteAtlas.GetGroundTileSprite(surfaceKind);
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = size;
@@ -586,6 +593,7 @@ namespace CrimsonCampus
             go.transform.SetParent(parent);
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            RegisterPavedRect(pos, size);
             sr.sprite = EnvironmentSpriteAtlas.GetCobbleTileSprite(isPlaza);
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = size;
@@ -655,6 +663,7 @@ namespace CrimsonCampus
             _pulseWaveSr.sortingOrder = -9960;
             _pulseWaveSr.enabled = false;
 
+            BuildPlayerPolish();
             RefreshPlayerSprite();
         }
     }
