@@ -491,6 +491,7 @@ namespace CrimsonCampus
                 {
                     _bossSr.color = Color.white;
                 }
+                _bossSr.color = ApplySlowMoTargetTint(_bossSr.color);
             }
             UpdateBossAuraVisual(dt);
 

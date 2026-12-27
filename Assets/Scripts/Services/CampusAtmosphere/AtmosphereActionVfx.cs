@@ -58,9 +58,6 @@ namespace CrimsonCampus
 
         public void SpawnChronoAmbientMote(Vector2 pos) => _superPower.SpawnChronoAmbientMote(pos);
 
-        public void SpawnChronoGhostTrail(Sprite sprite, Vector3 worldPos, bool flipX, bool isProjectile = false)
-            => _superPower.SpawnChronoGhostTrail(sprite, worldPos, flipX, isProjectile);
-
         public void SpawnFrostWave(Vector2 center) => _superPower.SpawnFrostWave(center);
 
         public void SpawnFrostCrystalImpact(Vector2 pos, bool isBoss = false) => _superPower.SpawnFrostCrystalImpact(pos, isBoss);

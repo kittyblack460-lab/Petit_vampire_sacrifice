@@ -395,14 +395,6 @@ namespace CrimsonCampus
             _actions.SpawnChronoAmbientMote(pos);
         }
 
-        public void SpawnChronoGhostTrail(Sprite sprite, Vector3 worldPos, bool flipX, bool isProjectile = false)
-        {
-            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
-            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && Random.value < 0.45f) return;
-            _ctx.Host = transform;
-            _actions.SpawnChronoGhostTrail(sprite, worldPos, flipX, isProjectile);
-        }
-
         public void SpawnFrostWave(Vector2 center)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;

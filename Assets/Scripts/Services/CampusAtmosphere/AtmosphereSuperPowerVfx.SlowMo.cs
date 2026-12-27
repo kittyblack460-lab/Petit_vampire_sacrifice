@@ -9,8 +9,6 @@ namespace CrimsonCampus
         private static readonly Color ChronoAmber = new Color(0.992f, 0.902f, 0.541f, 1f);     // #fde68a
         private static readonly Color ChronoGold = new Color(0.984f, 0.749f, 0.141f, 1f);      // #fbbf24
         private static readonly Color ChronoAmethyst = new Color(0.486f, 0.227f, 0.929f, 1f);  // #7c3aed
-        private static readonly Color ChronoEnemyTrail = new Color(0.98f, 0.78f, 0.34f, 0.42f);
-        private static readonly Color ChronoProjTrail = new Color(0.66f, 0.44f, 0.96f, 0.44f);
 
         public void SpawnChronoWave(Vector2 center, bool isEnter)
         {
@@ -150,17 +148,6 @@ namespace CrimsonCampus
             p.MidColor = PixelDraw.Alpha(ChronoAmber, Random.Range(0.68f, 0.88f));
             p.EndColor = PixelDraw.Alpha(ChronoGold, 0f);
             _fx.AddTransientParticle(p);
-        }
-
-        public void SpawnChronoGhostTrail(Sprite sprite, Vector3 worldPos, bool flipX, bool isProjectile = false)
-        {
-            _ctx.EnsureContainers();
-            float duration = isProjectile ? 0.20f : 0.28f;
-            Color tint = isProjectile ? ChronoProjTrail : ChronoEnemyTrail;
-            Color endTint = isProjectile
-                ? PixelDraw.Alpha(ChronoAmethyst, 0f)
-                : PixelDraw.Alpha(ChronoAmber, 0f);
-            _fx.SpawnAfterimage(sprite, worldPos, flipX, tint, duration, 5395, null, 0f, endTint);
         }
     }
 }

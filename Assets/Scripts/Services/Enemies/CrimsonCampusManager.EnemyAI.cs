@@ -6,8 +6,6 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private int _lastEnemyChronoTrailNormalTick = -1;
-        private int _lastEnemyChronoTrailFastTick = -1;
 
         private void TickEnemySpotlightRig(EnemyEntity e, float dt, bool frozen, float lightningReveal)
         {
@@ -71,28 +69,6 @@ namespace CrimsonCampus
             UpdateEnemyNavFlowField();
 
             bool slowMoActive = IsSlowMoSuperActive();
-            bool emitEnemyChronoNormal = false;
-            bool emitEnemyChronoFast = false;
-            if (slowMoActive)
-            {
-                int normalTick = Mathf.FloorToInt(Time.unscaledTime / 0.18f);
-                if (normalTick != _lastEnemyChronoTrailNormalTick)
-                {
-                    _lastEnemyChronoTrailNormalTick = normalTick;
-                    emitEnemyChronoNormal = true;
-                }
-                int fastTick = Mathf.FloorToInt(Time.unscaledTime / 0.09f);
-                if (fastTick != _lastEnemyChronoTrailFastTick)
-                {
-                    _lastEnemyChronoTrailFastTick = fastTick;
-                    emitEnemyChronoFast = true;
-                }
-            }
-            else
-            {
-                _lastEnemyChronoTrailNormalTick = -1;
-                _lastEnemyChronoTrailFastTick = -1;
-            }
 
             float lightningReveal = _fx != null ? _fx.LightningRevealIntensity : 0f;
 
@@ -717,7 +693,7 @@ namespace CrimsonCampus
                     e.Sr.color = Color.white;
 
                 if (!isVarehim && slowMoActive)
-                    e.Sr.color = Color.Lerp(e.Sr.color, new Color(1.0f, 0.88f, 0.52f, 1f), 0.40f);
+                    e.Sr.color = ApplySlowMoTargetTint(e.Sr.color);
 
                 Vector2 prevEnemyPos = e.Pos;
                 MoveEnemyWithSmartSlide(ref e.Pos, moveDir, spd * enemySlow, eDt, 0.50f, !wolfLunging, out _);
@@ -765,7 +741,7 @@ namespace CrimsonCampus
                     e.AuraSr.transform.localScale = Vector3.one * auraPulse;
                 }
 
-                if ((isVarehim && e.AliveTime >= 0.34f) || wolfLunging || houndSprinting)
+                if ((isVarehim && e.AliveTime >= 0.34f) || ((wolfLunging || houndSprinting) && !slowMoActive))
                 {
                     e.AfterimageTimer += eDt;
                     float afterInterval = isVarehim ? 0.045f : (houndSprinting ? 0.09f : 0.06f);
@@ -787,12 +763,6 @@ namespace CrimsonCampus
                             isVarehim ? 0.24f : 0.20f,
                             e.Sr.sortingOrder - 2);
                     }
-                }
-
-                if (!isVarehim && slowMoActive && e.Sr != null && e.Sr.sprite != null)
-                {
-                    if (e.LungeActive > 0f ? emitEnemyChronoFast : emitEnemyChronoNormal)
-                        _fx?.SpawnChronoGhostTrail(e.Sr.sprite, e.Go.transform.position, e.Sr.flipX, false);
                 }
 
                 if (isVarehim)
