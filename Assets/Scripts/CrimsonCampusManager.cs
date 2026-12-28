@@ -264,6 +264,7 @@ namespace CrimsonCampus
         {
             if (_isQuitting) return;
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
+            LateUpdateCharacterContour();
             LateUpdateSlowMoTargets();
         }
 

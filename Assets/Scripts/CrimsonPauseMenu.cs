@@ -574,7 +574,12 @@ namespace CrimsonCampus
                 else _pausePadRepeatV = 0f;
             }
 
-            if (navV != 0 && itemCount > 0)
+            if (navV != 0 && IsPauseDesignTabOpen())
+            {
+                MovePauseDesignFocus(navV);
+                _pauseMouseHoverLocked = true;
+            }
+            else if (navV != 0 && itemCount > 0)
             {
                 int tries = 0;
                 do
@@ -637,7 +642,9 @@ namespace CrimsonCampus
                 _pauseMouseHoverLocked = true;
                 if (_pausePage == PausePage.Options)
                 {
-                    if (_pauseOptionsTab == PauseTabControls || _pauseOptionsTab == PauseTabGuide || _pauseOptionsTab == PauseTabDesign)
+                    if (_pauseOptionsTab == PauseTabDesign)
+                        StepPauseDesignItem(navH);
+                    else if (_pauseOptionsTab == PauseTabControls || _pauseOptionsTab == PauseTabGuide)
                         _pauseFocusIdx = (_pauseFocusIdx + navH + itemCount) % itemCount;
                     else if (_pauseOptionsTab == 0 && _pauseFocusIdx >= 6)
                         _pauseFocusIdx = _pauseFocusIdx == 6 ? 7 : 6;

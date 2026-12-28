@@ -14,6 +14,9 @@ Ce fichier liste chaque version officielle du jeu pour pouvoir facilement reveni
 - **Progression plus claire** : barre « Cette run » avec record, Roses et numéro d'Ascension ; résumé perdu / gardé avant l'Ascension ; « sacrifier » réservé aux filles et « ascension » au joueur ; Lune de Sang nommée ; règles précisées dans le tutoriel et 3 avis uniques ensuite.
 - **Langues & exports** : traduction complète en 6 langues et exports Linux (SteamOS), Windows (Proton) et Windows 8 portable.
 - **Trois designs de personnages (essai)** : onglet *Design* dans Options pour passer de l'original a *Actuel*, *Ameliore* ou *Seduisant* (vampire, etudiantes, etudiantes charmees, Morgana, loup-garou, pretre, cercle de sacrifice) ; choix garde d'une partie a l'autre.
+- **Contours et papiers (essai)** : dans le meme onglet, 10 contours lisses au choix (fin, sans trait, reactif, plume, bande dessinee, or, lune, aura, autocollant, sang) et 7 papiers (crayon, aquarelle, cahier, fusain, parchemin, decoupage, sans feuille) ; compatibles avec tous les designs.
+- **Choix du vampire (essai)** : toujours dans l'onglet *Design*, 7 vampires au choix en plus de celui du design : 3 variations de l'*Ameliore*, 3 *Elances* et le *Cousin au parapluie*.
+- **Apparence par défaut** : design *Ameliore*, vampire *Ameliore 3* et contour *Lune* ; les choix deja enregistres sont conserves.
 
 ## v1.0.0 — 2026-11-29 (Version complète actuelle)
 - Architecture complète Unity 2D pixel art procédural + ressources gothiques (`Assets/Resources/GothicArt`).

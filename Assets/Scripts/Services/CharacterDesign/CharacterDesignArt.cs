@@ -12,6 +12,7 @@ namespace CrimsonCampus
     {
         internal const int ModeCount = 4;
         internal const int FrameCount = 8;
+        private const int DefaultMode = 2; // Ameliore
         private const string PrefKey = "cc_character_design";
         private static readonly string[] FilePrefix = { "", "design_a_", "design_b_", "design_c_" };
         private static readonly float[] Ppu = { 25f, 25f, 25f, 40f };
@@ -29,7 +30,7 @@ namespace CrimsonCampus
         {
             get
             {
-                if (_mode < 0) _mode = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, 0), 0, ModeCount - 1);
+                if (_mode < 0) _mode = Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, DefaultMode), 0, ModeCount - 1);
                 return _mode;
             }
         }

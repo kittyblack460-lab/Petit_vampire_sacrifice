@@ -38,6 +38,24 @@ namespace CrimsonCampus
                 return;
             }
 
+            string contourDir = GetCliArgValue("-captureContours");
+            if (!string.IsNullOrEmpty(contourDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunCharacterContourCapture(contourDir));
+                return;
+            }
+
+            string vampireDir = GetCliArgValue("-captureVampires");
+            if (!string.IsNullOrEmpty(vampireDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunVampireLookCapture(vampireDir));
+                return;
+            }
+
             string clarityDir = GetCliArgValue("-captureProgressClarity");
             if (!string.IsNullOrEmpty(clarityDir))
             {
