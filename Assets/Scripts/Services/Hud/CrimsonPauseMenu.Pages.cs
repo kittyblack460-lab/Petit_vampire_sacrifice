@@ -297,7 +297,8 @@ namespace CrimsonCampus
                 "HDR",
                 T("LANGUE & JEU"),
                 T("COMMANDES"),
-                CrimsonLoc.Pick6("GUIDE", "GUIDE", "GUIA", "ANLEITUNG", "GUIDA", "GUIA")
+                CrimsonLoc.Pick6("GUIDE", "GUIDE", "GUIA", "ANLEITUNG", "GUIDA", "GUIA"),
+                CrimsonLoc.Pick6("DESIGN", "DESIGN", "DISENO", "DESIGN", "DESIGN", "DESIGN")
             };
             float tabW = (r.width - padX * 2f - gap * (labels.Length - 1)) / labels.Length;
 
@@ -332,6 +333,8 @@ namespace CrimsonCampus
                 DrawPauseControlsTab(r);
             else if (_pauseOptionsTab == PauseTabGuide)
                 DrawPauseQuickGuideTab(r);
+            else if (_pauseOptionsTab == PauseTabDesign)
+                DrawPauseOptionsDesignTab(r);
             else
                 DrawPauseOptionsLanguageGameTab(r);
         }

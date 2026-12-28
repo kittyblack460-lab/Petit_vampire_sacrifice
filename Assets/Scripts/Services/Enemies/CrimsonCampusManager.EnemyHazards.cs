@@ -287,7 +287,7 @@ namespace CrimsonCampus
                 if (!IsPointBlocked(scatterPos.x, scatterPos.y, 0.7f))
                     f.Pos = scatterPos;
                 f.Go.transform.position = new Vector3(f.Pos.x, f.Pos.y, 0f);
-                f.Sr.sprite = PixelSpriteFactory.GetGirlSprite(f.Type, false, f.Dir, 0, f.Variant);
+                RefreshGirlSprite(f, false, false);
                 if (f.IsTeddyBearGirl)
                     UpdateTeddyBearIndicatorVisual(f, Mathf.RoundToInt(-f.Pos.y * 100f));
 

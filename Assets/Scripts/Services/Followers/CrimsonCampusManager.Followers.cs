@@ -316,7 +316,7 @@ namespace CrimsonCampus
                 }
                 int order = Mathf.RoundToInt(-g.Pos.y * 100f);
                 g.Sr.sortingOrder = order;
-                g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, false, g.Dir, g.Moving ? g.Frame : 0, g.Variant);
+                RefreshGirlSprite(g, false, g.Moving);
                 g.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.32f) : Color.white;
 
                 bool showBar = g.CharmProgress > 0.01f;

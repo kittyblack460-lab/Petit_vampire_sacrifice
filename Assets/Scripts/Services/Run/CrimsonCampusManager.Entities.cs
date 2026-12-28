@@ -16,6 +16,7 @@ namespace CrimsonCampus
             public GameObject Go;
             public SpriteRenderer Sr;
             public SpriteRenderer HeartIndicatorSr;
+            public bool DesignLeft;
             public SpriteRenderer TeddyIndicatorSr;
             public SpriteRenderer BarBgSr;
             public SpriteRenderer BarFillSr;

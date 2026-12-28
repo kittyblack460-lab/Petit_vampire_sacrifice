@@ -80,6 +80,7 @@ namespace CrimsonCampus.Editor
                 || assetPath.Contains("threat_skull_aura")
                 || assetPath.Contains("Resources/GothicArt/Splash/");
             bool isVampLayer = assetPath.Contains("/Characters/vamp_")
+                || assetPath.Contains("/Characters/Designs/")
                 || assetPath.Contains("landing_title_crest");
 
             imp.wrapMode = isTile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;

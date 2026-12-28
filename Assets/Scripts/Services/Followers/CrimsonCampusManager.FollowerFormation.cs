@@ -37,7 +37,7 @@ namespace CrimsonCampus
                 g.BarFillSr.enabled = false;
                 g.HeartIndicatorSr.enabled = !g.IsTeddyBearGirl;
                 if (g.Sr != null) g.Sr.color = Color.white;
-                g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, true, g.Dir, 0, g.Variant);
+                RefreshGirlSprite(g, true, false);
                 _followers.Add(g);
                 if (g.IsTeddyBearGirl)
                     OnTeddyFollowerCollected(g);
@@ -307,7 +307,7 @@ namespace CrimsonCampus
                 f.Go.transform.localScale = new Vector3(1f - bob * 0.45f, 1f + bob, 1f);
                 int order = Mathf.RoundToInt(-f.Pos.y * 100f);
                 f.Sr.sortingOrder = order;
-                f.Sr.sprite = PixelSpriteFactory.GetGirlSprite(f.Type, true, f.Dir, f.Moving ? f.Frame : 0, f.Variant);
+                RefreshGirlSprite(f, true, f.Moving);
                 f.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
 
                 if (f.HeartIndicatorSr != null)

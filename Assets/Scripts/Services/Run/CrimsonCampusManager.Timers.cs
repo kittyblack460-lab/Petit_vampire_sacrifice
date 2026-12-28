@@ -90,6 +90,7 @@ namespace CrimsonCampus
                 ref _altarSanctuaryPulse,
                 dt);
             UpdateAltarAscensionVisual(false);
+            UpdateAltarDesign();
             float altarCharge01 = Mathf.Clamp01(_altarTimer / altarChargeDuration);
             _altarGroundMemory?.Tick(dt, altarCharge01);
             if (_altarEvolution != null && _state != null)

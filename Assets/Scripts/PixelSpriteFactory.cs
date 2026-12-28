@@ -113,6 +113,8 @@ namespace CrimsonCampus
 
         public static Sprite GetGirlSprite(GirlArchetype type, bool isFollowing, int dir, int frame, int variant = 0)
         {
+            Sprite design = CharacterDesignArt.GetGirl(CharacterDesignArt.Mode, type.Index, isFollowing, dir == 2, frame * 2, frame == 0);
+            if (design != null) return design;
             return CharacterSpriteAtlas.GetGirlSprite(type, isFollowing, dir, frame, variant);
         }
 
@@ -128,21 +130,29 @@ namespace CrimsonCampus
 
         public static Sprite GetWerewolfSprite(int frame, bool isLunging = false, int powerTier = 0)
         {
+            Sprite design = CharacterDesignArt.GetWerewolf(CharacterDesignArt.Mode, false, frame * 2);
+            if (design != null) return design;
             return CharacterSpriteAtlas.GetWerewolfSprite(frame, isLunging, powerTier);
         }
 
         public static Sprite GetWerewolfLungeSprite()
         {
+            Sprite design = CharacterDesignArt.GetWerewolf(CharacterDesignArt.Mode, false, 2);
+            if (design != null) return design;
             return PixelCharacterArt.GetWerewolfLungeSprite();
         }
 
         public static Sprite GetWerewolfLungeSprite(int frame, int powerTier = 0)
         {
+            Sprite design = CharacterDesignArt.GetWerewolf(CharacterDesignArt.Mode, false, frame * 2);
+            if (design != null) return design;
             return PixelCharacterArt.GetWerewolfLungeSprite(frame, powerTier);
         }
 
         public static Sprite GetWerewolfAlphaSprite(int frame, bool isLunging = false, int powerTier = 0)
         {
+            Sprite design = CharacterDesignArt.GetWerewolf(CharacterDesignArt.Mode, true, frame * 2);
+            if (design != null) return design;
             return PixelCharacterArt.GetWerewolfAlphaSprite(frame, isLunging, powerTier);
         }
 
@@ -153,6 +163,8 @@ namespace CrimsonCampus
 
         public static Sprite GetExorcistSprite(int frame, bool isCasting = false, int powerTier = 0)
         {
+            Sprite design = CharacterDesignArt.GetPriest(CharacterDesignArt.Mode, frame * 2);
+            if (design != null) return design;
             return CharacterSpriteAtlas.GetExorcistSprite(frame, isCasting, powerTier);
         }
 

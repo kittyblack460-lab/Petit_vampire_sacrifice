@@ -207,6 +207,7 @@ namespace CrimsonCampus
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
+            ApplyEnemyDesign(e);
             e.Sr.flipX = wanderDir.x < -0.1f;
 
             if (e.AuraSr != null)
@@ -309,6 +310,7 @@ namespace CrimsonCampus
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
+            ApplyEnemyDesign(e);
             e.Sr.flipX = moveDir.x < -0.1f;
 
             if (IsEnemyOffScreen(e.Pos, 2.0f))
@@ -442,6 +444,7 @@ namespace CrimsonCampus
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
+            ApplyEnemyDesign(e);
             e.Sr.flipX = moveDir.x < -0.1f;
 
             if (IsEnemyOffScreen(e.Pos, 2.4f))

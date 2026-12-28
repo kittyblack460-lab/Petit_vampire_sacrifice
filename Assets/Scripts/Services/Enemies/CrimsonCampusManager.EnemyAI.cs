@@ -731,6 +731,7 @@ namespace CrimsonCampus
                         ? PixelSpriteFactory.GetWerewolfLungeSprite(frame, e.VisualPowerTier)
                         : PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
 
+                ApplyEnemyDesign(e);
                 e.Sr.flipX = moveDir.x < -0.1f;
 
                 if (e.AuraSr != null)

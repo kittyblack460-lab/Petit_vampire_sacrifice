@@ -13,6 +13,7 @@ Ce fichier liste chaque version officielle du jeu pour pouvoir facilement reveni
 - **Menu Pause simplifié** : 4 boutons (Reprendre, Armoire, Options, Sauvegarder & Quitter vers le titre), Cartes en plus après la victoire ; Commandes et Guide deviennent des onglets d'Options ; sauvegarde à l'ouverture ; « Recommencer la run » retiré (une carte gagnée se rejoue depuis Cartes).
 - **Progression plus claire** : barre « Cette run » avec record, Roses et numéro d'Ascension ; résumé perdu / gardé avant l'Ascension ; « sacrifier » réservé aux filles et « ascension » au joueur ; Lune de Sang nommée ; règles précisées dans le tutoriel et 3 avis uniques ensuite.
 - **Langues & exports** : traduction complète en 6 langues et exports Linux (SteamOS), Windows (Proton) et Windows 8 portable.
+- **Trois designs de personnages (essai)** : onglet *Design* dans Options pour passer de l'original a *Actuel*, *Ameliore* ou *Seduisant* (vampire, etudiantes, etudiantes charmees, Morgana, loup-garou, pretre, cercle de sacrifice) ; choix garde d'une partie a l'autre.
 
 ## v1.0.0 — 2026-11-29 (Version complète actuelle)
 - Architecture complète Unity 2D pixel art procédural + ressources gothiques (`Assets/Resources/GothicArt`).

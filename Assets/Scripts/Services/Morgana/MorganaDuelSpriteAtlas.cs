@@ -75,6 +75,13 @@ namespace CrimsonCampus
 
         public static Sprite GetSprite(MorganaAnimPose pose, int frame, bool phase3Awakened = false)
         {
+            Sprite design = CharacterDesignArt.GetMorgana(CharacterDesignArt.Mode, frame * 2);
+            return design != null ? design : GetOriginalSprite(pose, frame, phase3Awakened);
+        }
+
+        // Dessin d'origine : le portrait des dialogues est decoupe dedans
+        internal static Sprite GetOriginalSprite(MorganaAnimPose pose, int frame, bool phase3Awakened = false)
+        {
             int f = pose == MorganaAnimPose.HitStagger ? (frame & 1) : (frame & 3);
             bool awak = phase3Awakened || pose == MorganaAnimPose.AwakenedPhase3;
             int key = ((int)pose << 4) | (f << 1) | (awak ? 1 : 0);
@@ -97,7 +104,7 @@ namespace CrimsonCampus
             if (PortraitCache.TryGetValue(key, out Texture2D cached) && cached != null)
                 return cached;
 
-            Sprite sourceSprite = GetSprite(pose, f, awak);
+            Sprite sourceSprite = GetOriginalSprite(pose, f, awak);
             Texture2D portrait = BuildPortrait(sourceSprite.texture, awak);
             PortraitCache[key] = portrait;
             return portrait;

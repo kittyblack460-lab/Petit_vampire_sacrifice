@@ -599,21 +599,24 @@ namespace CrimsonCampus
             VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
             bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
             bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
-            _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
-                _state.upgrades.Contains("hair"),
-                _state.upgrades.Contains("eyes"),
-                _state.upgrades.Contains("fangs"),
-                _state.upgrades.Contains("cape"),
-                _state.upgrades.Contains("rose"),
-                _state.upgrades.Contains("wings"),
-                _playerDir,
-                frame,
-                isIdle,
-                showKingCrown,
-                hasKingRegalia,
-                hasGoldenGothic,
-                appearance
-            );
+            if (!TryApplyPlayerDesign(isIdle))
+            {
+                _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
+                    _state.upgrades.Contains("hair"),
+                    _state.upgrades.Contains("eyes"),
+                    _state.upgrades.Contains("fangs"),
+                    _state.upgrades.Contains("cape"),
+                    _state.upgrades.Contains("rose"),
+                    _state.upgrades.Contains("wings"),
+                    _playerDir,
+                    frame,
+                    isIdle,
+                    showKingCrown,
+                    hasKingRegalia,
+                    hasGoldenGothic,
+                    appearance
+                );
+            }
             // Apparition etheree clair de lune/opale en Invisibilite, ou affaibli apres fuite dans un arbre
             if (invisible)
                 _playerSr.color = GetEtherealInvisPlayerTint();
