@@ -525,7 +525,7 @@ namespace CrimsonCampus
                 {
                     new MapZoneLabel { Bounds = new Rect(0f, 47f, 30f, 29f), NameFr = "SERRE DE VERRE", NameEn = "GLASS CONSERVATORY", NameEs = "INVERNADERO DE CRISTAL" },
                     new MapZoneLabel { Bounds = new Rect(74f, 47f, 30f, 29f), NameFr = "CHAPELLE OUBLIEE", NameEn = "FORGOTTEN CHAPEL", NameEs = "CAPILLA OLVIDADA" },
-                    new MapZoneLabel { Bounds = new Rect(0f, 0f, 30f, 28f), NameFr = "CRYPTE AUX LANTERNES", NameEn = "LANTERN CRYPT", NameEs = "CRIPTA DE LINTERNAS" },
+                    new MapZoneLabel { Bounds = new Rect(0f, 0f, 30f, 28f), NameFr = "CRYPTE AUX LANTERNES", NameEn = "LANTERN CRYPT", NameEs = "CRIPTA DE LOS FAROLES" },
                     new MapZoneLabel { Bounds = new Rect(74f, 0f, 30f, 28f), NameFr = "PAVILLON DU BASSIN", NameEn = "BASIN PAVILION", NameEs = "PABELLON DEL ESTANQUE" },
                     new MapZoneLabel { Bounds = new Rect(0f, 28f, 28f, 19f), NameFr = "JARDIN OUEST", NameEn = "WEST ROSE GARDEN", NameEs = "JARDIN OESTE" },
                     new MapZoneLabel { Bounds = new Rect(76f, 28f, 28f, 19f), NameFr = "JARDIN EST", NameEn = "EAST ROSE GARDEN", NameEs = "JARDIN ESTE" }

@@ -99,6 +99,11 @@ namespace CrimsonCampus
                 float morganaZoom = GetMorganaCameraZoomFactor();
                 float sacZoom = GetSacrificeCameraZoomFactor(udt);
 
+                int fovLvl = CrimsonBalance.GetMetaLevel(_state, "meta_fov");
+                if (_drawerOpen && _spiderPreviewId == "meta_fov" && fovLvl < CrimsonBalance.FovMaxLevel)
+                    fovLvl++;
+                float fovZoom = CrimsonBalance.CalcCameraFovMultForLevel(fovLvl);
+
                 // En mode Etendu Equilibre, compense legerement le zoom vertical sur 21:9 -> 32:9
                 // pour preserver la lisibilite des sprites et limiter la vue hors clotures
                 float uwZoomFactor = 1f;
@@ -108,7 +113,7 @@ namespace CrimsonCampus
                     uwZoomFactor = Mathf.Lerp(1f, 0.86f, uwT);
                 }
 
-                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom * morganaZoom * sacZoom;
+                float targetOrtho = _baseCamOrthoSize * uwZoomFactor * fovZoom * (1f + extraZoom) * drawerZoom * ascZoom * deathZoom * victoryZoom * superZoom * morganaZoom * sacZoom;
                 float orthoLerp;
                 if (Mathf.Abs(sacZoom - 1f) > 0.002f)
                     orthoLerp = Mathf.Min(1f, udt * 10f);

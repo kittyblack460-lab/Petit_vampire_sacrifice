@@ -65,7 +65,7 @@ namespace CrimsonCampus
 
         private void OpenGrimoireTab(int tab, int subTab = 0)
         {
-            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
+            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || IsMorganaOpeningVisitBlocking() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
                 return;
             if (IsPlayerClimbingOrDropping())
             {
@@ -541,10 +541,9 @@ namespace CrimsonCampus
                     && (IsMorganaDuelActive() || _bossActive || !GetBloodGoalBarRect().Contains(mp))
                     && !(firstAscR.width > 1f && firstAscR.Contains(mp))
                     && !GetSurvivalTimerRect().Contains(mp)
-                    && !GetMapQuickSwitcherRect().Contains(mp)
+                    && !(IsMapSwitcherAvailable() && GetMapQuickSwitcherRect().Contains(mp))
                     && !(varehimR.width > 1f && varehimR.Contains(mp))
                     && !(godR.width > 1f && godR.Contains(mp))
-                    && !GetBottomDockRect().Contains(mp)
                     && !(HasAnySuperPowerOwned() && GetSuperPowersDockRect().Contains(mp))
                     && !(tutoR.width > 1f && tutoR.Contains(mp))
                     && !(tipR.width > 1f && tipR.Contains(mp)))
@@ -728,17 +727,23 @@ namespace CrimsonCampus
                 string footerHint;
                 if (HasActiveTabSubTabs())
                 {
-                    footerHint = CrimsonLoc.Pick(
+                    footerHint = CrimsonLoc.Pick6(
                         $"[{lbRb}] Onglet   [{ltRt}] Sous-onglet   [{okBtn}] Valider   [{backBtn}] Fermer",
                         $"[{lbRb}] Tab   [{ltRt}] Sub-tab   [{okBtn}] Confirm   [{backBtn}] Close",
-                        $"[{lbRb}] Pestana   [{ltRt}] Subpestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar");
+                        $"[{lbRb}] Pestana   [{ltRt}] Subpestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar",
+                        $"[{lbRb}] Tab   [{ltRt}] Untertab   [{okBtn}] Bestatigen   [{backBtn}] Schliessen",
+                        $"[{lbRb}] Scheda   [{ltRt}] Sottoscheda   [{okBtn}] Conferma   [{backBtn}] Chiudi",
+                        $"[{lbRb}] Aba   [{ltRt}] Subaba   [{okBtn}] Confirmar   [{backBtn}] Fechar");
                 }
                 else
                 {
-                    footerHint = CrimsonLoc.Pick(
+                    footerHint = CrimsonLoc.Pick6(
                         $"[{lbRb}] Onglet   [{okBtn}] Valider   [{backBtn}] Fermer",
                         $"[{lbRb}] Tab   [{okBtn}] Confirm   [{backBtn}] Close",
-                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar");
+                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Cerrar",
+                        $"[{lbRb}] Tab   [{okBtn}] Bestatigen   [{backBtn}] Schliessen",
+                        $"[{lbRb}] Scheda   [{okBtn}] Conferma   [{backBtn}] Chiudi",
+                        $"[{lbRb}] Aba   [{okBtn}] Confirmar   [{backBtn}] Fechar");
                 }
                 GUI.Label(new Rect(x + 8f, y + h - 22f, w - 16f, 18f), footerHint, _keyStyle);
                 GUI.color = prev;

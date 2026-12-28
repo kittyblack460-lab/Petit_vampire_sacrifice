@@ -35,6 +35,10 @@ namespace CrimsonCampus
             public bool HasCliqueAnchor;
             public Vector2 CliqueAnchor;
             public float CliqueCohesionLeft;
+            public Vector2 LastProgressPos;
+            public float StuckTimer;
+            public float NavForceTimer;
+            public Vector2 SmoothMoveDir;
         }
 
         private class SacrificeGhost
@@ -126,6 +130,9 @@ namespace CrimsonCampus
             public bool IsVictoryFleeing;
             public float VictoryPanicDustTimer;
             public bool VarehimSurvivalCounted;
+            public float VarehimHornTimer;
+            public Vector2 VarehimPortalPos;
+            public bool HasVarehimPortal;
             public int BossLungeChainLeft;
             public Vector2 LastProgressPos;
             public float StuckTimer;

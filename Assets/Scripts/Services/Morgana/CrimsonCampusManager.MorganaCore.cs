@@ -8,7 +8,7 @@ namespace CrimsonCampus
     {
         // =====================================================================
         // ANTAGONISTE PRINCIPALE : MORGANA, SOUVERAINE DE L'ECLIPSE
-        // - 3 apparitions sarcastiques en personne (25%, 50%, 75%) sur Map Principale
+        // - 2 apparitions physiques courtes (4s) apres Ascension a 50% et 80% sur Map Principale
         // - Duel final multi-phases a 100% (10T Sang) sur Map Principale (~1 min, 6 Sceaux)
         //   et sur Cartes New Game+ (~2 min, 12 Sceaux, identites thematiques)
         // =====================================================================
@@ -103,17 +103,11 @@ namespace CrimsonCampus
 
         private const int MorganaDefaultNormalSeals = 6;
         private const int MorganaDefaultNgPlusSeals = 12;
-        private const float MorganaTauntArriveSec = 0.55f;
-        private const float MorganaTauntCastSec = 1.55f;
-        private const float MorganaTauntHoldSec = 4.35f;
-        private const float MorganaTauntTotalSec = 5.05f;
         private const float MorganaDuelIntroSec = 10.00f;
         private const float MorganaPhase2TransSec = 2.20f;
         private const float MorganaPhase3TransSec = 2.50f;
         private const float MorganaDuelDefeatSec = 2.80f;
         private const float MorganaFreezeResistSec = 1.80f;
-
-        private static readonly float[] MorganaTauntThresholds = { 0.25f, 0.50f, 0.75f };
 
         private MorganaMode _morganaMode = MorganaMode.Inactive;
         private GameObject _morganaAntagGo;
@@ -141,7 +135,6 @@ namespace CrimsonCampus
         private int _morganaAnimFrame;
         private float _morganaModeElapsed;
         private int _morganaActiveTauntStage;
-        private bool _morganaTauntSummoned;
 
         // Etat du Duel Final de Rituel (Normal vs NG+)
         private bool _morganaIsNgPlusDuel;
@@ -215,7 +208,7 @@ namespace CrimsonCampus
         private float CalcMorganaProximity01(float bloodGoalProgress01)
         {
             if (IsMorganaDuelActive()) return 1f;
-            float tauntFloor = _state != null ? Mathf.Clamp01(_state.morganaTauntStage * 0.24f) : 0f;
+            float tauntFloor = _state != null ? Mathf.Clamp01(_state.morganaTauntStage * 0.36f) : 0f;
             float tauntSpike = _morganaMode == MorganaMode.CampusTaunt ? 0.35f : 0f;
             return Mathf.Clamp01(Mathf.Max(bloodGoalProgress01, tauntFloor) + tauntSpike);
         }
@@ -267,12 +260,15 @@ namespace CrimsonCampus
             {
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 1.85f,
-                    CrimsonLoc.Pick($"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !", $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!", $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!"),
+                    CrimsonLoc.Pick6($"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !", $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!", $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!", $"ALTAR VERSIEGELT: BRICH {anchors} ANKER!", $"ALTARE SIGILLATO: SPEZZA {anchors} ANCORA(E)!", $"ALTAR SELADO: QUEBRE {anchors} ANCORA(S)!"),
                     GameCatalog.Hex("#fde047"));
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Autel scelle ! Brise les {anchors} Ancre(s) d'Eclipse (Bat Dash, Onde <= 7.5u ou 0.55s dedans) !",
                     $"Altar sealed! Shatter the {anchors} Eclipse Anchor(s) (Bat Dash, Wave <= 7.5u, or stand 0.55s)!",
-                    $"Altar sellado! Rompe {anchors} Ancla(s) de Eclipse (Bat Dash, Onda <= 7.5u o 0.55s dentro)!"));
+                    $"Altar sellado! Rompe {anchors} Ancla(s) de Eclipse (Bat Dash, Onda <= 7.5u o 0.55s dentro)!",
+                    $"Altar versiegelt! Brich {anchors} Finsternis-Anker (Fledermaus-Dash, Welle <= 7.5u oder 0.55s darin)!",
+                    $"Altare sigillato! Spezza {anchors} Ancora(e) d'Eclissi (Scatto Pipistrello, Onda <= 7.5u o 0.55s dentro)!",
+                    $"Altar selado! Quebre {anchors} Ancora(s) do Eclipse (Dash Morcego, Onda <= 7.5u ou 0.55s dentro)!"));
                 return;
             }
 
@@ -280,12 +276,15 @@ namespace CrimsonCampus
             int need = GetMorganaMinRitualFollowers();
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.85f,
-                CrimsonLoc.Pick($"CORTEGE REQUIS : {have} / {need}", $"COVEN REQUIRED: {have} / {need}", $"SEQUITO REQUERIDO: {have} / {need}"),
+                CrimsonLoc.Pick6($"CORTEGE REQUIS : {have} / {need}", $"COVEN REQUIRED: {have} / {need}", $"SEQUITO REQUERIDO: {have} / {need}", $"GEFOLGE BENOTIGT: {have} / {need}", $"CORTEO RICHIESTO: {have} / {need}", $"CORTEJO NECESSARIO: {have} / {need}"),
                 GameCatalog.Hex("#fb7185"));
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"Il faut au moins {need} fideles ({have}/{need}) pour percer le Bouclier Lunaire de Morgana !",
                 $"You need at least {need} followers ({have}/{need}) to pierce Morgana's Lunar Shield!",
-                $"Necesitas al menos {need} fieles ({have}/{need}) para atravesar el Escudo Lunar de Morgana!"));
+                $"Necesitas al menos {need} fieles ({have}/{need}) para atravesar el Escudo Lunar de Morgana!",
+                $"Du brauchst mindestens {need} Anhangerinnen ({have}/{need}), um Morganas Mondschild zu durchbrechen!",
+                $"Servono almeno {need} fedeli ({have}/{need}) per spezzare lo Scudo Lunare di Morgana!",
+                $"Voce precisa de pelo menos {need} fieis ({have}/{need}) para romper o Escudo Lunar de Morgana!"));
         }
 
         private void GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent)
@@ -324,7 +323,7 @@ namespace CrimsonCampus
             if (_morganaThemeScenario == NgPlusScenarioKind.HolyFountains)
                 return CrimsonLoc.Pick("MORGANA, GARDIENNE DES FONTAINES", "MORGANA, WARDEN OF THE FOUNTAINS", "MORGANA, GUARDIANA DE LAS FUENTES");
             if (_morganaThemeScenario == NgPlusScenarioKind.HunterSpikes)
-                return CrimsonLoc.Pick("MORGANA, MAITRESSE DES RONCES", "MORGANA, MISTRESS OF THORNS", "MORGANA, SENORA DE LAS ESPINAS");
+                return CrimsonLoc.Pick("MORGANA, MAITRESSE DES RONCES", "MORGANA, MISTRESS OF THORNS", "MORGANA, DAMA DE LAS ESPINAS");
             return CrimsonLoc.Pick("MORGANA, AVATAR DE L'AUBE", "MORGANA, AVATAR OF DAWN", "MORGANA, AVATAR DEL ALBA");
         }
 
@@ -412,6 +411,12 @@ namespace CrimsonCampus
                 // Si la partie (Normale ou NG+) a ete sauvegardee a 10T avant la defaite de Morgana, relance le duel proprement
                 TryStartMorganaFinalDuel();
             }
+            else if (_state != null && !_isDead && !_state.eternalNightAchieved && !IsNgPlusMapActive()
+                && _state.semesters > 0 && _state.runBlood < 10.0 && _state.morganaPendingTauntStage > _state.morganaTauntStage)
+            {
+                // Si le joueur a quitte juste apres une Ascension avant la visite de Morgana, on la re-arme au retour
+                ArmMorganaVisitIfPendingAfterAscension();
+            }
         }
 
         private void ResetMorganaAntagonistState()
@@ -421,7 +426,6 @@ namespace CrimsonCampus
             _morganaMode = MorganaMode.Inactive;
             _morganaModeElapsed = 0f;
             _morganaActiveTauntStage = 0;
-            _morganaTauntSummoned = false;
             _morganaIsNgPlusDuel = false;
             _morganaThemeScenario = NgPlusScenarioKind.VarehimAltar;
             _morganaShieldMaxSeals = MorganaDefaultNormalSeals;
@@ -466,6 +470,7 @@ namespace CrimsonCampus
             _morganaBannerDuration = 1f;
             ResetMorganaPreShootState();
             ResetMorganaIntroAndGhostState();
+            ResetMorganaVisitRuntimeState();
         }
 
         private void ClearMorganaHazardsOnlyForVictory()
@@ -477,6 +482,7 @@ namespace CrimsonCampus
             _morganaBannerTimer = 0f;
             _morganaEclipseBlend = 0f;
             ResetMorganaIntroAndGhostState();
+            ResetMorganaVisitRuntimeState();
         }
 
         private void DestroyMorganaVisuals()
@@ -640,7 +646,7 @@ namespace CrimsonCampus
             float uiDt = realDt >= 0f ? realDt : worldDt;
             float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
 
-            if (_morganaDialogueTimer > 0f)
+            if (_morganaDialogueTimer > 0f && _morganaMode != MorganaMode.CampusTaunt)
                 _morganaDialogueTimer = Mathf.Max(0f, _morganaDialogueTimer - udt);
             if (_morganaBannerTimer > 0f)
                 _morganaBannerTimer = Mathf.Max(0f, _morganaBannerTimer - udt);
@@ -677,8 +683,13 @@ namespace CrimsonCampus
 
             switch (_morganaMode)
             {
+                case MorganaMode.Inactive:
+                    TickPendingMorganaOpeningVisit(uiDt);
+                    if (_morganaMode == MorganaMode.Inactive)
+                        TickPendingMorganaPostAscensionVisit(uiDt);
+                    break;
                 case MorganaMode.CampusTaunt:
-                    UpdateMorganaCampusTaunt(worldDt);
+                    UpdateMorganaCampusVisit(uiDt);
                     break;
                 case MorganaMode.DuelIntro:
                 case MorganaMode.DuelActive:
@@ -692,180 +703,6 @@ namespace CrimsonCampus
             {
                 GetMorganaThemeColors(out Color haloPrimary, out _, out _);
                 EnemySpotlightService.UpdateMorganaHalo(_morganaContrastHaloSr, Time.time, haloPrimary, _morganaEclipseBlend);
-            }
-        }
-
-        // =====================================================================
-        // APPARITIONS EN PERSONNE PENDANT LA RUN (25%, 50%, 75%)
-        // =====================================================================
-        private void CheckMorganaProgressTaunts(float bloodProgress01)
-        {
-            if (_state == null || _isDead || _state.eternalNightAchieved || IsVictorySequenceActive()) return;
-            if (IsNgPlusMapActive()) return;
-            if (IsTutorialSafePhase() || _bossActive || IsAscensionAnimActive()) return;
-            if (_morganaMode != MorganaMode.Inactive) return;
-            if (bloodProgress01 >= 0.995f) return;
-
-            int reachedStage = 0;
-            for (int i = 0; i < MorganaTauntThresholds.Length; i++)
-            {
-                if (bloodProgress01 >= MorganaTauntThresholds[i])
-                    reachedStage = i + 1;
-            }
-
-            if (reachedStage > _state.morganaTauntStage)
-            {
-                _state.morganaTauntStage = reachedStage;
-                StartMorganaCampusTaunt(reachedStage);
-            }
-        }
-
-        private Vector2 FindMorganaPortalSpotNearPlayer()
-        {
-            float minDist = 6.2f;
-            float maxDist = 9.4f;
-            Vector2 best = _playerPos + new Vector2(0f, 7.0f);
-            bool found = false;
-
-            for (int tries = 0; tries < 28; tries++)
-            {
-                float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                float rad = UnityEngine.Random.Range(minDist, maxDist);
-                Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad);
-                if (cand.x < 6f || cand.x > WorldConfig.WorldW - 6f || cand.y < 6f || cand.y > WorldConfig.WorldH - 6f)
-                    continue;
-                if (IsPointBlocked(cand.x, cand.y, 1.15f)) continue;
-                if (Vector2.Distance(cand, WorldConfig.AltarPos) < 4.0f) continue;
-                best = cand;
-                found = true;
-                break;
-            }
-
-            if (!found)
-                best = WorldConfig.AltarPos + new Vector2(0f, 5.8f);
-            return best;
-        }
-
-        private void StartMorganaCampusTaunt(int stage)
-        {
-            _morganaMode = MorganaMode.CampusTaunt;
-            _morganaModeElapsed = 0f;
-            _morganaActiveTauntStage = Mathf.Clamp(stage, 1, 3);
-            _morganaTauntSummoned = false;
-
-            Vector2 spot = FindMorganaPortalSpotNearPlayer();
-            EnsureMorganaVisualsSpawned(spot, false);
-
-            _audio?.Play("boss_spawn");
-            TriggerShake(0.18f, 0.22f);
-            SpawnBurst(spot + Vector2.up * 0.6f, 16, GameCatalog.Hex("#c084fc"));
-            SpawnParticle(spot, Vector2.zero, 0.65f, GameCatalog.Hex("#c084fc"), ParticleKind.PerfectDodgeRing, 1.45f);
-
-            string quote;
-            string sub;
-            bool furious = _morganaActiveTauntStage >= 3;
-            if (_morganaActiveTauntStage == 1)
-            {
-                quote = CrimsonLoc.Pick(
-                    "\"Toujours debout ? Quelle mignonne obstination... voyons l'avis de mes loups-garous.\"",
-                    "\"Still alive? How adorable... let's see what my werewolves think.\"",
-                    "\"Sigues vivo? Que adorable... veamos que opinan mis hombres lobo.\"");
-                sub = CrimsonLoc.Pick("25% SANG - MORGANA SE MOQUE", "25% BLOOD - MORGANA MOCKS YOU", "25% SANGRE - MORGANA SE BURLA");
-            }
-            else if (_morganaActiveTauntStage == 2)
-            {
-                quote = CrimsonLoc.Pick(
-                    "\"Tiens donc, plus tetu que prevu. Chasseurs, faites-lui passer l'envie !\"",
-                    "\"Well, more stubborn than I thought. Hunters, cure him of this ambition!\"",
-                    "\"Vaya, eres mas terco de lo que creia. Cazadores, quitadle las ganas!\"");
-                sub = CrimsonLoc.Pick("50% SANG - MORGANA S'AGACE", "50% BLOOD - MORGANA GROWS ANNOYED", "50% SANGRE - MORGANA SE MOLESTA");
-            }
-            else
-            {
-                quote = CrimsonLoc.Pick(
-                    "\"Assez joue ! Cette lune est a MOI ! Inquisition, reduisez-le en cendres !\"",
-                    "\"Enough games! That moon is MINE! Inquisition, reduce him to ashes!\"",
-                    "\"Basta de juegos! Esa luna es MIA! Inquisicion, acabad con el!\"");
-                sub = CrimsonLoc.Pick("75% SANG - FUREUR DE MORGANA", "75% BLOOD - MORGANA'S WRATH", "75% SANGRE - FURIA DE MORGANA");
-            }
-
-            ShowMorganaDialogue(quote, sub, 5.4f, furious);
-            SpawnFloatLabel(spot + Vector2.up * 2.5f, "MORGANA !", furious ? GameCatalog.Hex("#ff4563") : GameCatalog.Hex("#d8b4fe"));
-        }
-
-        private void UpdateMorganaCampusTaunt(float dt)
-        {
-            _morganaModeElapsed += dt;
-
-            float arriveT = Mathf.Clamp01(_morganaModeElapsed / MorganaTauntArriveSec);
-            float leaveT = _morganaModeElapsed > MorganaTauntHoldSec
-                ? Mathf.Clamp01((_morganaModeElapsed - MorganaTauntHoldSec) / Mathf.Max(0.1f, MorganaTauntTotalSec - MorganaTauntHoldSec))
-                : 0f;
-            float vis = EaseOutCubic(arriveT) * (1f - leaveT * leaveT);
-
-            if (!_morganaTauntSummoned && _morganaModeElapsed >= MorganaTauntCastSec)
-            {
-                _morganaTauntSummoned = true;
-                _morganaCastPoseTimer = 0.65f;
-                ExecuteMorganaTauntSummon(_morganaActiveTauntStage);
-            }
-
-            float hoverY = Mathf.Sin(_morganaAnimT * 3.4f) * 0.18f + (1f - arriveT) * 0.9f + leaveT * 0.85f;
-            if (_morganaAntagGo != null && _morganaAntagSr != null)
-            {
-                _morganaAntagGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y + hoverY, 0f);
-                _morganaAntagGo.transform.localScale = Vector3.one * (1.18f * Mathf.Lerp(0.35f, 1f, vis));
-                _morganaAntagSr.sprite = MorganaMageSprite.GetSprite(_morganaCastPoseTimer > 0f ? 1 : _morganaAnimFrame);
-                _morganaAntagSr.flipX = _playerPos.x < _morganaPos.x;
-                _morganaAntagSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 6;
-                Color baseTint = _morganaActiveTauntStage >= 3 ? GameCatalog.Hex("#ffd6e7") : Color.white;
-                _morganaAntagSr.color = new Color(baseTint.r, baseTint.g, baseTint.b, vis);
-            }
-
-            if (_morganaPortalGo != null && _morganaPortalSr != null)
-            {
-                _morganaPortalGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y - 0.12f, 0f);
-                _morganaPortalGo.transform.Rotate(0f, 0f, dt * 85f);
-                float ps = (1.35f + 0.14f * Mathf.Sin(_morganaAnimT * 5f)) * vis;
-                _morganaPortalGo.transform.localScale = new Vector3(ps, ps * 0.62f, 1f);
-                Color pCol = _morganaActiveTauntStage >= 3 ? GameCatalog.Hex("#fb7185") : GameCatalog.Hex("#c084fc");
-                _morganaPortalSr.color = new Color(pCol.r, pCol.g, pCol.b, 0.85f * vis);
-            }
-
-            if (_morganaAntagAuraGo != null && _morganaAntagAuraSr != null)
-            {
-                _morganaAntagAuraGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y + 0.35f + hoverY * 0.5f, 0f);
-                float auraS = (1.85f + 0.25f * Mathf.Sin(_morganaAnimT * 6f)) * vis;
-                _morganaAntagAuraGo.transform.localScale = Vector3.one * auraS;
-                Color aCol = _morganaActiveTauntStage >= 3 ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#a855f7");
-                _morganaAntagAuraSr.color = new Color(aCol.r, aCol.g, aCol.b, 0.45f * vis);
-            }
-
-            if (_morganaModeElapsed >= MorganaTauntTotalSec)
-            {
-                SpawnBurst(_morganaPos + Vector2.up * 0.6f, 14, GameCatalog.Hex("#c084fc"));
-                DestroyMorganaVisuals();
-                _morganaMode = MorganaMode.Inactive;
-            }
-        }
-
-        private void ExecuteMorganaTauntSummon(int stage)
-        {
-            Color fxCol = stage >= 3 ? GameCatalog.Hex("#ff3855") : GameCatalog.Hex("#c084fc");
-            SpawnBurst(_morganaPos + Vector2.up * 0.8f, 18, fxCol);
-            SpawnParticle(_morganaPos + Vector2.up * 0.3f, Vector2.zero, 0.72f, fxCol, ParticleKind.PerfectDodgeRing, 2.0f);
-            TriggerShake(0.22f, 0.26f);
-
-            Vector2 spawnBase = FindSafeSummonPointAround(_morganaPos, 2.4f, 4.4f);
-            if (stage == 1)
-                SpawnEnemyAt(EnemyKind.Werewolf, spawnBase, -1f, false, false);
-            else if (stage == 2)
-                SpawnEnemyAt(EnemyKind.Hunter, spawnBase, -1f, false, false);
-            else
-            {
-                SpawnEnemyAt(EnemyKind.HunterElite, spawnBase, -1f, false, false);
-                Vector2 wolfSpot = FindSafeSummonPointAround(_morganaPos, 2.8f, 5.2f);
-                SpawnEnemyAt(EnemyKind.WerewolfAlpha, wolfSpot, -1f, false, false);
             }
         }
 
@@ -934,13 +771,13 @@ namespace CrimsonCampus
                 }
                 b.Elapsed += dt;
                 float t = Mathf.Clamp01(b.Elapsed / b.Duration);
-                float widthScale = Mathf.Lerp(1.45f, 0.18f, t);
+                float widthScale = Mathf.Lerp(0.82f, 0.12f, t);
                 Vector3 ls = b.BeamGo.transform.localScale;
                 b.BeamGo.transform.localScale = new Vector3(widthScale, ls.y, 1f);
                 if (b.BeamSr != null)
                 {
                     Color c = Color.Lerp(b.StartCol, b.EndCol, t);
-                    b.BeamSr.color = new Color(c.r, c.g, c.b, 1f - t * t);
+                    b.BeamSr.color = new Color(c.r, c.g, c.b, (1f - t * t) * 0.58f);
                 }
                 if (t >= 1f)
                 {

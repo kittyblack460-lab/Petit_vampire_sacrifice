@@ -365,78 +365,10 @@ namespace CrimsonCampus
             return ProceduralDsp.CreateClip(name, data, sr);
         }
 
-        // Apparition de Varehim (~0.88s): choeur / verre frotte en triton dissonant enfle a l'envers + double battement grave + reverb cathedrale.
+        // Apparition de Varehim : Cor de Traque des Ombres (delegue a RetroVarehimHornSfxSynth).
         public static AudioClip CreateVarehimSpawnClip(string name)
         {
-            int sr = ProceduralDsp.SampleRate;
-            float dryDur = 0.58f;
-            int total = Mathf.RoundToInt(sr * dryDur);
-            float[] data = new float[total];
-
-            var rng = new ProceduralDsp.DeterministicRng(3401);
-            var choirF1 = new ProceduralDsp.StateVariableFilter();
-            var choirF2 = new ProceduralDsp.StateVariableFilter();
-            var mistSvf = new ProceduralDsp.StateVariableFilter();
-
-            // Triton occulte spectral: F#4 (369.99), C5 (523.25), D#5 (622.25)
-            float[] freqs = { 369.99f, 523.25f, 622.25f };
-            float[] pCar = new float[freqs.Length];
-            float[] pMod = new float[freqs.Length];
-            float pBeat1 = 0f, pBeat2 = 0f;
-
-            for (int i = 0; i < total; i++)
-            {
-                float t = i / (float)sr;
-                float p = i / (float)total;
-
-                // Double battement de coeur abyssal ("lub-dub" a 0.03s et 0.21s)
-                float hb = 0f;
-                if (t >= 0.03f && t < 0.20f)
-                {
-                    float tb = t - 0.03f;
-                    float fb = 38f + 28f * Mathf.Exp(-tb * 24f);
-                    pBeat1 += ProceduralDsp.TwoPi * fb / sr;
-                    hb += ProceduralDsp.Sine(pBeat1) * ProceduralDsp.AttackDecayEnv(tb, 0.008f, 0.16f, 2.2f) * 0.78f;
-                }
-                if (t >= 0.21f && t < 0.42f)
-                {
-                    float tb = t - 0.21f;
-                    float fb = 41f + 34f * Mathf.Exp(-tb * 22f);
-                    pBeat2 += ProceduralDsp.TwoPi * fb / sr;
-                    hb += ProceduralDsp.Sine(pBeat2) * ProceduralDsp.AttackDecayEnv(tb, 0.007f, 0.19f, 2.0f) * 0.92f;
-                }
-
-                // Enveloppe inversee qui enfle jusqu'au pic spectral (0.50s) puis coupe net dans la reverb
-                float swell = p < 0.86f
-                    ? Mathf.Pow(p / 0.86f, 1.75f)
-                    : Mathf.Cos(((p - 0.86f) / 0.14f) * Mathf.PI * 0.5f);
-
-                float vib = 1f + 0.006f * Mathf.Sin(ProceduralDsp.TwoPi * 5.4f * t);
-                float glassSum = 0f;
-                float choirRaw = 0f;
-
-                for (int k = 0; k < freqs.Length; k++)
-                {
-                    float fk = freqs[k] * vib;
-                    pCar[k] += ProceduralDsp.TwoPi * fk / sr;
-                    pMod[k] += ProceduralDsp.TwoPi * (fk * 2.756f) / sr;
-                    // Verre frotte cristallin + harmonique fantome
-                    glassSum += ProceduralDsp.FmTone(pCar[k], pMod[k], 0.42f * swell) * 0.42f
-                        + ProceduralDsp.Sine(pCar[k] * 2f) * 0.16f;
-                    choirRaw += ProceduralDsp.WarmSaw(pCar[k]) * 0.35f;
-                }
-
-                float vocal = choirF1.ProcessBandPass(choirRaw, Mathf.Lerp(620f, 940f, p), 3.6f, sr) * 0.75f
-                    + choirF2.ProcessBandPass(choirRaw, Mathf.Lerp(1420f, 2050f, p), 4.2f, sr) * 0.52f;
-                float mist = mistSvf.ProcessBandPass(rng.NextSigned(), Mathf.Lerp(900f, 3400f, p * p), 2.8f, sr) * swell * 0.28f;
-
-                data[i] = hb + (glassSum * 0.52f + vocal * 0.65f) * swell + mist;
-            }
-
-            ProceduralDsp.ApplyChorus(data, sr, 13f, 2.8f, 1.9f, 0.30f);
-            float[] wet = ProceduralDsp.ApplyReverbWithTail(data, sr, 0.30f, 0.74f, 0.36f, 0.44f, 18f);
-            ProceduralDsp.NormalizeLoudness(wet, sr, -11.8f, 0.90f, 38f, 0.005f, 0.045f);
-            return ProceduralDsp.CreateClip(name, wet, sr);
+            return RetroVarehimHornSfxSynth.CreateVarehimSpawnHornClip(name, out _);
         }
 
         // Scellement d'Autel par Varehim (~0.76s): chaines spectrales lourdes qui claquent + orgue triton verrouille + carillon lugubre.

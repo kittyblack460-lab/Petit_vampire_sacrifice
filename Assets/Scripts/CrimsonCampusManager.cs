@@ -238,7 +238,8 @@ namespace CrimsonCampus
             InitSplashScreen();
             InitStoryCinematic();
             InitTelemetry();
-            TryStartMenuComparisonCapture();
+            if (!TryStartSuperReadyCapture())
+                TryStartMenuComparisonCapture();
         }
 
         private const float MenuSlowMotionScale = 0.02f;
@@ -263,6 +264,7 @@ namespace CrimsonCampus
         {
             if (_isQuitting) return;
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
+            LateUpdateSlowMoTargets();
         }
 
         private bool IsMenuSlowMotionActive()
@@ -327,8 +329,6 @@ namespace CrimsonCampus
             CrimsonGamepad.Poll();
             UpdateInputDeviceDetection();
             UpdateHudAnimations(Time.unscaledDeltaTime);
-            if (_pauseSaveFeedbackTimer > 0f)
-                _pauseSaveFeedbackTimer = Mathf.Max(0f, _pauseSaveFeedbackTimer - Mathf.Min(0.06f, Time.unscaledDeltaTime));
 
             if (_audio != null)
             {
@@ -624,7 +624,7 @@ namespace CrimsonCampus
             float worldDt = dt * GetSuperWorldTimeScale() * hitstopMult;
             if (!morganaIntroLocked)
                 UpdateSpawning(worldDt);
-            UpdateRoamingGirls(morganaIntroLocked ? worldDt * 0.15f : worldDt);
+            UpdateRoamingGirls(morganaIntroLocked ? worldDt * 0.15f : worldDt, morganaIntroLocked ? worldDt * 0.15f : dt);
             UpdateFollowersFormation(morganaIntroLocked ? worldDt * 0.15f : worldDt);
             UpdateCompanions(dt);
             UpdateSacrificeAnimations(dt);

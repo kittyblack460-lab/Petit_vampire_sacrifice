@@ -21,20 +21,10 @@ namespace CrimsonCampus
             { "Tout effacer (Sang, Meute, Ameliorations, Roses et Missions) pour repartir a zero ?", new[] { "Alle gespeicherten Fortschritte loschen und neu beginnen?", "Cancellare tutti i progressi salvati e ricominciare da zero?", "Apagar todo o progresso salvo e comecar do zero?" } },
 
             // Menu Pause & Options
-            { "COMMANDES & AIDE", new[] { "STEUERUNG & HILFE", "COMANDI E AIUTO", "CONTROLES E AJUDA" } },
-            { "GUIDE RAPIDE", new[] { "KURZANLEITUNG", "GUIDA RAPIDA", "GUIA RAPIDO" } },
-            { "SAUVEGARDER LA PARTIE", new[] { "SPIEL SPEICHERN", "SALVA PARTITA", "SALVAR JOGO" } },
-            { "PARTIE SAUVEGARDEE !", new[] { "SPIEL GESPEICHERT!", "PARTITA SALVATA!", "JOGO SALVO!" } },
-            { "Partie sauvegardee ! Tu peux quitter sans rien perdre.", new[] { "Gespeichert! Du kannst sicher beenden.", "Salvato! Puoi uscire senza perdere nulla.", "Salvo! Voce pode sair sem perder nada." } },
-            { "Sauvegarde a jour", new[] { "Speicherstand aktuell", "Salvataggio aggiornato", "Salvamento atualizado" } },
             { "CARTES (MODE TEST)", new[] { "KARTEN (TESTMODUS)", "MAPPE (MODALITA TEST)", "MAPAS (MODO TESTE)" } },
-            { "RECOMMENCER LA RUN", new[] { "LAUF NEUSTARTEN", "RICOMINCIA RUN", "REINICIAR PARTIDA" } },
-            { "SAUVEGARDER & MENU", new[] { "SPEICHERN & MENU", "SALVA E MENU", "SALVAR E MENU" } },
             { "SAUVEGARDER & QUITTER", new[] { "SPEICHERN & BEENDEN", "SALVA ED ESCI", "SALVAR E SAIR" } },
             { "REVOIR L'HISTOIRE", new[] { "STORY ANSEHEN", "RIVEDI STORIA", "REVER HISTORIA" } },
             { "REVOIR LA VICTOIRE", new[] { "SIEG ANSEHEN", "RIVEDI VITTORIA", "REVER VITORIA" } },
-            { "Recommencer la run ?", new[] { "Lauf neu starten?", "Ricominciare la run?", "Reiniciar partida?" } },
-            { "Recommencer cette run a zero ? Tes Roses Eternelles et tes Reliques sont conservees.", new[] { "Diesen Lauf neu starten? Deine Ewigen Rosen und Relikte bleiben erhalten.", "Ricominciare questa partita da zero? Rose Eterne e Reliquie restano salvate.", "Reiniciar esta partida do zero? Suas Rosas Eternas e Reliquias sao mantidas." } },
             { "Nouvelle partie commencee !", new[] { "Neuer Lauf gestartet!", "Nuova partita iniziata!", "Nova partida iniciada!" } },
             { "Sauvegarder et quitter la partie ?", new[] { "Speichern und zum Titelmenu?", "Salvare e tornare al menu?", "Salvar e voltar ao menu?" } },
             { "Ta partie en cours sera sauvegardee. Tu pourras la reprendre plus tard avec CONTINUER.", new[] { "Dein Lauf wird gespeichert. Wahle spater FORTSETZEN zum Weiterspielen.", "La tua partita sara salvata. Potrai riprenderla con CONTINUA.", "Sua partida sera salva. Voce pode retoma-la depois em CONTINUAR." } },
@@ -73,7 +63,6 @@ namespace CrimsonCampus
             { "VICTOIRE !", new[] { "SIEG!", "VITTORIA!", "VITORIA!" } },
             { "PASSER", new[] { "UBERSPRINGEN", "SALTA", "PULAR" } },
             { "SUIVANT", new[] { "WEITER", "AVANTI", "PROXIMO" } },
-            { "FERMER", new[] { "SCHLIESSEN", "CHIUDI", "FECHAR" } },
             { "ACTIVER", new[] { "AKTIVIEREN", "ATTIVA", "ATIVAR" } },
             { "DESACTIVER", new[] { "DEAKTIVIEREN", "DISATTIVA", "DESATIVAR" } },
             { "DEBLOQUE", new[] { "FREIGESCHALTET", "SBLOCCATO", "DESBLOQUEADO" } },
@@ -94,6 +83,11 @@ namespace CrimsonCampus
             if (slot < 0 || slot > 2) return false;
 
             if (!string.IsNullOrEmpty(fr) && ExtraPickTr.TryGetValue(fr, out string[] arr) && arr != null && slot < arr.Length)
+            {
+                translated = arr[slot];
+                return true;
+            }
+            if (!string.IsNullOrEmpty(fr) && ExtraPhrasesTr.TryGetValue(fr, out arr) && arr != null && slot < arr.Length)
             {
                 translated = arr[slot];
                 return true;

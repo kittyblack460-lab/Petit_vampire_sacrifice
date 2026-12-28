@@ -135,7 +135,11 @@ namespace CrimsonCampus
             Register("hound_scatter",
                 RetroEnemySfxSynth.CreateHoundScatterClip("hound_scatter_0", 0),
                 RetroEnemySfxSynth.CreateHoundScatterClip("hound_scatter_1", 1));
-            Register("varehim_spawn", RetroEnemySfxSynth.CreateVarehimSpawnClip("varehim_spawn"));
+            Register("varehim_spawn", RetroVarehimHornSfxSynth.CreateVarehimSpawnHornClip("varehim_spawn", out float varehimRefGain));
+            Register("varehim_chase_far", RetroVarehimHornSfxSynth.CreateVarehimChaseHornClip("varehim_chase_far", 0, varehimRefGain));
+            Register("varehim_chase_mid", RetroVarehimHornSfxSynth.CreateVarehimChaseHornClip("varehim_chase_mid", 1, varehimRefGain));
+            Register("varehim_chase_near", RetroVarehimHornSfxSynth.CreateVarehimChaseHornClip("varehim_chase_near", 2, varehimRefGain));
+            Register("varehim_chase_close", RetroVarehimHornSfxSynth.CreateVarehimChaseHornClip("varehim_chase_close", 3, varehimRefGain));
             Register("varehim_altar_seal", RetroEnemySfxSynth.CreateVarehimAltarSealClip("varehim_altar_seal"));
 
             // SFX chasseurs, inquisiteurs, exorcistes, projectiles & raids

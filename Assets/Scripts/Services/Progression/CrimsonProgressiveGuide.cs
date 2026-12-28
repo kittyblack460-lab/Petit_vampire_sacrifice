@@ -161,10 +161,13 @@ namespace CrimsonCampus
                 progress01 = nextTarget > 0.0 ? Mathf.Clamp01((float)(runBlood / nextTarget)) : 0f;
                 string cur = GameCatalog.FormatNumber(runBlood);
                 string tgt = GameCatalog.FormatNumber(nextTarget);
-                return CrimsonLoc.Pick(
+                return CrimsonLoc.Pick6(
                     "Accumule " + tgt + " Sang sur une run (" + cur + " / " + tgt + ") pour debloquer l'Ascension et ta 1ere Rose Eternelle.",
                     "Gather " + tgt + " Blood in a run (" + cur + " / " + tgt + ") to unlock Ascension and your 1st Eternal Rose.",
-                    "Acumula " + tgt + " Sangre en una partida (" + cur + " / " + tgt + ") para desbloquear la Ascension y tu 1a Rosa Eterna.");
+                    "Acumula " + tgt + " Sangre en una partida (" + cur + " / " + tgt + ") para desbloquear la Ascension y tu 1a Rosa Eterna.",
+                    "Sammle " + tgt + " Blut in einem Lauf (" + cur + " / " + tgt + ") fur den Aufstieg und deine 1. Ewige Rose.",
+                    "Accumula " + tgt + " Sangue in una partita (" + cur + " / " + tgt + ") per sbloccare l'Ascensione e la tua prima Rosa Eterna.",
+                    "Junte " + tgt + " Sangue em uma partida (" + cur + " / " + tgt + ") para desbloquear a Ascensao e sua 1a Rosa Eterna.");
             }
 
             progress01 = 1f;

@@ -95,7 +95,6 @@ namespace CrimsonCampus
             _enemyAttackHazards.Add(hazard);
 
             SpawnBurst(origin + norm * 0.85f + Vector2.up * 0.2f, 4, GameCatalog.Hex("#fb923c"));
-            _audio?.PlayAt("wolf_lunge", origin, 0.76f);
 
             EvaluateWolfClawArcHit(hazard);
         }

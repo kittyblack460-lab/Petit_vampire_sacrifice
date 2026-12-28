@@ -66,7 +66,6 @@ namespace CrimsonCampus
         }
 
         private readonly Dictionary<ProjectileEntity, SpriteRenderer> _frozenProjHalos = new Dictionary<ProjectileEntity, SpriteRenderer>();
-        private float _projChronoTrailAccum;
 
         private SpriteRenderer GetOrCreateFrozenProjectileHalo(ProjectileEntity p)
         {
@@ -123,22 +122,6 @@ namespace CrimsonCampus
 
             bool cracking = frozen && IsFreezeCrackingPhase();
             float crackT = cracking ? GetFreezeCrackProgress01() : 0f;
-
-            bool slowMo = !frozen && IsSlowMoSuperActive();
-            bool emitProjChrono = false;
-            if (slowMo)
-            {
-                _projChronoTrailAccum += Time.unscaledDeltaTime;
-                if (_projChronoTrailAccum >= 0.20f)
-                {
-                    _projChronoTrailAccum = 0f;
-                    emitProjChrono = true;
-                }
-            }
-            else
-            {
-                _projChronoTrailAccum = 0f;
-            }
 
             Color frostTint = GameCatalog.Hex("#bae6fd");
             for (int i = _projectiles.Count - 1; i >= 0; i--)
@@ -207,9 +190,6 @@ namespace CrimsonCampus
                 }
 
                 p.Go.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
-
-                if (emitProjChrono && p.Sr != null && p.Sr.sprite != null)
-                    _fx?.SpawnChronoGhostTrail(p.Sr.sprite, p.Go.transform.position, p.Sr.flipX, true);
 
                 float baseRad = p.HitRadius > 0.1f ? p.HitRadius : 0.85f;
                 float hitDist = _dashInvulnTimer > 0f ? (baseRad + 0.30f) : baseRad;

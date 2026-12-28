@@ -6,7 +6,7 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        // Dock minimal centre en bas : fine barre Lune de Sang animee + 2 icones gothiques (Dash & Baiser)
+        // Dock minimal centre en bas : fine barre Lune de Sang animee uniquement (les pouvoirs restent actifs via Boutique + touches/manette)
         private void DrawMinimalBottomDock()
         {
             Rect dock = GetBottomDockRect();
@@ -51,189 +51,26 @@ namespace CrimsonCampus
                 GUI.color = Color.white;
             }
 
-            // 2 slots carres 64x64 : Dash & Baiser de Charme (le sacrifice se fait au centre sur l'Autel)
-            float slotS = 64f;
-            float gap = 16f;
-            float startX = dock.x + (dock.width - (slotS * 2f + gap)) * 0.5f;
-            float slotY = dock.y + 15f;
-
-            // 1. Bat Dash [SHIFT / B] — verrouille tant que "Forme Chauve-Souris" n'est pas debloquee
-            bool dashUnlocked = IsDashUnlocked();
-            float dashMaxCd = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
-            if (dashUnlocked)
-            {
-                int maxCharges = GetMaxDashCharges();
-                int curCharges = GetCurrentDashCharges();
-                bool dashReady = curCharges > 0 && _dashTimer <= 0f;
-                float visualCd = curCharges == 0 ? _dashCooldown : 0f;
-                Rect batR = new Rect(startX, slotY, slotS, slotS);
-                if (DrawGothicActionSlot("slot_bat", batR, "bat", GetActionHint("dash"), dashReady, visualCd, dashMaxCd, null, Color.white, _slotDashRecoil, _slotDashReadyFlash))
-                    TriggerBatDash();
-                if (maxCharges > 1)
-                {
-                    float batHov = _hudHoverT.TryGetValue("slot_bat", out float bh) ? bh : 0f;
-                    Rect animBatR = ApplyHoverTransform(batR, batHov, 3.5f, 2.5f);
-                    animBatR.y += Mathf.Sin(Mathf.Clamp01(_slotDashRecoil) * Mathf.PI) * 5f;
-                    DrawDashChargePips(animBatR, curCharges, maxCharges, _dashCooldown, dashMaxCd);
-                }
-            }
-            else
-            {
-                bool canAffordDash = _state.blood >= BatDashUnlockCost;
-                string lockBadge = GameCatalog.FormatNumber(BatDashUnlockCost) + " " + T("Sang");
-                Color lockTint = canAffordDash
-                    ? Color.Lerp(new Color(0.55f, 0.35f, 0.65f, 0.90f), GameCatalog.Hex("#f2cc72"), 0.35f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f))
-                    : new Color(0.32f, 0.26f, 0.36f, 0.72f);
-                if (DrawGothicActionSlot("slot_bat", new Rect(startX, slotY, slotS, slotS), "bat", CrimsonLoc.Pick("VERR.", "LOCK", "BLOQ."), true, 0f, 1f, lockBadge, lockTint, 0f, canAffordDash ? 0.35f : 0f))
-                {
-                    if (!IsPlayerClimbingOrDropping())
-                    {
-                        OpenGrimoireTab(GrimoireTabShop, 0);
-                    }
-                }
-            }
-
-            // 2. Baiser / Charm Pulse [ESPACE / A] — verrouille tant que "Baiser de Charme" n'est pas debloque
-            bool pulseUnlocked = IsCharmPulseUnlocked();
-            float pulseMaxCd = _state.upgrades.Contains("fangs") ? 1.8f : 2.8f;
-            bool pulseReady = pulseUnlocked && _pulseCooldown <= 0f;
-            if (pulseUnlocked)
-            {
-                if (DrawGothicActionSlot("slot_eye", new Rect(startX + slotS + gap, slotY, slotS, slotS), "eye", GetActionHint("wink"), pulseReady, _pulseCooldown, pulseMaxCd, null, Color.white, _slotPulseRecoil, _slotPulseReadyFlash))
-                    TriggerCharmPulse();
-            }
-            else
-            {
-                bool canAffordPulse = _state.blood >= CharmPulseUnlockCost;
-                string lockBadge = GameCatalog.FormatNumber(CharmPulseUnlockCost) + " " + T("Sang");
-                Color lockTint = canAffordPulse
-                    ? Color.Lerp(new Color(0.65f, 0.28f, 0.44f, 0.90f), GameCatalog.Hex("#f2cc72"), 0.35f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f))
-                    : new Color(0.32f, 0.26f, 0.36f, 0.72f);
-                if (DrawGothicActionSlot("slot_eye", new Rect(startX + slotS + gap, slotY, slotS, slotS), "eye", CrimsonLoc.Pick("VERR.", "LOCK", "BLOQ."), true, 0f, 1f, lockBadge, lockTint, 0f, canAffordPulse ? 0.35f : 0f))
-                {
-                    if (!IsPlayerClimbingOrDropping())
-                    {
-                        OpenGrimoireTab(GrimoireTabShop, 0);
-                    }
-                }
-            }
+            DrawBloodMoonGaugeCaption(barX, barY, barW);
 
             // Bouton d'incitation a depenser son sang en ameliorations (hors arbre et hors Grimoire)
             DrawUpgradeIncentiveButton(dock);
         }
 
-        private void DrawDashChargePips(Rect slotR, int curCharges, int maxCharges, float cdLeft, float cdMax)
+        // Nom permanent sous la barrette du bas, pour ne pas la confondre avec l'objectif du haut
+        private void DrawBloodMoonGaugeCaption(float barX, float barY, float barW)
         {
-            if (maxCharges <= 1) return;
             Color prev = GUI.color;
+            bool active = _state.moonTimeLeft > 0f;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(barX - 19f, barY - 4f, 15f, 15f), PixelSpriteFactory.GetUiIcon("moon"), ScaleMode.ScaleToFit);
 
-            float gap = 4f;
-            float totalW = Mathf.Min(slotR.width - 14f, maxCharges * 20f + (maxCharges - 1) * gap);
-            float pipW = (totalW - (maxCharges - 1) * gap) / maxCharges;
-            float pipH = 6f;
-            float startX = slotR.x + (slotR.width - totalW) * 0.5f;
-            float y = slotR.y + 4f;
-
-            for (int i = 0; i < maxCharges; i++)
-            {
-                Rect pR = new Rect(startX + i * (pipW + gap), y, pipW, pipH);
-
-                // Cadre sombre net
-                GUI.color = new Color(0.05f, 0.01f, 0.08f, 0.96f);
-                GUI.DrawTexture(new Rect(pR.x - 1f, pR.y - 1f, pR.width + 2f, pR.height + 2f), _whiteTex);
-
-                if (i < curCharges)
-                {
-                    float pulse = 0.35f + 0.28f * Mathf.Sin(Time.unscaledTime * 6f + i * 1.4f);
-                    Color fillCol = Color.Lerp(GameCatalog.Hex("#c084fc"), GameCatalog.Hex("#f2cc72"), pulse);
-                    GUI.color = fillCol;
-                    GUI.DrawTexture(pR, _whiteTex);
-
-                    // Reflet lumineux superieur
-                    GUI.color = new Color(1f, 0.95f, 1f, 0.55f);
-                    GUI.DrawTexture(new Rect(pR.x, pR.y, pR.width, 1.5f), _whiteTex);
-                }
-                else
-                {
-                    GUI.color = new Color(0.18f, 0.11f, 0.24f, 0.88f);
-                    GUI.DrawTexture(pR, _whiteTex);
-
-                    // Progression visuelle de recharge sur le cran en cours de remplissage
-                    if (i == curCharges && cdLeft > 0.01f && cdMax > 0.01f)
-                    {
-                        float fillFrac = Mathf.Clamp01(1f - cdLeft / cdMax);
-                        if (fillFrac > 0.02f)
-                        {
-                            GUI.color = new Color(0.75f, 0.52f, 0.98f, 0.55f);
-                            GUI.DrawTexture(new Rect(pR.x, pR.y, pR.width * fillFrac, pR.height), _whiteTex);
-                        }
-                    }
-                }
-            }
-
+            string name = CrimsonLoc.Pick6("LUNE DE SANG", "BLOOD MOON", "LUNA DE SANGRE", "BLUTMOND", "LUNA DI SANGUE", "LUA DE SANGUE");
+            string txt = active ? name + " !" : $"{name} x2 : {Mathf.FloorToInt(Mathf.Clamp(_state.moonCharge, 0f, 100f))}%";
+            DrawShadowedLabel(
+                new Rect(barX - 40f, barY + 7f, barW + 80f, 15f), txt, _keyStyle,
+                active ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#d4b4be"), 0.9f);
             GUI.color = prev;
-        }
-
-        private bool DrawGothicActionSlot(string id, Rect baseR, string iconKey, string keyHint, bool ready, float cdLeft, float cdMax, string topBadge, Color tint, float recoilT, float readyFlashT)
-        {
-            bool prevEn = GUI.enabled;
-            GUI.enabled = prevEn && ready;
-
-            float hov = TrackHudHover(id, baseR, prevEn && ready);
-            float recoilY = Mathf.Sin(Mathf.Clamp01(recoilT) * Mathf.PI) * 5f;
-            Rect r = ApplyHoverTransform(baseR, hov, 3.5f, 2.5f);
-            r.y += recoilY;
-
-            bool clicked = GUI.Button(r, GUIContent.none, _btnDarkStyle);
-
-            GUI.color = ready ? tint : new Color(0.45f, 0.38f, 0.45f, 0.85f);
-            if (_hudSlotTex != null) GUI.DrawTexture(r, _hudSlotTex);
-            float iconGrow = hov * 4f + Mathf.Sin(Mathf.Clamp01(readyFlashT) * Mathf.PI) * 3f;
-            float iconS = 36f + iconGrow;
-            GUI.DrawTexture(new Rect(r.x + (r.width - iconS) * 0.5f, r.y + 8f - iconGrow * 0.5f, iconS, iconS), PixelSpriteFactory.GetUiIcon(iconKey));
-            GUI.color = Color.white;
-
-            // Flash sanglant quand la competence redevient prete
-            if (readyFlashT > 0.02f)
-            {
-                float fp = Mathf.Clamp01(readyFlashT);
-                float pad = (1f - fp) * 7f;
-                GUI.color = new Color(1f, 0.25f, 0.38f, fp * 0.55f);
-                GUI.DrawTexture(new Rect(r.x - pad, r.y - pad, r.width + pad * 2f, r.height + pad * 2f), _whiteTex);
-                GUI.color = Color.white;
-            }
-
-            // Hoover sanglant intense sur le slot survole
-            DrawBloodyHoverOverlay(r, hov, true);
-
-            // Voile sombre de recharge
-            if (cdLeft > 0.01f && cdMax > 0.01f)
-            {
-                float ratio = Mathf.Clamp01(cdLeft / cdMax);
-                float h = (r.height - 8f) * ratio;
-                GUI.color = new Color(0.04f, 0.01f, 0.05f, 0.72f);
-                GUI.DrawTexture(new Rect(r.x + 4f, r.yMax - 4f - h, r.width - 8f, h), _whiteTex);
-                GUI.color = GameCatalog.Hex("#ff8095");
-                GUI.Label(new Rect(r.x, r.y + 18f, r.width, 24f), cdLeft.ToString("0.0"), _centerBoldStyle);
-                GUI.color = Color.white;
-            }
-
-            // Rappel de touche discret en bas du slot
-            GUI.color = hov > 0.1f ? GameCatalog.Hex("#ff8095") : Color.white;
-            GUI.Label(new Rect(r.x, r.yMax - 17f, r.width, 16f), keyHint, _keyStyle);
-            GUI.color = Color.white;
-
-            // Badge valeur de sacrifice au-dessus du slot si > 0 (flotte doucement)
-            if (!string.IsNullOrEmpty(topBadge))
-            {
-                float floatY = Mathf.Sin(Time.unscaledTime * 5f) * 1.6f - hov * 3f;
-                GUI.color = GameCatalog.Hex("#f2cc72");
-                GUI.Label(new Rect(r.x - 16f, r.y - 19f + floatY, r.width + 32f, 17f), topBadge, _keyStyle);
-                GUI.color = Color.white;
-            }
-
-            GUI.enabled = prevEn;
-            return clicked;
         }
     }
 }

@@ -100,7 +100,7 @@ namespace CrimsonCampus
 
         private float GetSuperWorldTimeScale()
         {
-            return IsSlowMoSuperActive() ? 0.5f : 1.0f;
+            return IsSlowMoSuperActive() ? 0.20f : 1.0f;
         }
 
         private int GetMaxDashCharges()
@@ -147,7 +147,7 @@ namespace CrimsonCampus
             SuperPowerDef def = FindSuperPowerDef(id);
             if (def != null && def.DurationSec > 0f) return def.DurationSec;
             if (id == "super_invis") return 5.5f;
-            if (id == "super_slowmo") return 3.0f;
+            if (id == "super_slowmo") return 5.0f;
             if (id == "super_freeze") return 5.0f;
             return 0f;
         }
@@ -181,9 +181,12 @@ namespace CrimsonCampus
             if (showFeedback)
             {
                 _audio?.Play("mystery_chime");
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Super Pouvoir equipe : {def.Name} ([X])",
                     $"Super Power equipped: {T(def.Name)} ([X])",
+                    $"Super Poder equipado: {T(def.Name)} ([X])",
+                    $"Superkraft ausgerustet: {T(def.Name)} ([X])",
+                    $"Super Potere equipaggiato: {T(def.Name)} ([X])",
                     $"Super Poder equipado: {T(def.Name)} ([X])"));
             }
             SaveGame(false);
@@ -260,10 +263,13 @@ namespace CrimsonCampus
                 : CrimsonLoc.Pick("ONDE HYPNOTIQUE+ ! (+50% RAYON)", "HYPNOTIC WAVE+! (+50% RADIUS)", "ONDA HIPNOTICA+! (+50% RADIO)");
             OnRunUpgradePurchased(fxTxt, accent, true);
 
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 "Evolution acquise : " + def.Name + " !",
                 "Evolution acquired: " + T(def.Name) + "!",
-                "Evolucion adquirida: " + T(def.Name) + "!"));
+                "Evolucion adquirida: " + T(def.Name) + "!",
+                "Evolution erhalten: " + T(def.Name) + "!",
+                "Evoluzione ottenuta: " + T(def.Name) + "!",
+                "Evolucao adquirida: " + T(def.Name) + "!"));
             NotifyTutorialUpgradeBought();
             NotifyMissionEvent(MissionEventType.UpgradeBought, 1.0);
             TelemetryOnPurchase(def.Id, "power_evolution", def.Cost, "blood", 1);
@@ -294,25 +300,34 @@ namespace CrimsonCampus
 
             _audio?.Play("buy");
             Color accent = GameCatalog.Hex(def.AccentHex);
-            string fxTxt = CrimsonLoc.Pick(
+            string fxTxt = CrimsonLoc.Pick6(
                 $"SUPER POUVOIR [X] : {def.Name.ToUpperInvariant()} !",
                 $"SUPER POWER [X]: {T(def.Name).ToUpperInvariant()}!",
+                $"SUPER PODER [X]: {T(def.Name).ToUpperInvariant()}!",
+                $"SUPERKRAFT [X]: {T(def.Name).ToUpperInvariant()}!",
+                $"SUPER POTERE [X]: {T(def.Name).ToUpperInvariant()}!",
                 $"SUPER PODER [X]: {T(def.Name).ToUpperInvariant()}!");
             OnRunUpgradePurchased(fxTxt, accent, true);
 
             if (autoEquipped)
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Super Pouvoir equipe : {def.Name} ([X] ou Bouton X) !",
                     $"Super Power equipped: {T(def.Name)} ([X] or X Button)!",
-                    $"Super Poder equipado: {T(def.Name)} ([X] o Boton X)!"));
+                    $"Super Poder equipado: {T(def.Name)} ([X] o Boton X)!",
+                    $"Superkraft ausgerustet: {T(def.Name)} ([X] oder X-Taste)!",
+                    $"Super Potere equipaggiato: {T(def.Name)} ([X] o Tasto X)!",
+                    $"Super Poder equipado: {T(def.Name)} ([X] ou Botao X)!"));
             }
             else
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Super Pouvoir debloque : {def.Name} ! Equipe-le depuis la Boutique ou Croix Gauche/Droite.",
                     $"Super Power unlocked: {T(def.Name)}! Equip it from the Shop or D-Pad Left/Right.",
-                    $"Super Poder desbloqueado: {T(def.Name)}! Equipalo desde la Tienda o Cruceta Izq/Der."));
+                    $"Super Poder desbloqueado: {T(def.Name)}! Equipalo desde la Tienda o Cruceta Izq/Der.",
+                    $"Superkraft freigeschaltet: {T(def.Name)}! Im Shop oder mit Steuerkreuz links/rechts ausrusten.",
+                    $"Super Potere sbloccato: {T(def.Name)}! Equipaggialo dal Negozio o con Croce Sx/Dx.",
+                    $"Super Poder desbloqueado: {T(def.Name)}! Equipe na Loja ou com D-Pad Esq./Dir."));
             }
 
             int ownedSuperCount = 0;
@@ -356,10 +371,13 @@ namespace CrimsonCampus
             if (Time.unscaledTime < _superCdToastCooldown) return;
             _superCdToastCooldown = Time.unscaledTime + 1.5f;
             string fmt = FormatSuperCooldownShort(cdLeft);
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"{nameFr} en recharge ({fmt})",
                 $"{nameEn} on cooldown ({fmt})",
-                $"{nameEs} en recarga ({fmt})"));
+                $"{nameEs} en recarga ({fmt})",
+                $"{T(nameFr)} ladt auf ({fmt})",
+                $"{T(nameFr)} in ricarica ({fmt})",
+                $"{T(nameFr)} em recarga ({fmt})"));
         }
 
         private void ResetSuperPowersState()
@@ -368,6 +386,7 @@ namespace CrimsonCampus
             _superZoomBlend = 0f;
             _freezeZoomPunch = 0f;
             _superCdToastCooldown = 0f;
+            ResetSuperReadyCue();
 
             ResetSuperInvisState();
             ResetSuperSlowMoState();

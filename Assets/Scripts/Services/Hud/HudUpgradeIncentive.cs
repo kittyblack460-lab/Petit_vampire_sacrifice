@@ -304,20 +304,26 @@ namespace CrimsonCampus
             string sub;
             if (urgentBlood)
             {
-                sub = CrimsonLoc.Pick(
+                sub = CrimsonLoc.Pick6(
                     $"{bloodTxt} Sang  |  Loup proche !",
                     $"{bloodTxt} Blood  |  Wolf near!",
-                    $"{bloodTxt} Sangre  |  Lobo cerca!");
+                    $"{bloodTxt} Sangre  |  Lobo cerca!",
+                    $"{bloodTxt} Blut  |  Wolf nah!",
+                    $"{bloodTxt} Sangue  |  Lupo vicino!",
+                    $"{bloodTxt} Sangue  |  Lobo perto!");
             }
             else
             {
                 string countLabel = readyCount == 1
                     ? CrimsonLoc.Pick("1 dispo", "1 ready", "1 lista")
-                    : CrimsonLoc.Pick($"{readyCount} dispos", $"{readyCount} ready", $"{readyCount} listas");
-                sub = CrimsonLoc.Pick(
+                    : CrimsonLoc.Pick6($"{readyCount} dispos", $"{readyCount} ready", $"{readyCount} listas", $"{readyCount} bereit", $"{readyCount} pronti", $"{readyCount} prontas");
+                sub = CrimsonLoc.Pick6(
                     $"{countLabel}  |  {bloodTxt} Sang",
                     $"{countLabel}  |  {bloodTxt} Blood",
-                    $"{countLabel}  |  {bloodTxt} Sangre");
+                    $"{countLabel}  |  {bloodTxt} Sangre",
+                    $"{countLabel}  |  {bloodTxt} Blut",
+                    $"{countLabel}  |  {bloodTxt} Sangue",
+                    $"{countLabel}  |  {bloodTxt} Sangue");
             }
 
             Color titleCol = Color.Lerp(primaryAccent, Color.white, 0.25f + hov * 0.25f);

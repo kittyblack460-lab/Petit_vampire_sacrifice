@@ -394,7 +394,7 @@ namespace CrimsonCampus
                         : CrimsonLoc.Pick6(
                             "Le bois vole en éclats — des roses noires fleurissent sur les ruelles !",
                             "The wood shatters — black roses bloom across the floor!",
-                            "La madera estalla en astillas — brotan rosas negras por las callejuelas!",
+                            "La madera estalla en astillas — brotan rosas negras por los callejones!",
                             "Das Holz zersplittert — schwarze Rosen erblühen in den Gassen!",
                             "Il legno va in frantumi — rose nere sbocciano nei vicoli!",
                             "A madeira se estilhaça — rosas negras florescem pelas vielas!");

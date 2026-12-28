@@ -50,7 +50,7 @@ namespace CrimsonCampus
                 _deathReason = CrimsonLoc.Pick(
                     "Un jet d'Eau Benite vous a touche ! Esquivez les projectiles des Pretres et des Fontaines !",
                     "A Holy Water jet struck you! Dodge projectiles from Priests and Fountains!",
-                    "Un chorro de Agua Bendita te alcanzo! Esquiva los ataques de Padres y Fuentes!");
+                    "Un chorro de Agua Bendita te alcanzo! Esquiva los ataques de Sacerdotes y Fuentes!");
             }
             else if (deathSource == "wood_spikes")
             {
@@ -104,10 +104,13 @@ namespace CrimsonCampus
             else if (killer == EnemyKind.Varehim)
             {
                 float huntDur = Mathf.Max(VarehimHuntDurationSec, _activeVarehimMaxDurationSec);
-                _deathReason = CrimsonLoc.Pick(
+                _deathReason = CrimsonLoc.Pick6(
                     $"Varehim vous a rattrape et execute ! Fuyez ou esquivez au Bat Dash pendant {huntDur:0.#}s !",
                     $"Varehim caught and executed you! Flee or dodge with Bat Dash for {huntDur:0.#}s!",
-                    $"Varehim te alcanzo y ejecuto! Huye o esquiva con Bat Dash durante {huntDur:0.#}s!");
+                    $"Varehim te alcanzo y ejecuto! Huye o esquiva con Bat Dash durante {huntDur:0.#}s!",
+                    $"Varehim hat dich eingeholt und hingerichtet! Flieh oder weiche {huntDur:0.#}s lang mit dem Dash aus!",
+                    $"Varehim ti ha raggiunto e giustiziato! Fuggi o schiva con lo Scatto per {huntDur:0.#}s!",
+                    $"Varehim alcancou e executou voce! Fuja ou desvie com o Dash por {huntDur:0.#}s!");
             }
             else if (killer == EnemyKind.HunterElite)
                 _deathReason = CrimsonLoc.Pick(
@@ -116,9 +119,9 @@ namespace CrimsonCampus
                     "Un Inquisidor de Plata te atraveso. Esquiva sus rafagas de plata con el Bat Dash!");
             else if (killer == EnemyKind.Exorcist)
                 _deathReason = CrimsonLoc.Pick(
-                    "Un Exorciste vous a purifie par l'eau benite. Contournez ou survolez les cercles au Bat Dash !",
-                    "An Exorcist purified you with holy water. Curve around or Bat Dash over the circles!",
-                    "Un Exorcista te purifico con agua bendita. Rodea o cruza los circulos con Bat Dash!");
+                    "Un Exorciste vous a purifie par l'eau benite. Esquivez son jet ou traversez-le au Bat Dash !",
+                    "An Exorcist purified you with holy water. Sidestep the drop or Bat Dash right through it!",
+                    "Un Exorcista te purifico con agua bendita. Esquiva su gota o cruzala con Bat Dash!");
             else if (killer == EnemyKind.PackHound)
                 _deathReason = CrimsonLoc.Pick(
                     "Un Limier de Meute vous a rattrape et dechiquete. Esquivez ses charges au Bat Dash !",
@@ -158,6 +161,7 @@ namespace CrimsonCampus
             _state.pendingBloodPacts = 0;
             _state.eternalNightAchieved = false;
             _state.morganaTauntStage = 0;
+            _state.morganaPendingTauntStage = 0;
             _state.morganaFinalDuelPending = false;
             ClearMorganaDuelHazards();
             _state.varehimSurvivedCount = 0;
@@ -213,6 +217,7 @@ namespace CrimsonCampus
             _state.moonTimeLeft = 0f;
             _state.runMaxThreatTier = 0;
             _state.runMaxRank = 1;
+            _state.runSacrificeCount = 0;
             _state.runHuntedSacrifices = 0;
             _state.runPerfectDodges = 0;
             _state.runSurvivalTimeSec = 0f;
@@ -224,7 +229,6 @@ namespace CrimsonCampus
             _state.savedHunterHeat = 0f;
             _state.activeBloodPacts = _state.pendingBloodPacts;
             _state.bloodShieldsLeft = 0;
-            _state.morganaTauntStage = 0;
             _state.morganaFinalDuelPending = false;
             _state.runAltarMemoryMinor = 0;
             _state.runAltarMemoryMajor = 0;
@@ -239,6 +243,8 @@ namespace CrimsonCampus
             ClearProjectiles();
             ClearBossEntities();
             ResetMorganaAntagonistState();
+            if (_ascResetInProgress)
+                ArmMorganaVisitIfPendingAfterAscension();
             ClearRitualsAndParticles();
             CancelAscensionAnim();
             CleanupDeathVisuals();
@@ -318,6 +324,8 @@ namespace CrimsonCampus
                 _state.activeContractProgress = 0;
                 _state.varehimSurvivedCount = 0;
                 _state.eternalNightAchieved = false;
+                _state.morganaTauntStage = 0;
+                _state.morganaPendingTauntStage = 0;
                 _state.victoryModalDismissed = false;
                 _state.lunarSealsBroken = 0;
                 _state.eternalMoonBlood = 0.0;
@@ -381,6 +389,8 @@ namespace CrimsonCampus
             foreach (EnemyEntity e in _enemies) if (e.Go != null) Destroy(e.Go);
             _enemies.Clear();
             ClearEnemyAttackEffects();
+            ClearNgShockwaves();
+            CleanupVarehimPortals();
         }
 
         private void ClearProjectiles()
@@ -399,6 +409,7 @@ namespace CrimsonCampus
             foreach (ParticleFx p in _particles) if (p.Go) Destroy(p.Go);
             _particles.Clear();
             _floatLabels.Clear();
+            CleanupVarehimPortals();
             _fx?.ClearTransientFx();
         }
 
@@ -420,7 +431,7 @@ namespace CrimsonCampus
                 }
                 return CrimsonLoc.Pick(map.DefaultZoneFr, map.DefaultZoneEn, map.DefaultZoneEs);
             }
-            return "COUR CENTRALE";
+            return CrimsonLoc.Pick("COUR CENTRALE", "CENTRAL COURTYARD", "PATIO CENTRAL");
         }
 
         private bool HasAffordableUpgrade()
@@ -487,11 +498,11 @@ namespace CrimsonCampus
         private Rect GetBottomDockRect()
         {
             float dockW = 168f;
-            float dockH = 84f;
+            float dockH = 14f;
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * 98f;
-            return new Rect(cx - dockW * 0.5f, UiH - dockH - 14f + introSlide, dockW, dockH);
+            return new Rect(cx - dockW * 0.5f, UiH - dockH - 12f + introSlide, dockW, dockH);
         }
 
         private bool IsPointerOverUi()
@@ -508,7 +519,7 @@ namespace CrimsonCampus
             }
             if (GetTopLeftHudRect().Contains(m)) return true;
             if (!_isDead && !_showVictoryOverlay && GetSurvivalTimerRect().Contains(m)) return true;
-            if (!_isDead && !_showVictoryOverlay && GetMapQuickSwitcherRect().Contains(m)) return true;
+            if (!_isDead && !_showVictoryOverlay && IsMapSwitcherAvailable() && GetMapQuickSwitcherRect().Contains(m)) return true;
             Rect varehimR = GetNgPlusVarehimCountdownRect();
             if (varehimR.width > 1f && varehimR.Contains(m)) return true;
             Rect godR = GetGodModeBadgeRect();
@@ -516,7 +527,6 @@ namespace CrimsonCampus
             if (!IsMorganaDuelActive() && !_bossActive && GetBloodGoalBarRect().Contains(m)) return true;
             Rect firstAscR = GetFirstAscensionIndicatorRect();
             if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
-            if (GetBottomDockRect().Contains(m)) return true;
             if (HasAnySuperPowerOwned())
             {
                 Rect spR = GetSuperPowersDockRect();

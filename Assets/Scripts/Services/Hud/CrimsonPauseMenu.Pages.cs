@@ -12,27 +12,17 @@ namespace CrimsonCampus
 
             float maxW = UiW - 32f;
             float maxH = UiH - 32f;
-            float targetW = _pausePage == PausePage.Main
-                ? 420f
-                : (_pausePage == PausePage.Help
-                    ? (_pauseHelpTab == 0 ? 748f : 540f)
-                    : (_pauseOptionsTab == 2 ? 644f : 596f));
-            float targetH = _pausePage == PausePage.Main
-                ? 514f
-                : (_pausePage == PausePage.Help
-                    ? (_pauseHelpTab == 0 ? 506f : 494f)
-                    : (_pauseOptionsTab == 0 ? 452f : (_pauseOptionsTab == 1 ? 452f : (_pauseOptionsTab == 2 ? 498f : 396f))));
+            bool mainPage = _pausePage == PausePage.Main;
+            // Options : taille unique pour que les onglets ne bougent pas sous le curseur
+            float targetW = mainPage ? 420f : 748f;
+            float targetH = mainPage ? GetPauseMainPageHeight() : 506f;
             float w = Mathf.Min(targetW, maxW);
             float h = Mathf.Min(targetH, maxH);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
             DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
 
             GUIStyle titleStyle = new GUIStyle(_titleStyle) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            string pageTitle = _pausePage == PausePage.Main
-                ? T("PAUSE")
-                : (_pausePage == PausePage.Help
-                    ? CrimsonLoc.Pick("COMMANDES & AIDE", "CONTROLS & HELP", "CONTROLES Y AYUDA")
-                    : T("OPTIONS"));
+            string pageTitle = mainPage ? T("PAUSE") : T("OPTIONS");
             GUI.Label(new Rect(r.x + 16f, r.y + 12f, w - 32f, 30f), pageTitle, titleStyle);
 
             // Filet dore discret sous le titre
@@ -41,10 +31,8 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(r.x + 24f, r.y + 46f, w - 48f, 1.5f), _whiteTex);
             GUI.color = prev;
 
-            if (_pausePage == PausePage.Main)
+            if (mainPage)
                 DrawPauseMainPage(r);
-            else if (_pausePage == PausePage.Help)
-                DrawPauseHelpPage(r);
             else
                 DrawPauseOptionsPage(r);
 
@@ -55,207 +43,88 @@ namespace CrimsonCampus
                 string okBtn = CrimsonGamepadLabels.Confirm();
                 string backBtn = CrimsonGamepadLabels.Cancel();
                 string lbRb = $"{CrimsonGamepadLabels.LeftBumper()}/{CrimsonGamepadLabels.RightBumper()}";
-                footer = _pausePage == PausePage.Main
-                    ? CrimsonLoc.Pick(
+                footer = mainPage
+                    ? CrimsonLoc.Pick6(
                         $"[{okBtn}] Valider   [{backBtn}] Reprendre   [{CrimsonGamepadLabels.StartLong()}] Reprendre",
                         $"[{okBtn}] Confirm   [{backBtn}] Resume   [{CrimsonGamepadLabels.StartLong()}] Resume",
-                        $"[{okBtn}] Aceptar   [{backBtn}] Reanudar   [{CrimsonGamepadLabels.StartLong()}] Reanudar")
-                    : CrimsonLoc.Pick(
+                        $"[{okBtn}] Aceptar   [{backBtn}] Reanudar   [{CrimsonGamepadLabels.StartLong()}] Reanudar",
+                        $"[{okBtn}] Bestatigen   [{backBtn}] Fortsetzen   [{CrimsonGamepadLabels.StartLong()}] Fortsetzen",
+                        $"[{okBtn}] Conferma   [{backBtn}] Riprendi   [{CrimsonGamepadLabels.StartLong()}] Riprendi",
+                        $"[{okBtn}] Confirmar   [{backBtn}] Continuar   [{CrimsonGamepadLabels.StartLong()}] Continuar")
+                    : CrimsonLoc.Pick6(
                         $"[{lbRb}] Onglet   [{okBtn}] Valider   [{backBtn}] Retour",
                         $"[{lbRb}] Tab   [{okBtn}] Confirm   [{backBtn}] Back",
-                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Volver");
+                        $"[{lbRb}] Pestana   [{okBtn}] Aceptar   [{backBtn}] Volver",
+                        $"[{lbRb}] Tab   [{okBtn}] Bestatigen   [{backBtn}] Zuruck",
+                        $"[{lbRb}] Scheda   [{okBtn}] Conferma   [{backBtn}] Indietro",
+                        $"[{lbRb}] Aba   [{okBtn}] Confirmar   [{backBtn}] Voltar");
             }
             else
             {
-                footer = T("Echap / P : reprendre");
+                footer = mainPage
+                    ? T("Echap / P : reprendre")
+                    : CrimsonLoc.Pick6("Echap : retour", "Esc: back", "Esc: volver", "Esc: zuruck", "Esc: indietro", "Esc: voltar");
             }
-            GUI.Label(new Rect(r.x + 16f, r.yMax - 22f, w - 32f, 18f), footer,
+            GUI.Label(new Rect(r.x + 16f, r.yMax - (mainPage ? 34f : 28f), w - 32f, 18f), footer,
                 new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
         }
 
-        private void DrawPauseSubTabs(Rect r, string idPrefix, int active, string label0, string label1, System.Action<int> onChange)
+        private const float PauseMainButtonsTop = 72f;
+        private const float PauseMainButtonH = 36f;
+        private const float PauseMainButtonGap = 6f;
+
+        private float GetPauseMainPageHeight()
         {
-            float padX = 24f;
-            float gap = 8f;
-            float y = r.y + 54f;
-            float tabW = (r.width - padX * 2f - gap) * 0.5f;
-            Rect r0 = new Rect(r.x + padX, y, tabW, 28f);
-            Rect r1 = new Rect(r.x + padX + tabW + gap, y, tabW, 28f);
-
-            if (DrawBloodyButton(idPrefix + "_0", r0, label0, active == 0 ? _tabActiveStyle : _tabInactiveStyle))
-            {
-                if (active != 0) onChange(0);
-            }
-            if (active == 0) DrawLandingStyleFocusGlow(r0, GameCatalog.Hex("#e11d48"), 0.70f);
-
-            if (DrawBloodyButton(idPrefix + "_1", r1, label1, active == 1 ? _tabActiveStyle : _tabInactiveStyle))
-            {
-                if (active != 1) onChange(1);
-            }
-            if (active == 1) DrawLandingStyleFocusGlow(r1, GameCatalog.Hex("#e11d48"), 0.70f);
+            int count = IsMapSwitcherAvailable() ? PauseMainItemCount : PauseMainItemCount - 1;
+            return PauseMainButtonsTop + count * (PauseMainButtonH + PauseMainButtonGap) + 38f;
         }
 
         private void DrawPauseMainPage(Rect r)
         {
-            // Statut de sauvegarde en direct sous le titre
-            Color prevStatusCol = GUI.color;
-            Rect statusR = new Rect(r.x + 20f, r.y + 50f, r.width - 40f, 18f);
-            GUIStyle statusStyle = new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 };
-            if (_pauseSaveFeedbackTimer > 0f)
+            // La partie est sauvegardee a l'ouverture du menu : le confirmer sous le titre
+            if (_hasSavedThisSession)
             {
-                GUI.color = GameCatalog.Hex("#86efac");
-                GUI.Label(statusR, CrimsonLoc.Pick(
-                    "Partie sauvegardee ! Tu peux quitter sans rien perdre.",
-                    "Game saved! You can stop playing safely.",
-                    "Partida guardada! Puedes dejar de jugar sin perder nada."), statusStyle);
-            }
-            else if (CanSaveCurrentAliveRun() && _hasSavedThisSession)
-            {
-                int agoSec = Mathf.Max(0, Mathf.FloorToInt(Time.unscaledTime - _lastSaveUnscaledTime));
-                string agoTxt = agoSec <= 2
-                    ? CrimsonLoc.Pick("Sauvegarde a jour", "Save up to date", "Guardado al dia")
-                    : CrimsonLoc.Pick(
-                        $"Derniere sauvegarde : il y a {agoSec}s",
-                        $"Last saved: {agoSec}s ago",
-                        $"Ultimo guardado: hace {agoSec}s");
+                Color prevStatusCol = GUI.color;
                 GUI.color = new Color(0.84f, 0.76f, 0.80f, 0.86f);
-                GUI.Label(statusR, agoTxt, statusStyle);
+                GUI.Label(
+                    new Rect(r.x + 20f, r.y + 50f, r.width - 40f, 18f),
+                    CrimsonLoc.Pick6(
+                        "Partie sauvegardee", "Game saved", "Partida guardada",
+                        "Spiel gespeichert", "Partita salvata", "Jogo salvo"),
+                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
+                GUI.color = prevStatusCol;
             }
-            GUI.color = prevStatusCol;
 
-            float bx = r.x + 42f;
-            float bw = r.width - 84f;
-            float y = r.y + 72f;
-            float gap = 6f;
-            float availH = (r.yMax - 30f) - y;
-            float bh = Mathf.Clamp((availH - gap * 8f) / 9f, 29f, 36f);
-
-            if (DrawPauseMenuButton("pm_resume", new Rect(bx, y, bw, bh), T("REPRENDRE"), _pauseFocusIdx == 0 ? _btnRedStyle : _btnDarkStyle, 0))
-                SetPaused(false);
-            y += bh + gap;
-
-            bool canSave = CanSaveCurrentAliveRun();
-            bool justSaved = _pauseSaveFeedbackTimer > 0f;
-            string saveLbl = justSaved
-                ? CrimsonLoc.Pick("PARTIE SAUVEGARDEE !", "GAME SAVED!", "PARTIDA GUARDADA!")
-                : CrimsonLoc.Pick("SAUVEGARDER LA PARTIE", "SAVE GAME", "GUARDAR PARTIDA");
-            Rect saveRect = new Rect(bx, y, bw, bh);
-            if (canSave)
-            {
-                GUIStyle saveStyle = justSaved
-                    ? _btnGoldStyle
-                    : (_pauseFocusIdx == 1 ? _btnRedStyle : _btnDarkStyle);
-                if (DrawPauseMenuButton("pm_save_game", saveRect, saveLbl, saveStyle, 1))
-                    TriggerSaveFromPause();
-            }
-            else
-            {
-                Color prevS = GUI.color;
-                GUI.color = new Color(0.55f, 0.48f, 0.56f, 0.42f);
-                GUI.Box(saveRect, saveLbl, _btnDarkStyle);
-                GUI.color = prevS;
-            }
-            y += bh + gap;
+            float y = r.y + PauseMainButtonsTop;
+            DrawPauseMainItem(r, ref y, "pm_resume", T("REPRENDRE"), PauseItemResume);
 
             int unseenWardrobe = GetWardrobeUnseenCount();
             string wardrobeLbl = unseenWardrobe > 0
-                ? CrimsonLoc.Pick($"ARMOIRE (+{unseenWardrobe} NOUVEAU)", $"WARDROBE (+{unseenWardrobe} NEW)", $"ARMARIO (+{unseenWardrobe} NUEVO)")
+                ? CrimsonLoc.Pick6($"ARMOIRE (+{unseenWardrobe} NOUVEAU)", $"WARDROBE (+{unseenWardrobe} NEW)", $"ARMARIO (+{unseenWardrobe} NUEVO)", $"GARDEROBE (+{unseenWardrobe} NEU)", $"GUARDAROBA (+{unseenWardrobe} NUOVI)", $"GUARDA-ROUPA (+{unseenWardrobe} NOVO)")
                 : CrimsonLoc.Pick("ARMOIRE DU CHATEAU", "CASTLE WARDROBE", "ARMARIO DEL CASTILLO");
-            GUIStyle wardrobeStyle = _pauseFocusIdx == 2
-                ? _btnRedStyle
-                : (unseenWardrobe > 0 ? _btnGoldStyle : _btnDarkStyle);
-            if (DrawPauseMenuButton("pm_wardrobe", new Rect(bx, y, bw, bh), wardrobeLbl, wardrobeStyle, 2))
-            {
-                SetPaused(false);
-                OpenWardrobeModal(returnToPause: true);
-            }
-            y += bh + gap;
+            DrawPauseMainItem(r, ref y, "pm_wardrobe", wardrobeLbl, PauseItemWardrobe, highlight: unseenWardrobe > 0);
 
-            string mapLbl = CrimsonLoc.Pick("CARTES (MODE TEST)", "MAPS (TEST MODE)", "MAPAS (MODO PRUEBA)");
-            if (DrawPauseMenuButton("pm_maps", new Rect(bx, y, bw, bh), mapLbl, _pauseFocusIdx == 3 ? _btnRedStyle : _btnDarkStyle, 3))
+            if (IsMapSwitcherAvailable())
             {
-                SetPaused(false);
-                OpenMapSelectorModal(returnToPause: true);
+                DrawPauseMainItem(r, ref y, "pm_maps", CrimsonLoc.Pick6(
+                    "CARTES (GAME+)", "MAPS (GAME+)", "MAPAS (GAME+)",
+                    "KARTEN (GAME+)", "MAPPE (GAME+)", "MAPAS (GAME+)"), PauseItemMaps);
             }
-            y += bh + gap;
 
-            string helpLbl = CrimsonLoc.Pick("COMMANDES & AIDE", "CONTROLS & HELP", "CONTROLES Y AYUDA");
-            if (DrawPauseMenuButton("pm_help", new Rect(bx, y, bw, bh), helpLbl, _pauseFocusIdx == 4 ? _btnRedStyle : _btnDarkStyle, 4))
-            {
-                _pausePage = PausePage.Help;
-                _pauseHelpTab = 0;
-                _pauseFocusIdx = 1;
-                GamepadVectorDiagram.ResetAnimationState();
-            }
-            y += bh + gap;
-
-            if (DrawPauseMenuButton("pm_options", new Rect(bx, y, bw, bh), T("OPTIONS"), _pauseFocusIdx == 5 ? _btnRedStyle : _btnDarkStyle, 5))
-            {
-                _pausePage = PausePage.Options;
-                _pauseOptionsTab = 0;
-                _pauseFocusIdx = 0;
-            }
-            y += bh + gap;
-
-            string restartLbl = CrimsonLoc.Pick("RECOMMENCER LA RUN", "RESTART RUN", "REINICIAR PARTIDA");
-            Rect restartRect = new Rect(bx, y, bw, bh);
-            if (!_isDead)
-            {
-                if (DrawPauseMenuButton("pm_restart_run", restartRect, restartLbl, _pauseFocusIdx == 6 ? _btnRedStyle : _btnDarkStyle, 6))
-                    TriggerRestartRunFromPause();
-            }
-            else
-            {
-                Color prevR = GUI.color;
-                GUI.color = new Color(0.55f, 0.48f, 0.56f, 0.42f);
-                GUI.Box(restartRect, restartLbl, _btnDarkStyle);
-                GUI.color = prevR;
-            }
-            y += bh + gap;
-
-            string menuLbl = CrimsonLoc.Pick("SAUVEGARDER & MENU", "SAVE & TITLE MENU", "GUARDAR Y MENU");
-            Rect menuRect = new Rect(bx, y, bw, bh);
-            if (canSave)
-            {
-                if (DrawPauseMenuButton("pm_save_menu", menuRect, menuLbl, _pauseFocusIdx == 7 ? _btnRedStyle : _btnDarkStyle, 7))
-                    TriggerSaveAndReturnToMenuConfirm();
-            }
-            else
-            {
-                Color prevM = GUI.color;
-                GUI.color = new Color(0.55f, 0.48f, 0.56f, 0.42f);
-                GUI.Box(menuRect, menuLbl, _btnDarkStyle);
-                GUI.color = prevM;
-            }
-            y += bh + gap;
-
-            string quitLbl = canSave
-                ? CrimsonLoc.Pick("SAUVEGARDER & QUITTER", "SAVE & QUIT", "GUARDAR Y SALIR")
-                : T("QUITTER");
-            if (DrawPauseMenuButton("pm_quit", new Rect(bx, y, bw, bh), quitLbl, _pauseFocusIdx == 8 ? _btnRedStyle : _btnDarkStyle, 8))
-                TriggerQuitConfirm();
+            DrawPauseMainItem(r, ref y, "pm_options", T("OPTIONS"), PauseItemOptions);
+            DrawPauseMainItem(r, ref y, "pm_quit",
+                CrimsonLoc.Pick("SAUVEGARDER & QUITTER", "SAVE & QUIT", "GUARDAR Y SALIR"), PauseItemQuit);
         }
 
-        private void DrawPauseHelpPage(Rect r)
+        private void DrawPauseMainItem(Rect panel, ref float y, string id, string label, int item, bool highlight = false)
         {
-            DrawPauseSubTabs(
-                r,
-                "phelp_tab",
-                _pauseHelpTab,
-                T("COMMANDES"),
-                CrimsonLoc.Pick("GUIDE RAPIDE", "QUICK GUIDE", "GUIA RAPIDA"),
-                next =>
-                {
-                    _pauseHelpTab = next;
-                    _pauseFocusIdx = 0;
-                    if (next == 0) GamepadVectorDiagram.ResetAnimationState();
-                    _audio?.Play("click");
-                });
-
-            if (_pauseHelpTab == 0)
-                DrawPauseControlsTab(r);
-            else
-                DrawPauseQuickGuideTab(r);
+            GUIStyle style = _pauseFocusIdx == item
+                ? _btnRedStyle
+                : (highlight ? _btnGoldStyle : _btnDarkStyle);
+            Rect btnR = new Rect(panel.x + 42f, y, panel.width - 84f, PauseMainButtonH);
+            y += PauseMainButtonH + PauseMainButtonGap;
+            if (DrawPauseMenuButton(id, btnR, label, style, item))
+                ActivatePauseMainItem(item);
         }
 
         private void DrawPauseControlsTab(Rect r)
@@ -279,10 +148,13 @@ namespace CrimsonCampus
                     ? (!string.IsNullOrEmpty(featureTag) ? $" ({badge} - {featureTag})" : $" ({badge})")
                     : (!string.IsNullOrEmpty(featureTag) ? $" ({featureTag})" : ""));
             string padStatus = CrimsonGamepad.IsConnected
-                ? CrimsonLoc.Pick(
+                ? CrimsonLoc.Pick6(
                     $"Manette : {CrimsonGamepad.ConnectedName}{platformTag} — Appuie ou survole une commande",
                     $"Controller: {CrimsonGamepad.ConnectedName}{platformTag} — Press or hover any control",
-                    $"Mando: {CrimsonGamepad.ConnectedName}{platformTag} — Pulsa o pasa sobre un control")
+                    $"Mando: {CrimsonGamepad.ConnectedName}{platformTag} — Pulsa o pasa sobre un control",
+                    $"Controller: {CrimsonGamepad.ConnectedName}{platformTag} — Taste drucken oder Steuerung beruhren",
+                    $"Controller: {CrimsonGamepad.ConnectedName}{platformTag} — Premi o passa su un comando",
+                    $"Controle: {CrimsonGamepad.ConnectedName}{platformTag} — Pressione ou passe sobre um comando")
                 : CrimsonLoc.Pick(
                     "Clavier & Manette — Appuie sur une touche ou survole une commande pour l'animer",
                     "Keyboard & Controller — Press any key or hover any control to animate it",
@@ -322,17 +194,18 @@ namespace CrimsonCampus
                 IsCharmPulseUnlocked(),
                 CharmPulseUnlockCost);
 
+            if (!CanReplayFromPauseOptions())
+            {
+                if (DrawPauseMenuButton("pc_back", new Rect(x + (w - 190f) * 0.5f, btnY, 190f, 34f), T("RETOUR"), _btnRedStyle, 0))
+                    ClosePauseOptionsPage();
+                return;
+            }
+
             float halfW = (w - 12f) * 0.5f;
             if (DrawPauseMenuButton("pc_tuto", new Rect(x, btnY, halfW, 34f), T("REJOUER LE TUTORIEL"), _btnPurpleStyle, 0))
-            {
-                SetPaused(false);
-                RestartTutorial();
-            }
-            if (DrawPauseMenuButton("pc_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnDarkStyle, 1))
-            {
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 4;
-            }
+                ReplayTutorialFromPause();
+            if (DrawPauseMenuButton("pc_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 1))
+                ClosePauseOptionsPage();
         }
 
         private static readonly string[,] QuickGuideEntries =
@@ -352,6 +225,9 @@ namespace CrimsonCampus
             float w = r.width - 44f;
             float y = r.y + 92f;
             Color prev = GUI.color;
+            // Overflow : les polices gothiques depassent la hauteur de ligne et seraient rognees
+            GUIStyle headStyle = new GUIStyle(_boldStyle) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            GUIStyle bodyStyle = new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
 
             for (int i = 0; i < QuickGuideEntries.GetLength(0); i++)
             {
@@ -362,14 +238,21 @@ namespace CrimsonCampus
                 if (ic != null) GUI.DrawTexture(new Rect(x + 10f, y + 9f, 24f, 24f), ic);
 
                 GUI.color = GameCatalog.Hex("#f2cc72");
-                GUI.Label(new Rect(x + 42f, y + 3f, w - 50f, 18f), T(QuickGuideEntries[i, 1]), _boldStyle);
+                GUI.Label(new Rect(x + 42f, y + 3f, w - 50f, 18f), T(QuickGuideEntries[i, 1]), headStyle);
                 GUI.color = GameCatalog.Hex("#e6d2da");
-                GUI.Label(new Rect(x + 42f, y + 21f, w - 50f, 18f), T(QuickGuideEntries[i, 2]), _smallStyle);
+                GUI.Label(new Rect(x + 42f, y + 21f, w - 50f, 18f), T(QuickGuideEntries[i, 2]), bodyStyle);
                 GUI.color = prev;
                 y += 46f;
             }
 
             float btnY = r.yMax - 64f;
+            if (!CanReplayFromPauseOptions())
+            {
+                if (DrawPauseMenuButton("px_back", new Rect(x + (w - 190f) * 0.5f, btnY, 190f, 34f), T("RETOUR"), _btnRedStyle, 0))
+                    ClosePauseOptionsPage();
+                return;
+            }
+
             string storyLbl = CrimsonLoc.Pick("REVOIR L'HISTOIRE", "REPLAY STORY", "VER HISTORIA");
             if (CanReplayVictoryInPause())
             {
@@ -386,8 +269,7 @@ namespace CrimsonCampus
                 }
                 if (DrawPauseMenuButton("px_back", new Rect(x + (thirdW + gap) * 2f, btnY, thirdW, 34f), T("RETOUR"), _btnRedStyle, 2))
                 {
-                    _pausePage = PausePage.Main;
-                    _pauseFocusIdx = 4;
+                    ClosePauseOptionsPage();
                 }
             }
             else
@@ -399,56 +281,46 @@ namespace CrimsonCampus
                 }
                 if (DrawPauseMenuButton("px_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 1))
                 {
-                    _pausePage = PausePage.Main;
-                    _pauseFocusIdx = 4;
+                    ClosePauseOptionsPage();
                 }
             }
         }
 
-        private void DrawPauseSubTabs4(
-            Rect r,
-            string idPrefix,
-            int active,
-            string label0,
-            string label1,
-            string label2,
-            string label3,
-            System.Action<int> onChange)
+        private void DrawPauseOptionsTabs(Rect r)
         {
-            float padX = 20f;
-            float gap = 6f;
-            float y = r.y + 54f;
-            float tabW = (r.width - padX * 2f - gap * 3f) / 4f;
-            string[] labels = { label0, label1, label2, label3 };
-
-            for (int i = 0; i < 4; i++)
+            const float padX = 20f;
+            const float gap = 6f;
+            string[] labels =
             {
-                Rect tabR = new Rect(r.x + padX + i * (tabW + gap), y, tabW, 28f);
-                if (DrawBloodyButton(idPrefix + "_" + i, tabR, labels[i], active == i ? _tabActiveStyle : _tabInactiveStyle))
+                T("AUDIO"),
+                CrimsonLoc.Pick6("AFFICHAGE", "DISPLAY", "PANTALLA", "ANZEIGE", "SCHERMO", "TELA"),
+                "HDR",
+                T("LANGUE & JEU"),
+                T("COMMANDES"),
+                CrimsonLoc.Pick6("GUIDE", "GUIDE", "GUIA", "ANLEITUNG", "GUIDA", "GUIA")
+            };
+            float tabW = (r.width - padX * 2f - gap * (labels.Length - 1)) / labels.Length;
+
+            for (int i = 0; i < labels.Length; i++)
+            {
+                bool active = _pauseOptionsTab == i;
+                GUIStyle style = new GUIStyle(active ? _tabActiveStyle : _tabInactiveStyle);
+                GUIContent content = new GUIContent(labels[i]);
+                while (style.fontSize > 9 && style.CalcSize(content).x > tabW) style.fontSize--;
+
+                Rect tabR = new Rect(r.x + padX + i * (tabW + gap), r.y + 54f, tabW, 28f);
+                if (DrawBloodyButton("popt_tab_" + i, tabR, labels[i], style) && !active)
                 {
-                    if (active != i) onChange(i);
+                    SelectPauseOptionsTab(i);
+                    _audio?.Play("click");
                 }
-                if (active == i) DrawLandingStyleFocusGlow(tabR, GameCatalog.Hex("#e11d48"), 0.70f);
+                if (active) DrawLandingStyleFocusGlow(tabR, GameCatalog.Hex("#e11d48"), 0.70f);
             }
         }
 
         private void DrawPauseOptionsPage(Rect r)
         {
-            DrawPauseSubTabs4(
-                r,
-                "popt_tab",
-                _pauseOptionsTab,
-                T("AUDIO"),
-                T("AFFICHAGE & VFX"),
-                CrimsonLoc.Pick("HDR & ECRAN", "HDR & DISPLAY", "HDR Y PANTALLA"),
-                T("LANGUE & JEU"),
-                next =>
-                {
-                    _pauseHdrCalibrationOpen = false;
-                    _pauseOptionsTab = next;
-                    _pauseFocusIdx = 0;
-                    _audio?.Play("mystery_chime");
-                });
+            DrawPauseOptionsTabs(r);
 
             if (_pauseOptionsTab == 0)
                 DrawPauseOptionsAudioTab(r);
@@ -456,6 +328,10 @@ namespace CrimsonCampus
                 DrawPauseOptionsDisplayVfxTab(r);
             else if (_pauseOptionsTab == 2)
                 DrawPauseOptionsHdrDisplayTab(r);
+            else if (_pauseOptionsTab == PauseTabControls)
+                DrawPauseControlsTab(r);
+            else if (_pauseOptionsTab == PauseTabGuide)
+                DrawPauseQuickGuideTab(r);
             else
                 DrawPauseOptionsLanguageGameTab(r);
         }
@@ -591,8 +467,7 @@ namespace CrimsonCampus
 
             if (DrawPauseMenuButton("po_audio_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 7))
             {
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 5;
+                ClosePauseOptionsPage();
             }
         }
 
@@ -725,8 +600,7 @@ namespace CrimsonCampus
             // 6. Retour
             if (DrawPauseMenuButton("po_disp_back", new Rect(r.x + (r.width - 190f) * 0.5f, r.yMax - 64f, 190f, 34f), T("RETOUR"), _btnRedStyle, 6))
             {
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 5;
+                ClosePauseOptionsPage();
             }
         }
 
@@ -792,24 +666,15 @@ namespace CrimsonCampus
                 _smallStyle);
             GUI.color = prevGodHint;
 
-            // 2. Flag de test : Rose Scellee & Varehim
-            float testY = godY + 38f;
-            GUI.Label(new Rect(x, testY, lw, 28f), CrimsonLoc.Pick("Test : Rose & Varehim", "Test: Rose & Varehim", "Test: Rosa y Varehim"), _boldStyle);
-            if (DrawPauseMenuButton("po_teddy_varehim", new Rect(x + lw, testY, 116f, 28f), _teddyVarehimTestEnabled ? T("OUI") : T("NON"), _teddyVarehimTestEnabled ? _btnRedStyle : _btnDarkStyle, 2))
-            {
-                ToggleTeddyVarehimTestFlag();
-            }
-
-            // 3 & 4. Effacer progression + Retour
+            // 2 & 3. Effacer progression + Retour
             float btnY = r.yMax - 64f;
             float halfW = (totalW - 12f) * 0.5f;
-            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 3))
+            if (DrawPauseMenuButton("pause_erase", new Rect(x, btnY, halfW, 34f), T("EFFACER PROGRESSION"), _btnDarkStyle, 2))
                 TriggerEraseConfirm();
 
-            if (DrawPauseMenuButton("po_lang_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 4))
+            if (DrawPauseMenuButton("po_lang_back", new Rect(x + halfW + 12f, btnY, halfW, 34f), T("RETOUR"), _btnRedStyle, 3))
             {
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 5;
+                ClosePauseOptionsPage();
             }
         }
     }

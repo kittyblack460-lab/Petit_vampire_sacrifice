@@ -324,10 +324,13 @@ namespace CrimsonCampus
             Rect mm = GetMinimapRect();
             string closeKey = GetActionHint("grimoire");
             if (string.IsNullOrEmpty(closeKey)) closeKey = "B";
-            string msg = CrimsonLoc.Pick(
+            string msg = CrimsonLoc.Pick6(
                 $"DANGER PROCHE - [{closeKey}] FERMER",
                 $"CLOSE DANGER - [{closeKey}] CLOSE",
-                $"PELIGRO CERCA - [{closeKey}] CERRAR");
+                $"PELIGRO CERCA - [{closeKey}] CERRAR",
+                $"GEFAHR NAH - [{closeKey}] SCHLIESSEN",
+                $"PERICOLO VICINO - [{closeKey}] CHIUDI",
+                $"PERIGO PROXIMO - [{closeKey}] FECHAR");
 
             float pillW = Mathf.Min(216f, Mathf.Max(148f, drawerLeftX - 24f));
             float pillH = 26f;

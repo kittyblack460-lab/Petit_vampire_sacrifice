@@ -159,7 +159,7 @@ namespace CrimsonCampus
         private float GetTopCenterBelowTimerY()
         {
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
-            return 74f + introSlide;
+            return 80f + introSlide;
         }
 
         private static Color GetNightPhaseAccentColor(int phase)

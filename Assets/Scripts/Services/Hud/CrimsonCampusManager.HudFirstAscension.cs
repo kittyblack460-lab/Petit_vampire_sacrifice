@@ -97,10 +97,19 @@ namespace CrimsonCampus
             int gain = Math.Max(1, CrimsonBalance.CalcRunPrestigePoints(_state, IsPlayerAtAltar(), false));
             string keyHint = GetActionHint("grimoire");
             string roseWord = FormatRoseWord(gain);
-            ShowToast(CrimsonLoc.Pick(
-                $"Premiere Ascension prete ! Sacrifie-toi dans ETERNEL [{keyHint}] (+{gain} {roseWord}).",
-                $"First Ascension ready! Sacrifice yourself in ETERNAL [{keyHint}] (+{gain} {roseWord}).",
-                $"Primera Ascension lista! Sacrificate en ETERNO [{keyHint}] (+{gain} {roseWord})."));
+            ShowToast(CrimsonLoc.Pick6(
+                $"Premiere Ascension prete ! Va dans ETERNEL [{keyHint}] (+{gain} {roseWord}).",
+                $"First Ascension ready! Go to ETERNAL [{keyHint}] (+{gain} {roseWord}).",
+                $"Primera Ascension lista! Ve a ETERNO [{keyHint}] (+{gain} {roseWord}).",
+                $"Erster Aufstieg bereit! Geh zu EWIG [{keyHint}] (+{gain} {roseWord}).",
+                $"Prima Ascensione pronta! Vai in ETERNO [{keyHint}] (+{gain} {roseWord}).",
+                $"Primeira Ascensao pronta! Va em ETERNO [{keyHint}] (+{gain} {roseWord})."));
+        }
+
+        // Verbe unique pour le joueur : "ascender" (le mot "sacrifier" est reserve aux filles)
+        private static string GetAscendVerbLabel()
+        {
+            return CrimsonLoc.Pick6("FAIS TON ASCENSION", "ASCEND", "ASCIENDE", "STEIG AUF", "ASCENDI", "ASCENDA");
         }
 
         private static string FormatRoseWord(int count)
@@ -191,23 +200,20 @@ namespace CrimsonCampus
             string roseWord = FormatRoseWord(gainNow).ToUpperInvariant();
             string keyHint = GetActionHint("grimoire");
 
-            string title = CrimsonLoc.Pick(
-                $"SACRIFIE-TOI  (+{gainNow} {roseWord})",
-                $"SACRIFICE YOURSELF (+{gainNow} {roseWord})",
-                $"SACRIFICATE (+{gainNow} {roseWord})");
+            string title = $"{GetAscendVerbLabel()} (+{gainNow} {roseWord})";
 
             string sub;
             if (_usingGamepad)
             {
                 sub = atAltar
-                    ? CrimsonLoc.Pick($"[{keyHint}] -> ETERNEL (AUTEL +10% !)", $"[{keyHint}] -> ETERNAL (ALTAR +10%!)", $"[{keyHint}] -> ETERNO (ALTAR +10%!)")
-                    : CrimsonLoc.Pick($"[{keyHint}] -> ETERNEL (1eres Roses)", $"[{keyHint}] -> ETERNAL (1st Roses)", $"[{keyHint}] -> ETERNO (1as Rosas)");
+                    ? CrimsonLoc.Pick6($"[{keyHint}] -> ETERNEL (AUTEL +10% !)", $"[{keyHint}] -> ETERNAL (ALTAR +10%!)", $"[{keyHint}] -> ETERNO (ALTAR +10%!)", $"[{keyHint}] -> EWIG (ALTAR +10%!)", $"[{keyHint}] -> ETERNO (ALTARE +10%!)", $"[{keyHint}] -> ETERNO (ALTAR +10%!)")
+                    : CrimsonLoc.Pick6($"[{keyHint}] -> ETERNEL (1eres Roses)", $"[{keyHint}] -> ETERNAL (1st Roses)", $"[{keyHint}] -> ETERNO (1as Rosas)", $"[{keyHint}] -> EWIG (erste Rosen)", $"[{keyHint}] -> ETERNO (prime Rose)", $"[{keyHint}] -> ETERNO (1as Rosas)");
             }
             else
             {
                 sub = atAltar
-                    ? CrimsonLoc.Pick($"Clique ou [{keyHint}]  |  AUTEL +10% !", $"Click or [{keyHint}]  |  ALTAR +10%!", $"Clic o [{keyHint}]  |  ALTAR +10%!")
-                    : CrimsonLoc.Pick($"Clique ici ou [{keyHint}] -> Eternel", $"Click here or [{keyHint}] -> Eternal", $"Clic aqui o [{keyHint}] -> Eterno");
+                    ? CrimsonLoc.Pick6($"Clique ou [{keyHint}]  |  AUTEL +10% !", $"Click or [{keyHint}]  |  ALTAR +10%!", $"Clic o [{keyHint}]  |  ALTAR +10%!", $"Klick oder [{keyHint}]  |  ALTAR +10%!", $"Clicca o [{keyHint}]  |  ALTARE +10%!", $"Clique ou [{keyHint}]  |  ALTAR +10%!")
+                    : CrimsonLoc.Pick6($"Clique ici ou [{keyHint}] -> Eternel", $"Click here or [{keyHint}] -> Eternal", $"Clic aqui o [{keyHint}] -> Eterno", $"Hier klicken oder [{keyHint}] -> Ewig", $"Clicca qui o [{keyHint}] -> Eterno", $"Clique aqui ou [{keyHint}] -> Eterno");
             }
 
             float textX = r.x + 48f;
@@ -280,14 +286,20 @@ namespace CrimsonCampus
             _firstAscBannerSubStyle.normal.textColor = GameCatalog.Hex("#f5e6e8");
             GUI.color = new Color(1f, 1f, 1f, alpha);
 
-            string title = CrimsonLoc.Pick(
-                $"PREMIER AUTO-SACRIFICE PRET !  (+{gain} {roseWord})",
-                $"FIRST SELF-SACRIFICE READY!  (+{gain} {roseWord})",
-                $"PRIMER AUTOSACRIFICIO LISTO!  (+{gain} {roseWord})");
-            string sub = CrimsonLoc.Pick(
+            string title = CrimsonLoc.Pick6(
+                $"PREMIERE ASCENSION PRETE !  (+{gain} {roseWord})",
+                $"FIRST ASCENSION READY!  (+{gain} {roseWord})",
+                $"PRIMERA ASCENSION LISTA!  (+{gain} {roseWord})",
+                $"ERSTER AUFSTIEG BEREIT!  (+{gain} {roseWord})",
+                $"PRIMA ASCENSIONE PRONTA!  (+{gain} {roseWord})",
+                $"PRIMEIRA ASCENSAO PRONTA!  (+{gain} {roseWord})");
+            string sub = CrimsonLoc.Pick6(
                 $"Ouvre ETERNEL [{keyHint}] ou clique le badge dore pour tes Roses Eternelles",
                 $"Open ETERNAL [{keyHint}] or click the gold badge to claim Eternal Roses",
-                $"Abre ETERNO [{keyHint}] o haz clic en el aviso dorado por tus Rosas Eternas");
+                $"Abre ETERNO [{keyHint}] o haz clic en el aviso dorado por tus Rosas Eternas",
+                $"Offne EWIG [{keyHint}] oder klicke auf das goldene Abzeichen fur deine Ewigen Rosen",
+                $"Apri ETERNO [{keyHint}] o clicca il distintivo dorato per le tue Rose Eterne",
+                $"Abra ETERNO [{keyHint}] ou clique no selo dourado para suas Rosas Eternas");
 
             GUI.Label(new Rect(br.x + 42f, br.y + 6f, br.width - 52f, 22f), title, _firstAscBannerTitleStyle);
             GUI.Label(new Rect(br.x + 42f, br.y + 29f, br.width - 52f, 19f), sub, _firstAscBannerSubStyle);

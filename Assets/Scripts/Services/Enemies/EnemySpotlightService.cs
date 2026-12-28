@@ -223,21 +223,16 @@ namespace CrimsonCampus
             {
                 hasCone = true;
                 coneCol = VarehimCol;
-                coneLen = 4.5f;
-                coneWidth = 3.2f;
-                coneAlpha = 0.28f;
+                coneLen = 4.0f;
+                coneWidth = 2.7f;
+                coneAlpha = 0.14f;
                 coneHdr = HdrMode.Glow;
 
-                hasHalo = true;
-                haloKey = "enemy_halo_varehim";
-                haloCol = VarehimCol;
-                haloAlpha = 0.42f;
-                haloScale = 1.04f;
-                haloHdr = HdrMode.Glow;
+                hasHalo = false;
 
-                hasRim = true;
+                hasRim = false;
                 rimCol = VarehimRimCol;
-                rimAlpha = 0.60f;
+                rimAlpha = 0f;
             }
 
             if (!hasCone && !hasHalo && !hasRim && !revealOnLightning)
@@ -503,8 +498,7 @@ namespace CrimsonCampus
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = VfxMoonlightSprites.GetContrastedHaloSprite("morgana_eclipse_halo", Color.white, 96);
             sr.sortingOrder = -9945;
-            sr.color = new Color(MorganaPurpleCol.r, MorganaPurpleCol.g, MorganaPurpleCol.b, 0.34f);
-            CrimsonHdrMaterials.ApplyMagicPulse(sr);
+            sr.color = new Color(MorganaGoldCol.r, MorganaGoldCol.g, MorganaGoldCol.b, 0.20f);
             return sr;
         }
 
@@ -521,22 +515,17 @@ namespace CrimsonCampus
 
             haloSr.enabled = true;
             float ei = Mathf.Clamp01(eclipseIntensity);
-            float slowWave = 0.5f + 0.5f * Mathf.Sin(time * 2.6f);
-            float fastWave = 0.5f + 0.5f * Mathf.Sin(time * 5.2f + 1.1f);
+            float slowWave = 0.5f + 0.5f * Mathf.Sin(time * 2.0f);
 
-            Color baseTint = primaryTint.maxColorComponent > 0.05f ? primaryTint : MorganaPurpleCol;
-            float goldBlend = fastWave * (0.20f + 0.30f * ei);
-            Color finalCol = Color.Lerp(baseTint, MorganaGoldCol, goldBlend);
-
-            float oledMult = CrimsonDisplayProfile.IsOledProfileActive ? 1.14f : 1.0f;
-            float vfxScale = vfxLevel == CrimsonVfxSettings.LevelLow ? 0.78f : (vfxLevel == CrimsonVfxSettings.LevelHigh ? 1.10f : 1.0f);
-            float alpha = Mathf.Lerp(0.26f, 0.56f, ei) * (0.86f + 0.14f * slowWave) * oledMult * vfxScale;
+            Color finalCol = MorganaGoldCol;
+            float vfxScale = vfxLevel == CrimsonVfxSettings.LevelLow ? 0.70f : 1.0f;
+            float alpha = Mathf.Lerp(0.08f, 0.14f, ei) * (0.90f + 0.10f * slowWave) * vfxScale;
             finalCol.a = Mathf.Clamp01(alpha);
             haloSr.color = finalCol;
 
-            float scale = Mathf.Lerp(0.92f, 1.28f, ei) * (0.94f + 0.08f * slowWave);
+            float scale = Mathf.Lerp(0.86f, 1.05f, ei) * (0.96f + 0.04f * slowWave);
             haloSr.transform.localScale = new Vector3(scale, scale, 1f);
-            haloSr.transform.localRotation = Quaternion.Euler(0f, 0f, time * (12f + 18f * ei));
+            haloSr.transform.localRotation = Quaternion.Euler(0f, 0f, time * 8f);
         }
 
         private static void ApplyHdrMode(SpriteRenderer sr, HdrMode mode)

@@ -107,23 +107,29 @@ namespace CrimsonCampus
             int bonusPct = (newRank - 1) * 8;
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 2.15f,
-                CrimsonLoc.Pick($"RANG {newRank} ! +{bonusPct}% SANG", $"RANK {newRank}! +{bonusPct}% BLOOD", $"RANGO {newRank}! +{bonusPct}% SANGRE"),
+                CrimsonLoc.Pick6($"RANG {newRank} ! +{bonusPct}% SANG", $"RANK {newRank}! +{bonusPct}% BLOOD", $"RANGO {newRank}! +{bonusPct}% SANGRE", $"RANG {newRank}! +{bonusPct}% BLUT", $"RANGO {newRank}! +{bonusPct}% SANGUE", $"RANK {newRank}! +{bonusPct}% SANGUE"),
                 accent);
 
             string unlockSummary = CrimsonBalance.GetRankUnlockSummary(newRank);
             if (!string.IsNullOrEmpty(unlockSummary))
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"RANG {newRank} (+{bonusPct}% Sang) ! {unlockSummary}",
                     $"RANK {newRank} (+{bonusPct}% Blood)! {unlockSummary}",
-                    $"RANGO {newRank} (+{bonusPct}% Sangre)! {unlockSummary}"));
+                    $"RANGO {newRank} (+{bonusPct}% Sangre)! {unlockSummary}",
+                    $"RANG {newRank} (+{bonusPct}% Blut)! {unlockSummary}",
+                    $"RANGO {newRank} (+{bonusPct}% Sangue)! {unlockSummary}",
+                    $"RANK {newRank} (+{bonusPct}% Sangue)! {unlockSummary}"));
             }
             else
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"RANG {newRank} ! Puissance vampirique +{bonusPct}% Sang !",
                     $"RANK {newRank}! Vampiric power +{bonusPct}% Blood!",
-                    $"RANGO {newRank}! Poder vampirico +{bonusPct}% Sangre!"));
+                    $"RANGO {newRank}! Poder vampirico +{bonusPct}% Sangre!",
+                    $"RANG {newRank}! Vampirkraft +{bonusPct}% Blut!",
+                    $"RANGO {newRank}! Potere vampirico +{bonusPct}% Sangue!",
+                    $"RANK {newRank}! Poder vampirico +{bonusPct}% Sangue!"));
             }
         }
 
@@ -212,15 +218,21 @@ namespace CrimsonCampus
             _rankBannerTitleStyle.normal.textColor = accent;
             _rankBannerSubStyle.normal.textColor = GameCatalog.Hex("#f5e6e8");
             GUI.color = new Color(1f, 1f, 1f, alpha);
-            string title = CrimsonLoc.Pick(
+            string title = CrimsonLoc.Pick6(
                 $"RANG {_rankUpBannerRank} ATTEINT !",
                 $"RANK {_rankUpBannerRank} REACHED!",
-                $"RANGO {_rankUpBannerRank} ALCANZADO!");
+                $"RANGO {_rankUpBannerRank} ALCANZADO!",
+                $"RANG {_rankUpBannerRank} ERREICHT!",
+                $"RANGO {_rankUpBannerRank} RAGGIUNTO!",
+                $"RANK {_rankUpBannerRank} ALCANCADO!");
             int bonusPct = (_rankUpBannerRank - 1) * 8;
-            string sub = CrimsonLoc.Pick(
+            string sub = CrimsonLoc.Pick6(
                 $"PUISSANCE VAMPIRIQUE  |  +{bonusPct}% SANG",
                 $"VAMPIRIC POWER  |  +{bonusPct}% BLOOD",
-                $"PODER VAMPIRICO  |  +{bonusPct}% SANGRE");
+                $"PODER VAMPIRICO  |  +{bonusPct}% SANGRE",
+                $"VAMPIRKRAFT  |  +{bonusPct}% BLUT",
+                $"POTERE VAMPIRICO  |  +{bonusPct}% SANGUE",
+                $"PODER VAMPIRICO  |  +{bonusPct}% SANGUE");
             GUI.Label(new Rect(br.x + 36f, br.y + 5f, br.width - 48f, 22f), title, _rankBannerTitleStyle);
             GUI.Label(new Rect(br.x + 36f, br.y + 27f, br.width - 48f, 18f), sub, _rankBannerSubStyle);
             if (hasUnlock)

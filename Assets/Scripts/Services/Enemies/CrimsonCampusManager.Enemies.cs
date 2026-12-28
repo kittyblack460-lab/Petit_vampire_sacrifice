@@ -34,6 +34,7 @@ namespace CrimsonCampus
                 case EnemyKind.PackHound:
                     return 0;
                 case EnemyKind.HunterElite:
+                case EnemyKind.WerewolfAlpha:
                     return 1;
                 case EnemyKind.Exorcist:
                 case EnemyKind.Werewolf:
@@ -102,7 +103,7 @@ namespace CrimsonCampus
             {
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 2.55f,
-                    CrimsonLoc.Pick($"-{retreated} ENNEMI(S) REPOUSSE(S) !", $"-{retreated} ENEMY(S) DISPERSED!", $"-{retreated} ENEMIGO(S) DISPERSADO(S)!"),
+                    CrimsonLoc.Pick6($"-{retreated} ENNEMI(S) REPOUSSE(S) !", $"-{retreated} ENEMY(S) DISPERSED!", $"-{retreated} ENEMIGO(S) DISPERSADO(S)!", $"-{retreated} FEIND(E) VERTRIEBEN!", $"-{retreated} NEMICO(I) RESPINTO(I)!", $"-{retreated} INIMIGO(S) DISPERSADO(S)!"),
                     GameCatalog.Hex("#86efac"));
             }
 
@@ -189,7 +190,8 @@ namespace CrimsonCampus
             if (kind == EnemyKind.PackHound) return false;
             if (kind == EnemyKind.Exorcist) return CountActiveExorcists() < 1;
             if (kind == EnemyKind.Hunter || kind == EnemyKind.HunterElite) return CountActiveCoreHunters() < 1;
-            if (kind == EnemyKind.WerewolfAlpha || kind == EnemyKind.WerewolfBoss) return CountActiveAlphaWolves() < 1;
+            if (kind == EnemyKind.WerewolfBoss) return false;
+            if (kind == EnemyKind.WerewolfAlpha) return CountActiveAlphaWolves() < 1;
             return true;
         }
 
@@ -207,7 +209,9 @@ namespace CrimsonCampus
 
         private void UpdateThreatsAndEnemies(float dt, float varehimDt = -1f)
         {
-            UpdateNightEscalationAndRaids(dt);
+            bool morganaVisitQuiet = ShouldPauseEnemiesForMorganaVisit();
+            if (!morganaVisitQuiet)
+                UpdateNightEscalationAndRaids(dt);
 
             // Pendant le climax de victoire, les ennemis restent animes pour fuir hors de l'ecran
             if (IsVictorySequenceActive())
@@ -248,6 +252,16 @@ namespace CrimsonCampus
                 if (_holyWaterZones.Count > 0) ClearHolyWaterZones();
                 UpdateSolarSpotlights(dt, 0);
                 if (_projectiles.Count > 0 && peacefulEternal) ClearProjectiles();
+                return;
+            }
+
+            // Visite physique courte de Morgana apres Ascension (4s) : aucun ennemi pour laisser lire tranquillement
+            if (morganaVisitQuiet)
+            {
+                _hunterHeat = 0f;
+                UpdateHolyWaterZones(dt);
+                UpdateSolarSpotlights(dt, 0);
+                UpdateActiveEnemies(dt, GetTotalGirls(), 0, varehimDt);
                 return;
             }
 
@@ -327,10 +341,13 @@ namespace CrimsonCampus
             {
                 TelemetryOnThreatTierChanged(threatTier);
                 _audio.Play("threat_up");
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"MENACE NIV.{threatTier} ! La meute de Loups-Garous s'intensifie !",
                     $"THREAT LV.{threatTier}! The Werewolf pack intensifies!",
-                    $"AMENAZA NV.{threatTier}! La manada de Hombres Lobo se intensifica!"));
+                    $"AMENAZA NV.{threatTier}! La manada de Hombres Lobo se intensifica!",
+                    $"GEFAHR ST.{threatTier}! Das Werwolfsrudel wird starker!",
+                    $"MINACCIA LIV.{threatTier}! Il branco di Lupi Mannari si intensifica!",
+                    $"AMEACA NV.{threatTier}! A alcateia de Lobisomens se intensifica!"));
                 NotifyMissionEvent(MissionEventType.ThreatChanged, threatTier);
             }
             _lastThreatTier = threatTier;
@@ -338,15 +355,23 @@ namespace CrimsonCampus
             // Toujours au minimum un Loup-Garou en chasse (meme lent au debut) ; meute complete apres 45s (ou des qu'une meute depasse le seuil Chasseur)
             bool bloodMoonFrenzy = _state.moonTimeLeft > 0f;
             bool packScentActive = packExcess >= 3;
-            bool werewolfGracePassed = survivalTime >= 45f || permHunt || packExcess >= 1;
+            bool ensureSecondWolf = CrimsonBalance.ShouldEnsureSecondWerewolf(_state, followersCount, isNgPlus);
+            bool alphaWolfTriggered = CrimsonBalance.ShouldSpawnAlphaWerewolf(_state, followersCount, isNgPlus);
+            bool needAlphaWolf = !spawnPausedAfterSacrifice && alphaWolfTriggered && activeAlphas < 1;
+            bool needSecondWolf = !spawnPausedAfterSacrifice && ensureSecondWolf && activeWolves < 2;
+            bool werewolfGracePassed = survivalTime >= 45f || permHunt || packExcess >= 1 || ensureSecondWolf || alphaWolfTriggered;
             int maxWolves = CrimsonBalance.CalcMaxWerewolves(threatTier, _state, isNgPlus, followersCount);
-            int targetAlphas = Math.Min(1, CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus));
+            int targetAlphas = Math.Min(1, CrimsonBalance.CalcTargetAlphaWolves(threatTier, _state, isNgPlus, followersCount));
             bool needGuaranteedWolf = activeWolves == 0 && maxWolves >= 1;
             bool canSpawnAdditionalWolf = !spawnPausedAfterSacrifice && werewolfGracePassed && activeWolves < maxWolves && activeTotal < maxTotal;
             if (!inTree && (needGuaranteedWolf || canSpawnAdditionalWolf))
             {
                 if (needGuaranteedWolf)
                     _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 1.25f);
+                else if (needAlphaWolf)
+                    _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 1.50f);
+                else if (needSecondWolf)
+                    _werewolfCheckTimer = Mathf.Min(_werewolfCheckTimer, 2.00f);
 
                 float packRateBoost = packExcess >= 1 ? (1f + Mathf.Min(2.0f, packExcess * 0.10f)) : 1.0f;
                 float powerRateBoost = 1f + powerPressure * 0.045f + highRankTier * 0.14f;
@@ -358,13 +383,18 @@ namespace CrimsonCampus
                     _werewolfCheckTimer = Mathf.Max(minWolfCd, werewolfCheckInterval * 0.78f - threatTier * 0.26f - rankTier * 0.28f);
                     float packChanceBonus = packExcess >= 1 ? Mathf.Min(0.32f, packExcess * 0.02f) : 0f;
                     float chance = Mathf.Min(0.96f, werewolfSpawnChance + threatTier * 0.05f + rankTier * 0.045f + (bloodMoonFrenzy ? 0.12f : 0f) + packChanceBonus);
-                    if (needGuaranteedWolf || (activeTotal < maxTotal && UnityEngine.Random.value < chance))
+                    bool guaranteedSpawn = needGuaranteedWolf || needAlphaWolf || needSecondWolf;
+                    if (needGuaranteedWolf || (activeTotal < maxTotal && (guaranteedSpawn || UnityEngine.Random.value < chance)))
                     {
-                        bool spawnAlpha = activeAlphas < targetAlphas;
-                        SpawnEnemy(spawnAlpha ? EnemyKind.WerewolfAlpha : EnemyKind.Werewolf);
+                        bool spawnAlpha = needAlphaWolf && activeWolves >= 1 && activeAlphas < targetAlphas;
+                        EnemyKind wolfKind = spawnAlpha ? EnemyKind.WerewolfAlpha : EnemyKind.Werewolf;
+                        SpawnEnemy(wolfKind);
                         activeWolves++;
                         activeTotal++;
-                        if (spawnAlpha) activeAlphas++;
+                        if (spawnAlpha)
+                        {
+                            activeAlphas++;
+                        }
                     }
                 }
             }

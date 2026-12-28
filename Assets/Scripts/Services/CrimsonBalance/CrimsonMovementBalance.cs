@@ -207,5 +207,19 @@ namespace CrimsonCampus
         {
             return CalcRadarRadiusForLevel(GetMetaLevel(s, "meta_radar"));
         }
+
+        public const int FovMaxLevel = 5;
+        public const float FovBonusPerLevel = 0.07f; // 5 paliers x +7% = +35% FOV max
+
+        public static float CalcCameraFovMultForLevel(int level)
+        {
+            int clamped = Mathf.Clamp(level, 0, FovMaxLevel);
+            return 1f + clamped * FovBonusPerLevel;
+        }
+
+        public static float CalcCameraFovMult(SaveState s)
+        {
+            return CalcCameraFovMultForLevel(GetMetaLevel(s, "meta_fov"));
+        }
     }
 }

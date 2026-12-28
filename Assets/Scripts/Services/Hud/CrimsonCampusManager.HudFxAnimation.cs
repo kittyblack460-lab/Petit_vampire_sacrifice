@@ -39,17 +39,9 @@ namespace CrimsonCampus
                 return;
             }
 
-            Rect dock = GetBottomDockRect();
-            float slotS = 64f;
-            float gap = 16f;
-            float startX = dock.x + (dock.width - (slotS * 2f + gap)) * 0.5f;
-            float slotY = dock.y + 15f;
-            Rect sr = new Rect(startX + (slotS + gap) * slotIndex, slotY, slotS, slotS);
-
+            // Les 2 slots d'action (Dash & Baiser) sont masques du HUD pour epurer l'ecran
             if (slotIndex == 0) _slotDashRecoil = 1f;
             else _slotPulseRecoil = 1f;
-
-            SpawnHudBloodBurst(sr, 6);
         }
 
         private void UpdateHudAnimations(float dt)
@@ -68,6 +60,9 @@ namespace CrimsonCampus
             _modalClosedFromGui = false;
             if (_showConfirmModal)
             {
+                if (_modalInputGuardTimer > 0f)
+                    _modalInputGuardTimer = Mathf.Max(0f, _modalInputGuardTimer - udt);
+
                 Vector2 padMove = CrimsonGamepad.MoveVector;
                 if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.Q)
                     || PadDown(PadButton.DpadLeft) || (padMove.x < -0.55f && _modalFocusIdx != 0))
@@ -82,27 +77,30 @@ namespace CrimsonCampus
                     _modalFocusIdx = 1;
                 }
 
-                if (Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.B))
+                if (_modalInputGuardTimer <= 0f && Time.frameCount > _modalOpenedFrame)
                 {
-                    _showConfirmModal = false;
-                    _modalClosedThisFrame = true;
-                    _pointerTarget = null;
-                    Action cancelCb = _modalCancelAction;
-                    _modalAction = null;
-                    _modalCancelAction = null;
-                    cancelCb?.Invoke();
-                }
-                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
-                    || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A))
-                {
-                    bool confirmed = _modalFocusIdx == 1;
-                    _showConfirmModal = false;
-                    _modalClosedThisFrame = true;
-                    _pointerTarget = null;
-                    Action cb = confirmed ? _modalAction : _modalCancelAction;
-                    _modalAction = null;
-                    _modalCancelAction = null;
-                    cb?.Invoke();
+                    if (Input.GetKeyDown(KeyCode.Escape) || PadDown(PadButton.B))
+                    {
+                        _showConfirmModal = false;
+                        _modalClosedThisFrame = true;
+                        _pointerTarget = null;
+                        Action cancelCb = _modalCancelAction;
+                        _modalAction = null;
+                        _modalCancelAction = null;
+                        cancelCb?.Invoke();
+                    }
+                    else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
+                        || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A))
+                    {
+                        bool confirmed = _modalFocusIdx == 1;
+                        _showConfirmModal = false;
+                        _modalClosedThisFrame = true;
+                        _pointerTarget = null;
+                        Action cb = confirmed ? _modalAction : _modalCancelAction;
+                        _modalAction = null;
+                        _modalCancelAction = null;
+                        cb?.Invoke();
+                    }
                 }
             }
 
@@ -178,6 +176,8 @@ namespace CrimsonCampus
             _slotSacRecoil = Mathf.Max(0f, _slotSacRecoil - udt * 4.5f);
             _slotDashReadyFlash = Mathf.Max(0f, _slotDashReadyFlash - udt * 2.4f);
             _slotPulseReadyFlash = Mathf.Max(0f, _slotPulseReadyFlash - udt * 2.4f);
+
+            UpdateSuperReadyCue(udt);
 
             // Flash lumineux quand une competence finit de recharger
             bool dashCooling = _dashCooldown > 0f;

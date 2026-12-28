@@ -131,7 +131,6 @@ namespace CrimsonCampus
             if (spawnBurstFx)
             {
                 SpawnBurst(_playerPos + Vector2.up * 0.8f, 8, floatColor);
-                _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
             }
             if (!string.IsNullOrEmpty(floatEffectText))
                 SpawnFloatLabel(_playerPos + Vector2.up * 1.65f, floatEffectText, floatColor);
@@ -148,12 +147,15 @@ namespace CrimsonCampus
             _state.upgrades.Add(u.Id);
             _audio.Play("buy");
             int pct = Mathf.RoundToInt((float)((u.BloodMult - 1.0) * 100.0));
-            string fxTxt = CrimsonLoc.Pick($"+{pct}% SANG  +{u.Allure} CHARME", $"+{pct}% BLOOD  +{u.Allure} CHARM", $"+{pct}% SANGRE  +{u.Allure} ENCANTO");
+            string fxTxt = CrimsonLoc.Pick6($"+{pct}% SANG  +{u.Allure} CHARME", $"+{pct}% BLOOD  +{u.Allure} CHARM", $"+{pct}% SANGRE  +{u.Allure} ENCANTO", $"+{pct}% BLUT  +{u.Allure} CHARME", $"+{pct}% SANGUE  +{u.Allure} FASCINO", $"+{pct}% SANGUE  +{u.Allure} CHARME");
             OnRunUpgradePurchased(fxTxt, GameCatalog.Hex("#fde047"), true);
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 "Look acquis : " + u.Name + " (+" + pct + "% Sang, +" + u.Allure + " Charme)",
                 "Look acquired: " + T(u.Name) + " (+" + pct + "% Blood, +" + u.Allure + " Charm)",
-                "Estilo adquirido: " + T(u.Name) + " (+" + pct + "% Sangre, +" + u.Allure + " Encanto)"));
+                "Estilo adquirido: " + T(u.Name) + " (+" + pct + "% Sangre, +" + u.Allure + " Encanto)",
+                "Neuer Look: " + T(u.Name) + " (+" + pct + "% Blut, +" + u.Allure + " Charme)",
+                "Nuovo stile: " + T(u.Name) + " (+" + pct + "% Sangue, +" + u.Allure + " Fascino)",
+                "Novo estilo: " + T(u.Name) + " (+" + pct + "% Sangue, +" + u.Allure + " Charme)"));
             NotifyNewGirlArchetypesUnlocked(prevAllure);
             RefreshPlayerSprite();
             NotifyTutorialUpgradeBought();
@@ -206,13 +208,34 @@ namespace CrimsonCampus
 
             _audio.Play("meta_buy");
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#f2cc72"));
-            _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.5f);
             if (def.Id == "meta_radar" && lvl + 1 >= def.MaxLevel)
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"{T(def.Name)} MAX : toute la carte revelee !",
                     $"{T(def.Name)} MAX: entire map revealed!",
-                    $"{T(def.Name)} MAX: todo el mapa revelado!"));
+                    $"{T(def.Name)} MAX: todo el mapa revelado!",
+                    $"{T(def.Name)} MAX: ganze Karte aufgedeckt!",
+                    $"{T(def.Name)} MAX: tutta la mappa rivelata!",
+                    $"{T(def.Name)} MAX: mapa inteiro revelado!"));
+            }
+            else if (def.Id == "meta_fov")
+            {
+                int fovPct = Mathf.RoundToInt((CrimsonBalance.CalcCameraFovMultForLevel(lvl + 1) - 1f) * 100f);
+                SpawnFloatLabel(_playerPos + Vector2.up * 1.65f, $"+{fovPct}% FOV", GameCatalog.Hex("#a5b4fc"));
+                if (lvl + 1 >= def.MaxLevel)
+                {
+                    ShowToast(CrimsonLoc.Pick6(
+                        $"{T(def.Name)} MAX : champ de vision +{fovPct}% !",
+                        $"{T(def.Name)} MAX: +{fovPct}% field of view!",
+                        $"{T(def.Name)} MAX: campo de vision +{fovPct}%!",
+                        $"{T(def.Name)} MAX: Sichtfeld +{fovPct}%!",
+                        $"{T(def.Name)} MAX: campo visivo +{fovPct}%!",
+                        $"{T(def.Name)} MAX: campo de visao +{fovPct}%!"));
+                }
+                else
+                {
+                    ShowToast($"{T(def.Name)} {CrimsonLoc.Pick6("Niv.", "Lv.", "Nv.", "St.", "Liv.", "Nv.")}{lvl + 1}/{def.MaxLevel} (+{fovPct}% FOV)");
+                }
             }
             else
             {
@@ -234,6 +257,8 @@ namespace CrimsonCampus
             }
             int gain = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, atAltar, false), GetTutorialGuaranteedAscensionRoses());
             if (gain < 1) return;
+
+            RecordMorganaTauntMilestoneProgress(CrimsonBalance.CalcBloodGoalProgress01(Math.Max(_state.runBlood, _state.bestRunBlood)));
 
             _state.roses += gain;
             _state.lifetimeRoses += gain;

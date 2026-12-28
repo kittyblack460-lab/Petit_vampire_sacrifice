@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace CrimsonCampus
 {
-    // Menu pause structure en sous-menus (Reprendre / Commandes / Options / Codex / Quitter).
+    // Menu pause structure en sous-menus (Reprendre / Armoire / Cartes / Options / Quitter).
     // Navigation fluide souris, clavier et manette. Zero emoji.
     public partial class CrimsonCampusManager
     {
@@ -42,14 +42,29 @@ namespace CrimsonCampus
         private enum PausePage
         {
             Main = 0,
-            Help = 1,
-            Options = 2
+            Options = 1
         }
+
+        // Boutons de la page principale (indices de focus)
+        private const int PauseItemResume = 0;
+        private const int PauseItemWardrobe = 1;
+        private const int PauseItemMaps = 2;   // visible apres la victoire seulement
+        private const int PauseItemOptions = 3;
+        private const int PauseItemQuit = 4;
+        private const int PauseMainItemCount = 5;
+
+        // Onglets de la page Options
+        private const int PauseTabAudio = 0;
+        private const int PauseTabDisplay = 1;
+        private const int PauseTabHdr = 2;
+        private const int PauseTabGame = 3;
+        private const int PauseTabControls = 4;
+        private const int PauseTabGuide = 5;
+        private const int PauseOptionsTabCount = 6;
 
         private bool _paused;
         private PausePage _pausePage = PausePage.Main;
-        private int _pauseHelpTab;    // 0 = Commandes, 1 = Guide rapide
-        private int _pauseOptionsTab; // 0 = Audio, 1 = Affichage & VFX, 2 = Langue & Jeu
+        private int _pauseOptionsTab; // PauseTab*
         private int _pauseFocusIdx;
         private float _pausePadRepeatV;
         private float _pausePadRepeatH;
@@ -272,7 +287,6 @@ namespace CrimsonCampus
         {
             _paused = p;
             _pausePage = PausePage.Main;
-            _pauseHelpTab = 0;
             _pauseOptionsTab = 0;
             _pauseHdrCalibrationOpen = false;
             _pauseFocusIdx = 0;
@@ -421,44 +435,56 @@ namespace CrimsonCampus
             return _state != null && _state.eternalNightAchieved;
         }
 
+        // Tutoriel et histoire se rejouent depuis une partie, pas depuis l'ecran titre
+        private bool CanReplayFromPauseOptions() => !_onLandingScreen;
+
         private int GetPausePageItemCount()
         {
-            switch (_pausePage)
+            if (_pausePage == PausePage.Main) return PauseMainItemCount;
+            switch (_pauseOptionsTab)
             {
-                case PausePage.Main: return 9;
-                case PausePage.Help: return (_pauseHelpTab == 1 && CanReplayVictoryInPause()) ? 3 : 2;
-                case PausePage.Options:
-                    if (_pauseOptionsTab == 0) return 8;
-                    if (_pauseOptionsTab == 1) return 7;
-                    if (_pauseOptionsTab == 2) return GetPauseHdrTabItemCount();
-                    return 5;
-                default: return 1;
+                case PauseTabAudio: return 8;
+                case PauseTabDisplay: return 7;
+                case PauseTabHdr: return GetPauseHdrTabItemCount();
+                case PauseTabControls: return CanReplayFromPauseOptions() ? 2 : 1;
+                case PauseTabGuide:
+                    if (!CanReplayFromPauseOptions()) return 1;
+                    return CanReplayVictoryInPause() ? 3 : 2;
+                default: return 4;
             }
         }
 
         private bool IsPauseMainItemSelectable(int idx)
         {
-            if (idx == 1 || idx == 7) return CanSaveCurrentAliveRun();
-            if (idx == 6) return !_isDead;
-            return true;
+            return idx != PauseItemMaps || IsMapSwitcherAvailable();
+        }
+
+        private void OpenPauseOptionsPage()
+        {
+            _pausePage = PausePage.Options;
+            SelectPauseOptionsTab(PauseTabAudio);
+        }
+
+        private void ClosePauseOptionsPage()
+        {
+            _pauseHdrCalibrationOpen = false;
+            _pausePage = PausePage.Main;
+            _pauseFocusIdx = PauseItemOptions;
+        }
+
+        private void SelectPauseOptionsTab(int tab)
+        {
+            _pauseHdrCalibrationOpen = false;
+            _pauseOptionsTab = tab;
+            // Commandes : focus sur Retour, pour ne pas relancer le tutoriel en testant une touche
+            _pauseFocusIdx = tab == PauseTabControls ? GetPausePageItemCount() - 1 : 0;
+            if (tab == PauseTabControls) GamepadVectorDiagram.ResetAnimationState();
         }
 
         private void StepPauseSubTab(int delta)
         {
-            if (_pausePage == PausePage.Help)
-            {
-                _pauseHelpTab = (_pauseHelpTab + delta + 2) % 2;
-                _pauseFocusIdx = _pauseHelpTab == 0 ? 1 : 0;
-                if (_pauseHelpTab == 0) GamepadVectorDiagram.ResetAnimationState();
-                _audio?.Play("click");
-            }
-            else if (_pausePage == PausePage.Options)
-            {
-                _pauseHdrCalibrationOpen = false;
-                _pauseOptionsTab = (_pauseOptionsTab + delta + 4) % 4;
-                _pauseFocusIdx = 0;
-                _audio?.Play("click");
-            }
+            SelectPauseOptionsTab((_pauseOptionsTab + delta + PauseOptionsTabCount) % PauseOptionsTabCount);
+            _audio?.Play("click");
         }
 
         private void HandlePauseInput()
@@ -479,7 +505,11 @@ namespace CrimsonCampus
                     CloseDrawerAndMerchant();
                     return;
                 }
-                if (toggleKey || escOrBack) SetPaused(true);
+                if (toggleKey || escOrBack)
+                {
+                    SetPaused(true);
+                    SaveGame(false);
+                }
                 return;
             }
 
@@ -491,7 +521,7 @@ namespace CrimsonCampus
 
             if (escOrBack)
             {
-                if (_pausePage == PausePage.Options && _pauseOptionsTab == 2 && _pauseHdrCalibrationOpen)
+                if (_pausePage == PausePage.Options && _pauseOptionsTab == PauseTabHdr && _pauseHdrCalibrationOpen)
                 {
                     _pauseHdrCalibrationOpen = false;
                     _pauseFocusIdx = 8;
@@ -500,9 +530,7 @@ namespace CrimsonCampus
                 }
                 if (_pausePage != PausePage.Main)
                 {
-                    _pauseHdrCalibrationOpen = false;
-                    _pausePage = PausePage.Main;
-                    _pauseFocusIdx = 0;
+                    ClosePauseOptionsPage();
                 }
                 else
                 {
@@ -580,7 +608,7 @@ namespace CrimsonCampus
                 else _pausePadRepeatH = 0f;
             }
 
-            if (_pausePage == PausePage.Help || _pausePage == PausePage.Options)
+            if (_pausePage == PausePage.Options)
             {
                 if (PadDown(PadButton.LB) || PadDown(PadButton.LT) || Input.GetKeyDown(KeyCode.PageUp))
                 {
@@ -594,7 +622,7 @@ namespace CrimsonCampus
                 }
             }
 
-            if (_pausePage == PausePage.Help && _pauseHelpTab == 0 && PadDown(PadButton.Y))
+            if (_pausePage == PausePage.Options && _pauseOptionsTab == PauseTabControls && PadDown(PadButton.Y))
             {
                 GamepadVectorDiagram.PreviewStyleMode = (GamepadVectorDiagram.PreviewStyleMode + 1) % 4;
                 _audio?.Play("click");
@@ -604,18 +632,16 @@ namespace CrimsonCampus
             if (navH != 0)
             {
                 _pauseMouseHoverLocked = true;
-                if (_pausePage == PausePage.Help)
+                if (_pausePage == PausePage.Options)
                 {
-                    _pauseFocusIdx = (_pauseFocusIdx + navH + itemCount) % itemCount;
-                }
-                else if (_pausePage == PausePage.Options)
-                {
-                    if (_pauseOptionsTab == 0 && _pauseFocusIdx >= 6)
+                    if (_pauseOptionsTab == PauseTabControls || _pauseOptionsTab == PauseTabGuide)
+                        _pauseFocusIdx = (_pauseFocusIdx + navH + itemCount) % itemCount;
+                    else if (_pauseOptionsTab == 0 && _pauseFocusIdx >= 6)
                         _pauseFocusIdx = _pauseFocusIdx == 6 ? 7 : 6;
                     else if (_pauseOptionsTab == 2 && _pauseFocusIdx >= 8)
                         _pauseFocusIdx = 8 + ((_pauseFocusIdx - 8 + navH + 3) % 3);
-                    else if (_pauseOptionsTab == 3 && _pauseFocusIdx >= 3)
-                        _pauseFocusIdx = _pauseFocusIdx == 3 ? 4 : 3;
+                    else if (_pauseOptionsTab == 3 && _pauseFocusIdx >= 2)
+                        _pauseFocusIdx = _pauseFocusIdx == 2 ? 3 : 2;
                     else
                         AdjustOptionByStep(_pauseFocusIdx, navH);
                 }
@@ -713,62 +739,45 @@ namespace CrimsonCampus
                 {
                     ToggleGodModeSetting();
                 }
-                else if (idx == 2)
-                {
-                    ToggleTeddyVarehimTestFlag();
-                }
             }
+        }
+
+        private void ActivatePauseMainItem(int idx)
+        {
+            switch (idx)
+            {
+                case PauseItemResume:
+                    SetPaused(false);
+                    break;
+                case PauseItemWardrobe:
+                    SetPaused(false);
+                    OpenWardrobeModal(returnToPause: true);
+                    break;
+                case PauseItemMaps:
+                    if (!IsMapSwitcherAvailable()) return;
+                    SetPaused(false);
+                    OpenMapSelectorModal(returnToPause: true);
+                    break;
+                case PauseItemOptions:
+                    OpenPauseOptionsPage();
+                    break;
+                case PauseItemQuit:
+                    TriggerSaveAndReturnToMenuConfirm();
+                    break;
+            }
+        }
+
+        private void ReplayTutorialFromPause()
+        {
+            SetPaused(false);
+            RestartTutorial();
         }
 
         private void ActivateFocusedPauseItem()
         {
             if (_pausePage == PausePage.Main)
             {
-                switch (_pauseFocusIdx)
-                {
-                    case 0: SetPaused(false); break;
-                    case 1: TriggerSaveFromPause(); break;
-                    case 2: SetPaused(false); OpenWardrobeModal(returnToPause: true); break;
-                    case 3: SetPaused(false); OpenMapSelectorModal(returnToPause: true); break;
-                    case 4: _pausePage = PausePage.Help; _pauseHelpTab = 0; _pauseFocusIdx = 1; GamepadVectorDiagram.ResetAnimationState(); break;
-                    case 5: _pausePage = PausePage.Options; _pauseOptionsTab = 0; _pauseFocusIdx = 0; break;
-                    case 6: TriggerRestartRunFromPause(); break;
-                    case 7: TriggerSaveAndReturnToMenuConfirm(); break;
-                    case 8: TriggerQuitConfirm(); break;
-                }
-            }
-            else if (_pausePage == PausePage.Help)
-            {
-                if (_pauseHelpTab == 0)
-                {
-                    if (_pauseFocusIdx == 0)
-                    {
-                        SetPaused(false);
-                        RestartTutorial();
-                    }
-                    else
-                    {
-                        _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 4;
-                    }
-                }
-                else
-                {
-                    bool hasVictoryReplay = CanReplayVictoryInPause();
-                    if (_pauseFocusIdx == 0)
-                    {
-                        OpenStoryCinematic(true);
-                    }
-                    else if (hasVictoryReplay && _pauseFocusIdx == 1)
-                    {
-                        OpenVictoryStoryCinematic(returnToPause: true, returnToVictoryOverlay: false, isReplay: true);
-                    }
-                    else
-                    {
-                        _pausePage = PausePage.Main;
-                        _pauseFocusIdx = 4;
-                    }
-                }
+                ActivatePauseMainItem(_pauseFocusIdx);
             }
             else if (_pausePage == PausePage.Options)
             {
@@ -781,22 +790,33 @@ namespace CrimsonCampus
                     else if (_pauseFocusIdx == 4) ToggleHapticsSetting();
                     else if (_pauseFocusIdx == 5) ToggleSacrificeDopamineAudioSetting(true);
                     else if (_pauseFocusIdx == 6) ResetAudioSettingsToDefault();
-                    else if (_pauseFocusIdx == 7) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
+                    else if (_pauseFocusIdx == 7) ClosePauseOptionsPage();
                 }
                 else if (_pauseOptionsTab == 1)
                 {
                     if (_pauseFocusIdx >= 0 && _pauseFocusIdx <= 5) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 6) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
+                    else if (_pauseFocusIdx == 6) ClosePauseOptionsPage();
                 }
                 else if (_pauseOptionsTab == 2)
                 {
                     ActivateFocusedPauseHdrItem();
                 }
+                else if (_pauseOptionsTab == PauseTabControls)
+                {
+                    if (_pauseFocusIdx == GetPausePageItemCount() - 1) ClosePauseOptionsPage();
+                    else ReplayTutorialFromPause();
+                }
+                else if (_pauseOptionsTab == PauseTabGuide)
+                {
+                    if (_pauseFocusIdx == GetPausePageItemCount() - 1) ClosePauseOptionsPage();
+                    else if (_pauseFocusIdx == 0) OpenStoryCinematic(true);
+                    else OpenVictoryStoryCinematic(returnToPause: true, returnToVictoryOverlay: false, isReplay: true);
+                }
                 else
                 {
-                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1 || _pauseFocusIdx == 2) AdjustOptionByStep(_pauseFocusIdx, 1);
-                    else if (_pauseFocusIdx == 3) TriggerEraseConfirm();
-                    else if (_pauseFocusIdx == 4) { _pausePage = PausePage.Main; _pauseFocusIdx = 5; }
+                    if (_pauseFocusIdx == 0 || _pauseFocusIdx == 1) AdjustOptionByStep(_pauseFocusIdx, 1);
+                    else if (_pauseFocusIdx == 2) TriggerEraseConfirm();
+                    else if (_pauseFocusIdx == 3) ClosePauseOptionsPage();
                 }
             }
         }
@@ -804,47 +824,14 @@ namespace CrimsonCampus
         private Action BuildReturnToPauseCancelCallback(bool wasPaused, PausePage page, int focusIdx)
         {
             if (!wasPaused || _onLandingScreen) return null;
+            int optionsTab = _pauseOptionsTab;
             return () =>
             {
                 SetPaused(true);
                 _pausePage = page;
+                _pauseOptionsTab = optionsTab;
                 _pauseFocusIdx = focusIdx;
             };
-        }
-
-        private void TriggerRestartRunFromPause()
-        {
-            if (_isDead) return;
-            Action onCancel = BuildReturnToPauseCancelCallback(_paused, _pausePage, _pauseFocusIdx);
-            SetPaused(false);
-            bool afterVictory = _state != null && _state.eternalNightAchieved;
-            OpenConfirm(
-                CrimsonLoc.Pick("Recommencer la run ?", "Restart run?", "Reiniciar partida?"),
-                afterVictory
-                    ? CrimsonLoc.Pick6(
-                        "Lancer une nouvelle partie sur cette carte ? Sang, Ameliorations, Roses et Reliques repartent a zero (tes recompenses et ton Armoire sont conservees).",
-                        "Start a fresh run on this map? Blood, Upgrades, Roses and Relics reset to zero (your rewards and Wardrobe are kept).",
-                        "Empezar una nueva partida en este mapa? Sangre, Mejoras, Rosas y Reliquias vuelven a cero (tus premios y Armario se conservan).",
-                        "Neuen Lauf auf dieser Karte starten? Blut, Upgrades, Rosen und Relikte werden zuruckgesetzt (Belohnungen und Garderobe bleiben erhalten).",
-                        "Avviare una nuova partita su questa mappa? Sangue, Potenziamenti, Rose e Reliquie tornano a zero (premi e Guardaroba restano salvati).",
-                        "Iniciar uma nova partida neste mapa? Sangue, Melhorias, Rosas e Reliquias voltam a zero (recompensas e Guarda-Roupa sao mantidos).")
-                    : CrimsonLoc.Pick(
-                        "Recommencer cette run a zero ? Tes Roses Eternelles et tes Reliques sont conservees.",
-                        "Restart this run from scratch? Your Eternal Roses and Relics are kept.",
-                        "Reiniciar esta partida desde cero? Tus Rosas Eternas y Reliquias se conservan."),
-                () =>
-                {
-                    if (afterVictory)
-                        ResetMapChallengeKeepRewards();
-                    else
-                        ResetRunKeepMeta();
-                    SaveGame(false);
-                    ShowToast(CrimsonLoc.Pick(
-                        "Nouvelle partie commencee !",
-                        "New run started!",
-                        "Partida reiniciada!"));
-                },
-                onCancel);
         }
 
         private void TriggerEraseConfirm()
@@ -859,15 +846,7 @@ namespace CrimsonCampus
                     ResetEverythingInternal();
                     ShowToast(T("Partie reinitialisee."));
                 },
-                onCancel,
-                defaultCancel: true);
-        }
-
-        private void TriggerSaveFromPause()
-        {
-            if (!CanSaveCurrentAliveRun()) return;
-            SaveAliveRunManually();
-            TriggerHapticOptionConfirm();
+                onCancel);
         }
 
         private void TriggerSaveAndReturnToMenuConfirm()

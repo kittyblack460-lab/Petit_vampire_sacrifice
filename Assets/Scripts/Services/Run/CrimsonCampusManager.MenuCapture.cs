@@ -20,6 +20,24 @@ namespace CrimsonCampus
                 return;
             }
 
+            string pauseDir = GetCliArgValue("-capturePauseMenu");
+            if (!string.IsNullOrEmpty(pauseDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunPauseMenuCapture(pauseDir));
+                return;
+            }
+
+            string clarityDir = GetCliArgValue("-captureProgressClarity");
+            if (!string.IsNullOrEmpty(clarityDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunProgressClarityCapture(clarityDir));
+                return;
+            }
+
             string outDir = GetCliArgValue("-captureMenuComparison");
             if (string.IsNullOrEmpty(outDir)) return;
 
@@ -52,6 +70,7 @@ namespace CrimsonCampus
             _showConfirmModal = false;
             _saveAccum = -99999f;
 
+            ResetRunKeepMeta(); // efface un duel de Morgana charge depuis la vraie sauvegarde
             _state = new SaveState { soundOn = false };
             _state.EnsureValid();
             _state.tutorialCompleted = true;
@@ -146,6 +165,71 @@ namespace CrimsonCampus
             Debug.Log("[MenuCapture] Saved 05_spider_expanded.png");
 
             Application.Quit();
+        }
+
+        // Captures du menu Pause reel : page principale, onglets Options, puis Cartes et confirmations apres victoire
+        private IEnumerator RunPauseMenuCapture(string outDir)
+        {
+            Directory.CreateDirectory(outDir);
+            // -captureLang 0..5 (FR, EN, ES, DE, IT, PT) ; anglais par defaut
+            if (!int.TryParse(GetCliArgValue("-captureLang"), out int captureLang)) captureLang = 1;
+            CrimsonLoc.SetLanguage(captureLang);
+            _language = CrimsonLoc.Language;
+            _onSplashScreen = false;
+            _onStoryScreen = false;
+            _onLandingScreen = false;
+            _state = new SaveState { soundOn = false, tutorialCompleted = true, blood = 420.0, runBlood = 1400.0 };
+            _state.EnsureValid();
+            ResetRunKeepMeta(); // efface aussi un duel de Morgana charge depuis la vraie sauvegarde
+            if (_audio != null) _audio.SoundEnabled = false;
+            _hasSavedThisSession = true;
+            _hudIntroT = 1f;
+            yield return WaitUnscaledFrames(20);
+
+            SetPaused(true);
+            yield return CapturePauseShot(outDir, "01_pause.png");
+
+            for (int tab = 0; tab < PauseOptionsTabCount; tab++)
+            {
+                OpenPauseOptionsPage();
+                SelectPauseOptionsTab(tab);
+                yield return CapturePauseShot(outDir, $"02_options_{tab}.png");
+            }
+
+            ClosePauseOptionsPage();
+            _state.gameCompletedOnce = true;
+            _state.eternalNightAchieved = true;
+            _state.victoryModalDismissed = true;
+            _pauseFocusIdx = PauseItemResume;
+            yield return CapturePauseShot(outDir, "03_pause_apres_victoire.png");
+
+            ActivatePauseMainItem(PauseItemMaps);
+            yield return CapturePauseShot(outDir, "04_cartes.png");
+            ActivateMapSelection(GetActiveMap());
+            yield return CapturePauseShot(outDir, "05_rejouer_carte.png");
+            Action backToMaps = _modalCancelAction;
+            _showConfirmModal = false;
+            backToMaps?.Invoke();
+            CloseMapSelectorModal();
+            Debug.Log($"[PauseCapture] retour pause={_paused} focusCartes={_pauseFocusIdx == PauseItemMaps}");
+            ActivatePauseMainItem(PauseItemQuit);
+            yield return CapturePauseShot(outDir, "06_sauver_quitter.png");
+            _showConfirmModal = false;
+            _modalAction?.Invoke();
+            Debug.Log($"[PauseCapture] titre={_onLandingScreen} continuer={CanContinueInProgressRun()}");
+            ActivateLandingAction(LandingAction.Settings, new Rect(0f, 0f, 10f, 10f));
+            SelectPauseOptionsTab(PauseTabControls);
+            yield return CapturePauseShot(outDir, "07_titre_commandes.png");
+            OpenStoryCinematic(false);
+            yield return WaitUnscaledFrames(150);
+            yield return CapturePauseShot(outDir, "08_histoire.png");
+            Application.Quit();
+        }
+
+        private static IEnumerator CapturePauseShot(string outDir, string name)
+        {
+            yield return WaitUnscaledFrames(40);
+            yield return CaptureScreenshotToFile(Path.Combine(outDir, name));
         }
 
         private IEnumerator RunFirstAscensionDemoCapture(string outDir)

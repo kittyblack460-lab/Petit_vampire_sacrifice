@@ -25,9 +25,44 @@ namespace CrimsonCampus
             _tierVfx = new AtmosphereSacrificeTierVfx(ctx, fx);
         }
 
-        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar)
+        public void SpawnSacrificeClimax(Vector2 center, int count, bool atAltar, bool calmSingleColor = false)
         {
             _ctx.EnsureContainers();
+            if (calmSingleColor)
+            {
+                // Single thin, calm crimson wave expanding cleanly from the sacrifice altar
+                _fx.SpawnSoftRing(center, "sac_duel_crimson_thin", Crimson, 96, 0.70f, 6.6f, 0.78f, 0f, 5150, 8f, 0.50f);
+
+                int calmDropCount = CrimsonVfxSettings.ScaleCount(3, 2);
+                for (int i = 0; i < calmDropCount; i++)
+                {
+                    float ang = (i / (float)Mathf.Max(1, calmDropCount)) * Mathf.PI * 2f + Random.Range(-0.25f, 0.25f);
+                    float spd = Random.Range(1.6f, 3.0f);
+                    float life = Random.Range(0.36f, 0.55f);
+
+                    TransientParticle dr = _fx.AcquireParticle();
+                    dr.Sr = _ctx.AcquireTransientRenderer("SacBloodDrop", VfxSpriteAtlas.GetBloodDropSprite(1), 5745);
+                    dr.Kind = TransientKind.BloodDrop;
+                    dr.ScaleMode = ScaleCurve.PopOut;
+                    dr.Pos = center + Vector2.up * 0.28f + Random.insideUnitCircle * 0.28f;
+                    dr.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd * 0.65f + Random.Range(1.0f, 2.0f));
+                    dr.Drag = 2.0f;
+                    dr.Gravity = 7.0f;
+                    dr.OrientToVelocity = true;
+                    dr.StretchBySpeed = 0.10f;
+                    dr.Life = life;
+                    dr.MaxLife = life;
+                    dr.StartScale = Random.Range(0.60f, 0.80f);
+                    dr.EndScale = 0.22f;
+                    dr.UseMidColor = true;
+                    dr.StartColor = PixelDraw.Alpha(Crimson, 0.65f);
+                    dr.MidColor = PixelDraw.Alpha(Crimson, 0.55f);
+                    dr.EndColor = PixelDraw.Alpha(DeepBlood, 0f);
+                    _fx.AddTransientParticle(dr);
+                }
+                return;
+            }
+
             SacrificeImpactProfile profile = SacrificeImpactCalculator.Evaluate(count, atAltar);
             float scaleBoost = profile.ScaleBoost;
             int tierIndex = (int)profile.Tier;

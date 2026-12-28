@@ -42,11 +42,11 @@ namespace CrimsonCampus
         private bool _landingClosedThisFrame;
         private bool _landingSettingsOpen;
         private bool _landingLastHadSave;
+        private bool _landingLastCanContinue;
         private int _landingFocusIdx;
         private float _landingPadRepeatV;
         private float _landingTime;
         private float _landingFadeInTimer;
-        private float _landingSaveBannerTimer;
         private bool _landingMouseHoverLocked;
         private Vector2 _landingLastHoverMousePos;
         private GUIStyle _landingBtnLabelStyle;
@@ -103,18 +103,35 @@ namespace CrimsonCampus
             }
         }
 
-        private void SyncLandingSaveState(out bool hasSave, out LandingAction[] actions, out Rect[] rects)
+        private static bool IsLandingActionDisabled(LandingAction action, bool canContinue)
+        {
+            return action == LandingAction.Continue && !canContinue;
+        }
+
+        private static int GetDefaultLandingFocusIdx(LandingAction[] actions, bool canContinue)
+        {
+            for (int i = 0; i < actions.Length; i++)
+            {
+                if (!IsLandingActionDisabled(actions[i], canContinue))
+                    return i;
+            }
+            return 0;
+        }
+
+        private void SyncLandingSaveState(out bool hasSave, out bool canContinue, out LandingAction[] actions, out Rect[] rects)
         {
             hasSave = HasExistingSave();
-            if (hasSave != _landingLastHadSave)
-            {
-                _landingLastHadSave = hasSave;
-                _landingFocusIdx = 0;
-            }
+            canContinue = CanContinueInProgressRun();
             actions = GetLandingActions(hasSave);
             rects = LandingArtCatalog.GetButtonRects(hasSave);
-            if (_landingFocusIdx < 0 || _landingFocusIdx >= actions.Length)
-                _landingFocusIdx = 0;
+            if (hasSave != _landingLastHadSave || canContinue != _landingLastCanContinue)
+            {
+                _landingLastHadSave = hasSave;
+                _landingLastCanContinue = canContinue;
+                _landingFocusIdx = GetDefaultLandingFocusIdx(actions, canContinue);
+            }
+            if (_landingFocusIdx < 0 || _landingFocusIdx >= actions.Length || IsLandingActionDisabled(actions[_landingFocusIdx], canContinue))
+                _landingFocusIdx = GetDefaultLandingFocusIdx(actions, canContinue);
         }
 
         private void InitLandingScreen()
@@ -125,7 +142,8 @@ namespace CrimsonCampus
             _landingClosedThisFrame = false;
             _landingSettingsOpen = false;
             _landingLastHadSave = HasExistingSave();
-            _landingFocusIdx = 0; // CONTINUE when a save exists, NEW GAME when fresh
+            _landingLastCanContinue = CanContinueInProgressRun();
+            _landingFocusIdx = GetDefaultLandingFocusIdx(GetLandingActions(_landingLastHadSave), _landingLastCanContinue);
             _landingPadRepeatV = 0f;
             _landingTime = 0f;
 
@@ -145,8 +163,6 @@ namespace CrimsonCampus
             _landingTime += step;
             if (_landingFadeInTimer > 0f)
                 _landingFadeInTimer = Mathf.Max(0f, _landingFadeInTimer - step);
-            if (_landingSaveBannerTimer > 0f)
-                _landingSaveBannerTimer = Mathf.Max(0f, _landingSaveBannerTimer - step);
 
             _landingAmbient?.Update(step);
             _landingTitle?.Update(step);
@@ -202,13 +218,22 @@ namespace CrimsonCampus
                 return;
             }
 
-            SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
+            SyncLandingSaveState(out _, out bool canContinue, out LandingAction[] actions, out Rect[] rects);
 
             int navV = PollLandingVerticalNav(step);
             if (navV != 0)
             {
                 int prev = _landingFocusIdx;
-                _landingFocusIdx = (_landingFocusIdx + navV + actions.Length) % actions.Length;
+                int next = _landingFocusIdx;
+                for (int stepTry = 0; stepTry < actions.Length; stepTry++)
+                {
+                    next = (next + navV + actions.Length) % actions.Length;
+                    if (!IsLandingActionDisabled(actions[next], canContinue))
+                    {
+                        _landingFocusIdx = next;
+                        break;
+                    }
+                }
                 _landingMouseHoverLocked = true;
                 if (_landingFocusIdx != prev)
                     _audio?.Play("woo");
@@ -217,9 +242,12 @@ namespace CrimsonCampus
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) ||
                 PadDown(PadButton.A) || PadDown(PadButton.Start))
             {
-                Rect stage = LandingArtCatalog.ComputeStageRect(UiW, UiH);
-                Rect btnRect = LandingArtCatalog.RefToGui(stage, rects[_landingFocusIdx]);
-                ActivateLandingAction(actions[_landingFocusIdx], btnRect);
+                if (!IsLandingActionDisabled(actions[_landingFocusIdx], canContinue))
+                {
+                    Rect stage = LandingArtCatalog.ComputeStageRect(UiW, UiH);
+                    Rect btnRect = LandingArtCatalog.RefToGui(stage, rects[_landingFocusIdx]);
+                    ActivateLandingAction(actions[_landingFocusIdx], btnRect);
+                }
             }
         }
 
@@ -258,6 +286,9 @@ namespace CrimsonCampus
 
         private void ActivateLandingAction(LandingAction action, Rect buttonRect)
         {
+            if (IsLandingActionDisabled(action, CanContinueInProgressRun()))
+                return;
+
             SpawnHudBloodBurst(buttonRect, 6);
 
             switch (action)
@@ -312,9 +343,9 @@ namespace CrimsonCampus
             _landingClosedThisFrame = false;
             _landingSettingsOpen = false;
             _landingFadeInTimer = LandingFadeInDuration;
-            _landingSaveBannerTimer = 5.0f;
             _landingLastHadSave = HasExistingSave();
-            _landingFocusIdx = 0;
+            _landingLastCanContinue = CanContinueInProgressRun();
+            _landingFocusIdx = GetDefaultLandingFocusIdx(GetLandingActions(_landingLastHadSave), _landingLastCanContinue);
             _landingPadRepeatV = 0f;
             _landingTitle?.Reset();
             Time.timeScale = 1f;
@@ -323,26 +354,16 @@ namespace CrimsonCampus
 
         private void ContinueFromLanding()
         {
-            bool resumingAliveRun = CanContinueInProgressRun();
-            if (!resumingAliveRun)
-            {
-                // Previous run ended (death or ascension): begin next run keeping permanent meta-progression
-                ResetRunKeepMeta();
-                SaveGame(false);
-            }
-            else
-            {
-                // Short spawn grace when resuming so no enemy ambushes on frame 1
-                _postSacrificeSpawnGraceTimer = Mathf.Max(_postSacrificeSpawnGraceTimer, 3.0f);
-            }
+            if (!CanContinueInProgressRun())
+                return;
+
+            // Short spawn grace when resuming so no enemy ambushes on frame 1
+            _postSacrificeSpawnGraceTimer = Mathf.Max(_postSacrificeSpawnGraceTimer, 3.0f);
             CloseLandingAndEnterGame();
-            if (resumingAliveRun)
-            {
-                ShowToast(CrimsonLoc.Pick(
-                    "Partie reprise !",
-                    "Run resumed!",
-                    "Partida reanudada!"));
-            }
+            ShowToast(CrimsonLoc.Pick(
+                "Partie reprise !",
+                "Run resumed!",
+                "Partida reanudada!"));
         }
 
         private void TriggerNewGameFromLanding()
@@ -350,6 +371,12 @@ namespace CrimsonCampus
             if (!HasExistingSave())
             {
                 StartFreshNewGameFromLanding();
+                return;
+            }
+
+            if (!CanContinueInProgressRun())
+            {
+                StartNewRunAfterDeathFromLanding();
                 return;
             }
 
@@ -361,8 +388,14 @@ namespace CrimsonCampus
                     "Erase all saved progress (Blood, Pack, Upgrades, Roses and Missions) and start fresh?",
                     "Borrar todo el progreso (Sangre, Manada, Mejoras, Rosas y Misiones) y empezar de cero?"),
                 StartFreshNewGameFromLanding,
-                null,
-                defaultCancel: true);
+                null);
+        }
+
+        private void StartNewRunAfterDeathFromLanding()
+        {
+            ResetRunKeepMeta();
+            SaveGame(false);
+            CloseLandingAndEnterGame();
         }
 
         private void StartFreshNewGameFromLanding()
@@ -376,6 +409,8 @@ namespace CrimsonCampus
             _onLandingScreen = false;
             _landingClosedThisFrame = true;
             _landingSettingsOpen = false;
+            _showConfirmModal = false;
+            _showMapSelectorModal = false;
             _showWardrobeModal = false;
             _paused = false;
             _pointerTarget = null;
@@ -447,20 +482,17 @@ namespace CrimsonCampus
                 GUI.DrawTexture(stage, borderTex, ScaleMode.StretchToFill);
             }
 
-            // 9a. Compact saved-run badge under title when an alive run can be resumed
-            if (!subModalOpen && CanContinueInProgressRun())
-            {
-                DrawLandingSavedRunBadge(stage);
-            }
-
-            // 9b. Subtle gamepad hint on title screen (Steam Deck / controller mode)
+            // 9a. Subtle gamepad hint on title screen (Steam Deck / controller mode)
             if (_usingGamepad && !subModalOpen && _whiteTex != null && _keyStyle != null)
             {
                 string okBtn = CrimsonGamepadLabels.Confirm();
-                string hint = CrimsonLoc.Pick(
+                string hint = CrimsonLoc.Pick6(
                     $"[STICK / CROIX] Naviguer    [{okBtn}] Valider",
                     $"[STICK / D-PAD] Navigate    [{okBtn}] Confirm",
-                    $"[STICK / CRUZ] Navegar    [{okBtn}] Aceptar");
+                    $"[STICK / CRUZ] Navegar    [{okBtn}] Aceptar",
+                    $"[STICK / KREUZ] Navigieren    [{okBtn}] Bestatigen",
+                    $"[STICK / CROCE] Naviga    [{okBtn}] Conferma",
+                    $"[STICK / D-PAD] Navegar    [{okBtn}] Confirmar");
                 float hintW = Mathf.Min(360f, stage.width - 40f);
                 Rect hintBg = new Rect(stage.x + (stage.width - hintW) * 0.5f, stage.yMax - 28f, hintW, 22f);
                 GUI.color = new Color(0.05f, 0.02f, 0.07f, 0.78f);
@@ -554,7 +586,7 @@ namespace CrimsonCampus
         private void DrawLandingCoffinButtons(Rect stage, bool subModalOpen)
         {
             EnsureLandingButtonLabelStyle();
-            SyncLandingSaveState(out _, out LandingAction[] actions, out Rect[] rects);
+            SyncLandingSaveState(out _, out bool canContinue, out LandingAction[] actions, out Rect[] rects);
 
             Color prev = GUI.color;
             float scaleX = stage.width / LandingArtCatalog.RefW;
@@ -571,12 +603,17 @@ namespace CrimsonCampus
 
             Color activeTextCol = CatalogColors.Hex("#f5dfe4");
             Color idleTextCol = CatalogColors.Hex("#e3cdd3");
+            Color disabledTextCol = new Color(0.64f, 0.64f, 0.68f, 0.82f);
             Color shadowCol = new Color(0.05f, 0.01f, 0.03f, 0.90f);
+            Color disabledShadowCol = new Color(0.12f, 0.12f, 0.14f, 0.70f);
+            Color disabledPlateTint = new Color(0.62f, 0.62f, 0.65f, 0.96f);
+            Color disabledPlateWash = new Color(0.38f, 0.38f, 0.42f, 0.56f);
 
             for (int i = 0; i < actions.Length; i++)
             {
                 Rect btnRect = LandingArtCatalog.RefToGui(stage, rects[i]);
-                bool hovered = !subModalOpen && !_usingGamepad && !_landingMouseHoverLocked && btnRect.Contains(mousePos);
+                bool isDisabled = IsLandingActionDisabled(actions[i], canContinue);
+                bool hovered = !subModalOpen && !isDisabled && !_usingGamepad && !_landingMouseHoverLocked && btnRect.Contains(mousePos);
 
                 if (hovered && !_landingMouseHoverLocked && ev != null && ev.type == EventType.Repaint && _landingFocusIdx != i)
                 {
@@ -585,15 +622,26 @@ namespace CrimsonCampus
                 }
 
                 bool isPrimary = (i == 0);
-                bool isActive = (_landingFocusIdx == i);
+                bool isActive = !isDisabled && (_landingFocusIdx == i);
                 float liftPx = hovered ? (-1.5f * scaleY) : 0f;
                 Rect drawRect = new Rect(btnRect.x, btnRect.y + liftPx, btnRect.width, btnRect.height);
 
-                Texture2D plateTex = LandingArtCatalog.GetButtonPlateTex(isPrimary, isActive);
+                Texture2D plateTex = LandingArtCatalog.GetButtonPlateTex(isPrimary && !isDisabled, isActive);
                 if (plateTex != null)
                 {
-                    GUI.color = Color.white;
+                    GUI.color = isDisabled ? disabledPlateTint : Color.white;
                     GUI.DrawTexture(drawRect, plateTex, ScaleMode.StretchToFill);
+                }
+
+                // Wash disabled plate interior to muted ash grey so it clearly reads as greyed-out on top of the crimson velvet coffin
+                if (isDisabled && _whiteTex != null)
+                {
+                    float padX = Mathf.Max(3f, 5f * scaleX);
+                    float padY = Mathf.Max(3f, 4f * scaleY);
+                    GUI.color = disabledPlateWash;
+                    GUI.DrawTexture(
+                        new Rect(drawRect.x + padX, drawRect.y + padY, drawRect.width - padX * 2f, drawRect.height - padY * 2f),
+                        _whiteTex);
                 }
 
                 // Subtle pulsing crimson inner glow on focused/hovered button
@@ -637,9 +685,9 @@ namespace CrimsonCampus
                 float shX = Mathf.Max(1f, 1.3f * scaleY);
                 float shY = Mathf.Max(1f, 1.6f * scaleY);
 
-                GUI.color = shadowCol;
+                GUI.color = isDisabled ? disabledShadowCol : shadowCol;
                 GUI.Label(new Rect(textRect.x + shX, textRect.y + shY, textRect.width, textRect.height), label, _landingBtnLabelStyle);
-                GUI.color = isActive ? activeTextCol : idleTextCol;
+                GUI.color = isDisabled ? disabledTextCol : (isActive ? activeTextCol : idleTextCol);
                 GUI.Label(textRect, label, _landingBtnLabelStyle);
 
                 // Compact golden +N badge inside the right side of the Wardrobe button when unseen unlocks exist
@@ -655,7 +703,7 @@ namespace CrimsonCampus
                 }
 
                 // Invisible crisp hit button matching exact pixel-art rect
-                if (!subModalOpen && GUI.Button(btnRect, GUIContent.none, GUIStyle.none))
+                if (!subModalOpen && !isDisabled && GUI.Button(btnRect, GUIContent.none, GUIStyle.none))
                 {
                     _landingFocusIdx = i;
                     ActivateLandingAction(actions[i], btnRect);
@@ -686,40 +734,6 @@ namespace CrimsonCampus
             _landingBadgeStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(pillRect.height * 0.68f));
             GUI.color = CatalogColors.Hex("#1a070b");
             GUI.Label(new Rect(pillRect.x, pillRect.y - 0.5f, pillRect.width, pillRect.height), badgeText, _landingBadgeStyle);
-        }
-
-        private void DrawLandingSavedRunBadge(Rect stage)
-        {
-            if (_whiteTex == null || _keyStyle == null || _state == null) return;
-            Color prev = GUI.color;
-
-            Rect badgeRect = LandingArtCatalog.RefToGui(stage, new Rect(68f, 250f, 500f, 30f));
-            bool freshSaved = _landingSaveBannerTimer > 0f;
-            string timeStr = FormatSurvivalTime(_state.runSurvivalTimeSec, false);
-            string bloodStr = GameCatalog.FormatNumber(_state.blood);
-            int girls = GetTotalGirls();
-
-            string prefix = freshSaved
-                ? CrimsonLoc.Pick("PARTIE SAUVEGARDEE", "GAME SAVED", "PARTIDA GUARDADA")
-                : CrimsonLoc.Pick("PARTIE EN COURS", "SAVED RUN", "PARTIDA GUARDADA");
-            string summary = CrimsonLoc.Pick(
-                $"{prefix}  |  {timeStr}  |  {bloodStr} SANG  |  {girls} FIDELES",
-                $"{prefix}  |  {timeStr}  |  {bloodStr} BLOOD  |  {girls} FOLLOWERS",
-                $"{prefix}  |  {timeStr}  |  {bloodStr} SANGRE  |  {girls} FIELES");
-
-            GUI.color = new Color(0.06f, 0.02f, 0.08f, 0.84f);
-            GUI.DrawTexture(badgeRect, _whiteTex);
-
-            Color borderCol = freshSaved ? GameCatalog.Hex("#86efac") : GameCatalog.Hex("#d4a44a");
-            GUI.color = new Color(borderCol.r, borderCol.g, borderCol.b, 0.80f);
-            GUI.DrawTexture(new Rect(badgeRect.x, badgeRect.y, badgeRect.width, 1.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(badgeRect.x, badgeRect.yMax - 1.5f, badgeRect.width, 1.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(badgeRect.x, badgeRect.y, 2.5f, badgeRect.height), _whiteTex);
-            GUI.DrawTexture(new Rect(badgeRect.xMax - 2.5f, badgeRect.y, 2.5f, badgeRect.height), _whiteTex);
-
-            GUI.color = freshSaved ? GameCatalog.Hex("#bbf7d0") : GameCatalog.Hex("#f5dfe4");
-            GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y, badgeRect.width - 16f, badgeRect.height), summary, _keyStyle);
-            GUI.color = prev;
         }
 
         private void DrawLandingUltrawideFlanks(Rect stage)

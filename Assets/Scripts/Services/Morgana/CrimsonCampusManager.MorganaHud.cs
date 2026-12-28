@@ -25,6 +25,8 @@ namespace CrimsonCampus
         private GUIStyle _morganaBannerKickerStyle;
         private GUIStyle _morganaBannerTitleStyle;
         private GUIStyle _morganaBannerSubStyle;
+        private GUIStyle _morganaBubbleSpeakerStyle;
+        private GUIStyle _morganaBubbleQuoteStyle;
 
         private void EnsureMorganaHudStyles()
         {
@@ -73,8 +75,8 @@ namespace CrimsonCampus
 
             _morganaBossTitleStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 11,
-                alignment = TextAnchor.MiddleLeft,
+                fontSize = 12,
+                alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
                 clipping = TextClipping.Clip
             };
@@ -127,6 +129,22 @@ namespace CrimsonCampus
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false
             };
+
+            _morganaBubbleSpeakerStyle = new GUIStyle(_boldStyle)
+            {
+                fontSize = 10,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false,
+                clipping = TextClipping.Clip
+            };
+
+            _morganaBubbleQuoteStyle = new GUIStyle(_boldStyle)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            _morganaBubbleQuoteStyle.normal.textColor = GameCatalog.Hex("#fdf4ff");
         }
 
         private void DrawMorganaHud()
@@ -139,7 +157,9 @@ namespace CrimsonCampus
             if (_morganaIntroLetterboxBlend > 0.005f)
                 MorganaGothicBarPainter.DrawIntroLetterbox(UiW, UiH, _morganaIntroLetterboxBlend, _whiteTex, primary, accent);
 
-            if (IsMorganaVisibleInWorld() && !(_morganaMode == MorganaMode.DuelIntro && _morganaModeElapsed < 1.35f))
+            bool isCampusVisit = IsMorganaCampusVisitActive();
+
+            if (IsMorganaVisibleInWorld() && !isCampusVisit && !(_morganaMode == MorganaMode.DuelIntro && _morganaModeElapsed < 1.35f))
                 DrawMorganaWorldTag();
 
             if (IsMorganaDuelActive())
@@ -149,6 +169,10 @@ namespace CrimsonCampus
             {
                 if (_morganaIntroDialogueAlpha > 0.01f)
                     DrawMorganaIntroDialogueBox();
+            }
+            else if (isCampusVisit && !string.IsNullOrEmpty(_morganaDialogueText))
+            {
+                DrawMorganaWorldSpeechBubble();
             }
             else if (!IsMorganaDuelActive() && _morganaDialogueTimer > 0.01f && !string.IsNullOrEmpty(_morganaDialogueText))
             {
@@ -195,27 +219,12 @@ namespace CrimsonCampus
 
         private void DrawMorganaWorldTag()
         {
-            if (_cam == null) return;
+            if (_cam == null || _morganaMode == MorganaMode.DuelDefeat) return;
             Vector2 uiPt = WorldToUiPoint(new Vector3(_morganaPos.x, _morganaPos.y + 2.50f, 0f));
             if (uiPt.x < -90f || uiPt.x > UiW + 90f || uiPt.y < -40f || uiPt.y > UiH + 40f) return;
 
             bool invuln = _morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition;
             bool stunned = _morganaStunTimer > 0f;
-            float w = invuln ? 174f : (stunned ? 168f : 138f);
-            float h = 20f;
-            Rect r = new Rect(uiPt.x - w * 0.5f, uiPt.y - h * 0.5f, w, h);
-
-            Color prev = GUI.color;
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-            Color rim = stunned ? accent : ((_morganaDuelPhase >= 3 || _morganaActiveTauntStage >= 3) ? secondary : primary);
-            GUI.color = new Color(0.08f, 0.02f, 0.15f, 0.88f);
-            GUI.DrawTexture(r, _whiteTex);
-            GUI.color = new Color(rim.r, rim.g, rim.b, 0.92f);
-            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(r.x, r.yMax - 1.5f, r.width, 1.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(r.x, r.y, 1.5f, r.height), _whiteTex);
-            GUI.DrawTexture(new Rect(r.xMax - 1.5f, r.y, 1.5f, r.height), _whiteTex);
-
             string tag = stunned
                 ? CrimsonLoc.Pick6(
                     "MORGANA (ETOURDIE)",
@@ -233,9 +242,23 @@ namespace CrimsonCampus
                         "MORGANA (INVULNERABILE)",
                         "MORGANA (INVULNERAVEL)")
                     : "MORGANA");
+            float w = Mathf.Max(138f, MeasureMorganaCardText(tag, _morganaBannerSubStyle) + 24f);
+            float h = 20f;
+            Rect r = new Rect(uiPt.x - w * 0.5f, uiPt.y - h * 0.5f, w, h);
+
+            Color prev = GUI.color;
+            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
+            Color rim = stunned ? accent : ((_morganaDuelPhase >= 3 || _morganaActiveTauntStage >= 2) ? secondary : primary);
+            GUI.color = new Color(0.08f, 0.02f, 0.15f, 0.88f);
+            GUI.DrawTexture(r, _whiteTex);
+            GUI.color = new Color(rim.r, rim.g, rim.b, 0.92f);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.yMax - 1.5f, r.width, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.y, 1.5f, r.height), _whiteTex);
+            GUI.DrawTexture(new Rect(r.xMax - 1.5f, r.y, 1.5f, r.height), _whiteTex);
 
             GUI.color = stunned ? accent : GameCatalog.Hex("#f5d0fe");
-            GUI.Label(r, tag, _centerBoldStyle);
+            GUI.Label(r, tag, _morganaBannerSubStyle);
             GUI.color = prev;
         }
 
@@ -326,51 +349,70 @@ namespace CrimsonCampus
             GUI.color = prev;
         }
 
-        private void DrawMorganaCinematicTitleCard()
+        private void DrawMorganaWorldSpeechBubble()
         {
-            float age = _morganaBannerDuration - _morganaBannerTimer;
-            float fadeIn = EaseOutCubic(Mathf.Clamp01(age * 3.8f));
-            float fadeOut = Mathf.Clamp01(_morganaBannerTimer * 2.2f);
-            float alpha = fadeIn * fadeOut;
+            if (_cam == null) return;
+            float alpha = GetMorganaVisitBubbleAlpha();
             if (alpha <= 0.01f) return;
 
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-            Color rim = _morganaBannerPhase >= 3 ? secondary : primary;
+            bool tense = _morganaDialogueFurious || _morganaActiveTauntStage >= 2;
+            Color rimCol = tense ? Color.Lerp(secondary, primary, 0.35f) : Color.Lerp(primary, accent, 0.20f);
+
+            float hoverY = Mathf.Sin(_morganaAnimT * 3.4f) * 0.16f;
+            Vector2 headUi = WorldToUiPoint(new Vector3(_morganaPos.x, _morganaPos.y + 2.55f + hoverY, 0f));
+
+            GUIContent quoteContent = new GUIContent(_morganaDialogueText);
+            Vector2 singleLineSize = _morganaBubbleQuoteStyle.CalcSize(quoteContent);
+            float maxBubbleW = Mathf.Min(330f, UiW - 36f);
+            float bubbleW = Mathf.Clamp(singleLineSize.x + 28f, 176f, maxBubbleW);
+            float textH = _morganaBubbleQuoteStyle.CalcHeight(quoteContent, bubbleW - 20f);
+            float bubbleH = Mathf.Max(46f, 22f + textH + 8f);
+
+            float lift = (1f - alpha) * 8f;
+            float bx = Mathf.Clamp(headUi.x - bubbleW * 0.5f, 16f, UiW - bubbleW - 16f);
+            float by = Mathf.Clamp(headUi.y - bubbleH - 10f + lift, 74f, UiH - bubbleH - 18f);
+            Rect r = new Rect(bx, by, bubbleW, bubbleH);
+
             Color prev = GUI.color;
 
-            float bandH = 114f;
-            float bandY = UiH * 0.34f - bandH * 0.5f;
-            Rect bandR = new Rect(0f, bandY, UiW, bandH);
+            // Ombre portee legere + lueur violette douce
+            GUI.color = new Color(0.02f, 0.005f, 0.05f, 0.65f * alpha);
+            GUI.DrawTexture(new Rect(r.x - 2f, r.y + 2f, r.width + 4f, r.height + 3f), _whiteTex);
+            GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.18f * alpha);
+            GUI.DrawTexture(new Rect(r.x - 3f, r.y - 2f, r.width + 6f, r.height + 4f), _whiteTex);
 
-            GUI.color = new Color(0.04f, 0.01f, 0.08f, 0.84f * alpha);
-            GUI.DrawTexture(bandR, _whiteTex);
+            // Fond obsidienne-violet compact (sans bloquer la vue autour)
+            GUI.color = new Color(0.065f, 0.018f, 0.125f, 0.92f * alpha);
+            GUI.DrawTexture(r, _whiteTex);
 
-            float lineW = UiW * EaseOutCubic(Mathf.Clamp01(age * 2.6f));
-            float lineX = (UiW - lineW) * 0.5f;
-            GUI.color = new Color(rim.r, rim.g, rim.b, 0.95f * alpha);
-            GUI.DrawTexture(new Rect(lineX, bandR.y, lineW, 2.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(lineX, bandR.yMax - 2.5f, lineW, 2.5f), _whiteTex);
+            // Bordure gothique fine
+            GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.92f * alpha);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1.6f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.yMax - 1.6f, r.width, 1.6f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.y, 1.6f, r.height), _whiteTex);
+            GUI.DrawTexture(new Rect(r.xMax - 1.6f, r.y, 1.6f, r.height), _whiteTex);
 
-            GUI.color = new Color(accent.r, accent.g, accent.b, 0.50f * alpha);
-            GUI.DrawTexture(new Rect(lineX + 40f, bandR.y + 5f, Mathf.Max(0f, lineW - 80f), 1f), _whiteTex);
-            GUI.DrawTexture(new Rect(lineX + 40f, bandR.yMax - 6f, Mathf.Max(0f, lineW - 80f), 1f), _whiteTex);
+            // Pointe de bulle dirigee vers Morgana
+            float tailX = Mathf.Clamp(headUi.x, r.x + 18f, r.xMax - 18f);
+            GUI.color = new Color(0.065f, 0.018f, 0.125f, 0.92f * alpha);
+            GUI.DrawTexture(new Rect(tailX - 6f, r.yMax - 1f, 12f, 4f), _whiteTex);
+            GUI.DrawTexture(new Rect(tailX - 3.5f, r.yMax + 3f, 7f, 3.5f), _whiteTex);
+            GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.92f * alpha);
+            GUI.DrawTexture(new Rect(tailX - 2f, r.yMax + 6.5f, 4f, 2f), _whiteTex);
 
-            float slideY = (1f - fadeIn) * 14f;
+            // Nom compact + filet lumineux
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.95f * alpha);
+            GUI.Label(new Rect(r.x + 8f, r.y + 3f, r.width - 16f, 14f), "MORGANA", _morganaBubbleSpeakerStyle);
+            GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.40f * alpha);
+            GUI.DrawTexture(new Rect(r.x + 14f, r.y + 18f, r.width - 28f, 1f), _whiteTex);
 
-            GUI.color = new Color(accent.r, accent.g, accent.b, alpha);
-            GUI.Label(new Rect(20f, bandR.y + 12f + slideY * 0.5f, UiW - 40f, 22f), _morganaBannerKicker, _morganaBannerKickerStyle);
-
-            Rect titleR = new Rect(20f, bandR.y + 34f + slideY, UiW - 40f, 44f);
-            GUI.color = new Color(0.02f, 0.00f, 0.04f, 0.90f * alpha);
-            GUI.Label(new Rect(titleR.x + 2f, titleR.y + 2f, titleR.width, titleR.height), _morganaBannerTitle, _morganaBannerTitleStyle);
-            GUI.color = Color.Lerp(GameCatalog.Hex("#fdf4ff"), accent, 0.25f) * new Color(1f, 1f, 1f, alpha);
-            GUI.Label(titleR, _morganaBannerTitle, _morganaBannerTitleStyle);
-
-            if (!string.IsNullOrEmpty(_morganaBannerSub))
-            {
-                GUI.color = new Color(0.94f, 0.86f, 0.98f, 0.92f * alpha);
-                GUI.Label(new Rect(20f, bandR.y + 80f + slideY * 0.4f, UiW - 40f, 22f), _morganaBannerSub, _morganaBannerSubStyle);
-            }
+            // Phrase tres courte, lisible d'un coup d'oeil
+            Rect qR = new Rect(r.x + 10f, r.y + 20f, r.width - 20f, r.height - 24f);
+            GUI.color = new Color(0.02f, 0f, 0.04f, 0.85f * alpha);
+            GUI.Label(new Rect(qR.x + 1f, qR.y + 1f, qR.width, qR.height), _morganaDialogueText, _morganaBubbleQuoteStyle);
+            GUI.color = new Color(0.99f, 0.96f, 1f, alpha);
+            GUI.Label(qR, _morganaDialogueText, _morganaBubbleQuoteStyle);
 
             GUI.color = prev;
         }
@@ -456,14 +498,14 @@ namespace CrimsonCampus
             float maxRight = Mathf.Lerp(toolsLeft, drawerLeft, drawerEase) - 12f;
             float availW = Mathf.Max(220f, maxRight - minX);
 
-            float w = Mathf.Min(356f, availW);
-            float h = 48f;
+            float w = Mathf.Min(256f, availW);
+            float h = 28f;
             float x = cx - w * 0.5f;
             if (minX + w <= maxRight)
                 x = Mathf.Clamp(x, minX, maxRight - w);
             else
                 x = Mathf.Max(HudLeft + 14f, maxRight - w);
-            float y = 12f + slideOffsetY;
+            float y = 14f + slideOffsetY;
             Rect panelR = new Rect(x, y, w, h);
 
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
@@ -511,7 +553,7 @@ namespace CrimsonCampus
             MorganaGothicBarPainter.DrawGothicVioletBossBar(
                 panelR,
                 _whiteTex,
-                GetMorganaBossTitle(),
+                "Morgana",
                 phaseBadge,
                 sealsCountText,
                 objective,

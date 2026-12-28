@@ -152,6 +152,49 @@ namespace CrimsonCampus
         }
 
         /// <summary>
+        /// Single thin, delicate, eye-friendly expanding ring (no inner echo ring, no white-hot glare).
+        /// </summary>
+        public static Sprite GetDelicateSingleRingSprite(string key, Color col, int size = 96)
+        {
+            size = Mathf.Clamp(size, 16, 256);
+            string cacheKey = $"delicate_ring_{key}_{ColorUtility.ToHtmlStringRGBA(col)}_{size}";
+            if (SpriteCache.TryGetValue(cacheKey, out Sprite cached)) return cached;
+
+            Texture2D tex = PixelDraw.CreateBlank(size, size, FilterMode.Bilinear);
+            float cx = size * 0.5f;
+            float cy = size * 0.5f;
+            float rMax = size * 0.485f;
+            float rRing = rMax * 0.92f;
+            float halfCore = Mathf.Max(1.1f, size * 0.015f);
+            float softHalo = Mathf.Max(3.0f, size * 0.048f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float dy = (y + 0.5f) - cy;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) - cx;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d > rMax) continue;
+
+                    float dist = Mathf.Abs(d - rRing);
+                    if (dist >= softHalo) continue;
+
+                    float core = dist < halfCore ? (1f - dist / halfCore) : 0f;
+                    float feather = Mathf.Pow(1f - dist / softHalo, 2.2f);
+                    float alpha = Mathf.Clamp01(core * 0.72f + feather * 0.34f);
+                    if (alpha > 0.002f)
+                        tex.SetPixel(x, y, new Color(col.r, col.g, col.b, alpha));
+                }
+            }
+
+            Sprite sp = PixelDraw.ToSprite(tex, size / 2f, new Vector2(0.5f, 0.5f));
+            TextureCache[cacheKey] = tex;
+            SpriteCache[cacheKey] = sp;
+            return sp;
+        }
+
+        /// <summary>
         /// Upgraded 18x72 dramatic vertical ritual light pillar with bright golden-crimson core
         /// and vertical rune shimmer (ppu 16, pivot 0.5, 0).
         /// </summary>

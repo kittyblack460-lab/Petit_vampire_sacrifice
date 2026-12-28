@@ -58,28 +58,37 @@ namespace CrimsonCampus
                 string phaseLabel = CrimsonBalance.GetNightPhaseFullLabel(_currentNightPhase);
                 if (_currentNightPhase == 1)
                 {
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"{phaseLabel} ! Attaques ennemies accelerees & Battues de l'Inquisition actives.",
                         $"{phaseLabel}! Faster enemy attacks & Inquisition Raids unlocked.",
-                        $"{phaseLabel}! Ataques enemigos mas rapidos y Batidas de la Inquisicion activas."));
+                        $"{phaseLabel}! Ataques enemigos mas rapidos y Batidas de la Inquisicion activas.",
+                        $"{phaseLabel}! Feinde greifen schneller an & Razzien der Inquisition beginnen.",
+                        $"{phaseLabel}! Attacchi nemici piu veloci e Retate dell'Inquisizione attive.",
+                        $"{phaseLabel}! Ataques inimigos mais rapidos e Batidas da Inquisicao ativas."));
                     if (!_raidEverTriggeredThisRun)
                         _inquisitionRaidCooldown = Mathf.Min(_inquisitionRaidCooldown, 25f);
                 }
                 else if (_currentNightPhase == 2)
                 {
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"{phaseLabel} ! Ennemis plus vifs et projecteurs solaires en alerte !",
                         $"{phaseLabel}! Enemies strike faster and solar spotlights activate!",
-                        $"{phaseLabel}! Enemigos mas rapidos y focos solares en alerta!"));
+                        $"{phaseLabel}! Enemigos mas rapidos y focos solares en alerta!",
+                        $"{phaseLabel}! Schnellere Feinde und Sonnenscheinwerfer im Einsatz!",
+                        $"{phaseLabel}! Nemici piu rapidi e riflettori solari in allerta!",
+                        $"{phaseLabel}! Inimigos mais rapidos e holofotes solares em alerta!"));
                     if (_inquisitionRaidTimeLeft <= 0f)
                         _inquisitionRaidCooldown = Mathf.Min(_inquisitionRaidCooldown, 14f);
                 }
                 else if (_currentNightPhase >= 3)
                 {
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"{phaseLabel} ! L'Inquisition deploie toutes ses forces avant le jour !",
                         $"{phaseLabel}! The Inquisition unleashes full force before sunrise!",
-                        $"{phaseLabel}! La Inquisicion despliega toda su fuerza antes del alba!"));
+                        $"{phaseLabel}! La Inquisicion despliega toda su fuerza antes del alba!",
+                        $"{phaseLabel}! Die Inquisition setzt vor Sonnenaufgang alle Krafte ein!",
+                        $"{phaseLabel}! L'Inquisizione schiera tutte le sue forze prima dell'alba!",
+                        $"{phaseLabel}! A Inquisicao usa toda a sua forca antes do amanhecer!"));
                     if (_inquisitionRaidTimeLeft <= 0f)
                         _inquisitionRaidCooldown = Mathf.Min(_inquisitionRaidCooldown, 10f);
                 }
@@ -135,11 +144,18 @@ namespace CrimsonCampus
             Vector2 center = Vector2.Lerp(WorldConfig.AltarPos, _playerPos, 0.55f);
 
             float survivalTime = Mathf.Max(0f, _state.runSurvivalTimeSec);
+            bool allowAlphaInRaid = CrimsonBalance.ShouldSpawnAlphaWerewolf(_state, GetTotalGirls(), IsNgPlusMapActive());
             EnemyKind[] squad;
             if (highRankTier >= 2 || raidPhase >= 2 || survivalTime >= 360f)
             {
-                // Escouade equilibree : au maximum 1 Chasseur, 1 Exorciste, 1 Loup Alpha + Loups
-                squad = new[] { EnemyKind.HunterElite, EnemyKind.Exorcist, EnemyKind.WerewolfAlpha, EnemyKind.Werewolf };
+                // Escouade equilibree : au maximum 1 Chasseur, 1 Exorciste, 1 Loup Alpha (si > 15 filles) + Loups
+                squad = new[]
+                {
+                    EnemyKind.HunterElite,
+                    EnemyKind.Exorcist,
+                    allowAlphaInRaid ? EnemyKind.WerewolfAlpha : EnemyKind.Werewolf,
+                    EnemyKind.Werewolf
+                };
             }
             else
             {
@@ -222,12 +238,15 @@ namespace CrimsonCampus
 
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 1.9f,
-                    CrimsonLoc.Pick($"BATTUE SURVECUE ! +{GameCatalog.FormatNumber(bonus)}", $"RAID SURVIVED! +{GameCatalog.FormatNumber(bonus)}", $"BATIDA SUPERADA! +{GameCatalog.FormatNumber(bonus)}"),
+                    CrimsonLoc.Pick6($"BATTUE SURVECUE ! +{GameCatalog.FormatNumber(bonus)}", $"RAID SURVIVED! +{GameCatalog.FormatNumber(bonus)}", $"BATIDA SUPERADA! +{GameCatalog.FormatNumber(bonus)}", $"RAZZIA UBERLEBT! +{GameCatalog.FormatNumber(bonus)}", $"RETATA SUPERATA! +{GameCatalog.FormatNumber(bonus)}", $"BATIDA SUPERADA! +{GameCatalog.FormatNumber(bonus)}"),
                     GameCatalog.Hex("#f2cc72"));
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"L'escouade de l'Inquisition se replie ! (+{GameCatalog.FormatNumber(bonus)} Sang)",
                     $"The Inquisition raid withdraws! (+{GameCatalog.FormatNumber(bonus)} Blood)",
-                    $"La batida de la Inquisicion se retira! (+{GameCatalog.FormatNumber(bonus)} Sangre)"));
+                    $"La batida de la Inquisicion se retira! (+{GameCatalog.FormatNumber(bonus)} Sangre)",
+                    $"Die Inquisition zieht sich zuruck! (+{GameCatalog.FormatNumber(bonus)} Blut)",
+                    $"La squadra dell'Inquisizione si ritira! (+{GameCatalog.FormatNumber(bonus)} Sangue)",
+                    $"O esquadrao da Inquisicao recua! (+{GameCatalog.FormatNumber(bonus)} Sangue)"));
             }
         }
 
@@ -255,10 +274,13 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(r.x + 8f, r.y + 4f, 16f, 16f), icon);
 
             GUI.color = GameCatalog.Hex("#fde047");
-            string lbl = CrimsonLoc.Pick(
+            string lbl = CrimsonLoc.Pick6(
                 $"BATTUE INQUISITION  {_inquisitionRaidTimeLeft:0.0}s",
                 $"INQUISITION RAID  {_inquisitionRaidTimeLeft:0.0}s",
-                $"BATIDA INQUISICION  {_inquisitionRaidTimeLeft:0.0}s");
+                $"BATIDA INQUISICION  {_inquisitionRaidTimeLeft:0.0}s",
+                $"RAZZIA DER INQUISITION  {_inquisitionRaidTimeLeft:0.0}s",
+                $"RETATA INQUISIZIONE  {_inquisitionRaidTimeLeft:0.0}s",
+                $"BATIDA DA INQUISICAO  {_inquisitionRaidTimeLeft:0.0}s");
             GUI.Label(new Rect(r.x + 26f, r.y + 2f, r.width - 34f, r.height - 4f), lbl, _keyStyle);
             GUI.color = prev;
         }

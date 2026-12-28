@@ -542,7 +542,7 @@ namespace CrimsonCampus
             switch (HdrMode)
             {
                 case HdrOutputMode.Auto: return $"Auto ({stateTag})";
-                case HdrOutputMode.ForceOn: return CrimsonLoc.Pick($"Active ({stateTag})", $"On ({stateTag})", $"Activo ({stateTag})");
+                case HdrOutputMode.ForceOn: return CrimsonLoc.Pick6($"Active ({stateTag})", $"On ({stateTag})", $"Activo ({stateTag})", $"An ({stateTag})", $"Attivo ({stateTag})", $"Ativo ({stateTag})");
                 default: return CrimsonLoc.Pick("Desactive (SDR)", "Off (SDR)", "Desactivado (SDR)");
             }
         }
@@ -588,7 +588,7 @@ namespace CrimsonCampus
             string hdrPart = IsHdrOutputActive
                 ? $"HDR {Mathf.RoundToInt(EffectivePeakNits)} nits | {ActiveColorGamutLabel}"
                 : (IsHdrHardwareAvailable
-                    ? $"SDR (HDR dispo. {Mathf.RoundToInt(DetectedMaxNits)} nits)"
+                    ? "SDR (" + CrimsonLoc.Pick6("HDR dispo.", "HDR available", "HDR disp.", "HDR verfugbar", "HDR disp.", "HDR disp.") + $" {Mathf.RoundToInt(DetectedMaxNits)} nits)"
                     : $"SDR | {ActiveColorGamutLabel}");
 
             return $"{name}  -  {hdrPart}  -  {Screen.width}x{Screen.height} ({GetAspectLabel()})";

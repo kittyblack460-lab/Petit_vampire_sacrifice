@@ -292,7 +292,7 @@ namespace CrimsonCampus
                 }
 
                 SpawnParticle(hitPos, Vector2.zero, 0.52f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.15f);
-                SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.0f, $"ESQUIVE ! -{dmg} HP", GameCatalog.Hex("#fde047"));
+                SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.0f, CrimsonLoc.Pick6("ESQUIVE !", "DODGE!", "ESQUIVE!", "AUSGEWICHEN!", "SCHIVATA!", "ESQUIVA!") + $" -{dmg} HP", GameCatalog.Hex("#fde047"));
                 _audio?.Play("boss_hit");
                 _audio?.Play("perfect_dodge");
                 NotifyMissionEvent(MissionEventType.PerfectDodge, 1);
@@ -312,10 +312,13 @@ namespace CrimsonCampus
             Vector2 bossPos = _bossWorldPos;
             ClearBossEntities();
             TriggerDeath(EnemyKind.HunterElite, "boss", bossName, bossPos);
-            _deathReason = CrimsonLoc.Pick(
+            _deathReason = CrimsonLoc.Pick6(
                 $"{bossName} vous a terrasse ! Votre sang offert a La Lune Eternelle est 100% en securite. Revenez le defier !",
                 $"{bossName} defeated you! Your blood offered to The Eternal Moon is 100% safe. Come back and challenge them!",
-                $"{bossName} te derroto! Tu sangre ofrecida a La Luna Eterna esta 100% segura. Vuelve a desafiarlo!");
+                $"{bossName} te derroto! Tu sangre ofrecida a La Luna Eterna esta 100% segura. Vuelve a desafiarlo!",
+                $"{bossName} hat dich besiegt! Dein dem Ewigen Mond geopfertes Blut ist 100% sicher. Komm zuruck und fordere erneut heraus!",
+                $"{bossName} ti ha sconfitto! Il Sangue offerto alla Luna Eterna e al sicuro al 100%. Torna a sfidarlo!",
+                $"{bossName} derrotou voce! O Sangue oferecido a Lua Eterna esta 100% seguro. Volte para um novo desafio!");
         }
 
         private void DamageBoss(int amount)
@@ -337,11 +340,14 @@ namespace CrimsonCampus
                 _audio?.Play("boss_spawn");
                 SpawnParticle(_bossWorldPos + Vector2.up * 0.6f, Vector2.zero, 0.65f, GameCatalog.Hex("#ef1d42"), ParticleKind.PerfectDodgeRing, 1.8f);
                 SpawnBurst(_bossWorldPos + Vector2.up * 0.9f, 16, _bossDef.AuraColor);
-                SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.4f, "PHASE II !", GameCatalog.Hex("#ff4563"));
-                ShowToast(CrimsonLoc.Pick(
+                SpawnFloatLabel(_bossWorldPos + Vector2.up * 2.4f, CrimsonLoc.Pick6("PHASE II !", "PHASE II!", "FASE II!", "PHASE II!", "FASE II!", "FASE II!"), GameCatalog.Hex("#ff4563"));
+                ShowToast(CrimsonLoc.Pick6(
                     $"PHASE II ! {T(_bossDef.Name)} accelere ses attaques !",
                     $"PHASE II! {T(_bossDef.Name)} speeds up attacks!",
-                    $"FASE II! {T(_bossDef.Name)} acelera sus ataques!"));
+                    $"FASE II! {T(_bossDef.Name)} acelera sus ataques!",
+                    $"PHASE II! {T(_bossDef.Name)} greift schneller an!",
+                    $"FASE II! {T(_bossDef.Name)} accelera gli attacchi!",
+                    $"FASE II! {T(_bossDef.Name)} acelera os ataques!"));
 
                 // Boss 4 (Avatar de l'Aube) : 3 Runes simultanees en Phase II
                 if (_bossSealIndex == 4 && _bossRunes.Count < 3)
@@ -359,7 +365,7 @@ namespace CrimsonCampus
                 SpawnBurst(defeatPos + Vector2.up * 0.8f, 14, GameCatalog.Hex("#fde047"));
                 SpawnParticle(defeatPos + Vector2.up * 0.6f, Vector2.zero, 0.75f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 2.2f);
                 SpawnParticle(defeatPos + Vector2.up * 0.6f, Vector2.zero, 0.85f, auraCol, ParticleKind.AscensionBeam, 1.6f);
-                SpawnFloatLabel(defeatPos + Vector2.up * 2.2f, $"{bossName.ToUpperInvariant()} VAINCU !", GameCatalog.Hex("#f2cc72"));
+                SpawnFloatLabel(defeatPos + Vector2.up * 2.2f, bossName.ToUpperInvariant() + CrimsonLoc.Pick6(" VAINCU !", " DEFEATED!", " DERROTADO!", " BESIEGT!", " SCONFITTO!", " DERROTADO!"), GameCatalog.Hex("#f2cc72"));
                 TriggerShake(0.55f, 0.50f);
                 _crimsonFlashAlpha = 0.55f;
                 _audio?.Play("boss_defeat");

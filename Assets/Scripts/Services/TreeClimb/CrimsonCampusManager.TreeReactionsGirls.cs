@@ -75,11 +75,24 @@ namespace CrimsonCampus
             }
 
             Vector2 dir = st.FleeDir.sqrMagnitude > 0.001f ? st.FleeDir.normalized : Vector2.right;
-            MoveEntityWithSlide(ref g.Pos, dir, GirlPanicRunSpeed, dt, 0.6f, out bool movedAny);
-            if (!movedAny)
+            float prefSide = (((int)g.Seed) & 1) == 0 ? 1f : -1f;
+            if (TryAvoidImmediateObstacleAdaptive(g.Pos, dir, RoamingGirlNavPad, 1.25f, prefSide, out Vector2 clearDir))
+            {
+                dir = clearDir;
+                st.FleeDir = dir;
+            }
+
+            Vector2 prevPos = g.Pos;
+            MoveGirlSafely(ref g.Pos, dir, GirlPanicRunSpeed, dt, RoamingGirlNavPad, false, out bool movedAny);
+            Vector2 actualDelta = g.Pos - prevPos;
+            if (!movedAny || actualDelta.sqrMagnitude <= 0.000001f)
             {
                 st.FleeDir = RotateVec2(dir, UnityEngine.Random.value < 0.5f ? 110f : -110f).normalized;
                 dir = st.FleeDir;
+            }
+            else
+            {
+                dir = actualDelta.normalized;
             }
 
             g.Vel = dir * GirlPanicRunSpeed;
@@ -230,26 +243,7 @@ namespace CrimsonCampus
         // =====================================================================
         private void MoveEntityWithSlide(ref Vector2 pos, Vector2 moveDir, float speed, float dt, float radius, out bool movedAny)
         {
-            float nx = pos.x + moveDir.x * speed * dt;
-            float ny = pos.y + moveDir.y * speed * dt;
-            bool movedX = false;
-            bool movedY = false;
-
-            if (!IsPointBlocked(nx, pos.y, radius)) { pos.x = nx; movedX = true; }
-            if (!IsPointBlocked(pos.x, ny, radius)) { pos.y = ny; movedY = true; }
-
-            if (!movedX && Mathf.Abs(moveDir.x) > 0.2f)
-            {
-                float slideY = pos.y + (moveDir.y >= 0f ? 1f : -1f) * speed * dt;
-                if (!IsPointBlocked(pos.x, slideY, radius)) { pos.y = slideY; movedY = true; }
-            }
-            if (!movedY && Mathf.Abs(moveDir.y) > 0.2f)
-            {
-                float slideX = pos.x + (moveDir.x >= 0f ? 1f : -1f) * speed * dt;
-                if (!IsPointBlocked(slideX, pos.y, radius)) { pos.x = slideX; movedX = true; }
-            }
-
-            movedAny = movedX || movedY;
+            MoveGirlSafely(ref pos, moveDir, speed, dt, radius, false, out movedAny);
         }
 
         private static string PickGirlPanicLabel(int index)

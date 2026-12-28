@@ -401,10 +401,13 @@ namespace CrimsonCampus
                 File.AppendAllText(path, jsonLine + "\n", new UTF8Encoding(false));
 
                 _telemetryLoggedRunCount++;
-                _telemetryLastStatusNote = CrimsonLoc.Pick(
+                _telemetryLastStatusNote = CrimsonLoc.Pick6(
                     $"Historique enregistre : Run #{_telemetryLoggedRunCount}",
                     $"History logged: Run #{_telemetryLoggedRunCount}",
-                    $"Historial guardado: Partida #{_telemetryLoggedRunCount}");
+                    $"Historial guardado: Partida #{_telemetryLoggedRunCount}",
+                    $"Verlauf gespeichert: Lauf #{_telemetryLoggedRunCount}",
+                    $"Cronologia salvata: Partita #{_telemetryLoggedRunCount}",
+                    $"Historico salvo: Partida #{_telemetryLoggedRunCount}");
             }
             catch (Exception ex)
             {

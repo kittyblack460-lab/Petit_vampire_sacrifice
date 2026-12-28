@@ -17,8 +17,11 @@ namespace CrimsonCampus
             NotifyMissionEvent(MissionEventType.GirlCharmed, 1.0);
             NotifyGirlCharmedForTreeWeakness(g);
 
-            SpawnBurst(g.Pos + Vector2.up * 0.7f, 6, GameCatalog.Hex("#fb7185"));
-            _fx?.SpawnCharmBurst(g.Pos + Vector2.up * 0.6f, g.Type.AccentColor);
+            if (!IsMorganaDuelActive())
+            {
+                SpawnBurst(g.Pos + Vector2.up * 0.7f, 6, GameCatalog.Hex("#fb7185"));
+                _fx?.SpawnCharmBurst(g.Pos + Vector2.up * 0.6f, g.Type.AccentColor);
+            }
             SpawnFloatLabel(g.Pos + Vector2.up * 1.3f, GirlDiversity.GetCharmLabel(g.Type, g.Variant), GameCatalog.Hex("#fda4af"));
 
             if (_followers.Count < 65)
@@ -26,6 +29,10 @@ namespace CrimsonCampus
                 g.Following = true;
                 g.CharmProgress = 0f;
                 g.LockedFeedbackCooldown = 0f;
+                g.StuckTimer = 0f;
+                g.NavForceTimer = 0f;
+                g.LastProgressPos = g.Pos;
+                g.SmoothMoveDir = Vector2.zero;
                 g.BarBgSr.enabled = false;
                 g.BarFillSr.enabled = false;
                 g.HeartIndicatorSr.enabled = !g.IsTeddyBearGirl;
@@ -115,16 +122,24 @@ namespace CrimsonCampus
 
         private void UpdateFollowersFormation(float dt)
         {
-            float followSpeed = GetPlayerSpeed() * 1.25f;
             int count = _followers.Count;
+            if (count <= 0) return;
+
+            UpdateEnemyNavFlowField();
+
+            float followSpeed = GetPlayerSpeed() * 1.25f;
             bool playerInTree = IsPlayerInTree();
             bool victoryCeremony = IsVictorySequenceActive() || _morganaMode == MorganaMode.DuelDefeat;
+            bool slowMoActive = IsSlowMoSuperActive();
             Vector2 treeCenter = playerInTree ? GetActiveClimbTreePos() : _playerPos;
+            Vector2 anchorPos = playerInTree ? treeCenter : _playerPos;
+            bool usePlayerFlow = !playerInTree && !victoryCeremony;
+            int aStarBudget = 4;
 
             for (int i = 0; i < count; i++)
             {
                 GirlEntity f = _followers[i];
-                Vector2 slot;
+                Vector2 rawSlot;
                 if (playerInTree)
                 {
                     // Courent dans tous les sens, desesperees autour de l'arbre en cherchant le vampire
@@ -132,51 +147,142 @@ namespace CrimsonCampus
                     float franticSwing = Mathf.Sin(Time.time * (3.8f + (i % 3) * 0.7f) + f.Seed) * 1.45f;
                     float orbitAng = baseAng + franticSwing + Time.time * ((i % 2 == 0) ? 1.55f : -1.55f);
                     float rad = 1.65f + Mathf.Abs(Mathf.Sin(Time.time * 4.2f + f.Seed)) * 1.25f;
-                    slot = treeCenter + new Vector2(Mathf.Cos(orbitAng), Mathf.Sin(orbitAng)) * rad;
+                    rawSlot = treeCenter + new Vector2(Mathf.Cos(orbitAng), Mathf.Sin(orbitAng)) * rad;
                 }
                 else if (victoryCeremony)
                 {
-                    slot = GetVictoryHonorSlotTarget(i, count);
+                    rawSlot = GetVictoryHonorSlotTarget(i, count);
                 }
                 else
                 {
-                    slot = GetBlockSlotTarget(i, count);
+                    rawSlot = GetBlockSlotTarget(i, count);
                 }
+
+                Vector2 slot = victoryCeremony
+                    ? (IsPointBlocked(rawSlot.x, rawSlot.y, FollowerNavPad) ? FindSafeWalkablePos(rawSlot, FollowerNavPad) : rawSlot)
+                    : ResolveSafeFollowerSlot(rawSlot, anchorPos, FollowerNavPad);
 
                 Vector2 sep = Vector2.zero;
                 for (int j = 0; j < count; j++)
                 {
                     if (i == j) continue;
                     Vector2 diff = f.Pos - _followers[j].Pos;
-                    float d = diff.magnitude;
-                    if (d > 0.01f && d < 0.85f)
+                    float sqr = diff.sqrMagnitude;
+                    if (sqr > 0.0001f && sqr < 0.85f * 0.85f)
+                    {
+                        float d = Mathf.Sqrt(sqr);
                         sep += (diff / d) * (0.85f - d) * 0.7f;
+                    }
                 }
 
                 Vector2 target = slot + sep;
+                if (IsPointBlocked(target.x, target.y, FollowerNavPad))
+                    target = slot;
+
                 Vector2 delta = target - f.Pos;
                 float dist = delta.magnitude;
+                float distToPlayer = Vector2.Distance(f.Pos, _playerPos);
+                bool trappedInObstacle = IsPointBlocked(f.Pos.x, f.Pos.y, FollowerNavPad * 0.90f);
 
-                if (dist > 0.16f)
+                if (dist > 0.16f || trappedInObstacle)
                 {
-                    float boost = playerInTree ? 1.42f : (victoryCeremony ? 1.45f : (dist > 3.5f ? 1.6f : 1.05f));
-                    float step = Mathf.Min(dist, followSpeed * dt * boost);
-                    Vector2 next = f.Pos + (delta / dist) * step;
+                    bool allowAStar = !usePlayerFlow && aStarBudget > 0 && (f.NavForceTimer > 0f || dist > 2.4f);
+                    Vector2 navDir = ComputeGirlNavigationDirection(
+                        f,
+                        target,
+                        anchorPos,
+                        usePlayerFlow,
+                        allowAStar,
+                        FollowerNavPad,
+                        out bool isDetouring);
+                    if (allowAStar && isDetouring)
+                        aStarBudget--;
 
-                    if (!IsPointBlocked(next.x, f.Pos.y, 0.45f)) f.Pos.x = next.x;
-                    if (!IsPointBlocked(f.Pos.x, next.y, 0.45f)) f.Pos.y = next.y;
+                    if (navDir.sqrMagnitude < 0.0004f)
+                        navDir = dist > 0.001f ? (delta / dist) : Vector2.right;
 
-                    if (!playerInTree && !victoryCeremony && Vector2.Distance(f.Pos, _playerPos) > 14f)
-                        f.Pos = _playerPos + UnityEngine.Random.insideUnitCircle * 1.2f;
+                    // Garde une legere separation pendant les contournements sans jamais repousser dans un mur
+                    if (isDetouring && sep.sqrMagnitude > 0.0004f)
+                    {
+                        Vector2 blended = navDir + sep * 0.25f;
+                        if (blended.sqrMagnitude > 0.001f)
+                        {
+                            Vector2 candDir = blended.normalized;
+                            if (IsProbeSegmentClear(f.Pos, candDir, 0.75f, FollowerNavPad))
+                                navDir = candDir;
+                        }
+                    }
 
-                    f.Moving = true;
-                    f.WalkTimer += dt * (playerInTree ? 15.5f : (victoryCeremony ? 11.0f : 9.5f));
-                    f.Frame = Mathf.FloorToInt(f.WalkTimer) % 4;
-                    f.Dir = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) ? (delta.x > 0 ? 3 : 2) : (delta.y > 0 ? 1 : 0);
+                    if (f.SmoothMoveDir.sqrMagnitude < 0.01f || Vector2.Dot(f.SmoothMoveDir, navDir) < 0.15f)
+                    {
+                        f.SmoothMoveDir = navDir;
+                    }
+                    else
+                    {
+                        Vector2 smoothed = Vector2.Lerp(f.SmoothMoveDir, navDir, Mathf.Min(1f, dt * 16f)).normalized;
+                        f.SmoothMoveDir = IsProbeSegmentClear(f.Pos, smoothed, 0.70f, FollowerNavPad) ? smoothed : navDir;
+                    }
+
+                    float boost;
+                    if (playerInTree)
+                        boost = 1.42f;
+                    else if (victoryCeremony)
+                        boost = 1.45f;
+                    else if (slowMoActive)
+                        boost = 1.05f;
+                    else if (isDetouring || dist > 3.0f || distToPlayer > 4.2f)
+                    {
+                        float lagT = Mathf.Clamp01((Mathf.Max(dist, distToPlayer) - 3.0f) / 8.0f);
+                        boost = Mathf.Lerp(isDetouring ? 1.38f : 1.15f, 1.85f, lagT);
+                    }
+                    else
+                    {
+                        boost = 1.05f;
+                    }
+
+                    float moveSpeed = followSpeed * boost;
+                    if (!isDetouring && !trappedInObstacle && dt > 0.0001f && dist < moveSpeed * dt)
+                        moveSpeed = dist / dt;
+
+                    Vector2 prevPos = f.Pos;
+                    MoveGirlSafely(ref f.Pos, f.SmoothMoveDir, moveSpeed, dt, FollowerNavPad, usePlayerFlow, out bool movedAny);
+                    UpdateGirlStuckTracker(f, prevPos, moveSpeed, dt, dist > 0.35f);
+
+                    // Filet de securite uniquement si hors-ecran apres plusieurs Dashs : replacement garanti hors obstacle
+                    if (usePlayerFlow && !slowMoActive && Vector2.Distance(f.Pos, _playerPos) > 22f)
+                    {
+                        f.Pos = ResolveSafeFollowerSlot(slot, _playerPos, FollowerNavPad);
+                        f.LastProgressPos = f.Pos;
+                        f.StuckTimer = 0f;
+                        f.NavForceTimer = 0f;
+                        f.SmoothMoveDir = Vector2.zero;
+                        movedAny = true;
+                    }
+
+                    Vector2 actualDelta = f.Pos - prevPos;
+                    bool moved = movedAny && actualDelta.sqrMagnitude > 0.000001f;
+                    f.Moving = moved;
+                    if (moved)
+                    {
+                        f.WalkTimer += dt * (playerInTree ? 15.5f : (victoryCeremony ? 11.0f : 9.5f));
+                        f.Frame = Mathf.FloorToInt(f.WalkTimer) % 4;
+                        f.Dir = Mathf.Abs(actualDelta.x) > Mathf.Abs(actualDelta.y)
+                            ? (actualDelta.x > 0f ? 3 : 2)
+                            : (actualDelta.y > 0f ? 1 : 0);
+                    }
+                    else
+                    {
+                        f.Dir = Mathf.Abs(navDir.x) > Mathf.Abs(navDir.y)
+                            ? (navDir.x > 0f ? 3 : 2)
+                            : (navDir.y > 0f ? 1 : 0);
+                    }
                 }
                 else
                 {
                     f.Moving = false;
+                    f.StuckTimer = 0f;
+                    f.LastProgressPos = f.Pos;
+                    f.SmoothMoveDir = Vector2.zero;
                     if (victoryCeremony)
                     {
                         Vector2 deltaToPlayer = _playerPos - f.Pos;
@@ -202,6 +308,7 @@ namespace CrimsonCampus
                 int order = Mathf.RoundToInt(-f.Pos.y * 100f);
                 f.Sr.sortingOrder = order;
                 f.Sr.sprite = PixelSpriteFactory.GetGirlSprite(f.Type, true, f.Dir, f.Moving ? f.Frame : 0, f.Variant);
+                f.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
 
                 if (f.HeartIndicatorSr != null)
                 {
@@ -231,7 +338,7 @@ namespace CrimsonCampus
                 int c = type.Index < _state.girlCounts.Length ? _state.girlCounts[type.Index] : 0;
                 for (int i = 0; i < c && added < maxVis; i++)
                 {
-                    Vector2 slot = FindSafeWalkablePos(GetBlockSlotTarget(added, total), 0.45f);
+                    Vector2 slot = FindSafeWalkablePos(GetBlockSlotTarget(added, total), FollowerNavPad);
                     int diverseVar = GirlDiversity.PickDiverseVariant(added + type.Index * 3);
                     _followers.Add(CreateGirlEntity(type, slot, true, diverseVar));
                     added++;

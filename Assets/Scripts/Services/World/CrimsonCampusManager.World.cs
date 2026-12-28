@@ -54,6 +54,8 @@ namespace CrimsonCampus
         {
             MapVariantDefinition next = MapVariantCatalog.GetById(mapId);
             if (next == null) return;
+            if (!IsMapSwitcherAvailable() && !string.Equals(next.Id, "classic", StringComparison.OrdinalIgnoreCase))
+                return;
 
             MapVariantDefinition prevMap = _activeMap;
             _activeMap = next;
@@ -119,10 +121,13 @@ namespace CrimsonCampus
 
             if (showToast)
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     "Carte chargee : " + next.DisplayNameFr,
                     "Map loaded: " + next.DisplayNameEn,
-                    "Mapa cargado: " + next.DisplayNameEs));
+                    "Mapa cargado: " + next.DisplayNameEs,
+                    "Karte geladen: " + next.GetLocalizedName(),
+                    "Mappa caricata: " + next.GetLocalizedName(),
+                    "Mapa carregado: " + next.GetLocalizedName()));
             }
         }
 

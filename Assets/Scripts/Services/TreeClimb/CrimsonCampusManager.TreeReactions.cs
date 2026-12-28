@@ -218,10 +218,13 @@ namespace CrimsonCampus
                 TriggerShake(0.22f, 0.24f);
                 _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.28f);
                 _audio?.PlayAt(hadWolf ? "wolf_howl" : (hadHound ? "hound_bark" : "threat_up"), reactionPos);
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Les ennemis partent, mais tes {scatteredCount} filles fuient en panique !",
                     $"Enemies left, but your {scatteredCount} girls fled in panic!",
-                    $"Los enemigos se fueron, pero tus {scatteredCount} chicas huyeron!"));
+                    $"Los enemigos se fueron, pero tus {scatteredCount} chicas huyeron!",
+                    $"Die Feinde sind weg, aber deine {scatteredCount} Studentinnen sind in Panik geflohen!",
+                    $"I nemici se ne vanno, ma le tue {scatteredCount} ragazze fuggono nel panico!",
+                    $"Os inimigos se foram, mas suas {scatteredCount} garotas fugiram em panico!"));
             }
             else if (retreatedEnemies > 0)
             {
@@ -236,10 +239,13 @@ namespace CrimsonCampus
                 TriggerShake(0.20f, 0.22f);
                 _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.26f);
                 _audio?.Play("threat_up");
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Tes {scatteredCount} filles fuient en panique !",
                     $"Your {scatteredCount} girls fled in panic!",
-                    $"Tus {scatteredCount} chicas huyeron en panico!"));
+                    $"Tus {scatteredCount} chicas huyeron en panico!",
+                    $"Deine {scatteredCount} Studentinnen sind in Panik geflohen!",
+                    $"Le tue {scatteredCount} ragazze fuggono nel panico!",
+                    $"Suas {scatteredCount} garotas fugiram em panico!"));
             }
         }
 

@@ -55,10 +55,13 @@ namespace CrimsonCampus
             {
                 _wardrobeToastedUnlockCount = unlocked;
                 string itemName = FindHighestUnlockedWardrobeItemName(_state);
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Armoire : {itemName} debloque ! (Pause > Armoire)",
                     $"Wardrobe: {itemName} unlocked! (Pause > Wardrobe)",
-                    $"Armario: {itemName} desbloqueado! (Pausa > Armario)"));
+                    $"Armario: {itemName} desbloqueado! (Pausa > Armario)",
+                    $"Garderobe: {itemName} freigeschaltet! (Pause > Garderobe)",
+                    $"Guardaroba: {itemName} sbloccato! (Pausa > Guardaroba)",
+                    $"Guarda-Roupa: {itemName} desbloqueado! (Pausa > Guarda-Roupa)"));
                 _audio?.Play("mystery_chime");
             }
         }
@@ -296,10 +299,13 @@ namespace CrimsonCampus
             _audio?.Play("mystery_chime");
 
             int num = slotIndex + 1;
-            SetWardrobePresetFeedback(CrimsonLoc.Pick(
+            SetWardrobePresetFeedback(CrimsonLoc.Pick6(
                 $"Favori {num} enregistre !",
                 $"Preset {num} saved!",
-                $"Favorito {num} guardado!"));
+                $"Favorito {num} guardado!",
+                $"Favorit {num} gespeichert!",
+                $"Preferito {num} salvato!",
+                $"Favorito {num} salvo!"));
         }
 
         private void LoadWardrobePreset(int slotIndex)
@@ -313,10 +319,13 @@ namespace CrimsonCampus
             if (slot == null || !slot.hasData)
             {
                 _audio?.Play("click");
-                SetWardrobePresetFeedback(CrimsonLoc.Pick(
+                SetWardrobePresetFeedback(CrimsonLoc.Pick6(
                     $"Emplacement {num} vide - cliquez Sauver",
                     $"Slot {num} empty - click Save",
-                    $"Ranura {num} vacia - pulsa Guardar"));
+                    $"Ranura {num} vacia - pulsa Guardar",
+                    $"Platz {num} leer - klicke auf Speichern",
+                    $"Slot {num} vuoto - clicca Salva",
+                    $"Espaco {num} vazio - clique em Salvar"));
                 return;
             }
 
@@ -354,9 +363,12 @@ namespace CrimsonCampus
             TriggerHapticOptionConfirm();
             _audio?.Play("mystery_chime");
 
-            SetWardrobePresetFeedback(CrimsonLoc.Pick(
+            SetWardrobePresetFeedback(CrimsonLoc.Pick6(
                 $"Favori {num} equipe !",
                 $"Preset {num} equipped!",
+                $"Favorito {num} equipado!",
+                $"Favorit {num} angelegt!",
+                $"Preferito {num} equipaggiato!",
                 $"Favorito {num} equipado!"));
         }
 
@@ -711,10 +723,13 @@ namespace CrimsonCampus
 
                     string curStr = GameCatalog.FormatNumber(curBlood);
                     string reqStr = GameCatalog.FormatNumber(reqBlood);
-                    string bloodLine = CrimsonLoc.Pick(
+                    string bloodLine = CrimsonLoc.Pick6(
                         $"{curStr} / {reqStr} Sang  -  {pct}%",
                         $"{curStr} / {reqStr} Blood  -  {pct}%",
-                        $"{curStr} / {reqStr} Sangre  -  {pct}%");
+                        $"{curStr} / {reqStr} Sangre  -  {pct}%",
+                        $"{curStr} / {reqStr} Blut  -  {pct}%",
+                        $"{curStr} / {reqStr} Sangue  -  {pct}%",
+                        $"{curStr} / {reqStr} Sangue  -  {pct}%");
                     GUI.color = GameCatalog.Hex("#fda4af");
                     GUI.Label(new Rect(trackR.xMax + 10f, row3.y, pw - fillBarW - 10f, row3.height), bloodLine,
                         new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 10 });

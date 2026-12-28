@@ -254,7 +254,7 @@ namespace CrimsonCampus
                 _morganaIntroSubtitle = CrimsonLoc.Pick6(
                     "MORGANA REFERME LES RUELLES  |  MAITRESSE DES RONCES",
                     "MORGANA CLOSES THE ALLEYS  |  MISTRESS OF THORNS",
-                    "MORGANA CIERRA LOS CALLEJONES  |  SENORA DE LAS ESPINAS",
+                    "MORGANA CIERRA LOS CALLEJONES  |  DAMA DE LAS ESPINAS",
                     "MORGANA SCHLIESST DIE GASSEN  |  HERRIN DER DORNEN",
                     "MORGANA CHIUDE I VICOLI  |  SIGNORA DELLE SPINE",
                     "MORGANA FECHA OS BECOS  |  SENHORA DOS ESPINHOS");

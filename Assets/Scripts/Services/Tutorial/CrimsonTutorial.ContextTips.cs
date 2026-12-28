@@ -7,6 +7,7 @@ namespace CrimsonCampus
         // =====================================================================
         // MICRO-TUTOS CONTEXTUELS POST-TUTORIEL ("JUST-IN-TIME")
         // Bit 0: SuperPowerReady | Bit 1: SuperPowerSwitch | Bit 2: BloodMoon
+        // Bits 3-5 : clarte de la progression (voir CrimsonTutorial.ProgressTips.cs)
         // =====================================================================
         private const int ContextTipBitSuperPowerReady = 1 << 0;
         private const int ContextTipBitSuperPowerSwitch = 1 << 1;
@@ -18,7 +19,10 @@ namespace CrimsonCampus
             None = 0,
             SuperPowerReady = 1,
             SuperPowerSwitch = 2,
-            BloodMoon = 3
+            BloodMoon = 3,
+            RunRestart = 4,
+            AscendReady = 5,
+            DeathRisk = 6
         }
 
         private TutorialContextTipKind _contextTipActive;
@@ -105,6 +109,8 @@ namespace CrimsonCampus
             }
             _contextTipPrevBloodMoonActive = bloodMoonNow;
 
+            if (!inDrawer) TryTriggerProgressTips();
+
             if (_contextTipActive == TutorialContextTipKind.None) return;
 
             if (_isDead || _showVictoryOverlay || IsAscensionAnimActive())
@@ -152,7 +158,7 @@ namespace CrimsonCampus
             float availW = Mathf.Lerp(HudSafeW - 24f, Mathf.Max(280f, HudSafeW - shopW - 26f), drawerEase);
 
             bool isBloodMoon = _contextTipActive == TutorialContextTipKind.BloodMoon;
-            float targetW = isBloodMoon ? 452f : 368f;
+            float targetW = isBloodMoon || IsProgressTip(_contextTipActive) ? 452f : 368f;
             float pillW = Mathf.Min(targetW, availW);
             float pillH = isBloodMoon ? 60f : 56f;
 
@@ -191,6 +197,7 @@ namespace CrimsonCampus
 
             Color accent = _contextTipActive == TutorialContextTipKind.BloodMoon
                 ? GameCatalog.Hex("#fb7185")
+                : _contextTipActive == TutorialContextTipKind.DeathRisk ? GameCatalog.Hex("#ff8095")
                 : (_contextTipActive == TutorialContextTipKind.SuperPowerSwitch
                     ? GameCatalog.Hex("#38bdf8")
                     : GameCatalog.Hex("#f2cc72"));
@@ -241,6 +248,10 @@ namespace CrimsonCampus
                 };
                 Rect stripR = new Rect(r.x + 10f, r.y + 12f, r.width - 42f, 32f);
                 DrawTutorialFlowNodesStrip(moonNodes, stripR, accent, alpha);
+            }
+            else if (IsProgressTip(_contextTipActive))
+            {
+                DrawProgressTipContent(r, accent, alpha);
             }
             else
             {

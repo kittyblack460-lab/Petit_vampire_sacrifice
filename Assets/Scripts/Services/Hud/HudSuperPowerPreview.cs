@@ -240,7 +240,7 @@ namespace CrimsonCampus
             string cdStr = FormatSuperCooldown(curCd);
             string tagStr = def.Id == "super_invis"
                 ? CrimsonLoc.Pick("FURTIF", "STEALTH", "SIGILO")
-                : (def.Id == "super_slowmo" ? "x0.5" : CrimsonLoc.Pick("GLACE", "FREEZE", "HIELO"));
+                : (def.Id == "super_slowmo" ? "x0.2" : CrimsonLoc.Pick("GLACE", "FREEZE", "HIELO"));
 
             DrawPreviewMiniPill(new Rect(panelR.x + 12f, badgeY, b1W, 17f), durStr, accent, alpha);
             DrawPreviewMiniPill(new Rect(panelR.x + 12f + b1W + badgeGap, badgeY, b2W, 17f), cdStr, GameCatalog.Hex("#fbbf24"), alpha, "super_cd");
@@ -316,7 +316,7 @@ namespace CrimsonCampus
 
             if (equipped)
             {
-                statusTxt = CrimsonLoc.Pick($"EQUIPE  {keyHint}", $"EQUIPPED  {keyHint}", $"EQUIPADO  {keyHint}");
+                statusTxt = CrimsonLoc.Pick6($"EQUIPE  {keyHint}", $"EQUIPPED  {keyHint}", $"EQUIPADO  {keyHint}", $"AUSGERUSTET  {keyHint}", $"EQUIPAGGIATO  {keyHint}", $"EQUIPADO  {keyHint}");
                 bgCol = new Color(0.24f, 0.16f, 0.04f, 0.90f * alpha);
                 rimCol = GameCatalog.Hex("#fde047");
                 txtCol = GameCatalog.Hex("#fef08a");
@@ -330,17 +330,20 @@ namespace CrimsonCampus
             }
             else if (rankOk)
             {
-                statusTxt = CrimsonLoc.Pick(
+                statusTxt = CrimsonLoc.Pick6(
                     $"A DEBLOQUER  ({GameCatalog.FormatNumber(def.Cost)} Sang)",
                     $"UNLOCK FOR {GameCatalog.FormatNumber(def.Cost)} Blood",
-                    $"DESBLOQUEAR ({GameCatalog.FormatNumber(def.Cost)} Sangre)");
+                    $"DESBLOQUEAR ({GameCatalog.FormatNumber(def.Cost)} Sangre)",
+                    $"FREISCHALTEN FUR {GameCatalog.FormatNumber(def.Cost)} Blut",
+                    $"SBLOCCA PER {GameCatalog.FormatNumber(def.Cost)} Sangue",
+                    $"DESBLOQUEAR POR {GameCatalog.FormatNumber(def.Cost)} Sangue");
                 bgCol = new Color(0.14f, 0.05f, 0.11f, 0.88f * alpha);
                 rimCol = GameCatalog.Hex("#f472b6");
                 txtCol = GameCatalog.Hex("#fde2e8");
             }
             else
             {
-                statusTxt = CrimsonLoc.Pick($"RANG {def.RequiredRank} REQUIS", $"RANK {def.RequiredRank} REQUIRED", $"RANGO {def.RequiredRank} REQUERIDO");
+                statusTxt = CrimsonLoc.Pick6($"RANG {def.RequiredRank} REQUIS", $"RANK {def.RequiredRank} REQUIRED", $"RANGO {def.RequiredRank} REQUERIDO", $"RANG {def.RequiredRank} BENOTIGT", $"RANGO {def.RequiredRank} RICHIESTO", $"RANK {def.RequiredRank} NECESSARIO");
                 bgCol = new Color(0.10f, 0.07f, 0.13f, 0.88f * alpha);
                 rimCol = CrimsonBalance.GetRankAccentColor(def.RequiredRank);
                 txtCol = Color.Lerp(rimCol, Color.white, 0.30f);

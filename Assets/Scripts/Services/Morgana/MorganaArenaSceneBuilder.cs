@@ -429,7 +429,7 @@ namespace CrimsonCampus
                 float breathe = 1f + 0.015f * Mathf.Sin(animT * 1.9f);
                 _outerMandalaTr.localScale = Vector3.one * (_outerMandalaBaseScale * Mathf.Lerp(0.75f, 1f, introReveal) * breathe);
                 Color outerCol = duelPhase >= 3 ? Color.Lerp(primary, secondary, 0.50f) : primary;
-                float outerAlpha = (0.28f + 0.10f * Mathf.Sin(animT * 2.4f)) * introReveal;
+                float outerAlpha = (0.14f + 0.04f * Mathf.Sin(animT * 2.0f)) * introReveal;
                 _outerMandalaSr.color = new Color(outerCol.r, outerCol.g, outerCol.b, outerAlpha);
             }
 
@@ -439,7 +439,7 @@ namespace CrimsonCampus
                 float breathe = 1f + 0.022f * Mathf.Sin(animT * 2.7f + 1.1f);
                 _innerMandalaTr.localScale = Vector3.one * (_innerMandalaBaseScale * Mathf.Lerp(0.60f, 1f, introReveal) * breathe);
                 Color innerCol = duelPhase >= 3 ? secondary : Color.Lerp(primary, secondary, 0.35f);
-                float innerAlpha = (0.24f + 0.12f * Mathf.Sin(animT * 3.1f + 0.8f)) * introReveal;
+                float innerAlpha = (0.12f + 0.04f * Mathf.Sin(animT * 2.4f + 0.8f)) * introReveal;
                 _innerMandalaSr.color = new Color(innerCol.r, innerCol.g, innerCol.b, innerAlpha);
             }
 
@@ -447,7 +447,7 @@ namespace CrimsonCampus
             {
                 _outerRimTr.Rotate(0f, 0f, dt * (duelPhase >= 3 ? 8.5f : 4.5f));
                 Color rimCol = duelPhase >= 3 ? Color.Lerp(primary, secondary, 0.6f) : primary;
-                float rimAlpha = (0.36f + 0.18f * Mathf.Sin(animT * 3.2f)) * introReveal;
+                float rimAlpha = (0.20f + 0.06f * Mathf.Sin(animT * 2.6f)) * introReveal;
                 _outerRimSr.color = new Color(rimCol.r, rimCol.g, rimCol.b, rimAlpha);
             }
         }

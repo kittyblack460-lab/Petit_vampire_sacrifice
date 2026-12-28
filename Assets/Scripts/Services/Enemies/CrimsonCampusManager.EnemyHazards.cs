@@ -110,25 +110,21 @@ namespace CrimsonCampus
             Vector2 dir = dist > 0.01f ? delta / dist : Vector2.right;
             Vector2 perp = new Vector2(-dir.y, dir.x);
 
-            Color holyCyan = GameCatalog.Hex("#38bdf8");
             Color holyBright = GameCatalog.Hex("#bae6fd");
             Color holyWhite = GameCatalog.Hex("#f0f9ff");
 
-            float baseSpeed = Mathf.Clamp(dist * 1.55f, 3.4f, 7.6f);
-            for (int i = 0; i < 8; i++)
+            float baseSpeed = Mathf.Clamp(dist * 1.2f, 2.4f, 4.8f);
+            for (int i = 0; i < 4; i++)
             {
-                float frac = i / 7f;
-                float arcOffset = Mathf.Sin(frac * Mathf.PI) * 0.65f;
-                float lateral = UnityEngine.Random.Range(-0.28f, 0.28f);
-                Vector2 spawnPos = Vector2.Lerp(handPos, target, frac * 0.38f)
-                    + perp * lateral
-                    + Vector2.up * (arcOffset * 0.55f);
-                Vector2 vel = dir * (baseSpeed * UnityEngine.Random.Range(0.82f, 1.18f))
-                    + perp * UnityEngine.Random.Range(-1.1f, 1.1f)
-                    + Vector2.up * UnityEngine.Random.Range(0.45f, 1.35f);
-                Color col = (i % 3 == 0) ? holyWhite : ((i % 3 == 1) ? holyBright : holyCyan);
-                float life = UnityEngine.Random.Range(0.36f, 0.62f);
-                float scale = UnityEngine.Random.Range(0.40f, 0.64f);
+                float frac = i / 3f;
+                float lateral = UnityEngine.Random.Range(-0.18f, 0.18f);
+                Vector2 spawnPos = handPos + dir * (0.25f + frac * 0.45f) + perp * lateral;
+                Vector2 vel = dir * (baseSpeed * UnityEngine.Random.Range(0.75f, 1.05f))
+                    + perp * UnityEngine.Random.Range(-0.6f, 0.6f)
+                    + Vector2.up * UnityEngine.Random.Range(0.35f, 0.9f);
+                Color col = (i % 2 == 0) ? holyWhite : holyBright;
+                float life = UnityEngine.Random.Range(0.22f, 0.36f);
+                float scale = UnityEngine.Random.Range(0.32f, 0.48f);
                 SpawnParticle(spawnPos, vel, life, col, ParticleKind.Heart, scale);
             }
         }
@@ -307,12 +303,15 @@ namespace CrimsonCampus
                 _audio?.PlayAt("hound_scatter", impactPos);
                 SpawnFloatLabel(
                     impactPos + Vector2.up * 1.45f,
-                    CrimsonLoc.Pick($"MEUTE DISPERSEE ! -{dispersed}", $"PACK SCATTERED! -{dispersed}", $"MANADA DISPERSA! -{dispersed}"),
+                    CrimsonLoc.Pick6($"MEUTE DISPERSEE ! -{dispersed}", $"PACK SCATTERED! -{dispersed}", $"MANADA DISPERSA! -{dispersed}", $"GEFOLGE ZERSTREUT! -{dispersed}", $"SEGUACI DISPERSI! -{dispersed}", $"BANDO DISPERSO! -{dispersed}"),
                     GameCatalog.Hex("#a3e635"));
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Un Limier a disperse {dispersed} fidele(s) ! Protege ta file au Dash !",
                     $"A Pack Hound scattered {dispersed} follower(s)! Protect your pack with Dash!",
-                    $"Un Sabueso disperso {dispersed} fiel(es)! Protege tu fila con Dash!"));
+                    $"Un Sabueso disperso {dispersed} fiel(es)! Protege tu fila con Dash!",
+                    $"Ein Bluthund hat {dispersed} Anhangerin(nen) zerstreut! Schutze dein Gefolge mit dem Dash!",
+                    $"Un Segugio ha disperso {dispersed} seguace(i)! Proteggi il gruppo con lo Scatto!",
+                    $"Um Sabujo dispersou {dispersed} fiel(eis)! Proteja seu bando com o Dash!"));
             }
 
             return dispersed;

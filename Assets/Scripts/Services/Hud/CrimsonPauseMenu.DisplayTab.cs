@@ -3,7 +3,7 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Onglet Options "HDR & ECRAN" + Mire de calibrage visuelle en direct
+    /// Onglet Options "HDR" + Mire de calibrage visuelle en direct
     /// (HDR / Apple XDR, OLED Noir Pur, Mini-LED anti-halo, Ultrawide 21:9 / 32:9, Steam Deck OLED).
     /// 100% navigable manette, clavier et souris. Zero emoji.
     /// </summary>
@@ -125,9 +125,7 @@ namespace CrimsonCampus
             }
             else if (_pauseFocusIdx == 10)
             {
-                _pauseHdrCalibrationOpen = false;
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 5;
+                ClosePauseOptionsPage();
             }
         }
 
@@ -272,8 +270,7 @@ namespace CrimsonCampus
             if (DrawPauseMenuButton("phdr_back", new Rect(x + (thirdW + gap) * 2f, btnY, thirdW, 34f),
                 T("RETOUR"), _btnRedStyle, 10))
             {
-                _pausePage = PausePage.Main;
-                _pauseFocusIdx = 5;
+                ClosePauseOptionsPage();
             }
         }
 

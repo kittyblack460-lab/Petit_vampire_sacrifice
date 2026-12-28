@@ -17,6 +17,7 @@ namespace CrimsonCampus
         private static Material _magicPulseMat;
         private static Material _subtleRimMat;
         private static Material _enemyRimMat;
+        private static Material _timeGoldMat;
 
         private static Shader ResolveShader()
         {
@@ -133,6 +134,20 @@ namespace CrimsonCampus
             Material m = EnemyRimHighlight;
             if (m == null) return false;
             sr.sharedMaterial = m;
+            return true;
+        }
+
+        // Recolore un sprite en or (Temps Ralenti). Faux si le shader est indisponible.
+        public static bool ApplyTimeGold(SpriteRenderer sr)
+        {
+            if (sr == null) return false;
+            if (_timeGoldMat == null)
+            {
+                Shader sh = Resources.Load<Shader>("GothicArt/Shaders/CrimsonTimeGold");
+                if (sh == null || !sh.isSupported) return false;
+                _timeGoldMat = new Material(sh) { name = "Crimson_TimeGold", hideFlags = HideFlags.HideAndDontSave };
+            }
+            sr.sharedMaterial = _timeGoldMat;
             return true;
         }
 

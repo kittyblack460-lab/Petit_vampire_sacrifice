@@ -277,7 +277,7 @@ namespace CrimsonCampus
                 NameEs = "Esmeralda",
                 DescFr = "Tenue vert emeraude sombre avec noeud rouge au cou.",
                 DescEn = "Full dark emerald suit with a crimson bow at the neck.",
-                DescEs = "Traje verde esmeralda oscuro completo con mono rojo en el cuello.",
+                DescEs = "Traje verde esmeralda oscuro completo con lazo rojo en el cuello.",
                 UnlockKind = WardrobeUnlockKind.ExtraMapCloister,
                 RequiredLifetimeBlood = 0,
                 IsLegendary = true,
@@ -294,7 +294,7 @@ namespace CrimsonCampus
                 NameEs = "Morado Osc.",
                 DescFr = "Tenue violet sombre integrale avec noeud rouge au cou.",
                 DescEn = "Full dark purple suit with a crimson bow at the neck.",
-                DescEs = "Traje morado oscuro completo con mono rojo en el cuello.",
+                DescEs = "Traje morado oscuro completo con lazo rojo en el cuello.",
                 UnlockKind = WardrobeUnlockKind.ExtraMapAlleys,
                 RequiredLifetimeBlood = 0,
                 IsLegendary = true,
@@ -706,7 +706,7 @@ namespace CrimsonCampus
                 case WardrobeUnlockKind.ExtraMapCloister:
                     return CrimsonLoc.Pick("Cloitre (Game+)", "Cloister (Game+)", "Claustro (Game+)");
                 case WardrobeUnlockKind.ExtraMapAlleys:
-                    return CrimsonLoc.Pick("Ruelles (Game+)", "Alleys (Game+)", "Callejuelas (Game+)");
+                    return CrimsonLoc.Pick("Ruelles (Game+)", "Alleys (Game+)", "Callejones (Game+)");
                 case WardrobeUnlockKind.ExtraMapBallroom:
                     return CrimsonLoc.Pick("Le Bal (Game+)", "Ballroom (Game+)", "El Baile (Game+)");
                 default:
@@ -724,18 +724,24 @@ namespace CrimsonCampus
 
         public static string FormatBloodShort(double bloodRequired)
         {
-            return CrimsonLoc.Pick(
+            return CrimsonLoc.Pick6(
                 $"{GameCatalog.FormatNumber(bloodRequired)} Sang",
                 $"{GameCatalog.FormatNumber(bloodRequired)} Blood",
-                $"{GameCatalog.FormatNumber(bloodRequired)} Sangre");
+                $"{GameCatalog.FormatNumber(bloodRequired)} Sangre",
+                $"{GameCatalog.FormatNumber(bloodRequired)} Blut",
+                $"{GameCatalog.FormatNumber(bloodRequired)} Sangue",
+                $"{GameCatalog.FormatNumber(bloodRequired)} Sangue");
         }
 
         public static string FormatBloodRequirement(double bloodRequired)
         {
-            return CrimsonLoc.Pick(
+            return CrimsonLoc.Pick6(
                 $"{GameCatalog.FormatNumber(bloodRequired)} Sang total",
                 $"{GameCatalog.FormatNumber(bloodRequired)} Total Blood",
-                $"{GameCatalog.FormatNumber(bloodRequired)} Sangre total");
+                $"{GameCatalog.FormatNumber(bloodRequired)} Sangre total",
+                $"{GameCatalog.FormatNumber(bloodRequired)} Blut gesamt",
+                $"{GameCatalog.FormatNumber(bloodRequired)} Sangue totale",
+                $"{GameCatalog.FormatNumber(bloodRequired)} Sangue total");
         }
 
         public static int CountUnlockedTotal(SaveState state)

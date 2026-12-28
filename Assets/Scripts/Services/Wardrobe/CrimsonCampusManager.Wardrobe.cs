@@ -7,7 +7,7 @@ namespace CrimsonCampus
     /// Full-screen Gothic Castle Wardrobe chamber opened from the Landing Screen or Pause Menu.
     /// Features a layered gothic castle stage (brick walls, vaulted ceiling, hanging chandelier,
     /// velvet curtains, bookshelf, ancestral mirror, floor candelabras, creeping mist, rose petals,
-    /// custom-tinted aura, animated bats, carved pedestal, Face Zoom & Full Form preview) and
+    /// custom-tinted aura, animated bats, carved pedestal & Full Form preview) and
     /// 4-tab visual customization (Outfits, 3-slot Accessories, Hairstyles/Colors, Eyes & Aura).
     /// </summary>
     public partial class CrimsonCampusManager
@@ -16,7 +16,6 @@ namespace CrimsonCampus
         private bool _wardrobeClosedThisFrame;
         private bool _wardrobeReturnToPause;
         private bool _wardrobeReturnToLanding;
-        private bool _wardrobeFaceZoom;
         private bool _wardrobePreviewFullForm;
         private int _wardrobeTab; // 0 = Outfits, 1 = Accessories (3 slots), 2 = Hair, 3 = Eyes & Aura
         private int _wardrobeFocusSubSection;
@@ -83,7 +82,6 @@ namespace CrimsonCampus
             _wardrobeClosedThisFrame = false;
             _wardrobeReturnToPause = returnToPause;
             _wardrobeReturnToLanding = returnToLanding;
-            _wardrobeFaceZoom = false;
             _wardrobePreviewFullForm = false;
             _wardrobeTab = 0;
             _wardrobeFocusSubSection = 0;
@@ -135,7 +133,7 @@ namespace CrimsonCampus
             if (!resumeGameDirectly && _wardrobeReturnToPause)
             {
                 SetPaused(true);
-                _pauseFocusIdx = 2;
+                _pauseFocusIdx = PauseItemWardrobe;
             }
         }
 
@@ -304,11 +302,6 @@ namespace CrimsonCampus
             if (PadDown(PadButton.X))
             {
                 _wardrobePreviewWalk = !_wardrobePreviewWalk;
-                _audio?.Play("click");
-            }
-            if (PadDown(PadButton.Y) || Input.GetKeyDown(KeyCode.V))
-            {
-                _wardrobeFaceZoom = !_wardrobeFaceZoom;
                 _audio?.Play("click");
             }
             if (PadDown(PadButton.Select) || Input.GetKeyDown(KeyCode.F))
@@ -483,8 +476,8 @@ namespace CrimsonCampus
             _wardrobeCastleFx.DrawPetalsAndCustomAura(w * 0.5f, vampFeetY, w, h, auraPrimary, auraSecondary, _whiteTex);
             _wardrobeStageAnim.DrawPedestalAuraAndEquipFx(w * 0.5f, vampFeetY, pedW, _wardrobeEquipFlash, _whiteTex);
 
-            // 12. Vampire on pedestal (full body or close-up Face Zoom portrait)
-            DrawVampireOnPedestal(w * 0.5f, vampFeetY, w, h, t, auraPrimary, auraSecondary);
+            // 12. Vampire on pedestal
+            DrawVampireOnPedestal(w * 0.5f, vampFeetY, t);
 
             // 13. Subtle foreground mist veil gliding across pedestal foot
             _wardrobeCastleFx.DrawFloorCandelabrasAndMist(w, h, floorY, pedX, pedW, _whiteTex, foregroundPass: true);
@@ -535,7 +528,7 @@ namespace CrimsonCampus
                     new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleLeft, fontSize = 10 });
                 GUI.color = Color.white;
 
-                bool resetFocused = pedZone && _wardrobePedestalFocusIdx == 5;
+                bool resetFocused = pedZone && _wardrobePedestalFocusIdx == 4;
                 string resetLbl = showPadBadges
                     ? CrimsonLoc.Pick("Remettre", "Reset", "Quitar")
                     : CrimsonLoc.Pick("[R] Remettre", "[R] Reset", "[R] Quitar");
@@ -547,15 +540,14 @@ namespace CrimsonCampus
                 }
             }
 
-            // Pedestal controls bar: < (LT/L2) | Face/Marche (X/Square) | > (RT/R2) | Zoom (Y/Tri) | Forme+ (View/Pad)
+            // Pedestal controls bar: < (LT/L2) | Face/Marche (X/Square) | > (RT/R2) | Forme+ (View/Pad)
             float ctrlY = h - 76f;
             float btnH = 27f;
-            float gap = 4f;
-            float arrowW = showPadBadges ? 42f : 28f;
-            float zoomW = Mathf.Clamp(w * (showPadBadges ? 0.17f : 0.15f), showPadBadges ? 66f : 56f, 80f);
-            float fullW = Mathf.Clamp(w * (showPadBadges ? 0.19f : 0.17f), showPadBadges ? 72f : 64f, 90f);
-            float midW = Mathf.Clamp(w - 24f - arrowW * 2f - zoomW - fullW - gap * 4f, 82f, 146f);
-            float groupW = arrowW * 2f + midW + zoomW + fullW + gap * 4f;
+            float gap = 5f;
+            float arrowW = showPadBadges ? 44f : 32f;
+            float fullW = Mathf.Clamp(w * (showPadBadges ? 0.22f : 0.20f), showPadBadges ? 78f : 70f, 102f);
+            float midW = Mathf.Clamp(w - 24f - arrowW * 2f - fullW - gap * 3f, 96f, 176f);
+            float groupW = arrowW * 2f + midW + fullW + gap * 3f;
             float gx = (w - groupW) * 0.5f;
 
             if (DrawWardrobeBadgeButton("wd_rot_l", new Rect(gx, ctrlY, arrowW, btnH), "<", _btnDarkStyle,
@@ -584,20 +576,9 @@ namespace CrimsonCampus
             }
             gx += arrowW + gap;
 
-            string zoomLbl = _wardrobeFaceZoom
-                ? CrimsonLoc.Pick("Corps", "Full", "Cuerpo")
-                : CrimsonLoc.Pick("Zoom", "Zoom", "Zoom");
-            if (DrawWardrobeBadgeButton("wd_zoom_tog", new Rect(gx, ctrlY, zoomW, btnH), zoomLbl, _wardrobeFaceZoom ? _tabActiveStyle : _btnDarkStyle,
-                showPadBadges, WardrobeGamepadBadges.BadgeKind.North, false, pedZone && _wardrobePedestalFocusIdx == 3))
-            {
-                _wardrobeFaceZoom = !_wardrobeFaceZoom;
-                _audio?.Play("click");
-            }
-            gx += zoomW + gap;
-
             string formLbl = CrimsonLoc.Pick("Forme+", "Form+", "Forma+");
             if (DrawWardrobeBadgeButton("wd_fullform_tog", new Rect(gx, ctrlY, fullW, btnH), formLbl, _wardrobePreviewFullForm ? _tabActiveStyle : _btnDarkStyle,
-                showPadBadges, WardrobeGamepadBadges.BadgeKind.Select, false, pedZone && _wardrobePedestalFocusIdx == 4))
+                showPadBadges, WardrobeGamepadBadges.BadgeKind.Select, false, pedZone && _wardrobePedestalFocusIdx == 3))
             {
                 _wardrobePreviewFullForm = !_wardrobePreviewFullForm;
                 _audio?.Play("click");
@@ -613,10 +594,13 @@ namespace CrimsonCampus
 
             int unlockedCnt = WardrobeCatalog.CountUnlockedTotal(_state);
             int totalCnt = WardrobeCatalog.CountTotalItems();
-            string statsLine = CrimsonLoc.Pick(
+            string statsLine = CrimsonLoc.Pick6(
                 $"Sang total : {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Collection : {unlockedCnt}/{totalCnt}",
                 $"Total Blood: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Unlocked: {unlockedCnt}/{totalCnt}",
-                $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Coleccion: {unlockedCnt}/{totalCnt}");
+                $"Sangre total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Coleccion: {unlockedCnt}/{totalCnt}",
+                $"Blut gesamt: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Freigeschaltet: {unlockedCnt}/{totalCnt}",
+                $"Sangue totale: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Sbloccati: {unlockedCnt}/{totalCnt}",
+                $"Sangue total: {GameCatalog.FormatNumber(_state.lifetimeBlood)}   |   Desbloqueados: {unlockedCnt}/{totalCnt}");
             GUI.Label(infoR, statsLine, new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
 
             GUI.color = new Color(0.86f, 0.66f, 0.36f, 0.42f);
@@ -629,8 +613,7 @@ namespace CrimsonCampus
             GUI.EndGroup();
         }
 
-        private void DrawVampireOnPedestal(
-            float cx, float feetY, float stageW, float stageH, float t, Color auraPrimary, Color auraSecondary)
+        private void DrawVampireOnPedestal(float cx, float feetY, float t)
         {
             VampireAppearance appearance = BuildPedestalPreviewAppearance();
             bool hasKingRegalia = _state.vampireKingUnlocked;
@@ -665,79 +648,6 @@ namespace CrimsonCampus
                 appearance);
 
             if (sp == null || sp.texture == null) return;
-
-            if (_wardrobeFaceZoom)
-            {
-                float boxSz = Mathf.Clamp(Mathf.Min(stageW * 0.62f, stageH * 0.44f), 176f, 246f);
-                float boxX = cx - boxSz * 0.5f;
-                float boxY = Mathf.Clamp(feetY - boxSz - 24f, 66f, stageH - boxSz - 122f);
-                Rect frameR = new Rect(boxX, boxY, boxSz, boxSz);
-
-                // Subtle gothic portrait medallion backing + custom aura glow
-                GUI.color = new Color(0.05f, 0.02f, 0.09f, 0.88f);
-                GUI.DrawTexture(frameR, _whiteTex);
-                Texture2D radial = WardrobeCastleBackdrop.GetRadialLightTexture();
-                if (radial != null)
-                {
-                    float pulse = 0.85f + 0.15f * Mathf.Sin(t * 3.0f);
-                    GUI.color = new Color(auraSecondary.r, auraSecondary.g, auraSecondary.b, 0.28f * pulse);
-                    GUI.DrawTexture(new Rect(frameR.x + 8f, frameR.y + 8f, frameR.width - 16f, frameR.height - 16f), radial);
-                    GUI.color = new Color(auraPrimary.r, auraPrimary.g, auraPrimary.b, 0.24f * pulse);
-                    GUI.DrawTexture(new Rect(frameR.x + 24f, frameR.y + 24f, frameR.width - 48f, frameR.height - 48f), radial);
-                }
-
-                // Crisp upper-body/face crop (neck accessory, eyes, face mask/glasses, hair, hats/crown)
-                const float uMin = 0.08f;
-                const float uSpan = 0.84f;
-                const float vMin = 0.40f;
-                const float vSpan = 0.60f;
-                float cropW = sp.texture.width * uSpan;
-                float cropH = sp.texture.height * vSpan;
-                float innerPad = 10f;
-                float zoomScale = Mathf.Min((boxSz - innerPad * 2f) / cropW, (boxSz - innerPad * 2f) / cropH);
-                float zw = cropW * zoomScale;
-                float zh = cropH * zoomScale;
-                float bob = isIdle ? Mathf.Sin(t * 2.8f) * 1.4f : 0f;
-                Rect dstR = new Rect(
-                    frameR.x + (frameR.width - zw) * 0.5f,
-                    frameR.y + (frameR.height - zh) * 0.52f + bob,
-                    zw, zh);
-
-                GUI.color = Color.white;
-                GUI.DrawTextureWithTexCoords(dstR, sp.texture, new Rect(uMin, vMin, uSpan, vSpan), true);
-
-                // Ornate double gothic gold-and-crimson medallion border
-                GUI.color = GameCatalog.Hex("#d4a44a");
-                GUI.DrawTexture(new Rect(frameR.x, frameR.y, frameR.width, 2f), _whiteTex);
-                GUI.DrawTexture(new Rect(frameR.x, frameR.yMax - 2f, frameR.width, 2f), _whiteTex);
-                GUI.DrawTexture(new Rect(frameR.x, frameR.y, 2f, frameR.height), _whiteTex);
-                GUI.DrawTexture(new Rect(frameR.xMax - 2f, frameR.y, 2f, frameR.height), _whiteTex);
-                GUI.color = new Color(0.88f, 0.14f, 0.30f, 0.65f);
-                GUI.DrawTexture(new Rect(frameR.x + 4f, frameR.y + 4f, frameR.width - 8f, 1f), _whiteTex);
-                GUI.DrawTexture(new Rect(frameR.x + 4f, frameR.yMax - 5f, frameR.width - 8f, 1f), _whiteTex);
-
-                Rect tagR = new Rect(frameR.x + 12f, frameR.yMax - 20f, frameR.width - 24f, 16f);
-                GUI.color = new Color(0.06f, 0.02f, 0.10f, 0.80f);
-                GUI.DrawTexture(tagR, _whiteTex);
-                bool showZoomPad = WardrobeGamepadBadges.ShouldShowGamepadBadges(_usingGamepad);
-                if (showZoomPad)
-                {
-                    Rect zb = new Rect(tagR.x + 8f, tagR.y + 1f, 14f, 14f);
-                    WardrobeGamepadBadges.DrawBadge(zb, WardrobeGamepadBadges.BadgeKind.North, _whiteTex);
-                    GUI.color = GameCatalog.Hex("#f2cc72");
-                    GUI.Label(new Rect(zb.xMax + 4f, tagR.y, tagR.width - 28f, tagR.height),
-                        CrimsonLoc.Pick("ZOOM VISAGE", "FACE ZOOM", "ZOOM ROSTRO"),
-                        new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 9 });
-                }
-                else
-                {
-                    GUI.color = GameCatalog.Hex("#f2cc72");
-                    GUI.Label(tagR, CrimsonLoc.Pick("ZOOM VISAGE [V]", "FACE ZOOM [V]", "ZOOM ROSTRO [V]"),
-                        new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 9 });
-                }
-                GUI.color = Color.white;
-                return;
-            }
 
             float pixelScale = 4.6f;
             float drawW = sp.texture.width * pixelScale;

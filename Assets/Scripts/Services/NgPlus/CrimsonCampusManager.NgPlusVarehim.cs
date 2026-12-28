@@ -149,15 +149,21 @@ namespace CrimsonCampus
             _audio?.Play("altar_sealed_deny");
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.7f,
-                CrimsonLoc.Pick(
+                CrimsonLoc.Pick6(
                     $"AUTEL BLOQUE ({secs}s) !",
                     $"ALTAR SEALED ({secs}s)!",
+                    $"ALTAR BLOQUEADO ({secs}s)!",
+                    $"ALTAR GESPERRT ({secs}s)!",
+                    $"ALTARE BLOCCATO ({secs}s)!",
                     $"ALTAR BLOQUEADO ({secs}s)!"),
                 GameCatalog.Hex("#f472b6"));
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"Varehim Eveille bloque l'Autel encore {secs}s !",
                 $"Awakened Varehim blocks the Altar for {secs}s!",
-                $"Varehim Despierto bloquea el Altar {secs}s mas!"));
+                $"Varehim Despierto bloquea el Altar {secs}s mas!",
+                $"Der Erwachte Varehim sperrt den Altar noch {secs}s!",
+                $"Varehim Risvegliato blocca l'Altare per altri {secs}s!",
+                $"Varehim Desperto bloqueia o Altar por mais {secs}s!"));
         }
 
         private void UpdateNgPlusVarehim(float realDt)
@@ -286,10 +292,13 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(r.x + 8f, r.y + 6f, 16f, 16f), icon);
             }
 
-            string label = CrimsonLoc.Pick(
+            string label = CrimsonLoc.Pick6(
                 $"VAREHIM EVEILLE — AUTEL BLOQUE : {left:0.0}s",
                 $"AWAKENED VAREHIM — ALTAR SEALED: {left:0.0}s",
-                $"VAREHIM DESPIERTO — ALTAR BLOQUEADO: {left:0.0}s");
+                $"VAREHIM DESPIERTO — ALTAR BLOQUEADO: {left:0.0}s",
+                $"ERWACHTER VAREHIM — ALTAR GESPERRT: {left:0.0}s",
+                $"VAREHIM RISVEGLIATO — ALTARE BLOCCATO: {left:0.0}s",
+                $"VAREHIM DESPERTO — ALTAR BLOQUEADO: {left:0.0}s");
             GUI.color = GameCatalog.Hex("#fdf4ff");
             GUI.Label(new Rect(r.x + 26f, r.y + 2f, r.width - 32f, r.height - 6f), label, _keyStyle);
             GUI.color = prev;
@@ -331,8 +340,8 @@ namespace CrimsonCampus
 
             int whole = Mathf.CeilToInt(secs);
             string txt = locked
-                ? CrimsonLoc.Pick($"VAREHIM BLOQUE {whole}s", $"VAREHIM LOCK {whole}s", $"VAREHIM BLOQ. {whole}s")
-                : CrimsonLoc.Pick($"Varehim : 0:{whole:00}", $"Varehim: 0:{whole:00}", $"Varehim: 0:{whole:00}");
+                ? CrimsonLoc.Pick6($"VAREHIM BLOQUE {whole}s", $"VAREHIM LOCK {whole}s", $"VAREHIM BLOQ. {whole}s", $"VAREHIM SPERRE {whole}s", $"VAREHIM BLOCCO {whole}s", $"VAREHIM BLOQ. {whole}s")
+                : CrimsonLoc.Pick6($"Varehim : 0:{whole:00}", $"Varehim: 0:{whole:00}", $"Varehim: 0:{whole:00}", $"Varehim: 0:{whole:00}", $"Varehim: 0:{whole:00}", $"Varehim: 0:{whole:00}");
 
             GUIStyle lbl = new GUIStyle(_keyStyle)
             {

@@ -68,7 +68,10 @@ namespace CrimsonCampus
             if (_isDead || IsVictorySequenceActive() || _bossActive || IsMorganaDuelActive() || IsTutorialSafePhase())
             {
                 if (_bossActive || IsMorganaDuelActive() || IsVictorySequenceActive())
+                {
                     CleanupNgPlusVarehimVisuals();
+                    if (_ngShockwaves.Count > 0) ClearNgShockwaves();
+                }
                 return;
             }
 
@@ -84,6 +87,10 @@ namespace CrimsonCampus
             if (GetActiveNgPlusScenario() != NgPlusScenarioKind.VarehimAltar)
             {
                 UpdateNgPlusHazards(worldDt);
+            }
+            else if (_ngShockwaves.Count > 0)
+            {
+                UpdateNgShockwaves(worldDt, IsFreezeSuperActive());
             }
         }
 

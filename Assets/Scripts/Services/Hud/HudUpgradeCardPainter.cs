@@ -334,7 +334,7 @@ namespace CrimsonCampus
             if (rankLocked)
             {
                 Color accent = CrimsonBalance.GetRankAccentColor(spec.RequiredRank);
-                string txt = CrimsonLoc.Pick($"[RANG {spec.RequiredRank}]", $"[RANK {spec.RequiredRank}]", $"[RANGO {spec.RequiredRank}]");
+                string txt = CrimsonLoc.Pick6($"[RANG {spec.RequiredRank}]", $"[RANK {spec.RequiredRank}]", $"[RANGO {spec.RequiredRank}]", $"[RANG {spec.RequiredRank}]", $"[RANGO {spec.RequiredRank}]", $"[RANK {spec.RequiredRank}]");
                 float textW = _ucCompactPillStyle.CalcSize(new GUIContent(txt)).x;
                 float pillW = Mathf.Min(r.width, 20f + textW + 6f);
                 Rect bg = new Rect(r.x, r.y + 1f, pillW, 14f);

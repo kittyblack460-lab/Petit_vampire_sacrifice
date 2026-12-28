@@ -132,21 +132,7 @@ namespace CrimsonCampus
                 }
             }
 
-            // Etincelles convergentes vers le baton pendant la charge
-            if (CrimsonVfxSettings.DecorativeFxEnabled)
-            {
-                _morganaPreShootSparkCd -= bossDt;
-                if (_morganaPreShootSparkCd <= 0f)
-                {
-                    _morganaPreShootSparkCd = 0.14f;
-                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float rad = Mathf.Lerp(2.1f, 0.55f, prog);
-                    Vector2 sparkPos = _morganaPos + Vector2.up * 0.85f + new Vector2(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad * 0.72f);
-                    Color sparkCol = prog > 0.68f ? GameCatalog.Hex("#fef08a") : GameCatalog.Hex("#ff2a55");
-                    SpawnBurst(sparkPos, 2, sparkCol);
-                }
-            }
-
+            // Pre-shoot visual kept calm and minimal (no bright spark storm around Morgana)
             UpdateMorganaPreShootVisuals(prog);
 
             if (_morganaPreShootElapsed >= _morganaPreShootDuration)
@@ -246,38 +232,26 @@ namespace CrimsonCampus
         {
             if (_morganaPreShootRingGo == null || _morganaPreShootCoreGo == null) return;
 
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-            Color warnCrimson = GameCatalog.Hex("#ff2a55");
-            Color warnGold = GameCatalog.Hex("#fef08a");
-            Color chargeCol = Color.Lerp(warnCrimson, warnGold, prog * 0.78f);
-            if (prog > 0.82f)
-                chargeCol = Color.Lerp(chargeCol, Color.white, (prog - 0.82f) / 0.18f);
+            // Subtle calm antique-gold staff anticipation (no large flashing ring or white glare)
+            Color chargeCol = MorganaSoftGold;
 
-            float hover = Mathf.Sin(_morganaAnimT * 3.8f) * 0.20f + 0.34f * EaseOutCubic(prog);
+            float hover = Mathf.Sin(_morganaAnimT * 3.8f) * 0.20f + 0.22f * EaseOutCubic(prog);
             Vector2 center = _morganaPos + Vector2.up * (0.78f + hover);
-            float pulse = 0.5f + 0.5f * Mathf.Sin(prog * Mathf.PI * 6f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(prog * Mathf.PI * 3f);
 
-            // 1. Contracting telegraph ring closing onto Morgana as shot nears release
-            _morganaPreShootRingGo.SetActive(true);
-            _morganaPreShootRingGo.transform.position = new Vector3(center.x, center.y, 0f);
-            _morganaPreShootRingGo.transform.Rotate(0f, 0f, Time.deltaTime * (160f + prog * 220f));
-            float ringScale = _morganaPreShootKind == MorganaPreShootKind.Shockwave
-                ? Mathf.Lerp(1.10f, 3.30f, prog)
-                : Mathf.Lerp(3.20f, 0.62f, EaseOutCubic(prog));
-            _morganaPreShootRingGo.transform.localScale = Vector3.one * ringScale;
-            if (_morganaPreShootRingSr != null)
-                _morganaPreShootRingSr.color = new Color(chargeCol.r, chargeCol.g, chargeCol.b, 0.36f + 0.62f * prog);
+            // 1. Suppress large distracting contracting ring over Morgana
+            _morganaPreShootRingGo.SetActive(false);
 
-            // 2. Growing blazing charge orb on Morgana's raised staff tip
+            // 2. Small, gentle antique-gold glint on Morgana's staff tip
             bool facingLeft = _playerPos.x < _morganaPos.x;
             float sideOff = facingLeft ? -0.58f : 0.58f;
             Vector2 orbPos = new Vector2(_morganaPos.x + sideOff, _morganaPos.y + 1.48f + hover);
             _morganaPreShootCoreGo.SetActive(true);
             _morganaPreShootCoreGo.transform.position = new Vector3(orbPos.x, orbPos.y, 0f);
-            float coreScale = Mathf.Lerp(0.18f, 1.08f, prog) * (0.90f + 0.18f * pulse);
+            float coreScale = Mathf.Lerp(0.14f, 0.42f, prog);
             _morganaPreShootCoreGo.transform.localScale = Vector3.one * coreScale;
             if (_morganaPreShootCoreSr != null)
-                _morganaPreShootCoreSr.color = new Color(chargeCol.r, chargeCol.g, chargeCol.b, 0.55f + 0.45f * prog);
+                _morganaPreShootCoreSr.color = new Color(chargeCol.r, chargeCol.g, chargeCol.b, 0.22f + 0.26f * prog);
 
             // 3. Directional aim preview lines (OrbFan cone / LanceStorm radial spokes)
             if (_morganaPreShootLineGos == null) return;
@@ -292,10 +266,10 @@ namespace CrimsonCampus
                 float halfRad = (_morganaPreShootSpreadDeg * 0.5f) * Mathf.Deg2Rad;
                 float[] angles = { _morganaPreShootAimAngle - halfRad, _morganaPreShootAimAngle, _morganaPreShootAimAngle + halfRad };
                 bool locked = prog >= 0.45f;
-                float lineLen = Mathf.Lerp(4.2f, 9.5f, EaseOutCubic(prog));
-                float lineW = locked ? Mathf.Lerp(0.08f, 0.16f, prog) : 0.07f;
-                float lineAlpha = (locked ? (0.34f + 0.36f * pulse) : 0.24f) * Mathf.Lerp(0.45f, 1.0f, prog);
-                Color lineCol = locked ? chargeCol : Color.Lerp(primary, warnCrimson, 0.55f);
+                float lineLen = Mathf.Lerp(3.5f, 7.5f, EaseOutCubic(prog));
+                float lineW = locked ? 0.07f : 0.05f;
+                float lineAlpha = (locked ? 0.18f : 0.12f) * Mathf.Lerp(0.45f, 1.0f, prog);
+                Color lineCol = chargeCol;
 
                 for (int i = 0; i < angles.Length && i < _morganaPreShootLineGos.Length; i++)
                 {
@@ -314,10 +288,10 @@ namespace CrimsonCampus
             else if (_morganaPreShootKind == MorganaPreShootKind.LanceStorm)
             {
                 int spokeCount = Mathf.Min(MorganaPreShootMaxLines, _morganaIsNgPlusDuel ? 8 : 8);
-                float lineLen = Mathf.Lerp(3.0f, 7.6f, EaseOutCubic(prog));
-                float lineW = Mathf.Lerp(0.06f, 0.14f, prog);
-                float lineAlpha = (0.26f + 0.42f * pulse) * prog;
-                Color lineCol = Color.Lerp(secondary, warnGold, prog * 0.65f);
+                float lineLen = Mathf.Lerp(2.4f, 5.8f, EaseOutCubic(prog));
+                float lineW = 0.06f;
+                float lineAlpha = 0.16f * prog;
+                Color lineCol = chargeCol;
 
                 for (int i = 0; i < spokeCount; i++)
                 {
@@ -335,10 +309,10 @@ namespace CrimsonCampus
             }
             else if (_morganaPreShootKind == MorganaPreShootKind.CurseWave || _morganaPreShootKind == MorganaPreShootKind.EclipseBeams)
             {
-                float lineLen = Mathf.Lerp(1.6f, 4.2f, prog);
-                float lineW = Mathf.Lerp(0.06f, 0.12f, prog);
-                float lineAlpha = (0.25f + 0.35f * pulse) * prog;
-                Color lineCol = Color.Lerp(primary, accent, prog * 0.75f);
+                float lineLen = Mathf.Lerp(1.4f, 3.2f, prog);
+                float lineW = 0.05f;
+                float lineAlpha = 0.14f * prog;
+                Color lineCol = chargeCol;
                 for (int i = 0; i < 4; i++)
                 {
                     float a = _morganaAnimT * 2.2f + i * (Mathf.PI * 0.5f);

@@ -438,7 +438,7 @@ namespace CrimsonCampus
                     {
                         SpawnFloatLabel(
                             _ascOriginPos + new Vector2(0f, 1.75f),
-                            CrimsonLoc.Pick($"+{_ascPendingRoses} ROSES ETERNELLES !", $"+{_ascPendingRoses} ETERNAL ROSES!", $"+{_ascPendingRoses} ROSAS ETERNAS!"),
+                            CrimsonLoc.Pick6($"+{_ascPendingRoses} ROSES ETERNELLES !", $"+{_ascPendingRoses} ETERNAL ROSES!", $"+{_ascPendingRoses} ROSAS ETERNAS!", $"+{_ascPendingRoses} EWIGE ROSEN!", $"+{_ascPendingRoses} ROSE ETERNE!", $"+{_ascPendingRoses} ROSAS ETERNAS!"),
                             GameCatalog.Hex("#f2cc72"));
                     }
                 }
@@ -656,10 +656,13 @@ namespace CrimsonCampus
             if (openRelics)
             {
                 OpenGrimoireTab(GrimoireTabEternal, 0);
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"Ascension reussie ! +{roses} Rose(s) Eternelle(s) (Total : {_state.roses})",
                     $"Ascension complete! +{roses} Eternal Rose(s) (Total: {_state.roses})",
-                    $"Ascension exitosa! +{roses} Rosa(s) Eterna(s) (Total: {_state.roses})"));
+                    $"Ascension exitosa! +{roses} Rosa(s) Eterna(s) (Total: {_state.roses})",
+                    $"Aufstieg vollbracht! +{roses} Ewige Rose(n) (Gesamt: {_state.roses})",
+                    $"Ascensione riuscita! +{roses} Rosa(e) Eterna(e) (Totale: {_state.roses})",
+                    $"Ascensao concluida! +{roses} Rosa(s) Eterna(s) (Total: {_state.roses})"));
             }
         }
 

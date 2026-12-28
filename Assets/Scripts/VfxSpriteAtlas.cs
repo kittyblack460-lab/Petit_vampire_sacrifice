@@ -143,6 +143,11 @@ namespace CrimsonCampus
             return VfxAtmosphereSprites.GetShockwaveRingSprite(key, col, size);
         }
 
+        public static Sprite GetDelicateSingleRingSprite(string key, Color col, int size = 96)
+        {
+            return VfxAtmosphereSprites.GetDelicateSingleRingSprite(key, col, size);
+        }
+
         public static Sprite GetLightBeamSprite()
         {
             return VfxAtmosphereSprites.GetLightBeamSprite();
@@ -251,6 +256,36 @@ namespace CrimsonCampus
         public static Sprite GetContrastedHaloSprite(string key, Color color, int size = 64)
         {
             return VfxMoonlightSprites.GetContrastedHaloSprite(key, color, size);
+        }
+
+        public static Sprite GetDemonicPortalBodySprite(int frame)
+        {
+            return VfxDemonicPortalSprites.GetPortalBodySprite(frame);
+        }
+
+        public static Sprite GetDemonicRiftSlashSprite(int frame)
+        {
+            return VfxDemonicPortalSprites.GetRiftSlashSprite(frame);
+        }
+
+        public static Sprite GetDemonicPortalRuneRingSprite(int frame)
+        {
+            return VfxDemonicPortalSprites.GetPortalRuneRingSprite(frame);
+        }
+
+        public static Sprite GetDemonicPortalGroundPoolSprite(int frame)
+        {
+            return VfxDemonicPortalSprites.GetPortalGroundPoolSprite(frame);
+        }
+
+        public static Sprite GetDemonicPortalLightningSprite(int variant)
+        {
+            return VfxDemonicPortalSprites.GetPortalLightningSprite(variant);
+        }
+
+        public static Sprite GetDemonicPortalEmberSprite(int variant)
+        {
+            return VfxDemonicPortalSprites.GetPortalEmberSprite(variant);
         }
     }
 }

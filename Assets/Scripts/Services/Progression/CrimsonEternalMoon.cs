@@ -203,10 +203,13 @@ namespace CrimsonCampus
                 _state.runBlood += sealBlood;
                 _state.lifetimeBlood += sealBlood;
                 if (_state.runBlood > _state.bestRunBlood) _state.bestRunBlood = _state.runBlood;
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     "Sceau III brise : +" + GameCatalog.FormatNumber(sealBlood) + " Sang !",
                     "Seal III broken: +" + GameCatalog.FormatNumber(sealBlood) + " Blood!",
-                    "Sello III roto: +" + GameCatalog.FormatNumber(sealBlood) + " Sangre!"));
+                    "Sello III roto: +" + GameCatalog.FormatNumber(sealBlood) + " Sangre!",
+                    "Siegel III gebrochen: +" + GameCatalog.FormatNumber(sealBlood) + " Blut!",
+                    "Sigillo III spezzato: +" + GameCatalog.FormatNumber(sealBlood) + " Sangue!",
+                    "Selo III quebrado: +" + GameCatalog.FormatNumber(sealBlood) + " Sangue!"));
             }
 
             _state.EnsureValid();
@@ -218,7 +221,7 @@ namespace CrimsonCampus
             TriggerShake(0.45f, 0.38f);
             SpawnBurst(_playerPos + Vector2.up * 0.9f, 18, seal.AccentColor);
             SpawnParticle(_playerPos + Vector2.up * 0.3f, Vector2.zero, 1.35f, GameCatalog.Hex("#f2cc72"), ParticleKind.AscensionBeam, 1.6f);
-            SpawnFloatLabel(_playerPos + Vector2.up * 2.2f, $"SCEAU BRISE ! +{rewardRoses} R", GameCatalog.Hex("#f2cc72"));
+            SpawnFloatLabel(_playerPos + Vector2.up * 2.2f, CrimsonLoc.Pick6("SCEAU BRISE !", "SEAL BROKEN!", "SELLO ROTO!", "SIEGEL GEBROCHEN!", "SIGILLO SPEZZATO!", "SELO QUEBRADO!") + $" +{rewardRoses} R", GameCatalog.Hex("#f2cc72"));
 
             if (_state.lunarSealsBroken >= 5)
             {
@@ -316,12 +319,12 @@ namespace CrimsonCampus
             {
                 float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 7.5f);
                 GUI.color = new Color(0.98f, 0.85f, 0.42f, pulse);
-                GUI.Label(new Rect(r.xMax - 70f, r.y + 3f, 62f, 16f), "BOSS !", _moonTinyRightStyle);
+                GUI.Label(new Rect(r.xMax - 70f, r.y + 3f, 62f, 16f), CrimsonLoc.Pick6("BOSS !", "BOSS!", "JEFE!", "BOSS!", "BOSS!", "CHEFE!"), _moonTinyRightStyle);
             }
             else if (_bossActive)
             {
                 GUI.color = GameCatalog.Hex("#fb7185");
-                GUI.Label(new Rect(r.xMax - 70f, r.y + 3f, 62f, 16f), "BOSS", _moonTinyRightStyle);
+                GUI.Label(new Rect(r.xMax - 70f, r.y + 3f, 62f, 16f), CrimsonLoc.Pick("BOSS", "BOSS", "JEFE"), _moonTinyRightStyle);
             }
             else
             {
@@ -358,7 +361,7 @@ namespace CrimsonCampus
             if (moonTex != null) GUILayout.Box(moonTex, GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
             GUILayout.BeginVertical();
             GUILayout.Label($"{GameCatalog.FormatNumber(_state.eternalMoonBlood)} / {GameCatalog.FormatNumber(CrimsonBalance.EternalMoonFinalTarget)} ({overallPct:0.0}%)", _boldStyle);
-            GUILayout.Label(CrimsonLoc.Pick($"Sceaux : {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Seals: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Sellos: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}"), _smallStyle);
+            GUILayout.Label(CrimsonLoc.Pick6($"Sceaux : {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Seals: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Sellos: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Siegel: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Sigilli: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}", $"Selos: {_state.lunarSealsBroken}/5  |  x{CrimsonBalance.CalcLunarSealBloodMult(_state):0.00}  |  {FormatPlayTime(_state.totalPlayTimeSec)}"), _smallStyle);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
 
@@ -471,7 +474,7 @@ namespace CrimsonCampus
                 bool broken = i < _state.lunarSealsBroken;
                 bool current = !broken && i == _state.lunarSealsBroken;
 
-                string statusTag = broken ? "[OK]" : (current ? (bossReady ? "[BOSS]" : "[>]") : "[-]");
+                string statusTag = broken ? "[OK]" : (current ? (bossReady ? "[" + CrimsonLoc.Pick("BOSS", "BOSS", "JEFE") + "]" : "[>]") : "[-]");
                 Color statusCol = broken
                     ? GameCatalog.Hex("#86efac")
                     : (current ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#8e7b8a"));

@@ -26,6 +26,7 @@ namespace CrimsonCampus
 
         public int runMaxThreatTier;
         public int runMaxRank = 1;
+        public int runSacrificeCount;
         public int runHuntedSacrifices;
         public int runPerfectDodges;
         public float runSurvivalTimeSec;
@@ -118,8 +119,10 @@ namespace CrimsonCampus
         // --- Flag de test Ours & Varehim : escalade +10% de duree par survie (conserve en Ascension, reinitialise a la mort) ---
         public int varehimSurvivedCount;
 
-        // --- Antagoniste Morgana : apparitions sarcastiques (0..3) & duel final de rituel ---
+        // --- Antagoniste Morgana : apparition d'ouverture (1 fois), 2 visites post-Ascension (50%, 80%) & duel final ---
+        public bool morganaIntroVisitSeen;
         public int morganaTauntStage;
+        public int morganaPendingTauntStage;
         public bool morganaFinalDuelPending;
 
         // --- Armoire du Chateau (personnalisation permanente : tenue, accessoires multi-slots, coiffure, yeux, aura, presets) ---
@@ -187,6 +190,8 @@ namespace CrimsonCampus
             if (bestThreatTier < runMaxThreatTier) bestThreatTier = runMaxThreatTier;
             if (runMaxRank < 1) runMaxRank = 1;
             if (bestRank < runMaxRank) bestRank = runMaxRank;
+            if (runSacrificeCount < 0) runSacrificeCount = 0;
+            if (runSacrificeCount < runHuntedSacrifices) runSacrificeCount = runHuntedSacrifices;
             if (eternalMoonBlood < 0.0 || double.IsNaN(eternalMoonBlood)) eternalMoonBlood = 0.0;
             if (lunarSealsBroken < 0) lunarSealsBroken = 0;
             if (lunarSealsBroken > 5) lunarSealsBroken = 5;
@@ -239,8 +244,13 @@ namespace CrimsonCampus
             activeBloodPacts &= validPactMask;
             pendingBloodPacts &= validPactMask;
             if (string.IsNullOrEmpty(selectedMapId)) selectedMapId = "classic";
+            if (!gameCompletedOnce && !eternalNightAchieved && !vampireKingUnlocked)
+                selectedMapId = "classic";
             if (varehimSurvivedCount < 0) varehimSurvivedCount = 0;
-            morganaTauntStage = Mathf.Clamp(morganaTauntStage, 0, 3);
+            morganaTauntStage = Mathf.Clamp(morganaTauntStage, 0, 2);
+            morganaPendingTauntStage = Mathf.Clamp(morganaPendingTauntStage, morganaTauntStage, 2);
+            if (!morganaIntroVisitSeen && (tutorialCompleted || tutorialStep > 0 || semesters > 0 || totalRuns > 0 || eternalNightAchieved || morganaTauntStage > 0 || lifetimeBlood > 0.0 || lifetimeSacrificed > 0))
+                morganaIntroVisitSeen = true;
             if (eternalNightAchieved) morganaFinalDuelPending = false;
             if (float.IsNaN(savedPlayerPosX) || float.IsInfinity(savedPlayerPosX) ||
                 float.IsNaN(savedPlayerPosY) || float.IsInfinity(savedPlayerPosY))

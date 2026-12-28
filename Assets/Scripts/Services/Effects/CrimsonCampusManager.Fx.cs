@@ -22,10 +22,13 @@ namespace CrimsonCampus
                 if (Time.unscaledTime >= _pulseLockToastCooldown)
                 {
                     _pulseLockToastCooldown = Time.unscaledTime + 2.2f;
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"Baiser verrouille : debloque Baiser de Charme ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Sang dans Grimoire)",
                         $"Kiss locked: unlock Charm Kiss ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Blood in Grimoire)",
-                        $"Beso bloqueado: desbloquea Beso de Encanto ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Sangre en Grimorio)"));
+                        $"Beso bloqueado: desbloquea Beso de Encanto ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Sangre en Grimorio)",
+                        $"Kuss gesperrt: Schalte den Charme-Kuss frei ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Blut im Grimoire)",
+                        $"Bacio bloccato: sblocca il Bacio di Fascino ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Sangue nel Grimorio)",
+                        $"Beijo bloqueado: desbloqueie o Beijo de Charme ({GameCatalog.FormatNumber(CharmPulseUnlockCost)} Sangue no Grimorio)"));
                 }
                 return;
             }
@@ -316,6 +319,8 @@ namespace CrimsonCampus
                 fl.WorldPos += Vector2.up * (1.6f * dt);
                 if (fl.Life <= 0f) _floatLabels.RemoveAt(i);
             }
+
+            UpdateVarehimPortals(dt);
         }
     }
 }

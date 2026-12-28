@@ -98,10 +98,13 @@ namespace CrimsonCampus
                     if (altarBlocked)
                     {
                         int secs = Mathf.CeilToInt(GetVarehimAltarLockTimeLeft());
-                        txt = CrimsonLoc.Pick(
+                        txt = CrimsonLoc.Pick6(
                             $"VAREHIM EVEILLE : AUTEL BLOQUE ({secs}s)",
                             $"AWAKENED VAREHIM: ALTAR SEALED ({secs}s)",
-                            $"VAREHIM DESPIERTO: ALTAR BLOQUEADO ({secs}s)");
+                            $"VAREHIM DESPIERTO: ALTAR BLOQUEADO ({secs}s)",
+                            $"ERWACHTER VAREHIM: ALTAR GESPERRT ({secs}s)",
+                            $"VAREHIM RISVEGLIATO: ALTARE BLOCCATO ({secs}s)",
+                            $"VAREHIM DESPERTO: ALTAR BLOQUEADO ({secs}s)");
                     }
                     else if (IsMorganaDuelActive())
                     {
@@ -112,10 +115,13 @@ namespace CrimsonCampus
                         }
                         else if (anchors > 0 || _morganaAltarSealed)
                         {
-                            txt = CrimsonLoc.Pick(
+                            txt = CrimsonLoc.Pick6(
                                 $"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !",
                                 $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!",
-                                $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!");
+                                $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!",
+                                $"ALTAR VERSIEGELT: BRICH {anchors} ANKER!",
+                                $"ALTARE SIGILLATO: SPEZZA {anchors} ANCORA(E)!",
+                                $"ALTAR SELADO: QUEBRE {anchors} ANCORA(S)!");
                             highlightGold = true;
                         }
                         else
@@ -124,18 +130,24 @@ namespace CrimsonCampus
                             int minNeed = GetMorganaMinRitualFollowers();
                             if (eff >= minNeed)
                             {
-                                txt = CrimsonLoc.Pick(
+                                txt = CrimsonLoc.Pick6(
                                     $"FRAPPE MORGANA ! [{GetActionHint("sacrifice")}] ({eff} FIDELES)",
                                     $"STRIKE MORGANA! [{GetActionHint("sacrifice")}] ({eff} FOLLOWERS)",
-                                    $"GOLPEA A MORGANA! [{GetActionHint("sacrifice")}] ({eff} FIELES)");
+                                    $"GOLPEA A MORGANA! [{GetActionHint("sacrifice")}] ({eff} FIELES)",
+                                    $"TRIFF MORGANA! [{GetActionHint("sacrifice")}] ({eff} ANHANGERINNEN)",
+                                    $"COLPISCI MORGANA! [{GetActionHint("sacrifice")}] ({eff} FEDELI)",
+                                    $"GOLPEIE MORGANA! [{GetActionHint("sacrifice")}] ({eff} FIEIS)");
                                 highlightGold = true;
                             }
                             else
                             {
-                                txt = CrimsonLoc.Pick(
+                                txt = CrimsonLoc.Pick6(
                                     $"AUTEL LIBERE : CORTEGE {eff} / {minNeed}",
                                     $"ALTAR OPEN: COVEN {eff} / {minNeed}",
-                                    $"ALTAR LIBRE: SEQUITO {eff} / {minNeed}");
+                                    $"ALTAR LIBRE: SEQUITO {eff} / {minNeed}",
+                                    $"ALTAR OFFEN: GEFOLGE {eff} / {minNeed}",
+                                    $"ALTARE LIBERO: CORTEO {eff} / {minNeed}",
+                                    $"ALTAR LIVRE: CORTEJO {eff} / {minNeed}");
                             }
                         }
                     }
@@ -155,14 +167,8 @@ namespace CrimsonCampus
                         string roseWord = FormatRoseWord(gainAltar).ToUpperInvariant();
                         string grimKey = GetActionHint("grimoire");
                         txt = atAltar
-                            ? CrimsonLoc.Pick(
-                                $"SACRIFIE-TOI (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"SACRIFICE YOURSELF (+{gainAltar} {roseWord}) [{grimKey}]",
-                                $"SACRIFICATE (+{gainAltar} {roseWord}) [{grimKey}]")
-                            : CrimsonLoc.Pick(
-                                $"AUTEL : SACRIFIE-TOI (+{gainAltar} {roseWord})",
-                                $"ALTAR: SACRIFICE YOURSELF (+{gainAltar} {roseWord})",
-                                $"ALTAR: SACRIFICATE (+{gainAltar} {roseWord})");
+                            ? $"{GetAscendVerbLabel()} (+{gainAltar} {roseWord}) [{grimKey}]"
+                            : $"{T("AUTEL")}: {GetAscendVerbLabel()} (+{gainAltar} {roseWord})";
                         highlightGold = true;
                     }
                     else if (atAltar && IsAltarSanctuaryActive() && _enemies.Count > 0)

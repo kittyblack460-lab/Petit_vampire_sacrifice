@@ -193,7 +193,11 @@ namespace CrimsonCampus
                 { "wolf_boss_shockwave", new SfxProfile(AudioBus.BossAndRitual, 1.06f, 92, 0.180f, 0.015f, 0.03f, tensionPulse: 0.65f, duckMusic: 0.32f, duckLowPrioSfx: 0.22f, maxConcurrentKey: 1, spatialMinGain: 0.65f, targetRmsDb: -12.5f) },
                 { "hound_bark", new SfxProfile(AudioBus.EnemySpawn, 0.88f, 65, 0.110f, 0.045f, 0.06f, tensionPulse: 0.22f, maxConcurrentKey: 2, spatialMinGain: 0.45f, targetRmsDb: -14.0f) },
                 { "hound_scatter", new SfxProfile(AudioBus.EnemyAttack, 0.94f, 75, 0.120f, 0.030f, 0.05f, tensionPulse: 0.32f, duckMusic: 0.12f, maxConcurrentKey: 2, spatialMinGain: 0.50f, targetRmsDb: -13.5f) },
-                { "varehim_spawn", new SfxProfile(AudioBus.BossAndRitual, 1.08f, 98, 0.250f, 0.008f, 0.02f, tensionPulse: 0.90f, duckMusic: 0.52f, duckLowPrioSfx: 0.30f, maxConcurrentKey: 1, spatialMinGain: 0.72f, targetRmsDb: -12.0f) },
+                { "varehim_spawn", new SfxProfile(AudioBus.BossAndRitual, 1.08f, 98, 0.250f, 0.000f, 0.00f, tensionPulse: 0.90f, duckMusic: 0.52f, duckLowPrioSfx: 0.30f, ignoreGlobalPitch: true, maxConcurrentKey: 1, spatialMinGain: 0.78f, targetRmsDb: -14.9f) },
+                { "varehim_chase_far", new SfxProfile(AudioBus.EnemyTelegraph, 1.08f, 80, 0.250f, 0.000f, 0.00f, tensionPulse: 0.25f, duckMusic: 0.14f, ignoreGlobalPitch: true, maxConcurrentKey: 2, spatialMinGain: 0.85f, targetRmsDb: -26.2f) },
+                { "varehim_chase_mid", new SfxProfile(AudioBus.EnemyTelegraph, 1.08f, 84, 0.250f, 0.000f, 0.00f, tensionPulse: 0.38f, duckMusic: 0.18f, ignoreGlobalPitch: true, maxConcurrentKey: 2, spatialMinGain: 0.85f, targetRmsDb: -24.0f) },
+                { "varehim_chase_near", new SfxProfile(AudioBus.EnemyTelegraph, 1.08f, 88, 0.240f, 0.000f, 0.00f, tensionPulse: 0.52f, duckMusic: 0.24f, ignoreGlobalPitch: true, maxConcurrentKey: 2, spatialMinGain: 0.85f, targetRmsDb: -23.0f) },
+                { "varehim_chase_close", new SfxProfile(AudioBus.EnemyTelegraph, 1.08f, 92, 0.170f, 0.000f, 0.00f, tensionPulse: 0.68f, duckMusic: 0.30f, ignoreGlobalPitch: true, maxConcurrentKey: 3, spatialMinGain: 0.88f, targetRmsDb: -23.5f) },
                 { "varehim_altar_seal", new SfxProfile(AudioBus.BossAndRitual, 1.06f, 95, 0.200f, 0.010f, 0.03f, tensionPulse: 0.85f, duckMusic: 0.45f, duckLowPrioSfx: 0.28f, maxConcurrentKey: 1, spatialMinGain: 0.75f, targetRmsDb: -12.5f) },
 
                 // --- Chasseurs, Inquisiteur, Exorciste & Raids (nouveaux) ---

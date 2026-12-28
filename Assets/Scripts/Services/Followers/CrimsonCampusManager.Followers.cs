@@ -112,10 +112,13 @@ namespace CrimsonCampus
                 {
                     if (_roamingGirls.Count < GetMaxRoamingGirls() + 2)
                         SpawnRoamingGirl(g);
-                    ShowToast(CrimsonLoc.Pick(
+                    ShowToast(CrimsonLoc.Pick6(
                         $"Nouvelles etudiantes sur le campus : {g.Name} !",
                         $"New students on campus: {T(g.Name)}!",
-                        $"Nuevas estudiantes en el campus: {T(g.Name)}!"));
+                        $"Nuevas estudiantes en el campus: {T(g.Name)}!",
+                        $"Neue Studentinnen auf dem Campus: {T(g.Name)}!",
+                        $"Nuove studentesse nel campus: {T(g.Name)}!",
+                        $"Novas estudantes no campus: {T(g.Name)}!"));
                 }
             }
         }
@@ -169,12 +172,16 @@ namespace CrimsonCampus
             };
         }
 
-        private void UpdateRoamingGirls(float dt)
+        private void UpdateRoamingGirls(float dt, float charmDt = -1f)
         {
+            float effectiveCharmDt = charmDt >= 0f ? charmDt : dt;
+            bool slowMoActive = IsSlowMoSuperActive();
             float auraR = GetCharmAuraRadius();
             float charmSpeed = GetCharmSpeedMult();
             float attractSpeed = CrimsonBalance.CalcGirlAttractionSpeed(_state);
             bool attractActive = attractSpeed > 0.01f && !IsPlayerInTree() && !_isDead;
+            if (attractActive && _roamingGirls.Count > 0)
+                UpdateEnemyNavFlowField();
 
             for (int i = _roamingGirls.Count - 1; i >= 0; i--)
             {
@@ -189,10 +196,10 @@ namespace CrimsonCampus
                     g.Moving = false;
                     float effectiveCharmTime = g.Type.CharmTime * (g.IsTeddyBearGirl ? TeddyCharmTimeMultiplier : 1f);
                     float effectiveCharmSpeed = g.IsTeddyBearGirl ? Mathf.Min(1f, charmSpeed) : charmSpeed;
-                    g.CharmProgress += (dt / effectiveCharmTime) * effectiveCharmSpeed;
-                    if (UnityEngine.Random.value < dt * 5f)
+                    g.CharmProgress += (effectiveCharmDt / effectiveCharmTime) * effectiveCharmSpeed;
+                    if (UnityEngine.Random.value < effectiveCharmDt * 5f)
                         SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, g.IsTeddyBearGirl ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#fda4af"), ParticleKind.Heart, 0.6f);
-                    if (UnityEngine.Random.value < dt * 7f)
+                    if (UnityEngine.Random.value < effectiveCharmDt * 7f)
                         _fx?.SpawnCharmSparkle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(0.4f, 1.3f)));
 
                     if (g.CharmProgress >= 1f)
@@ -209,7 +216,11 @@ namespace CrimsonCampus
                         g.CharmProgress = Mathf.Max(0f, g.CharmProgress - dt * decay);
                     }
 
-                    if (attractActive)
+                    if (g.IsTeddyBearGirl)
+                    {
+                        UpdateRoseGirlCampusRoam(g, dt);
+                    }
+                    else if (attractActive)
                     {
                         MoveAttractedRoamingGirl(g, i, dist, auraR, attractSpeed, dt);
                     }
@@ -262,13 +273,23 @@ namespace CrimsonCampus
                         if (spd > 0.1f)
                         {
                             Vector2 moveDir = g.Vel / spd;
-                            MoveEntityWithSlide(ref g.Pos, moveDir, spd, dt, 0.6f, out bool movedAny);
-                            if (movedAny)
+                            float prefSide = (((int)g.Seed) & 1) == 0 ? 1f : -1f;
+                            if (TryAvoidImmediateObstacleAdaptive(g.Pos, moveDir, RoamingGirlNavPad, 1.15f, prefSide, out Vector2 clearDir))
+                            {
+                                moveDir = clearDir;
+                                g.Vel = moveDir * spd;
+                            }
+                            Vector2 prevPos = g.Pos;
+                            MoveGirlSafely(ref g.Pos, moveDir, spd, dt, RoamingGirlNavPad, false, out bool movedAny);
+                            Vector2 actualDelta = g.Pos - prevPos;
+                            if (movedAny && actualDelta.sqrMagnitude > 0.000001f)
                             {
                                 g.Moving = true;
                                 g.WalkTimer += dt * 7f;
                                 g.Frame = Mathf.FloorToInt(g.WalkTimer) % 4;
-                                g.Dir = Mathf.Abs(g.Vel.x) > Mathf.Abs(g.Vel.y) ? (g.Vel.x > 0 ? 3 : 2) : (g.Vel.y > 0 ? 1 : 0);
+                                g.Dir = Mathf.Abs(actualDelta.x) > Mathf.Abs(actualDelta.y)
+                                    ? (actualDelta.x > 0f ? 3 : 2)
+                                    : (actualDelta.y > 0f ? 1 : 0);
                             }
                             else
                             {
@@ -296,7 +317,7 @@ namespace CrimsonCampus
                 int order = Mathf.RoundToInt(-g.Pos.y * 100f);
                 g.Sr.sortingOrder = order;
                 g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, false, g.Dir, g.Moving ? g.Frame : 0, g.Variant);
-                g.Sr.color = Color.white;
+                g.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.32f) : Color.white;
 
                 bool showBar = g.CharmProgress > 0.01f;
                 g.BarBgSr.enabled = showBar;
@@ -322,20 +343,33 @@ namespace CrimsonCampus
             {
                 g.Moving = false;
                 g.Vel = Vector2.zero;
+                g.SmoothMoveDir = Vector2.zero;
                 return;
             }
 
             Vector2 dirToPlayer = toPlayer / Mathf.Max(0.0001f, dist);
+            Vector2 navDir = ComputeGirlNavigationDirection(
+                g,
+                _playerPos,
+                _playerPos,
+                true,
+                false,
+                RoamingGirlNavPad,
+                out bool isDetouring);
+            if (navDir.sqrMagnitude < 0.0004f)
+                navDir = dirToPlayer;
 
-            // Legere ondulation naturelle de loin pour un deplacement fluide vers le vampire
-            Vector2 moveDir = dirToPlayer;
-            if (dist > auraR + 1.8f)
+            // Legere ondulation naturelle de loin uniquement quand le chemin est degage
+            Vector2 moveDir = navDir;
+            if (!isDetouring && dist > auraR + 1.8f)
             {
                 float swayDeg = Mathf.Sin(Time.time * 1.15f + g.Seed) * 14f;
-                moveDir = RotateVec2(dirToPlayer, swayDeg);
+                Vector2 swayed = RotateVec2(navDir, swayDeg);
+                if (IsProbeSegmentClear(g.Pos, swayed, 1.0f, RoamingGirlNavPad))
+                    moveDir = swayed;
             }
 
-            // Douce separation entre etudiantes attirees pour eviter qu'elles ne s'empilent
+            // Douce separation entre etudiantes attirees (reduite en contournement pour passer les angles proprement)
             Vector2 sep = Vector2.zero;
             for (int j = 0; j < _roamingGirls.Count; j++)
             {
@@ -349,54 +383,29 @@ namespace CrimsonCampus
                 }
             }
 
-            Vector2 desired = moveDir + sep;
-            if (desired.sqrMagnitude > 0.001f)
-                moveDir = desired.normalized;
-
-            Vector2 prevPos = g.Pos;
-            float step = attractSpeed * dt;
-            float nx = g.Pos.x + moveDir.x * step;
-            float ny = g.Pos.y + moveDir.y * step;
-            bool movedX = false;
-            bool movedY = false;
-
-            if (!IsPointBlocked(nx, g.Pos.y, 0.6f)) { g.Pos.x = nx; movedX = true; }
-            if (!IsPointBlocked(g.Pos.x, ny, 0.6f)) { g.Pos.y = ny; movedY = true; }
-
-            // Contournement doux si un batiment ou un arbre bloque le chemin direct
-            if (!movedX || !movedY)
+            if (sep.sqrMagnitude > 0.0004f)
             {
-                float side = ((int)g.Seed % 2 == 0) ? 1f : -1f;
-                Vector2 tangent = new Vector2(-dirToPlayer.y * side, dirToPlayer.x * side);
-                if (!movedX && !movedY)
+                float sepWeight = isDetouring ? 0.25f : 1.0f;
+                Vector2 desired = moveDir + sep * sepWeight;
+                if (desired.sqrMagnitude > 0.001f)
                 {
-                    float tx = g.Pos.x + tangent.x * step;
-                    float ty = g.Pos.y + tangent.y * step;
-                    if (!IsPointBlocked(tx, g.Pos.y, 0.6f)) { g.Pos.x = tx; movedX = true; }
-                    if (!IsPointBlocked(g.Pos.x, ty, 0.6f)) { g.Pos.y = ty; movedY = true; }
-                    if (!movedX && !movedY)
-                    {
-                        tangent = -tangent;
-                        tx = g.Pos.x + tangent.x * step;
-                        ty = g.Pos.y + tangent.y * step;
-                        if (!IsPointBlocked(tx, g.Pos.y, 0.6f)) { g.Pos.x = tx; movedX = true; }
-                        if (!IsPointBlocked(g.Pos.x, ty, 0.6f)) { g.Pos.y = ty; movedY = true; }
-                    }
-                }
-                else if (!movedX && Mathf.Abs(dirToPlayer.x) > 0.15f)
-                {
-                    float sy = g.Pos.y + (Mathf.Abs(dirToPlayer.y) > 0.1f ? Mathf.Sign(dirToPlayer.y) : side) * step * 0.7f;
-                    if (!IsPointBlocked(g.Pos.x, sy, 0.6f)) { g.Pos.y = sy; movedY = true; }
-                }
-                else if (!movedY && Mathf.Abs(dirToPlayer.y) > 0.15f)
-                {
-                    float sx = g.Pos.x + (Mathf.Abs(dirToPlayer.x) > 0.1f ? Mathf.Sign(dirToPlayer.x) : side) * step * 0.7f;
-                    if (!IsPointBlocked(sx, g.Pos.y, 0.6f)) { g.Pos.x = sx; movedX = true; }
+                    Vector2 candDir = desired.normalized;
+                    if (!isDetouring || IsProbeSegmentClear(g.Pos, candDir, 0.85f, RoamingGirlNavPad))
+                        moveDir = candDir;
                 }
             }
 
+            if (g.SmoothMoveDir.sqrMagnitude < 0.01f || Vector2.Dot(g.SmoothMoveDir, moveDir) < 0.15f)
+                g.SmoothMoveDir = moveDir;
+            else
+                g.SmoothMoveDir = Vector2.Lerp(g.SmoothMoveDir, moveDir, Mathf.Min(1f, dt * 12f)).normalized;
+
+            Vector2 prevPos = g.Pos;
+            MoveGirlSafely(ref g.Pos, g.SmoothMoveDir, attractSpeed, dt, RoamingGirlNavPad, true, out bool movedAny);
+            UpdateGirlStuckTracker(g, prevPos, attractSpeed, dt, dist > auraR * 0.9f);
+
             Vector2 actualDelta = g.Pos - prevPos;
-            bool moved = actualDelta.sqrMagnitude > 0.000001f;
+            bool moved = movedAny && actualDelta.sqrMagnitude > 0.000001f;
             g.Vel = moved && dt > 0.0001f ? (actualDelta / dt) : Vector2.zero;
             g.Moving = moved;
             if (moved)
@@ -412,9 +421,9 @@ namespace CrimsonCampus
             }
             else
             {
-                g.Dir = Mathf.Abs(dirToPlayer.x) > Mathf.Abs(dirToPlayer.y)
-                    ? (dirToPlayer.x > 0f ? 3 : 2)
-                    : (dirToPlayer.y > 0f ? 1 : 0);
+                g.Dir = Mathf.Abs(navDir.x) > Mathf.Abs(navDir.y)
+                    ? (navDir.x > 0f ? 3 : 2)
+                    : (navDir.y > 0f ? 1 : 0);
             }
         }
 

@@ -442,7 +442,7 @@ namespace CrimsonCampus
                     return CrimsonLoc.Pick(
                         "Terminez la carte Ruelles en Game+",
                         "Complete the Alleys map in Game+",
-                        "Completa el mapa Callejuelas en Game+");
+                        "Completa el mapa Callejones en Game+");
                 case WardrobeUnlockKind.ExtraMapBallroom:
                     return CrimsonLoc.Pick(
                         "Terminez le Bal des Ruines en Game+",
@@ -466,10 +466,13 @@ namespace CrimsonCampus
                         : 0.0;
                     string reqStr = GameCatalog.FormatNumber(requiredBlood);
                     string curStr = GameCatalog.FormatNumber(current);
-                    return CrimsonLoc.Pick(
+                    return CrimsonLoc.Pick6(
                         $"Recoltez {reqStr} Sang au total ({curStr} / {reqStr})",
                         $"Collect {reqStr} Total Blood ({curStr} / {reqStr})",
-                        $"Reune {reqStr} Sangre total ({curStr} / {reqStr})");
+                        $"Reune {reqStr} Sangre total ({curStr} / {reqStr})",
+                        $"Sammle insgesamt {reqStr} Blut ({curStr} / {reqStr})",
+                        $"Raccogli {reqStr} Sangue totale ({curStr} / {reqStr})",
+                        $"Junte {reqStr} Sangue no total ({curStr} / {reqStr})");
             }
         }
 

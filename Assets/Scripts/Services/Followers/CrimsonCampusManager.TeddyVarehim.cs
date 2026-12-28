@@ -7,23 +7,30 @@ namespace CrimsonCampus
     public partial class CrimsonCampusManager
     {
         // =====================================================================
-        // MECANIQUE EXPERIMENTALE (FLAG) : ETUDIANTE TEDDY BEAR & TRAQUE VAREHIM
+        // MECANIQUE PERMANENTE : ETUDIANTE A LA ROSE SCELLEE & TRAQUE VAREHIM
         // =====================================================================
-        private const string PrefTeddyVarehimTest = "cc_flag_teddy_varehim";
         private const float TeddyCharmTimeMultiplier = 4f;
         private const float TeddyCharmDecayRate = 0.45f;
-        private const float VarehimHuntDurationSec = 10f;
+        private const float VarehimHuntDurationSec = 11.5f;
         private const float VarehimSurvivalStepSec = 1.0f;
-        private const float VarehimMaxHuntDurationSec = 18.0f;
+        private const float VarehimMaxHuntDurationSec = 19.5f;
         private const float VarehimSpawnRampSec = 0.75f;
         private const float TeddyRespawnDelaySec = 25f;
+        private const float RoseRoamSpeed = 3.25f;
+        private const float RoseRoamAltarKeepout = 13.5f;
+        private const float RoseRoamWaypointArriveDist = 2.2f;
 
-        private bool _teddyVarehimTestEnabled;
+        private bool _teddyVarehimTestEnabled = true;
         private float _teddyRespawnTimer;
         private double _teddyBonusSacrificeBlood;
         private float _activeVarehimMaxDurationSec = VarehimHuntDurationSec;
+        private Vector2 _roseRoamTarget;
+        private bool _roseRoamHasTarget;
+        private float _roseRoamLegTimer;
+        private float _roseRoamStuckTimer;
+        private Vector2 _roseRoamLastProgressPos;
 
-        private bool IsTeddyVarehimTestEnabled() => _teddyVarehimTestEnabled;
+        private bool IsTeddyVarehimTestEnabled() => true;
 
         private float GetCurrentVarehimHuntDurationSec()
         {
@@ -58,86 +65,28 @@ namespace CrimsonCampus
 
         private void InitTeddyVarehimFlag()
         {
-            _teddyVarehimTestEnabled = PlayerPrefs.GetInt(PrefTeddyVarehimTest, 0) == 1;
+            _teddyVarehimTestEnabled = true;
             _teddyRespawnTimer = 0f;
             _teddyBonusSacrificeBlood = 0.0;
         }
 
-        private void ToggleTeddyVarehimTestFlag()
+        private void ResetRoseRoamState()
         {
-            _teddyVarehimTestEnabled = !_teddyVarehimTestEnabled;
-            PlayerPrefs.SetInt(PrefTeddyVarehimTest, _teddyVarehimTestEnabled ? 1 : 0);
-            PlayerPrefs.Save();
-
-            if (_teddyVarehimTestEnabled)
-            {
-                _teddyRespawnTimer = 0f;
-                if (!HasRoamingTeddyBearGirl() && !HasActiveVarehim())
-                    SpawnTeddyBearGirl(true);
-                ShowToast(CrimsonLoc.Pick(
-                    "Test Rose Scellee & Varehim ACTIVE : une etudiante a la Rose Blanche apparait sur la carte !",
-                    "Test Sealed Rose & Varehim ON: a White Rose student appeared on the map!",
-                    "Prueba Rosa Sellada y Varehim ACTIVA: aparecio una estudiante con Rosa Blanca!"));
-            }
-            else
-            {
-                CleanupTeddyVarehimEntities();
-                ShowToast(CrimsonLoc.Pick(
-                    "Test Rose Scellee & Varehim DESACTIVE.",
-                    "Test Sealed Rose & Varehim OFF.",
-                    "Prueba Rosa Sellada y Varehim DESACTIVADA."));
-            }
+            _roseRoamHasTarget = false;
+            _roseRoamLegTimer = 0f;
+            _roseRoamStuckTimer = 0f;
+            _roseRoamTarget = Vector2.zero;
+            _roseRoamLastProgressPos = Vector2.zero;
         }
 
         private void ResetTeddyVarehimRunState(bool spawnIfEnabled)
         {
+            CleanupVarehimPortals();
+            ResetRoseRoamState();
             _teddyBonusSacrificeBlood = 0.0;
             _teddyRespawnTimer = 0f;
             if (spawnIfEnabled && _teddyVarehimTestEnabled && !_bossActive)
-                SpawnTeddyBearGirl(true);
-        }
-
-        private void CleanupTeddyVarehimEntities()
-        {
-            for (int i = _roamingGirls.Count - 1; i >= 0; i--)
-            {
-                GirlEntity g = _roamingGirls[i];
-                if (g != null && g.IsTeddyBearGirl)
-                {
-                    _panickedGirls.Remove(g);
-                    if (g.Go != null) Destroy(g.Go);
-                    _roamingGirls.RemoveAt(i);
-                }
-            }
-
-            for (int i = 0; i < _followers.Count; i++)
-            {
-                GirlEntity f = _followers[i];
-                if (f != null && f.IsTeddyBearGirl)
-                {
-                    f.IsTeddyBearGirl = false;
-                    if (f.TeddyIndicatorSr != null)
-                    {
-                        Destroy(f.TeddyIndicatorSr.gameObject);
-                        f.TeddyIndicatorSr = null;
-                    }
-                    if (f.HeartIndicatorSr != null)
-                        f.HeartIndicatorSr.enabled = true;
-                }
-            }
-            _teddyBonusSacrificeBlood = 0.0;
-
-            for (int i = _enemies.Count - 1; i >= 0; i--)
-            {
-                EnemyEntity e = _enemies[i];
-                if (e != null && e.Kind == EnemyKind.Varehim)
-                {
-                    _wolfTreeStates.Remove(e);
-                    if (e.Go != null) Destroy(e.Go);
-                    _enemies.RemoveAt(i);
-                }
-            }
-            _teddyRespawnTimer = 0f;
+                SpawnTeddyBearGirl(false);
         }
 
         private bool HasRoamingTeddyBearGirl()
@@ -189,15 +138,21 @@ namespace CrimsonCampus
             _audio?.Play("altar_sealed_deny");
             SpawnFloatLabel(
                 _playerPos + Vector2.up * 1.75f,
-                CrimsonLoc.Pick(
+                CrimsonLoc.Pick6(
                     $"ASCENSION BLOQUEE ({secs}s) !",
                     $"ASCENSION BLOCKED ({secs}s)!",
-                    $"ASCENSION BLOQUEADA ({secs}s)!"),
+                    $"ASCENSION BLOQUEADA ({secs}s)!",
+                    $"AUFSTIEG BLOCKIERT ({secs}s)!",
+                    $"ASCENSIONE BLOCCATA ({secs}s)!",
+                    $"ASCENSAO BLOQUEADA ({secs}s)!"),
                 GameCatalog.Hex("#f472b6"));
-            ShowToast(CrimsonLoc.Pick(
+            ShowToast(CrimsonLoc.Pick6(
                 $"Impossible de faire une Ascension tant que Varehim est la ({secs}s) !",
                 $"Cannot Ascend while Varehim is here ({secs}s)!",
-                $"No puedes Ascender mientras Varehim este aqui ({secs}s)!"));
+                $"No puedes Ascender mientras Varehim este aqui ({secs}s)!",
+                $"Kein Aufstieg moglich, solange Varehim hier ist ({secs}s)!",
+                $"Impossibile ascendere finche Varehim e qui ({secs}s)!",
+                $"Impossivel ascender enquanto Varehim estiver aqui ({secs}s)!"));
         }
 
         private void ClearNonVarehimEnemies()
@@ -267,61 +222,35 @@ namespace CrimsonCampus
             bool found = false;
 
             float currentAuraR = GetCharmAuraRadius();
-            float nearMinDist = Mathf.Max(8.0f, currentAuraR + 2.5f);
-            float nearMaxDist = Mathf.Max(14.5f, nearMinDist + 5.5f);
-            float farMinDist = Mathf.Max(14.0f, currentAuraR + 4.0f);
-            float farMaxDist = Mathf.Max(32.0f, farMinDist + 12.0f);
+            float minPlayerDist = Mathf.Max(10.0f, currentAuraR + 4.0f);
+            float minX = WorldConfig.BorderPad + 4.0f;
+            float maxX = WorldConfig.WorldW - WorldConfig.BorderPad - 4.0f;
+            float minY = WorldConfig.BorderPad + 4.0f;
+            float maxY = WorldConfig.WorldH - WorldConfig.BorderPad - 4.0f;
 
-            if (preferNearPlayer)
+            // Fait apparaitre l'etudiante a la Rose n'importe ou sur tout le campus, loin de l'Autel
+            for (int tries = 0; tries < 48; tries++)
             {
-                for (int tries = 0; tries < 28; tries++)
+                Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
+                if (!IsPointBlocked(cand.x, cand.y, 0.9f)
+                    && IsNavReachableFromPlayer(cand)
+                    && Vector2.Distance(cand, _playerPos) >= minPlayerDist
+                    && Vector2.Distance(cand, WorldConfig.AltarPos) >= RoseRoamAltarKeepout)
                 {
-                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float dist = UnityEngine.Random.Range(nearMinDist, nearMaxDist);
-                    Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
-                    cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
-                    cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
-                    if (!IsPointBlocked(cand.x, cand.y, 0.9f)
-                        && Vector2.Distance(cand, _playerPos) >= nearMinDist - 0.5f
-                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 8.5f)
-                    {
-                        spawnPos = cand;
-                        found = true;
-                        break;
-                    }
+                    spawnPos = cand;
+                    found = true;
+                    break;
                 }
             }
 
             if (!found)
             {
-                for (int tries = 0; tries < 36; tries++)
+                for (int tries = 0; tries < 32; tries++)
                 {
-                    float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float dist = UnityEngine.Random.Range(farMinDist, farMaxDist);
-                    Vector2 cand = _playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist);
-                    cand.x = Mathf.Clamp(cand.x, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldW - WorldConfig.BorderPad - 1.5f);
-                    cand.y = Mathf.Clamp(cand.y, WorldConfig.BorderPad + 1.5f, WorldConfig.WorldH - WorldConfig.BorderPad - 1.5f);
+                    Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
                     if (!IsPointBlocked(cand.x, cand.y, 0.9f)
-                        && Vector2.Distance(cand, _playerPos) >= farMinDist - 0.5f
-                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 10.0f)
-                    {
-                        spawnPos = cand;
-                        found = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!found)
-            {
-                for (int tries = 0; tries < 25; tries++)
-                {
-                    float x = UnityEngine.Random.Range(chosen.SpawnBox.xMin, chosen.SpawnBox.xMax);
-                    float y = UnityEngine.Random.Range(chosen.SpawnBox.yMin, chosen.SpawnBox.yMax);
-                    Vector2 cand = new Vector2(x, y);
-                    if (!IsPointBlocked(x, y, 0.9f)
                         && Vector2.Distance(cand, _playerPos) >= currentAuraR + 2.0f
-                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 8.0f)
+                        && Vector2.Distance(cand, WorldConfig.AltarPos) >= 10.0f)
                     {
                         spawnPos = cand;
                         found = true;
@@ -349,6 +278,8 @@ namespace CrimsonCampus
 
             GirlEntity g = CreateGirlEntity(chosen, spawnPos, false);
             g.IsTeddyBearGirl = true;
+            g.HasCliqueAnchor = false;
+            g.CliqueCohesionLeft = 0f;
 
             GameObject teddyGo = new GameObject("SealedRoseIndicator");
             teddyGo.transform.SetParent(g.Go.transform);
@@ -359,8 +290,139 @@ namespace CrimsonCampus
             teddySr.sortingOrder = Mathf.RoundToInt(-spawnPos.y * 100f) + 55;
             g.TeddyIndicatorSr = teddySr;
 
+            ResetRoseRoamState();
+            _roseRoamTarget = PickRoseGirlCampusWaypoint(spawnPos);
+            _roseRoamHasTarget = true;
+            _roseRoamLegTimer = UnityEngine.Random.Range(12f, 18f);
+            _roseRoamLastProgressPos = spawnPos;
+
             _roamingGirls.Add(g);
             UpdateTeddyBearIndicatorVisual(g, Mathf.RoundToInt(-g.Pos.y * 100f));
+        }
+
+        private Vector2 PickRoseGirlCampusWaypoint(Vector2 currentPos)
+        {
+            float minX = WorldConfig.BorderPad + 4.0f;
+            float maxX = WorldConfig.WorldW - WorldConfig.BorderPad - 4.0f;
+            float minY = WorldConfig.BorderPad + 4.0f;
+            float maxY = WorldConfig.WorldH - WorldConfig.BorderPad - 4.0f;
+            bool curRight = currentPos.x >= WorldConfig.AltarPos.x;
+            bool curTop = currentPos.y >= WorldConfig.AltarPos.y;
+
+            // Passe 1 : point eloigne sur tout le campus, dans un autre secteur et loin de l'Autel
+            for (int tries = 0; tries < 40; tries++)
+            {
+                Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
+                bool sameQuad = (cand.x >= WorldConfig.AltarPos.x) == curRight && (cand.y >= WorldConfig.AltarPos.y) == curTop;
+                if (sameQuad && tries < 28) continue;
+                float dist = Vector2.Distance(cand, currentPos);
+                if (dist < 20f || dist > 48f) continue;
+                if (Vector2.Distance(cand, WorldConfig.AltarPos) < RoseRoamAltarKeepout) continue;
+                if (!IsPointBlocked(cand.x, cand.y, 0.85f) && IsNavReachableFromPlayer(cand))
+                    return cand;
+            }
+
+            // Passe 2 : n'importe quel point libre loin de l'Autel
+            for (int tries = 0; tries < 30; tries++)
+            {
+                Vector2 cand = new Vector2(UnityEngine.Random.Range(minX, maxX), UnityEngine.Random.Range(minY, maxY));
+                if (Vector2.Distance(cand, currentPos) < 12f) continue;
+                if (Vector2.Distance(cand, WorldConfig.AltarPos) < 10.5f) continue;
+                if (!IsPointBlocked(cand.x, cand.y, 0.85f))
+                    return cand;
+            }
+
+            return new Vector2(
+                curRight ? minX + 8f : maxX - 8f,
+                curTop ? minY + 8f : maxY - 8f);
+        }
+
+        private void UpdateRoseGirlCampusRoam(GirlEntity g, float dt)
+        {
+            if (g == null || dt <= 0f) return;
+
+            g.HasCliqueAnchor = false;
+            g.CliqueCohesionLeft = 0f;
+
+            _roseRoamLegTimer -= dt;
+            bool needNewWaypoint = !_roseRoamHasTarget
+                || _roseRoamLegTimer <= 0f
+                || Vector2.Distance(g.Pos, _roseRoamTarget) <= RoseRoamWaypointArriveDist;
+
+            if (needNewWaypoint)
+            {
+                _roseRoamTarget = PickRoseGirlCampusWaypoint(g.Pos);
+                _roseRoamHasTarget = true;
+                _roseRoamLegTimer = UnityEngine.Random.Range(12f, 18f);
+                _roseRoamStuckTimer = 0f;
+                _roseRoamLastProgressPos = g.Pos;
+            }
+
+            Vector2 toTarget = _roseRoamTarget - g.Pos;
+            Vector2 desiredDir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : Vector2.right;
+            Vector2 moveDir = desiredDir;
+
+            if (HasClearLineOfSight(g.Pos, _roseRoamTarget, 0.6f))
+            {
+                moveDir = desiredDir;
+            }
+            else if (_navGrid.IsBuilt && _navGrid.TryFindPathDirection(g.Pos, _roseRoamTarget, IsPointBlocked, 0.6f, out Vector2 pathDir))
+            {
+                moveDir = pathDir;
+            }
+
+            // Evite de rester ou de tourner autour de l'Autel de sacrifices
+            Vector2 fromAltar = g.Pos - WorldConfig.AltarPos;
+            float distAltar = fromAltar.magnitude;
+            if (distAltar < 10.5f)
+            {
+                Vector2 awayAltar = distAltar > 0.01f ? (fromAltar / distAltar) : Vector2.right;
+                float weight = Mathf.Clamp01((10.5f - distAltar) / 4.5f) * 0.85f;
+                Vector2 blended = moveDir * (1f - weight) + awayAltar * weight;
+                if (blended.sqrMagnitude > 0.001f)
+                    moveDir = blended.normalized;
+            }
+
+            moveDir = AvoidImmediateObstacle(g.Pos, moveDir, 0.6f);
+
+            Vector2 prevPos = g.Pos;
+            MoveEntityWithSlide(ref g.Pos, moveDir, RoseRoamSpeed, dt, 0.6f, out bool movedAny);
+            Vector2 actualDelta = g.Pos - prevPos;
+            bool moved = movedAny && actualDelta.sqrMagnitude > 0.000001f;
+
+            if (moved)
+            {
+                g.Vel = actualDelta / dt;
+                g.Moving = true;
+                g.WalkTimer += dt * 7.8f;
+                g.Frame = Mathf.FloorToInt(g.WalkTimer) % 4;
+                g.Dir = Mathf.Abs(actualDelta.x) > Mathf.Abs(actualDelta.y)
+                    ? (actualDelta.x > 0f ? 3 : 2)
+                    : (actualDelta.y > 0f ? 1 : 0);
+            }
+            else
+            {
+                g.Vel = Vector2.zero;
+                g.Moving = false;
+            }
+
+            if ((g.Pos - _roseRoamLastProgressPos).sqrMagnitude >= 0.49f)
+            {
+                _roseRoamLastProgressPos = g.Pos;
+                _roseRoamStuckTimer = 0f;
+            }
+            else
+            {
+                _roseRoamStuckTimer += dt;
+                if (!moved || _roseRoamStuckTimer >= 1.1f)
+                {
+                    _roseRoamTarget = PickRoseGirlCampusWaypoint(g.Pos);
+                    _roseRoamHasTarget = true;
+                    _roseRoamLegTimer = UnityEngine.Random.Range(12f, 18f);
+                    _roseRoamStuckTimer = 0f;
+                    _roseRoamLastProgressPos = g.Pos;
+                }
+            }
         }
 
         private static int GetSealedRoseWiltStage(float progress, bool isFollowing)
@@ -444,6 +506,7 @@ namespace CrimsonCampus
             if (g.Type != null)
                 _teddyBonusSacrificeBlood += 9.0 * g.Type.SacrificeBlood;
             _teddyRespawnTimer = TeddyRespawnDelaySec;
+            ResetRoseRoamState();
 
             if (g.HeartIndicatorSr != null)
                 g.HeartIndicatorSr.enabled = false;
@@ -468,20 +531,23 @@ namespace CrimsonCampus
             if (!_teddyVarehimTestEnabled || _bossActive || _isDead) return;
 
             bool sanctuaryActive = IsAltarSanctuaryActive();
-            Vector2 spawnPos = _playerPos + Vector2.right * 14f;
+            const float spawnDistMult = 1.25f; // +25% plus loin du joueur
+            Vector2 toCenter = new Vector2(WorldConfig.WorldW * 0.5f, WorldConfig.WorldH * 0.5f) - _playerPos;
+            Vector2 fallbackDir = toCenter.sqrMagnitude > 0.01f ? toCenter.normalized : Vector2.right;
+            Vector2 spawnPos = _playerPos + fallbackDir * (14f * spawnDistMult);
             bool found = false;
 
             float refPlayerSpd = CrimsonBalance.CalcPlayerSpeedWithoutBloodMoon(_state);
             float spdT = Mathf.Clamp01((refPlayerSpd - 7.8f) / 13.7f);
-            float spawnMinDist = Mathf.Lerp(13.0f, 18.0f, spdT);
-            float spawnMaxDist = Mathf.Lerp(15.5f, 22.0f, spdT);
-            float spawnSafeFloor = Mathf.Lerp(11.0f, 15.5f, spdT);
+            float spawnMinDist = Mathf.Lerp(13.0f, 18.0f, spdT) * spawnDistMult;
+            float spawnMaxDist = Mathf.Lerp(15.5f, 22.0f, spdT) * spawnDistMult;
+            float spawnSafeFloor = Mathf.Lerp(11.0f, 15.5f, spdT) * spawnDistMult;
 
             float baseAngle = _playerVelocity.sqrMagnitude > 0.25f
                 ? Mathf.Atan2(_playerVelocity.y, _playerVelocity.x) + Mathf.PI
                 : UnityEngine.Random.Range(0f, Mathf.PI * 2f);
 
-            for (int tries = 0; tries < 32; tries++)
+            for (int tries = 0; tries < 40; tries++)
             {
                 float ang = baseAngle + tries * 0.42f + UnityEngine.Random.Range(-0.2f, 0.2f);
                 float dist = UnityEngine.Random.Range(spawnMinDist, spawnMaxDist);
@@ -522,7 +588,6 @@ namespace CrimsonCampus
                 CrimsonGamepad.TriggerHapticPulse(0.74f, 0.65f, 0.22f);
 
             SpawnBurst(girlPos + Vector2.up * 0.9f, 8, GameCatalog.Hex("#c026d3"));
-            SpawnBurst(spawnPos + Vector2.up * 0.8f, 10, GameCatalog.Hex("#ef1d42"));
             int survived = _state != null ? Math.Max(0, _state.varehimSurvivedCount) : 0;
             string durStr = $"{huntDuration:0.#}s";
             if (survived > 0)
@@ -530,18 +595,57 @@ namespace CrimsonCampus
                 bool atCap = huntDuration >= VarehimMaxHuntDurationSec - 0.05f;
                 int extraSec = Mathf.RoundToInt(huntDuration - VarehimHuntDurationSec);
                 string tag = atCap ? "MAX" : $"+{extraSec}s";
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"VAREHIM ARRIVE ! Survivez {durStr} ({tag}) !",
                     $"VAREHIM IS COMING! Survive {durStr} ({tag})!",
-                    $"VAREHIM VIENE! Sobrevive {durStr} ({tag})!"));
+                    $"VAREHIM VIENE! Sobrevive {durStr} ({tag})!",
+                    $"VAREHIM KOMMT! Uberlebe {durStr} ({tag})!",
+                    $"ARRIVA VAREHIM! Sopravvivi {durStr} ({tag})!",
+                    $"VAREHIM ESTA VINDO! Sobreviva {durStr} ({tag})!"));
             }
             else
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowToast(CrimsonLoc.Pick6(
                     $"VAREHIM ARRIVE ! Survivez {durStr} !",
                     $"VAREHIM IS COMING! Survive {durStr}!",
-                    $"VAREHIM VIENE! Sobrevive {durStr}!"));
+                    $"VAREHIM VIENE! Sobrevive {durStr}!",
+                    $"VAREHIM KOMMT! Uberlebe {durStr}!",
+                    $"ARRIVA VAREHIM! Sopravvivi {durStr}!",
+                    $"VAREHIM ESTA VINDO! Sobreviva {durStr}!"));
             }
+        }
+
+        // Rappels du Cor de Traque des Ombres pendant la poursuite :
+        // meme note exacte que l'apparition, intensite plus faible et intervalle de plus en plus court a mesure que Varehim se rapproche.
+        private void UpdateVarehimApproachHorn(EnemyEntity e, float distToPlayer, float dt)
+        {
+            if (e == null || e.Kind != EnemyKind.Varehim || e.IsRetreating || e.LifeLeft <= 0f || _isDead)
+                return;
+
+            const float farDist = 21.25f; // +25% aligne avec la nouvelle distance d'apparition de Varehim
+            const float closeDist = 2.6f;
+            float closeness = Mathf.Clamp01(1f - (distToPlayer - closeDist) / (farDist - closeDist));
+            // Progression exponentielle fidele a la simulation validee : 2.10s au loin -> 0.34s proche -> 0.22s au contact
+            float targetInterval = 2.10f * Mathf.Pow(0.22f / 2.10f, closeness);
+
+            // Une fois l'appel d'apparition ecoule, si Varehim fonce sur le joueur, on resserre immediatement l'intervalle
+            if (e.AliveTime >= 1.80f && e.VarehimHornTimer > targetInterval)
+                e.VarehimHornTimer = targetInterval;
+
+            e.VarehimHornTimer -= dt;
+            if (e.VarehimHornTimer > 0f)
+                return;
+
+            if (closeness < 0.28f)
+                _audio?.PlayAt("varehim_chase_far", e.Pos);
+            else if (closeness < 0.56f)
+                _audio?.PlayAt("varehim_chase_mid", e.Pos);
+            else if (closeness < 0.80f)
+                _audio?.PlayAt("varehim_chase_near", e.Pos);
+            else
+                _audio?.PlayAt("varehim_chase_close", e.Pos);
+
+            e.VarehimHornTimer = targetInterval;
         }
 
         private float DrawVarehimHuntBanner(float cx, float y)
@@ -573,7 +677,10 @@ namespace CrimsonCampus
 
             // Live countdown text
             GUI.color = Color.Lerp(GameCatalog.Hex("#fda4af"), Color.white, pulse * 0.45f);
-            string lbl = CrimsonLoc.Pick(
+            string lbl = CrimsonLoc.Pick6(
+                $"VAREHIM  -  {timeLeft:0.0}s",
+                $"VAREHIM  -  {timeLeft:0.0}s",
+                $"VAREHIM  -  {timeLeft:0.0}s",
                 $"VAREHIM  -  {timeLeft:0.0}s",
                 $"VAREHIM  -  {timeLeft:0.0}s",
                 $"VAREHIM  -  {timeLeft:0.0}s");

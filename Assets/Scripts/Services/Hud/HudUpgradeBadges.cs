@@ -22,7 +22,8 @@ namespace CrimsonCampus
         Shield,
         Roses,
         SuperCd,
-        Ice
+        Ice,
+        Fov
     }
 
     internal readonly struct UpgradeStatBadge
@@ -97,6 +98,7 @@ namespace CrimsonCampus
                 case UpgradeStatKind.Roses: return "prestige";
                 case UpgradeStatKind.SuperCd: return "super_cd";
                 case UpgradeStatKind.Ice: return "super_freeze";
+                case UpgradeStatKind.Fov: return "fov";
                 default: return "star";
             }
         }
@@ -122,6 +124,7 @@ namespace CrimsonCampus
                 case UpgradeStatKind.Roses: return GameCatalog.Hex("#f2cc72");
                 case UpgradeStatKind.SuperCd: return GameCatalog.Hex("#fbbf24");
                 case UpgradeStatKind.Ice: return GameCatalog.Hex("#38bdf8");
+                case UpgradeStatKind.Fov: return GameCatalog.Hex("#a5b4fc");
                 default: return GameCatalog.Hex("#ede0d8");
             }
         }
@@ -163,7 +166,7 @@ namespace CrimsonCampus
                 case "super_invis":
                     return CrimsonLoc.Pick("Fantome translucide 5.5s : ennemis aveugles & sons graves", "Translucent phantom 5.5s: blind enemies & deep muffled audio", "Fantasma translucido 5.5s: enemigos ciegos y sonido grave");
                 case "super_slowmo":
-                    return CrimsonLoc.Pick("Monde x0.5 (3s) : horloge & musique ralentie, pas toi !", "World x0.5 (3s): ticking clock & slowed music, not you!", "Mundo x0.5 (3s): reloj y musica lenta, tu no!");
+                    return CrimsonLoc.Pick("Monde x0.2 (5s) : horloge & musique ralentie, pas toi !", "World x0.2 (5s): ticking clock & slowed music, not you!", "Mundo x0.2 (5s): reloj y musica lenta, tu no!");
                 case "super_freeze":
                     return CrimsonLoc.Pick("Gele tous les ennemis dans la glace 5s", "Freezes all enemies in solid ice for 5s", "Congela a todos los enemigos en hielo 5s");
                 case "rep_glamour":
@@ -277,11 +280,11 @@ namespace CrimsonCampus
 
             if (u.Allure > 0)
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick6($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto", $"+{u.Allure} Charme", $"+{u.Allure} Fascino", $"+{u.Allure} Charme")));
             }
             if (u.BloodMult > 1.001)
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick($"x{u.BloodMult:0.00} Sang", $"x{u.BloodMult:0.00} Blood", $"x{u.BloodMult:0.00} Sangre")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick6($"x{u.BloodMult:0.00} Sang", $"x{u.BloodMult:0.00} Blood", $"x{u.BloodMult:0.00} Sangre", $"x{u.BloodMult:0.00} Blut", $"x{u.BloodMult:0.00} Sangue", $"x{u.BloodMult:0.00} Sangue")));
             }
             if (u.AuraBonus > 0.001f)
             {
@@ -293,7 +296,7 @@ namespace CrimsonCampus
             if (u.SpeedBonus > 0.001f)
             {
                 int pct = Mathf.RoundToInt(u.SpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick($"+{pct}% Vit.", $"+{pct}% Spd.", $"+{pct}% Vel.")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick6($"+{pct}% Vit.", $"+{pct}% Spd.", $"+{pct}% Vel.", $"+{pct}% Tempo", $"+{pct}% Vel.", $"+{pct}% Vel.")));
             }
             if (u.Id == "wings")
             {
@@ -302,7 +305,7 @@ namespace CrimsonCampus
             if (u.CharmSpeedBonus > 0.001f)
             {
                 int pct = Mathf.RoundToInt(u.CharmSpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick6($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto", $"+{pct}% Charme-Tempo", $"+{pct}% Vel. Fascino", $"+{pct}% Vel. Charme")));
             }
 
             UpgradeStatBadge[] res = list.ToArray();
@@ -379,6 +382,13 @@ namespace CrimsonCampus
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Rayon Map +", "Map Radius +", "Radio Mapa +")),
                         new UpgradeStatBadge(UpgradeStatKind.Hunter, CrimsonLoc.Pick("Niv.4 : Tout voir", "Lv.4: Full Map", "Nv.4: Todo Mapa"))
+                    };
+                    break;
+                case "meta_fov":
+                    res = new[]
+                    {
+                        new UpgradeStatBadge(UpgradeStatKind.Fov, "+7% FOV"),
+                        new UpgradeStatBadge(UpgradeStatKind.Fov, CrimsonLoc.Pick6("Max +35% Vue", "Max +35% View", "Max +35% Vista", "Max +35% Sicht", "Max +35% Vista", "Max +35% Visao"))
                     };
                     break;
                 case "meta_veil":
@@ -479,7 +489,7 @@ namespace CrimsonCampus
             if (SuperPowerBadgeCache.TryGetValue(cacheKey, out UpgradeStatBadge[] cached)) return cached;
 
             string cdStr = FormatBadgeCooldown(actualCooldownSec);
-            string cdBadge = CrimsonLoc.Pick($"Recharge {cdStr}", $"Cooldown {cdStr}", $"Recarga {cdStr}");
+            string cdBadge = CrimsonLoc.Pick6($"Recharge {cdStr}", $"Cooldown {cdStr}", $"Recarga {cdStr}", $"Abklingzeit {cdStr}", $"Ricarica {cdStr}", $"Recarga {cdStr}");
 
             UpgradeStatBadge[] res;
             switch (def.Id)
@@ -495,8 +505,8 @@ namespace CrimsonCampus
                 case "super_slowmo":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Duree 3s", "Dur. 3s", "Dur. 3s")),
-                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Monde x0.5", "World x0.5", "Mundo x0.5")),
+                        new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Duree 5s", "Dur. 5s", "Dur. 5s")),
+                        new UpgradeStatBadge(UpgradeStatKind.Speed, CrimsonLoc.Pick("Monde x0.2", "World x0.2", "Mundo x0.2")),
                         new UpgradeStatBadge(UpgradeStatKind.SuperCd, cdBadge)
                     };
                     break;

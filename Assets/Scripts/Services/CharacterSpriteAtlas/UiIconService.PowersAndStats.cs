@@ -615,6 +615,59 @@ namespace CrimsonCampus
                     PixelDraw.SetPx(tex, 12, 12, gold);
                     return true;
                 }
+                case "fov":
+                {
+                    // Expanded gothic horizon eye framed by four golden outward corner brackets
+                    Color goldDark = PixelDraw.Hex("#b45309");
+                    Color gold = PixelDraw.Hex("#f59e0b");
+                    Color goldHi = PixelDraw.Hex("#fef08a");
+                    Color sclera = PixelDraw.Hex("#e0e7ff");
+                    Color irisOuter = PixelDraw.Hex("#6366f1");
+                    Color irisGlow = PixelDraw.Hex("#a5b4fc");
+                    Color pupil = PixelDraw.Hex("#1e1b4b");
+                    Color rim = PixelDraw.Hex("#4338ca");
+
+                    // Top-left corner bracket (expanding outward)
+                    PixelDraw.FillRect(tex, 1, 13, 4, 1, gold);
+                    PixelDraw.FillRect(tex, 1, 10, 1, 3, gold);
+                    PixelDraw.SetPx(tex, 1, 13, goldHi);
+                    PixelDraw.SetPx(tex, 2, 12, goldDark);
+
+                    // Top-right corner bracket
+                    PixelDraw.FillRect(tex, 11, 13, 4, 1, gold);
+                    PixelDraw.FillRect(tex, 14, 10, 1, 3, gold);
+                    PixelDraw.SetPx(tex, 14, 13, goldHi);
+                    PixelDraw.SetPx(tex, 13, 12, goldDark);
+
+                    // Bottom-left corner bracket
+                    PixelDraw.FillRect(tex, 1, 2, 4, 1, gold);
+                    PixelDraw.FillRect(tex, 1, 3, 1, 3, gold);
+                    PixelDraw.SetPx(tex, 1, 2, goldHi);
+                    PixelDraw.SetPx(tex, 2, 3, goldDark);
+
+                    // Bottom-right corner bracket
+                    PixelDraw.FillRect(tex, 11, 2, 4, 1, gold);
+                    PixelDraw.FillRect(tex, 14, 3, 1, 3, gold);
+                    PixelDraw.SetPx(tex, 14, 2, goldHi);
+                    PixelDraw.SetPx(tex, 13, 3, goldDark);
+
+                    // Central wide vampire eye (almond shape)
+                    PixelDraw.FillRect(tex, 5, 10, 6, 1, rim);
+                    PixelDraw.FillRect(tex, 5, 5, 6, 1, rim);
+                    PixelDraw.FillRect(tex, 4, 6, 8, 4, sclera);
+                    PixelDraw.SetPx(tex, 3, 7, sclera);
+                    PixelDraw.SetPx(tex, 3, 8, sclera);
+                    PixelDraw.SetPx(tex, 12, 7, sclera);
+                    PixelDraw.SetPx(tex, 12, 8, sclera);
+
+                    // Luminous moonlit-indigo iris & vertical slit pupil
+                    PixelDraw.FillRect(tex, 6, 6, 4, 4, irisOuter);
+                    PixelDraw.FillRect(tex, 7, 7, 2, 2, irisGlow);
+                    PixelDraw.FillRect(tex, 7, 6, 2, 4, pupil);
+                    PixelDraw.SetPx(tex, 6, 9, Color.white);
+                    PixelDraw.SetPx(tex, 9, 6, irisGlow);
+                    return true;
+                }
                 default:
                     return false;
             }

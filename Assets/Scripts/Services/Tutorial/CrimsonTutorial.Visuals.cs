@@ -96,7 +96,8 @@ namespace CrimsonCampus
                 && !_showWardrobeModal
                 && !_showVictoryOverlay
                 && !IsVictorySequenceActive()
-                && !IsAscensionAnimActive();
+                && !IsAscensionAnimActive()
+                && !IsMorganaOpeningVisitBlocking();
         }
 
         private bool TutorialStepHasIconFlow(int step)
@@ -133,7 +134,7 @@ namespace CrimsonCampus
                     ? (isPad ? 488f : 476f)
                     : (isPad ? 386f : 368f));
             float pillW = Mathf.Min(targetW, availW);
-            float pillH = hasDiorama ? 148f : (hasFlow ? 94f : 64f);
+            float pillH = step == (int)TutorialStep.AscendAtAltar ? 166f : hasDiorama ? 148f : (hasFlow ? 94f : 64f);
 
             float cx = dock.x + dock.width * 0.5f;
             float minX = HudLeft + 12f;
@@ -269,6 +270,11 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(r.x + 10f, r.y + 96f, r.width - 20f, 1f), _whiteTex);
 
                 actionRowY = r.y + 97f;
+                if (isAscend)
+                {
+                    DrawTutorialAscensionRuleLine(new Rect(r.x + 18f, r.y + 98f, r.width - 34f, 17f), slide);
+                    actionRowY += 18f;
+                }
                 actionRowH = Mathf.Max(42f, r.yMax - 8f - actionRowY);
             }
             else if (hasFlow)
@@ -325,6 +331,7 @@ namespace CrimsonCampus
             }
 
             Rect textR = new Rect(textLeftX, actionRowY + (actionRowH - 24f) * 0.5f, Mathf.Max(60f, r.xMax - textLeftX - rightReserve), 24f);
+            GUI.color = Color.white; // sinon le texte herite de la transparence du separateur
             DrawShadowedLabel(textR, vis.ActionVerb, _boldStyle, new Color(accent.r, accent.g, accent.b, slide), 0.86f * slide);
 
             // Barre de progression fine en bas (jauge mouvement a l'etape 0, 10 segments ensuite)
@@ -388,6 +395,7 @@ namespace CrimsonCampus
                 DrawTutorialSpriteIcon(nodes[i].IconKey, icR, alpha);
 
                 Rect lblR = new Rect(icR.xMax + 3f, nodeR.y, Mathf.Max(18f, nodeR.xMax - (icR.xMax + 4f)), nodeR.height);
+                GUI.color = Color.white;
                 DrawShadowedLabel(
                     lblR,
                     nodes[i].Label,
@@ -476,7 +484,7 @@ namespace CrimsonCampus
                     {
                         new TutorialFlowNode { IconKey = "rose_anim", Label = T("Roses"), Accent = GameCatalog.Hex("#f2cc72") },
                         new TutorialFlowNode { IconKey = "crown", Label = T("RELIQUES"), Accent = GameCatalog.Hex("#fde047") },
-                        new TutorialFlowNode { IconKey = "blood_anim", Label = CrimsonLoc.Pick("Obj: 10T Sang", "Goal: 10T Blood", "Meta: 10T Sangre"), Accent = GameCatalog.Hex("#86efac") }
+                        new TutorialFlowNode { IconKey = "blood_anim", Label = CrimsonLoc.Pick6("10T en 1 run", "10T in 1 run", "10T en 1 partida", "10T in 1 Lauf", "10T in 1 run", "10T em 1 partida"), Accent = GameCatalog.Hex("#86efac") }
                     };
 
                 default:
@@ -747,9 +755,7 @@ namespace CrimsonCampus
                     if (_drawerOpen && _activeTab == GrimoireTabEternal && _prestigeSubTab == 0)
                     {
                         vis.PromptAction = TutorialPromptAction.Confirm;
-                        vis.ActionVerb = isPad
-                            ? CrimsonLoc.Pick("Valide SE SACRIFIER !", "Confirm SACRIFICE!", "Confirma SACRIFICARSE!")
-                            : CrimsonLoc.Pick("SE SACRIFIER (Ascension) !", "SACRIFICE (Ascend)!", "SACRIFICARSE (Ascender)!");
+                        vis.ActionVerb = CrimsonLoc.Pick6("Valide ton Ascension !", "Confirm your Ascension!", "Confirma tu Ascension!", "Bestatige deinen Aufstieg!", "Conferma la tua Ascensione!", "Confirme sua Ascensao!");
                     }
                     else if (_drawerOpen)
                     {
@@ -759,7 +765,7 @@ namespace CrimsonCampus
                     else
                     {
                         vis.PromptAction = TutorialPromptAction.OpenGrimoire;
-                        vis.ActionVerb = CrimsonLoc.Pick("Grimoire -> Se Sacrifier", "Grimoire -> Ascend", "Grimorio -> Ascender");
+                        vis.ActionVerb = CrimsonLoc.Pick6("Grimoire -> Ascension", "Grimoire -> Ascend", "Grimorio -> Ascender", "Grimoire -> Aufstieg", "Grimorio -> Ascendi", "Grimorio -> Ascender");
                     }
                     break;
 

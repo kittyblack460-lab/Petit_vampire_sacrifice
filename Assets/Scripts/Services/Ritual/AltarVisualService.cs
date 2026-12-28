@@ -5,7 +5,7 @@ namespace CrimsonCampus
     /// <summary>Visuels de l'autel : jauge de charge lumineuse pulsee et sprite d'ascension.</summary>
     public static class AltarVisualService
     {
-        public const float ChargeTime = 0.65f;
+        public const float ChargeTime = 0.30f;
 
         private static readonly Color ChargeCrimson = new Color(0.957f, 0.247f, 0.369f, 0.72f);
         private static readonly Color ChargeGold = new Color(1f, 0.92f, 0.45f, 1f);
