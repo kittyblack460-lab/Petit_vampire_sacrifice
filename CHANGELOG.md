@@ -12,6 +12,7 @@ Ce fichier liste chaque version officielle du jeu pour pouvoir facilement reveni
 - **Steam Deck, manette & audio** : mode **Steam Deck Ready** (100 % manette, OLED HDR / Noir Pur, Steam Cloud `crimson_save.json`), haptique & barre lumineuse manette, musique adaptative sur 3 paliers.
 - **Menu Pause simplifié** : 4 boutons (Reprendre, Armoire, Options, Sauvegarder & Quitter vers le titre), Cartes en plus après la victoire ; Commandes et Guide deviennent des onglets d'Options ; sauvegarde à l'ouverture ; « Recommencer la run » retiré (une carte gagnée se rejoue depuis Cartes).
 - **Progression plus claire** : barre « Cette run » avec record, Roses et numéro d'Ascension ; résumé perdu / gardé avant l'Ascension ; « sacrifier » réservé aux filles et « ascension » au joueur ; Lune de Sang nommée ; règles précisées dans le tutoriel et 3 avis uniques ensuite.
+- **Apparitions de Morgana** : elle fige tout le monde dans la glace pendant qu'elle parle et repart quand on valide « Continuer » ; la vampire et les filles dégèlent aussitôt, les ennemis 2 secondes plus tard. Elle vient a l'ouverture, apres l'Ascension une fois la moitie atteinte (ou en pleine partie a 65 % sans Ascension), puis par surprise a 80 %.
 - **Langues & exports** : traduction complète en 6 langues et exports Linux (SteamOS), Windows (Proton) et Windows 8 portable.
 
 ## v1.0.0 — 2026-11-29 (Version complète actuelle)

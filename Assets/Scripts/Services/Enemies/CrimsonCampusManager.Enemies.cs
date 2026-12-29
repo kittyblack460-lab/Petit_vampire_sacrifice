@@ -209,6 +209,11 @@ namespace CrimsonCampus
 
         private void UpdateThreatsAndEnemies(float dt, float varehimDt = -1f)
         {
+            if (IsMorganaEnemyIceActive())
+            {
+                UpdateMorganaEnemyIce(varehimDt >= 0f ? varehimDt : dt);
+                return;
+            }
             bool morganaVisitQuiet = ShouldPauseEnemiesForMorganaVisit();
             if (!morganaVisitQuiet)
                 UpdateNightEscalationAndRaids(dt);

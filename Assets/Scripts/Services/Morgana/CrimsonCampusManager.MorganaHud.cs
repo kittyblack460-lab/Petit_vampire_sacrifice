@@ -172,7 +172,12 @@ namespace CrimsonCampus
             }
             else if (isCampusVisit && !string.IsNullOrEmpty(_morganaDialogueText))
             {
+                // Le reste du HUD est desactive pendant le gel : la bulle doit rester pleinement lisible
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = !_paused;
                 DrawMorganaWorldSpeechBubble();
+                DrawMorganaVisitContinueButton();
+                GUI.enabled = prevEnabled;
             }
             else if (!IsMorganaDuelActive() && _morganaDialogueTimer > 0.01f && !string.IsNullOrEmpty(_morganaDialogueText))
             {
