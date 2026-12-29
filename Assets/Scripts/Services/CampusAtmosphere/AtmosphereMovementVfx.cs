@@ -5,11 +5,7 @@ namespace CrimsonCampus
     /// <summary>Footstep and Bat Dash multilayer VFX recipes (pooled, zero-GC).</summary>
     internal sealed class AtmosphereMovementVfx
     {
-        private static readonly Color VioletFlash = new Color(0.659f, 0.333f, 0.969f, 1f);
         private static readonly Color CrimsonFlash = new Color(0.882f, 0.114f, 0.282f, 1f);
-        private static readonly Color HotRose = new Color(0.984f, 0.443f, 0.522f, 1f);
-        private static readonly Color DustViolet = new Color(0.576f, 0.200f, 0.918f, 1f);
-        private static readonly Color ShadowPlum = new Color(0.28f, 0.08f, 0.44f, 0f);
         private static readonly Color WhiteHot = new Color(1f, 0.95f, 0.97f, 1f);
 
         private readonly AtmosphereContext _ctx;
@@ -78,174 +74,108 @@ namespace CrimsonCampus
             }
         }
 
+        /// <summary>
+        /// Depart : 4 mini chauves-souris qui s'ecartent en eventail et un peu de brume sombre.
+        /// Arrivee : 2 qui s'envolent derriere le vampire, brume aux pieds seulement, pour ne jamais le cacher.
+        /// Style neon : mini chauves-souris au trait lumineux et breve etincelle, sans brume.
+        /// </summary>
         public void SpawnDashBurst(Vector2 pos, Vector2 dashDir, bool isStart)
         {
             _ctx.EnsureContainers();
             Vector2 dir = dashDir.sqrMagnitude > 0.001f ? dashDir.normalized : Vector2.down;
-            int batCount = CrimsonVfxSettings.ScaleCount(isStart ? 6 : 4, 1);
-            int dustCount = CrimsonVfxSettings.ScaleCount(isStart ? 5 : 3, 1);
-            int featherCount = CrimsonVfxSettings.ScaleCount(isStart ? 6 : 4, 1);
-            int streakCount = CrimsonVfxSettings.ScaleCount(isStart ? 5 : 3, 1);
+            Vector2 feet = pos - Vector2.up * 0.4f;
+            int order = Mathf.RoundToInt(-feet.y * 100f) + (isStart ? -20 : -6);
 
-            Color flashCol = isStart ? VioletFlash : CrimsonFlash;
-            Vector2 burstCenter = pos + Vector2.up * 0.45f;
-
-            // Layer 1: Soft aura bloom + crisp pixel-art burst halo + compact shock ring
-            _fx.SpawnCue(
-                VfxSpriteAtlas.GetSoftGlowSprite("dash_flash", flashCol, 64),
-                burstCenter,
-                isStart ? -dir * 0.6f : Vector2.zero,
-                0f,
-                0.7f,
-                isStart ? 2.5f : 2.0f,
-                isStart ? 3.2f : 2.4f,
-                0f,
-                PixelDraw.Alpha(flashCol, 0.65f),
-                PixelDraw.Alpha(flashCol, 0f),
-                0.24f,
-                5350
-            );
-
-            _fx.SpawnCue(
-                VfxSpriteAtlas.GetPixelHaloSprite("dash_halo", isStart ? HotRose : CrimsonFlash, 32),
-                burstCenter,
-                Vector2.zero,
-                0f,
-                0.35f,
-                isStart ? 1.55f : 1.25f,
-                isStart ? 1.85f : 1.50f,
-                isStart ? 95f : -95f,
-                new Color(1f, 0.92f, 0.96f, 0.85f),
-                PixelDraw.Alpha(flashCol, 0f),
-                0.18f,
-                5355
-            );
-
-            _fx.SpawnRing(
-                burstCenter,
-                isStart ? "dash_start_ring" : "dash_end_ring",
-                isStart ? VioletFlash : CrimsonFlash,
-                64,
-                0.22f,
-                isStart ? 1.65f : 1.35f,
-                0.26f,
-                0f,
-                5345,
-                isStart ? 75f : -75f
-            );
-
-            // Layer 2: Directional velocity-stretched crimson-rose spark streaks
-            for (int i = 0; i < streakCount; i++)
+            bool neon = DashStyle.Neon;
+            if (neon)
             {
-                Vector2 cone = isStart
-                    ? (-dir * Random.Range(3.2f, 6.2f) + Random.insideUnitCircle * 1.9f)
-                    : (Random.insideUnitCircle.normalized * Random.Range(2.4f, 4.6f));
-                float life = Random.Range(0.16f, 0.28f);
-
-                TransientParticle sp = _fx.AcquireParticle();
-                sp.Sr = _ctx.AcquireTransientRenderer("DashStreak", VfxSpriteAtlas.GetSparkStreakSprite(), 5685);
-                sp.Kind = TransientKind.SparkStreak;
-                sp.ScaleMode = ScaleCurve.EaseOut;
-                sp.Pos = burstCenter + Random.insideUnitCircle * 0.25f;
-                sp.Vel = cone;
-                sp.Drag = 4.6f;
-                sp.Life = life;
-                sp.MaxLife = life;
-                sp.StartScale = Random.Range(0.75f, 1.15f);
-                sp.EndScale = 0.16f;
-                sp.OrientToVelocity = true;
-                sp.StretchBySpeed = 0.22f;
-                sp.UseMidColor = true;
-                sp.StartColor = WhiteHot;
-                sp.MidColor = i % 2 == 0 ? HotRose : VioletFlash;
-                sp.EndColor = PixelDraw.Alpha(CrimsonFlash, 0f);
-                _fx.AddTransientParticle(sp);
+                SpawnDashSpark(pos + Vector2.up * 0.35f, dir, order - 1, true);
+                SpawnDashSpark(pos + Vector2.up * 0.35f, dir, order, false);
             }
 
-            // Layer 3: Tumbling gothic shadow-crimson feathers/plumes
-            for (int i = 0; i < featherCount; i++)
-            {
-                Vector2 vel = isStart
-                    ? (-dir * Random.Range(1.3f, 3.3f) + Random.insideUnitCircle * 1.85f)
-                    : (Random.insideUnitCircle.normalized * Random.Range(1.1f, 2.7f));
-                vel.y += Random.Range(0.25f, 0.85f);
-                float life = Random.Range(0.46f, 0.78f);
-
-                TransientParticle f = _fx.AcquireParticle();
-                f.Sr = _ctx.AcquireTransientRenderer("DashFeather", VfxSpriteAtlas.GetFeatherSprite(i & 1), 5660);
-                f.Kind = TransientKind.Feather;
-                f.ScaleMode = ScaleCurve.PopOut;
-                f.Pos = burstCenter + Random.insideUnitCircle * 0.34f;
-                f.Vel = vel;
-                f.Drag = 2.6f;
-                f.Gravity = 0.65f;
-                f.TurbulenceAmp = 1.4f;
-                f.TurbulenceFreq = 4.8f;
-                f.Life = life;
-                f.MaxLife = life;
-                f.StartScale = Random.Range(0.82f, 1.18f);
-                f.EndScale = 0.45f;
-                f.RotSpeed = Random.Range(-150f, 150f);
-                f.TumbleSpeed = Random.Range(6.5f, 11f);
-                f.Phase = Random.Range(0f, Mathf.PI * 2f);
-                f.StartColor = Color.white;
-                f.EndColor = ShadowPlum;
-                _fx.AddTransientParticle(f);
-            }
-
-            // Layer 4: Flapping 2-frame mini-bats with slight curl
+            Sprite[] mini = neon ? NeonBatDashSpriteService.GetMiniBatFrames() : BatDashSpriteService.GetMiniBatFrames();
+            int batCount = mini != null ? CrimsonVfxSettings.ScaleCount(isStart ? 4 : (neon ? 3 : 2), 1) : 0;
+            float startOffset = isStart ? (neon ? 0.55f : 0.45f) : (neon ? 1.15f : 0.60f);
+            // Eventail autour de l'arriere du dash au depart, vers le haut a l'arrivee
+            float baseAngle = isStart ? Mathf.Atan2(-dir.y, -dir.x) : Mathf.PI * 0.5f;
+            float spread = (isStart ? 230f : (neon ? 150f : 116f)) * Mathf.Deg2Rad;
             for (int i = 0; i < batCount; i++)
             {
-                Vector2 vel = isStart
-                    ? (-dir * Random.Range(1.5f, 3.6f) + Random.insideUnitCircle * 2.2f)
-                    : (Random.insideUnitCircle.normalized * Random.Range(1.7f, 3.4f));
-                vel.y += Random.Range(0.25f, 0.95f);
-                float life = Random.Range(0.38f, 0.66f);
+                float u = batCount > 1 ? i / (batCount - 1f) - 0.5f : 0f;
+                float ang = baseAngle + u * spread + Random.Range(-0.12f, 0.12f);
+                Vector2 way = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                float life = neon ? Random.Range(0.42f, 0.56f) : Random.Range(0.46f, 0.60f);
 
                 TransientParticle b = _fx.AcquireParticle();
-                b.Sr = _ctx.AcquireTransientRenderer("DashMiniBat", VfxSpriteAtlas.GetMiniBatSprite(i & 1), 5700);
-                b.Kind = TransientKind.MiniBat;
-                b.ScaleMode = ScaleCurve.PopOut;
-                b.Pos = pos + Vector2.up * 0.5f + Random.insideUnitCircle * 0.32f;
-                b.Vel = vel;
-                b.Drag = 1.45f;
-                b.TurbulenceAmp = 1.8f;
-                b.TurbulenceFreq = 5.5f;
+                b.Frames = mini;
+                b.FrameFps = 17f;
+                b.Phase = i * 1.4f;
+                b.Sr = _ctx.AcquireTransientRenderer("DashMiniBat", mini[i % mini.Length], order);
+                b.Sr.flipX = way.x < 0f;
+                b.Pos = pos + Vector2.up * 0.35f + way * startOffset;
+                b.Vel = way * Random.Range(6.4f, 7.6f);
+                b.Drag = 3.0f;
+                b.Gravity = -1.6f;
                 b.Life = life;
                 b.MaxLife = life;
-                b.StartScale = Random.Range(0.75f, 1.12f);
-                b.EndScale = 0.32f;
-                b.Phase = Random.Range(0f, 10f);
+                b.StartScale = 1f;
+                b.EndScale = neon ? 1f : 0.86f;
+                b.UseMidColor = true;
                 b.StartColor = Color.white;
-                b.EndColor = new Color(1f, 0.70f, 0.84f, 0f);
+                b.MidColor = Color.white;
+                b.EndColor = neon ? new Color(0.55f, 0.35f, 0.70f, 0f) : new Color(0.62f, 0.45f, 0.80f, 0f);
                 _fx.AddTransientParticle(b);
             }
 
-            // Layer 5: Billowing crimson-violet shadow smoke puffs
-            for (int i = 0; i < dustCount; i++)
+            if (neon) return;
+            int mistCount = CrimsonVfxSettings.ScaleCount(isStart ? 4 : 2, 1);
+            for (int i = 0; i < mistCount; i++)
             {
-                Color c = Color.Lerp(DustViolet, CrimsonFlash, Random.value);
-                Vector2 vel = isStart
-                    ? (-dir * Random.Range(0.8f, 2.3f) + Random.insideUnitCircle * 1.15f)
-                    : (Random.insideUnitCircle * 1.65f);
-                float life = Random.Range(0.30f, 0.48f);
+                Sprite[] mist = BatDashSpriteService.GetMistFrames(i);
+                if (mist == null) break;
+                float u = mistCount > 1 ? i / (mistCount - 1f) * 2f - 1f : 0f;
+                float life = Random.Range(0.34f, 0.46f);
 
                 TransientParticle d = _fx.AcquireParticle();
-                d.Sr = _ctx.AcquireTransientRenderer("DashDust", VfxSpriteAtlas.GetDustPuffSprite(0), 5480);
-                d.Kind = TransientKind.Dust;
-                d.ScaleMode = ScaleCurve.EaseOut;
-                d.Pos = pos + Vector2.up * 0.35f + Random.insideUnitCircle * 0.35f;
-                d.Vel = vel;
-                d.Drag = 3.1f;
+                d.Frames = mist;
+                d.Sr = _ctx.AcquireTransientRenderer("DashMist", mist[0], isStart ? order - 10 : order);
+                d.Sr.flipX = i % 2 == 1;
+                d.Pos = feet + (isStart
+                    ? new Vector2(u * 0.34f, 0.14f + 0.34f * i)
+                    : new Vector2(u * 0.42f, 0.10f));
+                d.Vel = isStart ? -dir * Random.Range(0.5f, 1.3f) + new Vector2(u * 0.7f, 0.25f) : new Vector2(u * 1.7f, 0.15f);
+                d.Drag = 3.2f;
                 d.Life = life;
                 d.MaxLife = life;
-                d.StartScale = Random.Range(0.68f, 1.02f);
-                d.EndScale = Random.Range(1.40f, 1.85f);
-                d.RotSpeed = Random.Range(-75f, 75f);
-                d.StartColor = PixelDraw.Alpha(c, 0.78f);
-                d.EndColor = PixelDraw.Alpha(c, 0f);
+                d.StartScale = 1f;
+                d.EndScale = 1f;
+                d.UseMidColor = true;
+                d.StartColor = new Color(1f, 1f, 1f, 0.95f);
+                d.MidColor = new Color(1f, 1f, 1f, 0.85f);
+                d.EndColor = new Color(1f, 1f, 1f, 0.15f);
                 _fx.AddTransientParticle(d);
             }
+        }
+
+        // Quatre images nettes, couchees dans le sens du dash ; le halo les accompagne en lumiere additive
+        private void SpawnDashSpark(Vector2 at, Vector2 dir, int order, bool halo)
+        {
+            Sprite[] frames = NeonBatDashSpriteService.GetSparkFrames(halo);
+            if (frames == null || CrimsonVfxSettings.ScaleCount(1, 0) == 0) return;
+            TransientParticle p = _fx.AcquireParticle();
+            p.Frames = frames;
+            p.Sr = _ctx.AcquireTransientRenderer("DashSpark", frames[0], order);
+            if (halo) CrimsonHdrMaterials.ApplyGlow(p.Sr);
+            p.Pos = at;
+            p.Life = 0.15f;
+            p.MaxLife = 0.15f;
+            p.StartScale = 1f;
+            p.EndScale = 1f;
+            p.StartColor = halo ? new Color(1f, 1f, 1f, 0.5f) : Color.white;
+            p.EndColor = p.StartColor;
+            _fx.AddTransientParticle(p);
+            bool vertical = Mathf.Abs(dir.y) > Mathf.Abs(dir.x);
+            p.Sr.transform.localRotation = Quaternion.Euler(0f, 0f, vertical ? 90f : 0f);
         }
     }
 }

@@ -8,7 +8,7 @@ namespace CrimsonCampus
     /// world props (sway/flicker/anim), ambient life (fireflies, mist, sakura, embers),
     /// pooled transient FX, action VFX recipes and the screen overlay.
     /// </summary>
-    public class CampusAtmosphereController : MonoBehaviour
+    public partial class CampusAtmosphereController : MonoBehaviour
     {
         private readonly AtmosphereContext _ctx;
         private readonly AtmosphereWorldProps _props;
@@ -228,6 +228,7 @@ namespace CrimsonCampus
             _transient.UpdateRings(dt);
             _transient.UpdateSoulWisps(dt);
             _transient.UpdateCueFx(dt);
+            _actions.UpdateCharm(dt);
 
             Vector2 viewHalf = GetViewHalf();
             _weather.Tick(dt, cameraPos, viewHalf, in frame);
@@ -320,16 +321,23 @@ namespace CrimsonCampus
             _actions.SpawnCharmSparkle(pos);
         }
 
-        public void SpawnCharmBurst(Vector2 pos, Color accentColor)
+        public void SpawnCharmBurst(Transform girl, Vector2 feet, int count, float delay = 0f)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
             _ctx.Host = transform;
-            _actions.SpawnCharmBurst(pos, accentColor);
+            _actions.SpawnCharmBurst(girl, feet, count, delay);
         }
 
-        public void SpawnWinkWave(Vector2 pos, float maxRadius)
+        public void SpawnCharmKiss(Transform player, Vector2 feet, bool left, float delay)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
+            _ctx.Host = transform;
+            _actions.SpawnCharmKiss(player, feet, left, delay);
+        }
+
+        // Toujours visible, meme effets desactives : c'est elle qui montre la portee du Baiser
+        public void SpawnWinkWave(Vector2 pos, float maxRadius)
+        {
             _ctx.Host = transform;
             _actions.SpawnWinkWave(pos, maxRadius);
         }
@@ -419,42 +427,6 @@ namespace CrimsonCampus
             _actions.SpawnUpgradeBurst(pos);
         }
 
-        public void SpawnInvisMistWisp(Vector2 pos, Color tint)
-        {
-            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
-            if (CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow && Random.value < 0.45f) return;
-            _ctx.Host = transform;
-            _actions.SpawnInvisMistWisp(pos, tint);
-        }
-
-        public void SpawnInvisDecoyFade(Sprite sprite, Vector3 worldPos, bool flipX)
-        {
-            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
-            _ctx.Host = transform;
-            _actions.SpawnInvisDecoyFade(sprite, worldPos, flipX);
-        }
-
-        public void SpawnInvisRematerializeConverge(Vector2 targetPos)
-        {
-            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
-            _ctx.Host = transform;
-            _actions.SpawnInvisRematerializeConverge(targetPos);
-        }
-
-        public void SpawnInvisExitBurst(Vector2 pos)
-        {
-            if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
-            _ctx.Host = transform;
-            _actions.SpawnInvisExitBurst(pos);
-        }
-
-        public void SpawnConfusionCue(Vector2 pos)
-        {
-            // Toujours actif pour la lisibilite de la perte d'aggro ennemie
-            _ctx.Host = transform;
-            _actions.SpawnConfusionCue(pos);
-        }
-
         public void SpawnChronoWave(Vector2 center, bool isEnter)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
@@ -510,6 +482,8 @@ namespace CrimsonCampus
         public void ClearTransientFx()
         {
             _transient.ClearTransientFx();
+            _actions.ClearCharm();
+            if (_doubleDash != null) _doubleDash.Clear();
         }
 
         private void OnDestroy()

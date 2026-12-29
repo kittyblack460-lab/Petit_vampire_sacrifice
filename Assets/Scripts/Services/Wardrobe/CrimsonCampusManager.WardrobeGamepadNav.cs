@@ -141,6 +141,11 @@ namespace CrimsonCampus
                 _wardrobeFocusSubSection = 1;
                 _wardrobeColorFocusIdx = Mathf.Clamp(_wardrobeColorFocusIdx, 0, WardrobeCatalog.HairColors.Length - 1);
             }
+            else if (_wardrobeTab == WardrobeDashTab)
+            {
+                _wardrobeFocusSubSection = 0;
+                _wardrobeFocusIdx = GetActiveWardrobeDashStyleIndex();
+            }
             else
             {
                 _wardrobeFocusSubSection = 1;
@@ -249,6 +254,8 @@ namespace CrimsonCampus
                 }
                 return 0;
             }
+
+            if (_wardrobeTab == WardrobeDashTab) return StepWardrobeDashNavigation(navH, navV);
 
             // Tab 3: SubSection 0 = Eyes (4 cols), SubSection 1 = Aura (3 cols)
             int eyeLen = WardrobeCatalog.EyeColors.Length;

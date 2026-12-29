@@ -62,6 +62,12 @@ namespace CrimsonCampus
             return GetCell(look, "attente", Mathf.FloorToInt(time * IdleFps), left);
         }
 
+        internal const int KissLook = 3;
+        internal const int KissFrames = 4;
+
+        /// <summary>Pose du Baiser de Charme (main aux levres, puis bras tendu), dessinee pour l'Ameliore 3.</summary>
+        internal static Sprite GetKiss(int frame, bool left) => GetCell(KissLook, "baiser", frame, left);
+
         private static Sprite GetCell(int look, string anim, int frame, bool left)
         {
             string path = "Characters/Designs/design_v" + look + "_" + anim;

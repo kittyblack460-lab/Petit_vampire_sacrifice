@@ -134,6 +134,12 @@ namespace CrimsonCampus
             return result;
         }
 
+        /// <summary>Dessin d'origine d'une image deja traitee (ou l'image elle-meme).</summary>
+        internal static Sprite GetSource(Sprite sprite)
+        {
+            return sprite != null && SourceOf.TryGetValue(sprite, out Sprite original) && original != null ? original : sprite;
+        }
+
         internal static void Purge()
         {
             for (int i = Trash.Count - 1; i >= 0; i--)

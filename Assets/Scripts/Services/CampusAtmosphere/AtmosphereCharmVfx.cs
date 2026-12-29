@@ -1,24 +1,78 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CrimsonCampus
 {
-    /// <summary>Charm and wink multilayer VFX recipes (pooled, zero-GC).</summary>
+    /// <summary>
+    /// Baiser de Charme : empreinte de levres qui s'envole, onde unique en vrais pixels et coeurs autour des tetes.
+    /// Les coeurs suivent la fille et passent derriere les personnages, donc jamais devant un visage.
+    /// </summary>
     internal sealed class AtmosphereCharmVfx
     {
-        private static readonly Color Rose = new Color(0.984f, 0.443f, 0.522f, 1f);
-        private static readonly Color HotRose = new Color(0.957f, 0.247f, 0.369f, 1f);
         private static readonly Color Blush = new Color(0.992f, 0.643f, 0.686f, 1f);
-        private static readonly Color PaleBlush = new Color(1f, 0.894f, 0.902f, 1f);
-        private static readonly Color WarmGold = new Color(0.992f, 0.878f, 0.278f, 1f);
         private static readonly Color SoftGold = new Color(0.992f, 0.902f, 0.541f, 1f);
+
+        private const int MaxFloaters = 96;
+        private const int MaxWaves = 3;
+        private const float WaveExpand = 0.62f;
+        private const float WaveHold = 0.12f;
+        private const float WaveFade = 0.26f;
+        private const float WaveMargin = 3f; // texels autour de l'anneau
+        private const int BehindCharacters = 600; // 6 unites de profondeur : derriere toute la troupe
+
+        private static readonly int PropSize = Shader.PropertyToID("_Size");
+        private static readonly int PropRadius = Shader.PropertyToID("_Radius");
+        private static readonly int PropTrail = Shader.PropertyToID("_TrailLen");
+        private static readonly int PropDissolve = Shader.PropertyToID("_Dissolve");
+
+        // Places des coeurs autour de la tete : gauche, droite, puis au-dessus
+        private static readonly Vector2[] HeartSpots = { new Vector2(-0.66f, 1.22f), new Vector2(0.68f, 1.42f), new Vector2(0.30f, 2.02f) };
+        private static readonly int[] HeartSizes = { 1, 2, 1 };
+
+        private enum FloaterKind { Lips, Heart, Crumb }
+
+        private sealed class Floater
+        {
+            public FloaterKind Kind;
+            public SpriteRenderer Sr;
+            public Transform Follow;
+            public Vector2 Anchor;
+            public Vector2 Offset;
+            public Vector2 Travel;
+            public float Delay;
+            public float Age;
+            public float Life;
+            public float Phase;
+            public int Size;
+        }
+
+        private sealed class Wave
+        {
+            public SpriteRenderer Sr;
+            public float Age;
+            public float MaxRadius;
+        }
 
         private readonly AtmosphereContext _ctx;
         private readonly AtmosphereTransientFx _fx;
+        private readonly List<Floater> _floaters = new List<Floater>(MaxFloaters);
+        private readonly Stack<Floater> _floaterPool = new Stack<Floater>(MaxFloaters);
+        private readonly List<Wave> _waves = new List<Wave>(MaxWaves);
+        private readonly Stack<Wave> _wavePool = new Stack<Wave>(MaxWaves);
+        private MaterialPropertyBlock _props;
+        private static Material _ringMat;
 
         public AtmosphereCharmVfx(AtmosphereContext ctx, AtmosphereTransientFx fx)
         {
             _ctx = ctx;
             _fx = fx;
+        }
+
+        /// <summary>Instant ou l'onde atteint une fille : son coeur eclot au passage.</summary>
+        internal static float GetWaveArrival(float distance, float maxRadius)
+        {
+            float k = Mathf.Clamp01(distance / Mathf.Max(0.1f, maxRadius));
+            return Mathf.Asin(k) / (Mathf.PI * 0.5f) * WaveExpand;
         }
 
         public void SpawnCharmSparkle(Vector2 pos)
@@ -29,8 +83,9 @@ namespace CrimsonCampus
             for (int i = 0; i < count; i++)
             {
                 Color roseGold = Color.Lerp(Blush, SoftGold, Random.value);
-                Vector2 p = pos + new Vector2(Random.Range(-0.48f, 0.48f), Random.Range(0.2f, 1.15f));
-                Vector2 vel = new Vector2(Random.Range(-0.38f, 0.38f), Random.Range(0.85f, 1.60f));
+                float side = (i + (Random.value < 0.5f ? 0 : 1)) % 2 == 0 ? -1f : 1f; // sur les cotes : le visage reste degage
+                Vector2 p = pos + new Vector2(side * Random.Range(0.38f, 0.62f), Random.Range(0.1f, 1.0f));
+                Vector2 vel = new Vector2(side * Random.Range(0.05f, 0.30f), Random.Range(0.75f, 1.35f));
                 float life = Random.Range(0.42f, 0.68f);
 
                 TransientParticle sp = _fx.AcquireParticle();
@@ -46,7 +101,7 @@ namespace CrimsonCampus
                 sp.TwinkleAmp = 0.38f;
                 sp.Life = life;
                 sp.MaxLife = life;
-                sp.StartScale = Random.Range(0.55f, 0.90f);
+                sp.StartScale = Random.Range(0.34f, 0.56f);
                 sp.EndScale = 0.18f;
                 sp.RotSpeed = Random.Range(-65f, 65f);
                 sp.Phase = Random.Range(0f, Mathf.PI * 2f);
@@ -58,222 +113,180 @@ namespace CrimsonCampus
             }
         }
 
-        public void SpawnCharmBurst(Vector2 pos, Color accentColor)
+        /// <summary>Deux ou trois coeurs qui eclosent a cote et au-dessus de la tete, puis montent doucement.</summary>
+        public void SpawnCharmBurst(Transform girl, Vector2 feet, int count, float delay)
         {
-            _ctx.EnsureContainers();
-            Vector2 center = pos + Vector2.up * 0.55f;
-
-            // Layer 1: Luminous rose ring + crisp pixel-art blush flash
-            _fx.SpawnRing(center, "charm_mini_ring", Rose, 64, 0.28f, 2.05f, 0.42f, 0f, 5250, 52f);
-            _fx.SpawnCue(
-                VfxSpriteAtlas.GetPixelHaloSprite("charm_pop_halo", Blush, 32),
-                center,
-                Vector2.up * 0.35f,
-                0f,
-                0.30f,
-                1.45f,
-                1.75f,
-                40f,
-                new Color(1f, 0.92f, 0.95f, 0.72f),
-                PixelDraw.Alpha(Rose, 0f),
-                0.24f,
-                5245
-            );
-
-            // Layer 2: Springy pop-in shaded pixel hearts
-            for (int i = 0; i < 6; i++)
+            count = Mathf.Min(HeartSpots.Length, CrimsonVfxSettings.ScaleCount(count, 1));
+            int order = Mathf.RoundToInt(-feet.y * 100f) - BehindCharacters;
+            for (int i = 0; i < count; i++)
             {
-                float ang = (i / 6f) * Mathf.PI * 2f + Random.Range(-0.28f, 0.28f);
-                float spd = Random.Range(1.45f, 2.75f);
-                Color hCol = (i % 2 == 0) ? Rose : Color.Lerp(accentColor, Rose, 0.35f);
-                float life = Random.Range(0.60f, 0.92f);
-
-                TransientParticle h = _fx.AcquireParticle();
-                h.Sr = _ctx.AcquireTransientRenderer("CharmHeart", VfxSpriteAtlas.GetPixelHeartSprite(hCol), 5650);
-                h.Kind = TransientKind.Heart;
-                h.ScaleMode = ScaleCurve.PopOut;
-                h.Pos = pos + Vector2.up * 0.65f;
-                h.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd * 0.65f + 1.45f);
-                h.Drag = 2.05f;
-                h.Life = life;
-                h.MaxLife = life;
-                h.StartScale = Random.Range(0.75f, 1.08f);
-                h.EndScale = 0.42f;
-                h.Phase = Random.Range(0f, Mathf.PI * 2f);
-                h.StartColor = Color.white;
-                h.EndColor = new Color(1f, 1f, 1f, 0f);
-                _fx.AddTransientParticle(h);
-            }
-
-            // Layer 3: Twinkling rose-gold stardust sparkles
-            for (int i = 0; i < 7; i++)
-            {
-                float ang = Random.Range(0f, Mathf.PI * 2f);
-                float spd = Random.Range(1.2f, 3.0f);
-                Color sCol = Color.Lerp(Blush, Color.Lerp(accentColor, WarmGold, 0.45f), Random.value);
-                float life = Random.Range(0.45f, 0.76f);
-
-                TransientParticle s = _fx.AcquireParticle();
-                s.Sr = _ctx.AcquireTransientRenderer("CharmBurstSparkle", VfxSpriteAtlas.GetSparkleSprite(0), 5660);
-                s.Kind = TransientKind.Sparkle;
-                s.ScaleMode = ScaleCurve.PopOut;
-                s.Pos = center + Random.insideUnitCircle * 0.30f;
-                s.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd + 0.80f);
-                s.Drag = 2.6f;
-                s.TurbulenceAmp = 1.2f;
-                s.TurbulenceFreq = 5.5f;
-                s.TwinkleSpeed = 24f;
-                s.TwinkleAmp = 0.42f;
-                s.Life = life;
-                s.MaxLife = life;
-                s.StartScale = Random.Range(0.65f, 1.02f);
-                s.EndScale = 0.16f;
-                s.RotSpeed = Random.Range(-100f, 100f);
-                s.Phase = Random.Range(0f, Mathf.PI * 2f);
-                s.UseMidColor = true;
-                s.StartColor = Color.white;
-                s.MidColor = sCol;
-                s.EndColor = PixelDraw.Alpha(sCol, 0f);
-                _fx.AddTransientParticle(s);
-            }
-
-            // Layer 4: 3 delicate tumbling sakura petals
-            for (int i = 0; i < 3; i++)
-            {
-                float ang = Random.Range(0f, Mathf.PI * 2f);
-                float spd = Random.Range(1.0f, 2.2f);
-                float life = Random.Range(0.55f, 0.85f);
-
-                TransientParticle pt = _fx.AcquireParticle();
-                pt.Sr = _ctx.AcquireTransientRenderer("CharmPetal", VfxSpriteAtlas.GetSakuraPetalSprite(i % 3), 5640);
-                pt.Kind = TransientKind.SakuraSwirl;
-                pt.ScaleMode = ScaleCurve.EaseOut;
-                pt.Pos = center + Random.insideUnitCircle * 0.25f;
-                pt.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd + 0.9f);
-                pt.Drag = 2.2f;
-                pt.Gravity = 0.45f;
-                pt.TurbulenceAmp = 1.4f;
-                pt.TurbulenceFreq = 4.2f;
-                pt.TumbleSpeed = Random.Range(6f, 10f);
-                pt.RotSpeed = Random.Range(-180f, 180f);
-                pt.Phase = Random.Range(0f, Mathf.PI * 2f);
-                pt.Life = life;
-                pt.MaxLife = life;
-                pt.StartScale = Random.Range(0.82f, 1.12f);
-                pt.EndScale = 0.45f;
-                pt.StartColor = Color.white;
-                pt.EndColor = new Color(1f, 0.80f, 0.88f, 0f);
-                _fx.AddTransientParticle(pt);
+                Floater f = Add(FloaterKind.Heart, girl, feet, HeartSpots[i], order);
+                f.Travel = new Vector2(HeartSpots[i].x * 0.22f, 0.62f);
+                f.Delay = delay + i * 0.07f;
+                f.Life = 0.95f + i * 0.08f;
+                f.Size = HeartSizes[i];
             }
         }
 
+        /// <summary>Le baiser quitte la main du vampire, monte en grandissant et seme trois petits coeurs.</summary>
+        public void SpawnKiss(Transform player, Vector2 feet, bool left, float delay)
+        {
+            float side = left ? -1f : 1f;
+            Vector2 start = new Vector2(side * 0.72f, 0.92f);
+            Vector2 travel = new Vector2(side * 1.95f, 1.75f);
+            Floater lips = Add(FloaterKind.Lips, player, feet, start, 5900);
+            lips.Travel = travel;
+            lips.Delay = delay;
+            lips.Life = 1.05f;
+            lips.Sr.flipX = left;
+
+            int crumbs = CrimsonVfxSettings.ScaleCount(3, 0);
+            for (int i = 0; i < crumbs; i++)
+            {
+                float u = (i + 1f) / (crumbs + 1f);
+                Floater c = Add(FloaterKind.Crumb, player, feet, start + travel * EaseOut(u * 0.62f) + new Vector2(0f, (i & 1) == 0 ? -0.24f : 0.20f), 5890);
+                c.Travel = new Vector2(side * 0.10f, 0.34f);
+                c.Delay = delay + u * 0.62f * lips.Life;
+                c.Life = 0.52f;
+            }
+        }
+
+        /// <summary>Une seule onde, qui s'arrete exactement a la portee du pouvoir.</summary>
         public void SpawnWinkWave(Vector2 pos, float maxRadius)
         {
-            _ctx.EnsureContainers();
-            float r = Mathf.Max(2f, maxRadius);
-
-            // Layer 1: Luminous double shockwave rings + warm central pulse bloom
-            _fx.SpawnRing(pos, "wink_outer", HotRose, 96, 0.45f, r, 0.48f, 0f, -9958, 38f);
-            _fx.SpawnRing(pos, "wink_inner", Blush, 96, 0.30f, r * 0.82f, 0.52f, 0.06f, -9957, -56f);
-            _fx.SpawnRing(pos, "wink_gold", WarmGold, 64, 0.25f, r * 0.52f, 0.36f, 0.02f, -9956, 70f);
-            _fx.SpawnCue(
-                VfxSpriteAtlas.GetSoftGlowSprite("wink_bloom", Rose, 64),
-                pos + Vector2.up * 0.35f,
-                Vector2.zero,
-                0f,
-                0.7f,
-                r * 0.62f,
-                r * 0.78f,
-                0f,
-                PixelDraw.Alpha(Blush, 0.55f),
-                PixelDraw.Alpha(HotRose, 0f),
-                0.34f,
-                -9959
-            );
-
-            // Layer 2: Swirling sakura petals with 3D flutter tumble tracing the charm reach
-            for (int i = 0; i < 12; i++)
+            Material mat = GetRingMaterial();
+            if (mat == null)
             {
-                float ang = (i / 12f) * Mathf.PI * 2f + Random.Range(-0.18f, 0.18f);
-                Vector2 radial = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-                Vector2 tangent = new Vector2(-radial.y, radial.x);
-                float spd = r * Random.Range(1.25f, 1.80f);
-                float life = Random.Range(0.55f, 0.86f);
+                _fx.SpawnRing(pos, "wink_outer", new Color(0.957f, 0.247f, 0.369f, 1f), 96, 0.45f, maxRadius, WaveExpand, 0f, -9958, 0f);
+                return;
+            }
+            if (_waves.Count >= MaxWaves) ReleaseWave(0);
 
-                TransientParticle pt = _fx.AcquireParticle();
-                pt.Sr = _ctx.AcquireTransientRenderer("WinkPetal", VfxSpriteAtlas.GetSakuraPetalSprite(i % 3), 5520);
-                pt.Kind = TransientKind.SakuraSwirl;
-                pt.ScaleMode = ScaleCurve.PopOut;
-                pt.Pos = pos + radial * 0.50f + Vector2.up * 0.35f;
-                pt.Vel = radial * spd + tangent * Random.Range(1.1f, 2.3f);
-                pt.Drag = 2.85f;
-                pt.TurbulenceAmp = 1.5f;
-                pt.TurbulenceFreq = 5.2f;
-                pt.TumbleSpeed = Random.Range(7f, 12f);
-                pt.Phase = Random.Range(0f, Mathf.PI * 2f);
-                pt.Life = life;
-                pt.MaxLife = life;
-                pt.StartScale = Random.Range(0.92f, 1.28f);
-                pt.EndScale = 0.42f;
-                pt.RotSpeed = Random.Range(-260f, 260f);
-                pt.StartColor = Color.white;
-                pt.EndColor = new Color(1f, 0.80f, 0.88f, 0f);
-                _fx.AddTransientParticle(pt);
+            Wave w = _wavePool.Count > 0 ? _wavePool.Pop() : new Wave();
+            w.Sr = _ctx.AcquireTransientRenderer("CharmWave", CharmKissSprites.GetUnitQuad(), -9958);
+            w.Sr.sharedMaterial = mat;
+            w.Sr.transform.position = new Vector3(pos.x, pos.y, 0f);
+            w.Age = 0f;
+            w.MaxRadius = Mathf.Max(1f, maxRadius);
+            _waves.Add(w);
+            DrawWave(w);
+        }
+
+        internal void Update(float dt)
+        {
+            for (int i = _waves.Count - 1; i >= 0; i--)
+            {
+                Wave w = _waves[i];
+                w.Age += dt;
+                if (w.Sr == null || w.Age >= WaveExpand + WaveHold + WaveFade) ReleaseWave(i);
+                else DrawWave(w);
             }
 
-            // Layer 3: Radiant sparkling motes + 4 floating charm hearts around the wave
-            for (int i = 0; i < 10; i++)
+            for (int i = _floaters.Count - 1; i >= 0; i--)
             {
-                float ang = (i / 10f) * Mathf.PI * 2f + Random.Range(-0.2f, 0.2f);
-                float dist = Random.Range(0.55f, r * 0.65f);
-                Vector2 p = pos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist + 0.35f);
-                float life = Random.Range(0.38f, 0.64f);
-                Color sCol = i % 2 == 0 ? PaleBlush : WarmGold;
-
-                TransientParticle s = _fx.AcquireParticle();
-                s.Sr = _ctx.AcquireTransientRenderer("WinkSparkle", VfxSpriteAtlas.GetSparkleSprite(1), 5530);
-                s.Kind = TransientKind.Sparkle;
-                s.ScaleMode = ScaleCurve.PopOut;
-                s.Pos = p;
-                s.Vel = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * Random.Range(1.4f, 3.0f);
-                s.Drag = 3.2f;
-                s.TwinkleSpeed = 26f;
-                s.TwinkleAmp = 0.45f;
-                s.Phase = Random.Range(0f, Mathf.PI * 2f);
-                s.Life = life;
-                s.MaxLife = life;
-                s.StartScale = Random.Range(0.75f, 1.18f);
-                s.EndScale = 0.14f;
-                s.RotSpeed = Random.Range(-120f, 120f);
-                s.UseMidColor = true;
-                s.StartColor = Color.white;
-                s.MidColor = sCol;
-                s.EndColor = PixelDraw.Alpha(HotRose, 0f);
-                _fx.AddTransientParticle(s);
+                Floater f = _floaters[i];
+                if (f.Delay > 0f) f.Delay -= dt;
+                else f.Age += dt;
+                if (f.Sr == null || f.Age >= f.Life) ReleaseFloater(i);
+                else DrawFloater(f);
             }
+        }
 
-            for (int i = 0; i < 4; i++)
+        internal void Clear()
+        {
+            for (int i = _waves.Count - 1; i >= 0; i--) ReleaseWave(i);
+            for (int i = _floaters.Count - 1; i >= 0; i--) ReleaseFloater(i);
+        }
+
+        private static float EaseOut(float t) => 1f - (1f - t) * (1f - t);
+
+        private void DrawWave(Wave w)
+        {
+            float k = Mathf.Sin(Mathf.Clamp01(w.Age / WaveExpand) * Mathf.PI * 0.5f);
+            float radius = Mathf.Lerp(0.35f, w.MaxRadius, k) * CharmKissSprites.Ppu;
+            float size = Mathf.Ceil(radius + WaveMargin) * 2f; // nombre pair : le centre tombe entre deux pixels
+            float dissolve = Mathf.Clamp01((w.Age - WaveExpand - WaveHold) / WaveFade);
+
+            w.Sr.transform.localScale = Vector3.one * (size / CharmKissSprites.Ppu);
+            if (_props == null) _props = new MaterialPropertyBlock();
+            w.Sr.GetPropertyBlock(_props);
+            _props.SetFloat(PropSize, size);
+            _props.SetFloat(PropRadius, radius);
+            _props.SetFloat(PropTrail, Mathf.Lerp(20f, 9f, k) * (1f - dissolve));
+            _props.SetFloat(PropDissolve, dissolve);
+            w.Sr.SetPropertyBlock(_props);
+        }
+
+        private void DrawFloater(Floater f)
+        {
+            bool visible = f.Delay <= 0f;
+            f.Sr.enabled = visible;
+            if (f.Follow != null && (f.Kind == FloaterKind.Heart || !visible)) // le baiser se detache du vampire en partant
+                f.Anchor = f.Follow.position;
+            if (!visible) return;
+
+            float t = Mathf.Clamp01(f.Age / f.Life);
+            Vector2 p = f.Anchor + f.Offset + f.Travel * EaseOut(t);
+            if (f.Kind == FloaterKind.Lips)
             {
-                float ang = (i / 4f) * Mathf.PI * 2f + Random.Range(-0.3f, 0.3f);
-                float spd = r * Random.Range(0.70f, 1.05f);
-                float life = Random.Range(0.52f, 0.78f);
-
-                TransientParticle h = _fx.AcquireParticle();
-                h.Sr = _ctx.AcquireTransientRenderer("WinkHeart", VfxSpriteAtlas.GetPixelHeartSprite(i % 2 == 0 ? HotRose : Blush), 5540);
-                h.Kind = TransientKind.Heart;
-                h.ScaleMode = ScaleCurve.PopOut;
-                h.Pos = pos + Vector2.up * 0.55f + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 0.45f;
-                h.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd * 0.75f + 1.1f);
-                h.Drag = 2.6f;
-                h.Phase = Random.Range(0f, Mathf.PI * 2f);
-                h.Life = life;
-                h.MaxLife = life;
-                h.StartScale = Random.Range(0.68f, 0.92f);
-                h.EndScale = 0.32f;
-                h.StartColor = Color.white;
-                h.EndColor = new Color(1f, 1f, 1f, 0f);
-                _fx.AddTransientParticle(h);
+                f.Sr.sprite = CharmKissSprites.GetLips(t);
+                p.y += Mathf.Sin(t * Mathf.PI * 2f) * 0.10f;
             }
+            else
+            {
+                f.Sr.sprite = CharmKissSprites.GetHeart(f.Size, t);
+                p.x += Mathf.Sin(f.Age * 5.5f + f.Phase) * 0.05f;
+            }
+            f.Sr.transform.position = new Vector3(p.x, p.y, 0f);
+        }
+
+        private Floater Add(FloaterKind kind, Transform follow, Vector2 anchor, Vector2 offset, int order)
+        {
+            if (_floaters.Count >= MaxFloaters) ReleaseFloater(0);
+            Floater f = _floaterPool.Count > 0 ? _floaterPool.Pop() : new Floater();
+            f.Kind = kind;
+            f.Follow = follow;
+            f.Anchor = anchor;
+            f.Offset = offset;
+            f.Travel = Vector2.zero;
+            f.Delay = 0f;
+            f.Age = 0f;
+            f.Life = 1f;
+            f.Size = 0;
+            f.Phase = Random.Range(0f, Mathf.PI * 2f);
+            f.Sr = _ctx.AcquireTransientRenderer("CharmFloater", null, order);
+            f.Sr.enabled = false;
+            _floaters.Add(f);
+            return f;
+        }
+
+        private void ReleaseFloater(int i)
+        {
+            Floater f = _floaters[i];
+            _ctx.ReleaseTransientRenderer(f.Sr);
+            f.Sr = null;
+            f.Follow = null;
+            _floaters.RemoveAt(i);
+            _floaterPool.Push(f);
+        }
+
+        private void ReleaseWave(int i)
+        {
+            Wave w = _waves[i];
+            if (w.Sr != null) w.Sr.SetPropertyBlock(null); // le renderer est partage avec les autres effets
+            _ctx.ReleaseTransientRenderer(w.Sr);
+            w.Sr = null;
+            _waves.RemoveAt(i);
+            _wavePool.Push(w);
+        }
+
+        private static Material GetRingMaterial()
+        {
+            if (_ringMat != null) return _ringMat;
+            Shader sh = Resources.Load<Shader>("GothicArt/Shaders/CrimsonPixelRing");
+            if (sh == null || !sh.isSupported) return null;
+            _ringMat = new Material(sh) { name = "Crimson_PixelRing", hideFlags = HideFlags.HideAndDontSave };
+            return _ringMat;
         }
     }
 }

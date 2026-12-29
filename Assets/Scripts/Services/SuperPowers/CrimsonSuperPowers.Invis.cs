@@ -7,16 +7,11 @@ namespace CrimsonCampus
         // =====================================================================
         // SUPER POUVOIR 1 : INVISIBILITE (VOILE ETHERE)
         // =====================================================================
-        private static readonly Color InvisWispTint = new Color(0.74f, 0.96f, 0.94f, 0.50f);
-        private static readonly Color InvisTrailStartTint = new Color(0.78f, 0.96f, 0.95f, 0.30f);
-        private static readonly Color InvisTrailEndTint = new Color(0.60f, 0.96f, 0.89f, 0f);
-
         private float _invisTimeLeft;
         private float _invisWispAccum;
-        private float _invisAfterimageAccum;
+        private float _invisRippleAccum;
         private bool _invisWhispered;
         private bool _invisWarned;
-        private bool _invisConvergeSecond;
 
         private bool IsPlayerInvisible()
         {
@@ -50,13 +45,11 @@ namespace CrimsonCampus
             _superPowerCooldownLeft = GetSuperPowerMaxCooldown("super_invis");
             NotifyContextTipSuperPowerUsed();
             _invisWispAccum = 0f;
-            _invisAfterimageAccum = 0f;
+            _invisRippleAccum = 0f;
             _invisWhispered = false;
             _invisWarned = false;
-            _invisConvergeSecond = false;
 
-            if (_playerSr != null && _playerSr.sprite != null && _playerGo != null)
-                _fx?.SpawnInvisDecoyFade(_playerSr.sprite, _playerGo.transform.position, _playerSr.flipX);
+            BeginInvisVeil();
 
             int confusionCount = 0;
             for (int i = 0; i < _enemies.Count; i++)
@@ -68,7 +61,7 @@ namespace CrimsonCampus
                 if (e.TelegraphSr != null) e.TelegraphSr.enabled = false;
                 if (confusionCount < 6 && Vector2.Distance(_playerPos, e.Pos) <= 14f)
                 {
-                    _fx?.SpawnConfusionCue(e.Pos + Vector2.up * 1.45f);
+                    SpawnInvisMark(e, confusionCount);
                     confusionCount++;
                 }
             }
@@ -92,10 +85,10 @@ namespace CrimsonCampus
         {
             _invisTimeLeft = 0f;
             _invisWispAccum = 0f;
-            _invisAfterimageAccum = 0f;
+            _invisRippleAccum = 0f;
             _invisWhispered = false;
             _invisWarned = false;
-            _invisConvergeSecond = false;
+            HideInvisVeil();
             ApplyPlayerInvisMaterial(false);
         }
 
@@ -107,42 +100,29 @@ namespace CrimsonCampus
 
             if (_invisTimeLeft > 0f)
             {
+                StepInvisVeil(dt);
                 bool moving = _playerMoving || _dashTimer > 0f;
-                float wispInterval = moving ? 0.24f : 0.45f;
+                float wispInterval = moving ? 0.30f : 0.85f;
                 _invisWispAccum += dt;
                 if (_invisWispAccum >= wispInterval)
                 {
                     _invisWispAccum = 0f;
-                    Vector2 wispPos = _playerPos + new Vector2(
-                        Random.Range(-0.22f, 0.22f),
-                        Random.Range(0.05f, 0.30f));
-                    _fx?.SpawnInvisMistWisp(wispPos, InvisWispTint);
+                    SpawnInvisTrailPuff(moving);
                 }
 
+                // L'air ondule la ou il vient de passer ; aucune silhouette ne reste derriere lui
                 if (moving)
                 {
-                    _invisAfterimageAccum += dt;
-                    if (_invisAfterimageAccum >= 0.14f)
+                    _invisRippleAccum += dt;
+                    if (_invisRippleAccum >= (_dashTimer > 0f ? 0.035f : 0.15f))
                     {
-                        _invisAfterimageAccum = 0f;
-                        if (_playerSr != null && _playerSr.sprite != null && _playerGo != null)
-                        {
-                            _fx?.SpawnAfterimage(
-                                _playerSr.sprite,
-                                _playerGo.transform.position,
-                                _playerSr.flipX,
-                                InvisTrailStartTint,
-                                0.28f,
-                                _playerSr.sortingOrder - 1,
-                                _playerGo.transform.localScale,
-                                _playerGo.transform.localEulerAngles.z,
-                                InvisTrailEndTint);
-                        }
+                        _invisRippleAccum = 0f;
+                        SpawnInvisRipple(GetInvisFeet() + Vector2.up * 0.62f, _dashTimer > 0f ? 1f : 0.85f, 0.48f);
                     }
                 }
                 else
                 {
-                    _invisAfterimageAccum = 0f;
+                    _invisRippleAccum = 0f;
                 }
 
                 if (!_invisWhispered && _invisTimeLeft <= 3.2f)
@@ -154,18 +134,12 @@ namespace CrimsonCampus
                 {
                     _invisWarned = true;
                     _audio?.Play("invis_whisper");
-                    _fx?.SpawnInvisRematerializeConverge(_playerPos + Vector2.up * 0.45f);
-                }
-                if (!_invisConvergeSecond && _invisTimeLeft <= 0.55f)
-                {
-                    _invisConvergeSecond = true;
-                    _fx?.SpawnInvisRematerializeConverge(_playerPos + Vector2.up * 0.45f);
+                    WarnInvisVeil();
                 }
             }
             else
             {
                 _audio?.Play("invis_exit");
-                _fx?.SpawnInvisExitBurst(_playerPos + Vector2.up * 0.45f);
                 ApplyPlayerInvisMaterial(false);
                 RefreshPlayerSprite();
             }

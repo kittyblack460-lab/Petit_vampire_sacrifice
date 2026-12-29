@@ -71,15 +71,12 @@ namespace CrimsonCampus
         private float _dashCooldown;
         private int _dashCharges = 1;
         private Vector2 _dashDir = Vector2.down;
-        private float _dashTrailAccum;
         private float _dashAfterimageAccum;
 
         // Effets visuels attaches au joueur / autel
         private SpriteRenderer _auraSr;
         private SpriteRenderer _bloodShieldSr;
-        private SpriteRenderer _pulseWaveSr;
-        private float _pulseWaveScale;
-        private float _pulseWaveAlpha;
+        private float _pulseWaveAlpha; // Baiser en cours : contour reactif et pose du cousin
         private SpriteRenderer _altarRingSr;
         private SpriteRenderer _altarChargeSr;
         private SpriteRenderer _altarSanctuarySr;
@@ -264,10 +261,13 @@ namespace CrimsonCampus
         {
             if (_isQuitting) return;
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
+            LateUpdateDashForm();
             LateUpdateCharacterContour();
+            LateUpdateInvisVeil();
             LateUpdateSlowMoTargets();
             LateUpdateWorldV2(Time.unscaledDeltaTime);
             LateUpdateVisualPolish(Time.unscaledDeltaTime);
+            LateUpdateHypnoGazes();
         }
 
         private bool IsMenuSlowMotionActive()

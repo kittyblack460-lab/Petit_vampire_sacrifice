@@ -695,14 +695,6 @@ namespace CrimsonCampus
             _bloodShieldSr.sortingOrder = -9962;
             _bloodShieldSr.enabled = false;
 
-            GameObject pulseGo = new GameObject("PulseWave");
-            pulseGo.transform.SetParent(_playerGo.transform);
-            pulseGo.transform.localPosition = Vector3.zero;
-            _pulseWaveSr = pulseGo.AddComponent<SpriteRenderer>();
-            _pulseWaveSr.sprite = PixelSpriteFactory.GetRingSprite("pulse_wave", 64, Color.clear, GameCatalog.Hex("#ef1d42"), 3f);
-            _pulseWaveSr.sortingOrder = -9960;
-            _pulseWaveSr.enabled = false;
-
             RefreshPlayerSprite();
         }
     }

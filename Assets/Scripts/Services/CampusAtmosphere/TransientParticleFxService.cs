@@ -143,7 +143,16 @@ namespace CrimsonCampus
                 p.Sr.color = col;
 
                 // Frame animations
-                if (p.Kind == TransientKind.Dust)
+                if (p.Frames != null)
+                {
+                    int count = p.Frames.Length;
+                    int frame = p.FrameFps > 0f
+                        ? Mathf.FloorToInt(elapsed * p.FrameFps + p.Phase) % count
+                        : Mathf.Min(count - 1, Mathf.FloorToInt(t * count));
+                    p.Sr.sprite = p.Frames[frame];
+                    if (p.FrameFps > 0f) p.Sr.flipX = p.Vel.x < -0.05f;
+                }
+                else if (p.Kind == TransientKind.Dust)
                 {
                     int frame = Mathf.Clamp(Mathf.FloorToInt(t * 3f), 0, 2);
                     p.Sr.sprite = VfxSpriteAtlas.GetDustPuffSprite(frame);

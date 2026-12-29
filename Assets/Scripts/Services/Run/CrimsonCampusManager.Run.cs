@@ -269,7 +269,9 @@ namespace CrimsonCampus
             _dashInvulnTimer = 0f;
             _dashCooldown = 0f;
             _dashCharges = GetMaxDashCharges();
+            ResetDashFormState();
             ResetSuperPowersState();
+            ResetCharmKissPose();
             _hunterHeat = 0f;
             _hunterCheckTimer = hunterCheckInterval;
             _werewolfCheckTimer = werewolfCheckInterval;
@@ -410,6 +412,7 @@ namespace CrimsonCampus
             _particles.Clear();
             _floatLabels.Clear();
             CleanupVarehimPortals();
+            ClearHypnoWave();
             _fx?.ClearTransientFx();
         }
 

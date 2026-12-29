@@ -8,7 +8,7 @@ namespace CrimsonCampus
     /// Features a layered gothic castle stage (brick walls, vaulted ceiling, hanging chandelier,
     /// velvet curtains, bookshelf, ancestral mirror, floor candelabras, creeping mist, rose petals,
     /// custom-tinted aura, animated bats, carved pedestal & Full Form preview) and
-    /// 4-tab visual customization (Outfits, 3-slot Accessories, Hairstyles/Colors, Eyes & Aura).
+    /// 5-tab visual customization (Outfits, 3-slot Accessories, Hairstyles/Colors, Eyes & Aura, Dash form).
     /// </summary>
     public partial class CrimsonCampusManager
     {
@@ -17,7 +17,7 @@ namespace CrimsonCampus
         private bool _wardrobeReturnToPause;
         private bool _wardrobeReturnToLanding;
         private bool _wardrobePreviewFullForm;
-        private int _wardrobeTab; // 0 = Outfits, 1 = Accessories (3 slots), 2 = Hair, 3 = Eyes & Aura
+        private int _wardrobeTab; // 0 = Outfits, 1 = Accessories (3 slots), 2 = Hair, 3 = Eyes & Aura, 4 = Dash
         private int _wardrobeFocusSubSection;
         private int _wardrobeFocusIdx;
         private int _wardrobeColorFocusIdx;
@@ -137,7 +137,7 @@ namespace CrimsonCampus
 
         private void SwitchWardrobeTab(int newTab)
         {
-            int clamped = ((newTab % 4) + 4) % 4;
+            int clamped = ((newTab % WardrobeTabCount) + WardrobeTabCount) % WardrobeTabCount;
             if (clamped == _wardrobeTab) return;
             MarkCurrentWardrobeTabSeen();
             _wardrobeTab = clamped;
@@ -169,6 +169,10 @@ namespace CrimsonCampus
             else if (tab == 3)
             {
                 return GetActiveWardrobeEyeColorIndex();
+            }
+            else if (tab == WardrobeDashTab)
+            {
+                return GetActiveWardrobeDashStyleIndex();
             }
             return 0;
         }
@@ -276,20 +280,20 @@ namespace CrimsonCampus
                 return;
             }
 
-            // Switch 4 category tabs (LB/PageUp/Shift+Tab, RB/E/PageDown/Tab) — Q reste libre pour ZQSD gauche
+            // Switch category tabs (LB/PageUp/Shift+Tab, RB/E/PageDown/Tab) — Q reste libre pour ZQSD gauche
             bool shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (PadDown(PadButton.LB) || Input.GetKeyDown(KeyCode.PageUp) || (shiftHeld && Input.GetKeyDown(KeyCode.Tab)))
             {
-                SwitchWardrobeTab((_wardrobeTab + 3) % 4);
+                SwitchWardrobeTab(_wardrobeTab - 1);
                 return;
             }
             if (PadDown(PadButton.RB) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.PageDown) || (!shiftHeld && Input.GetKeyDown(KeyCode.Tab)))
             {
-                SwitchWardrobeTab((_wardrobeTab + 1) % 4);
+                SwitchWardrobeTab(_wardrobeTab + 1);
                 return;
             }
 
-            // Pedestal controls & quick shortcuts (always active in all 4 tabs)
+            // Pedestal controls & quick shortcuts (always active in all tabs)
             TickWardrobeRightStickRotation(udt);
             if (PadDown(PadButton.LT) || Input.GetKeyDown(KeyCode.Comma) || Input.GetKeyDown(KeyCode.LeftBracket))
                 StepWardrobePreviewDir(-1);
@@ -407,12 +411,12 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(0f, 0f, w, h), _whiteTex);
             _wardrobeStageAnim.Room.Draw(roomR);
 
-            // 2. Aura, vampire sur le piedestal, puis quelques petales devant lui
+            // 2. Aura, vampire (ou forme du Dash) sur le piedestal, puis quelques petales devant lui
             float vampFeetY = roomR.y + WardrobeRoomRenderer.FeetY * roomScale;
             float vampCx = roomR.x + WardrobeRoomRenderer.FeetX * roomScale;
             GetEffectivePreviewAuraColors(out Color auraPrimary, out _);
             _wardrobeStageAnim.DrawPedestalAuraAndEquipFx(vampCx, vampFeetY, _wardrobeEquipFlash, auraPrimary, _whiteTex);
-            DrawVampireOnPedestal(vampCx, vampFeetY, t);
+            if (!TryDrawDashFormOnPedestal(vampCx, vampFeetY, t, w)) DrawVampireOnPedestal(vampCx, vampFeetY, t);
             _wardrobeStageAnim.Room.DrawFrontPetals(roomR);
 
             // 3. Stage UI overlays: Title, Preset feedback, Locked Preview + Reset, Controls, Stats

@@ -6,7 +6,7 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private void CollectGirl(GirlEntity g, int roamingIndex)
+        private void CollectGirl(GirlEntity g, int roamingIndex, float heartDelay = 0f)
         {
             _roamingGirls.RemoveAt(roamingIndex);
             _state.girlCounts[g.Type.Index]++;
@@ -20,8 +20,7 @@ namespace CrimsonCampus
 
             if (!IsMorganaDuelActive())
             {
-                SpawnBurst(g.Pos + Vector2.up * 0.7f, 6, GameCatalog.Hex("#fb7185"));
-                _fx?.SpawnCharmBurst(g.Pos + Vector2.up * 0.6f, g.Type.AccentColor);
+                _fx?.SpawnCharmBurst(g.Go.transform, g.Pos, 3, heartDelay);
             }
             SpawnFloatLabel(g.Pos + Vector2.up * 1.3f, GirlDiversity.GetCharmLabel(g.Type, g.Variant), GameCatalog.Hex("#fda4af"));
 
@@ -36,7 +35,8 @@ namespace CrimsonCampus
                 g.SmoothMoveDir = Vector2.zero;
                 g.BarBgSr.enabled = false;
                 g.BarFillSr.enabled = false;
-                g.HeartIndicatorSr.enabled = !g.IsTeddyBearGirl;
+                g.HeartIndicatorFrom = CrimsonVfxSettings.DecorativeFxEnabled && !IsMorganaDuelActive() ? Time.time + heartDelay + 1.1f : 0f;
+                g.HeartIndicatorSr.enabled = false;
                 if (g.Sr != null) g.Sr.color = Color.white;
                 RefreshGirlSprite(g, true, false);
                 _followers.Add(g);
@@ -313,7 +313,7 @@ namespace CrimsonCampus
 
                 if (f.HeartIndicatorSr != null)
                 {
-                    f.HeartIndicatorSr.enabled = !victoryCeremony && !f.IsTeddyBearGirl;
+                    f.HeartIndicatorSr.enabled = !victoryCeremony && !f.IsTeddyBearGirl && Time.time >= f.HeartIndicatorFrom;
                     f.HeartIndicatorSr.sortingOrder = order + 40;
                     float heartJitterX = playerInTree ? Mathf.Sin(Time.time * 24f + f.Seed) * 0.10f : 0f;
                     f.HeartIndicatorSr.transform.localPosition = new Vector3(heartJitterX, 1.82f + Mathf.Sin(Time.time * (playerInTree ? 12f : 5f) + f.Seed) * 0.12f, 0f);

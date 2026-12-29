@@ -10,57 +10,35 @@ namespace CrimsonCampus
         private static readonly Color FrostMint = new Color(0.812f, 0.980f, 0.996f, 1f);      // #cffafe
         private static readonly Color FrostSky = new Color(0.220f, 0.741f, 0.973f, 1f);       // #38bdf8
 
-        public void SpawnFrostWave(Vector2 center)
+        /// <summary>Depart du gel : flocons nets qui filent au ras du sol depuis les pieds (onde et cristaux : StartFrostWorld).</summary>
+        public void SpawnFrostWave(Vector2 feet)
         {
             _ctx.EnsureContainers();
-
-            // 1 crisp outer glacial wave + 1 fine inner frost echo (RingFxService applies HDR MagicPulse)
-            _fx.SpawnRing(center, "frost_wave_outer", FrostSky, 96, 0.42f, 13.5f, 0.54f, 0f, 5606, 36f);
-            _fx.SpawnRing(center, "frost_wave_inner", FrostMint, 96, 0.28f, 10.2f, 0.44f, 0.045f, 5610, -48f);
-
-            _fx.SpawnCue(
-                VfxSpriteAtlas.GetSoftGlowSprite("frost_wave_bloom", FrostMint, 64),
-                center,
-                Vector2.zero,
-                0f,
-                0.65f,
-                3.2f,
-                3.9f,
-                0f,
-                PixelDraw.Alpha(FrostDiamond, 0.58f),
-                PixelDraw.Alpha(FrostSky, 0f),
-                0.24f,
-                5600
-            );
-
-            // 10 radial crystal flakes with HDR glow and calm shimmer (no frantic flicker)
-            const int flakeCount = 10;
-            for (int i = 0; i < flakeCount; i++)
+            int count = CrimsonVfxSettings.ScaleCount(12, 5);
+            for (int i = 0; i < count; i++)
             {
-                float ang = (i / (float)flakeCount) * Mathf.PI * 2f + Random.Range(-0.14f, 0.14f);
-                float spd = Random.Range(4.8f, 9.2f);
-                float life = Random.Range(0.52f, 0.82f);
+                // Tout le tour sauf le secteur au-dessus de la tete
+                float ang = Mathf.Lerp(-245f, 65f, (i + 0.5f) / count) * Mathf.Deg2Rad + Random.Range(-0.08f, 0.08f);
+                if (Mathf.Sin(ang) > 0.45f) ang = (Mathf.Cos(ang) > 0f ? 24f : 156f) * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang) * 0.60f);
+                float life = Random.Range(0.60f, 0.95f);
 
                 TransientParticle f = _fx.AcquireParticle();
-                f.Sr = _ctx.AcquireTransientRenderer("FrostWaveFlake", VfxSpriteAtlas.GetFrostFlakeSprite(i & 1), 5624);
-                CrimsonHdrMaterials.ApplyGlow(f.Sr);
+                f.Sr = _ctx.AcquireTransientRenderer("FrostWaveFlake", FreezeArt.Flake(i), 5596);
                 f.Kind = TransientKind.RuneFragment;
-                f.ScaleMode = ScaleCurve.PopOut;
-                f.Pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 0.35f;
-                f.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd);
-                f.Drag = 3.2f;
-                f.RotSpeed = Random.Range(-75f, 75f);
-                f.TwinkleSpeed = Random.Range(4.5f, 7.0f);
-                f.TwinkleAmp = 0.18f;
-                f.Phase = Random.Range(0f, Mathf.PI * 2f);
+                f.ScaleMode = ScaleCurve.Linear;
+                f.Pos = feet + dir * Random.Range(0.85f, 1.15f);
+                f.Vel = dir * Random.Range(5.0f, 9.5f);
+                f.Drag = 3.6f;
+                f.RotSpeed = 0f;
                 f.Life = life;
                 f.MaxLife = life;
-                f.StartScale = Random.Range(0.86f, 1.24f);
-                f.EndScale = 0.20f;
+                f.StartScale = 1f;
+                f.EndScale = 1f;
                 f.UseMidColor = true;
-                f.StartColor = FrostDiamond;
-                f.MidColor = (i % 2 == 0) ? FrostMint : FrostSky;
-                f.EndColor = PixelDraw.Alpha(FrostSky, 0f);
+                f.StartColor = Color.white;
+                f.MidColor = FrostDiamond;
+                f.EndColor = PixelDraw.Alpha(FrostMint, 0f);
                 _fx.AddTransientParticle(f);
             }
         }
@@ -88,21 +66,6 @@ namespace CrimsonCampus
             flash.EndColor = PixelDraw.Alpha(FrostMint, 0f);
             _fx.AddTransientParticle(flash);
 
-            _fx.SpawnCue(
-                VfxSpriteAtlas.GetSoftGlowSprite("frost_impact_glow", FrostDiamond, 64),
-                pos,
-                Vector2.zero,
-                0f,
-                0.40f,
-                isBoss ? 1.95f : 1.25f,
-                isBoss ? 2.25f : 1.45f,
-                0f,
-                PixelDraw.Alpha(Color.white, 0.72f),
-                PixelDraw.Alpha(FrostSky, 0f),
-                0.12f,
-                5622
-            );
-
             // 3-4 crisp angular crystal splinters (5 for boss)
             int shardCount = isBoss ? 5 : Random.Range(3, 5);
             float bossMult = isBoss ? 1.25f : 1.0f;
@@ -112,30 +75,24 @@ namespace CrimsonCampus
                 float rad = fanDeg * Mathf.Deg2Rad;
                 float spd = Random.Range(2.4f, 4.4f) * bossMult;
                 float life = Random.Range(0.26f, 0.42f);
-                float spinSign = (i % 2 == 0) ? 1f : -1f;
 
                 TransientParticle sh = _fx.AcquireParticle();
-                sh.Sr = _ctx.AcquireTransientRenderer("FrostImpactShard", VfxSpriteAtlas.GetIceShardSprite(i % 3), 5629);
-                if (i % 2 == 0)
-                    CrimsonHdrMaterials.ApplyGlow(sh.Sr);
-                else
-                    CrimsonHdrMaterials.ApplySubtleRim(sh.Sr);
+                sh.Sr = _ctx.AcquireTransientRenderer("FrostImpactShard", FreezeArt.Chip(Random.Range(0, 24)), 5629);
                 sh.Kind = TransientKind.BloodDrop;
                 sh.ScaleMode = ScaleCurve.PopOut;
                 sh.Pos = pos + new Vector2(Random.Range(-0.18f, 0.18f), Random.Range(-0.12f, 0.22f));
                 sh.Vel = new Vector2(Mathf.Cos(rad) * spd, Mathf.Sin(rad) * spd + Random.Range(0.35f, 1.05f));
                 sh.Drag = 1.15f;
                 sh.Gravity = 7.6f;
-                sh.RotSpeed = spinSign * Random.Range(210f, 420f);
-                sh.TumbleSpeed = Random.Range(6.0f, 9.5f);
+                sh.RotSpeed = 0f;
                 sh.Phase = Random.Range(0f, Mathf.PI * 2f);
                 sh.Life = life;
                 sh.MaxLife = life;
-                sh.StartScale = Random.Range(0.58f, 0.88f) * bossMult;
-                sh.EndScale = 0.14f;
+                sh.StartScale = 0.95f;
+                sh.EndScale = 0.70f;
                 sh.UseMidColor = true;
                 sh.StartColor = Color.white;
-                sh.MidColor = FrostMint;
+                sh.MidColor = Color.white;
                 sh.EndColor = PixelDraw.Alpha(FrostSky, 0f);
                 _fx.AddTransientParticle(sh);
             }
@@ -170,10 +127,9 @@ namespace CrimsonCampus
                 float rad = fanDeg * Mathf.Deg2Rad;
                 float spd = Random.Range(1.5f, 3.2f);
                 float life = Random.Range(0.24f, 0.40f);
-                float spinSign = (i % 2 == 0) ? 1f : -1f;
 
                 TransientParticle ch = _fx.AcquireParticle();
-                ch.Sr = _ctx.AcquireTransientRenderer("FrostCrackChip", VfxSpriteAtlas.GetIceShardSprite(i % 3), 5627);
+                ch.Sr = _ctx.AcquireTransientRenderer("FrostCrackChip", FreezeArt.Chip(Random.Range(0, 24)), 5627);
                 if (i == 0)
                     CrimsonHdrMaterials.ApplyGlow(ch.Sr);
                 else
@@ -184,16 +140,15 @@ namespace CrimsonCampus
                 ch.Vel = new Vector2(Mathf.Cos(rad) * spd, Mathf.Sin(rad) * spd + Random.Range(0.25f, 0.85f));
                 ch.Drag = 0.90f;
                 ch.Gravity = 8.4f;
-                ch.RotSpeed = spinSign * Random.Range(220f, 440f);
-                ch.TumbleSpeed = Random.Range(5.5f, 9.5f);
+                ch.RotSpeed = 0f;
                 ch.Phase = Random.Range(0f, Mathf.PI * 2f);
                 ch.Life = life;
                 ch.MaxLife = life;
-                ch.StartScale = Random.Range(0.46f, 0.72f);
-                ch.EndScale = 0.12f;
+                ch.StartScale = 0.95f;
+                ch.EndScale = 0.70f;
                 ch.UseMidColor = true;
                 ch.StartColor = Color.white;
-                ch.MidColor = FrostMint;
+                ch.MidColor = Color.white;
                 ch.EndColor = PixelDraw.Alpha(FrostSky, 0f);
                 _fx.AddTransientParticle(ch);
             }
@@ -210,7 +165,7 @@ namespace CrimsonCampus
             Color tintMid = Random.value < 0.5f ? FrostMint : FrostPaleIce;
 
             TransientParticle f = _fx.AcquireParticle();
-            f.Sr = _ctx.AcquireTransientRenderer("FrostCrystalFlake", VfxSpriteAtlas.GetFrostFlakeSprite(Random.Range(0, 2)), 5618);
+            f.Sr = _ctx.AcquireTransientRenderer("FrostCrystalFlake", FreezeArt.Flake(Random.Range(0, 2)), 5618);
             CrimsonHdrMaterials.ApplySubtleRim(f.Sr);
             f.Kind = TransientKind.RuneFragment;
             f.ScaleMode = ScaleCurve.BellPulse;
@@ -219,14 +174,14 @@ namespace CrimsonCampus
             f.Drag = 0.55f;
             f.TurbulenceAmp = 0.52f;
             f.TurbulenceFreq = Random.Range(1.6f, 2.5f);
-            f.RotSpeed = Random.Range(-28f, 28f);
+            f.RotSpeed = 0f;
             f.TwinkleSpeed = Random.Range(4f, 7f);
             f.TwinkleAmp = 0.20f;
             f.Phase = Random.Range(0f, Mathf.PI * 2f);
             f.Life = life;
             f.MaxLife = life;
-            f.StartScale = nearPlayer ? Random.Range(0.58f, 0.84f) : Random.Range(0.68f, 0.98f);
-            f.EndScale = 0.16f;
+            f.StartScale = 1f;
+            f.EndScale = 0.55f;
             f.UseMidColor = true;
             f.StartColor = PixelDraw.Alpha(Color.Lerp(FrostDiamond, FrostMint, Random.value), startAlpha);
             f.MidColor = PixelDraw.Alpha(tintMid, startAlpha * 0.82f);
@@ -240,25 +195,6 @@ namespace CrimsonCampus
             int n = Mathf.Clamp(count, 1, 24);
             Vector2 burstCenter = pos + Vector2.up * 0.30f;
 
-            if (includeRing)
-            {
-                _fx.SpawnRing(pos + Vector2.up * 0.35f, "ice_shatter_ring", FrostMint, 64, 0.18f, 1.55f, 0.22f, 0f, 5612, 65f);
-                _fx.SpawnCue(
-                    VfxSpriteAtlas.GetSoftGlowSprite("frost_shatter_flash", FrostDiamond, 64),
-                    burstCenter,
-                    Vector2.zero,
-                    0f,
-                    0.35f,
-                    1.35f,
-                    1.55f,
-                    0f,
-                    PixelDraw.Alpha(Color.white, 0.72f),
-                    PixelDraw.Alpha(FrostSky, 0f),
-                    0.09f,
-                    5620
-                );
-            }
-
             // Very brief diamond-white shatter glint (0.09s) at the breaking point
             TransientParticle flash = _fx.AcquireParticle();
             flash.Sr = _ctx.AcquireTransientRenderer("IceShatterFlash", VfxSpriteAtlas.GetSparkleSprite(0), 5633);
@@ -271,7 +207,7 @@ namespace CrimsonCampus
             flash.Life = 0.09f;
             flash.MaxLife = 0.09f;
             flash.StartScale = includeRing ? 1.55f : 0.95f;
-            flash.EndScale = 0.18f;
+            flash.EndScale = 0.20f;
             flash.UseMidColor = true;
             flash.StartColor = Color.white;
             flash.MidColor = FrostDiamond;
@@ -284,30 +220,24 @@ namespace CrimsonCampus
                 float rad = fanDeg * Mathf.Deg2Rad;
                 float spd = Random.Range(2.9f, 6.2f);
                 float life = Random.Range(0.42f, 0.72f);
-                float spinSign = (i % 2 == 0) ? 1f : -1f;
 
                 TransientParticle sh = _fx.AcquireParticle();
-                sh.Sr = _ctx.AcquireTransientRenderer("IceShard", VfxSpriteAtlas.GetIceShardSprite(i % 3), 5628);
-                if (i % 2 == 0)
-                    CrimsonHdrMaterials.ApplyGlow(sh.Sr);
-                else
-                    CrimsonHdrMaterials.ApplySubtleRim(sh.Sr);
+                sh.Sr = _ctx.AcquireTransientRenderer("IceShard", (i & 1) == 0 ? FreezeArt.Shard(Random.Range(0, 24)) : FreezeArt.Chip(Random.Range(0, 24)), 5628);
                 sh.Kind = TransientKind.BloodDrop;
                 sh.ScaleMode = ScaleCurve.PopOut;
                 sh.Pos = pos + new Vector2(Random.Range(-0.22f, 0.22f), Random.Range(0.16f, 0.58f));
                 sh.Vel = new Vector2(Mathf.Cos(rad) * spd, Mathf.Sin(rad) * spd + Random.Range(0.55f, 1.55f));
                 sh.Drag = 0.85f;
                 sh.Gravity = 9.5f;
-                sh.RotSpeed = spinSign * Random.Range(240f, 520f);
-                sh.TumbleSpeed = Random.Range(6.5f, 11.0f);
+                sh.RotSpeed = 0f;
                 sh.Phase = Random.Range(0f, Mathf.PI * 2f);
                 sh.Life = life;
                 sh.MaxLife = life;
-                sh.StartScale = Random.Range(0.80f, 1.24f);
-                sh.EndScale = 0.22f;
+                sh.StartScale = 0.95f;
+                sh.EndScale = 0.70f;
                 sh.UseMidColor = true;
-                sh.StartColor = (i % 2 == 0) ? Color.white : FrostDiamond;
-                sh.MidColor = (i % 2 == 0) ? FrostMint : FrostSky;
+                sh.StartColor = Color.white;
+                sh.MidColor = Color.white;
                 sh.EndColor = PixelDraw.Alpha(FrostSky, 0f);
                 _fx.AddTransientParticle(sh);
             }

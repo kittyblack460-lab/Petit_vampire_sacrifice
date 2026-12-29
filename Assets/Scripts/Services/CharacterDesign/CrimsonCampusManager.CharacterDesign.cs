@@ -43,6 +43,12 @@ namespace CrimsonCampus
             else if (_playerDir == 3) _designPlayerLeft = false;
 
             int look = VampireLookArt.Look;
+            // Avant l'animation 3D : sinon la pose du baiser ne serait jamais vue
+            if (TryGetCharmKissPose(look, isIdle, out Sprite kissPose) && kissPose != null)
+            {
+                _playerSr.sprite = kissPose;
+                return true;
+            }
             if (look == VampireAnimArt.Look)
             {
                 bool slow = _playerVelocity.sqrMagnitude < VampireWalkSpeed * VampireWalkSpeed && !IsPlayerClimbingOrDropping();

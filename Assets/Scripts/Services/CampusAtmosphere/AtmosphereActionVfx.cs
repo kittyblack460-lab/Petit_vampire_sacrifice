@@ -3,8 +3,10 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>Combat / charm / ritual one-shot VFX recipes built on top of AtmosphereTransientFx. Thin facade over cohesive sub-services.</summary>
-    internal sealed class AtmosphereActionVfx
+    internal sealed partial class AtmosphereActionVfx
     {
+        private readonly AtmosphereContext _ctx;
+        private readonly AtmosphereTransientFx _fx;
         private readonly AtmosphereMovementVfx _movement;
         private readonly AtmosphereCharmVfx _charm;
         private readonly AtmosphereRitualVfx _ritual;
@@ -13,6 +15,8 @@ namespace CrimsonCampus
 
         public AtmosphereActionVfx(AtmosphereContext ctx, AtmosphereTransientFx fx)
         {
+            _ctx = ctx;
+            _fx = fx;
             _movement = new AtmosphereMovementVfx(ctx, fx);
             _charm = new AtmosphereCharmVfx(ctx, fx);
             _ritual = new AtmosphereRitualVfx(ctx, fx);
@@ -24,7 +28,13 @@ namespace CrimsonCampus
 
         public void SpawnCharmSparkle(Vector2 pos) => _charm.SpawnCharmSparkle(pos);
 
-        public void SpawnCharmBurst(Vector2 pos, Color accentColor) => _charm.SpawnCharmBurst(pos, accentColor);
+        public void SpawnCharmBurst(Transform girl, Vector2 feet, int count, float delay) => _charm.SpawnCharmBurst(girl, feet, count, delay);
+
+        public void SpawnCharmKiss(Transform player, Vector2 feet, bool left, float delay) => _charm.SpawnKiss(player, feet, left, delay);
+
+        public void UpdateCharm(float dt) => _charm.Update(dt);
+
+        public void ClearCharm() => _charm.Clear();
 
         public void SpawnWinkWave(Vector2 pos, float maxRadius) => _charm.SpawnWinkWave(pos, maxRadius);
 
@@ -43,16 +53,6 @@ namespace CrimsonCampus
         public void SpawnAscensionClimax(Vector2 pos) => _ritual.SpawnAscensionClimax(pos);
 
         public void SpawnUpgradeBurst(Vector2 pos) => _ritual.SpawnUpgradeBurst(pos);
-
-        public void SpawnInvisMistWisp(Vector2 pos, Color tint) => _superPower.SpawnInvisMistWisp(pos, tint);
-
-        public void SpawnInvisDecoyFade(Sprite sprite, Vector3 worldPos, bool flipX) => _superPower.SpawnInvisDecoyFade(sprite, worldPos, flipX);
-
-        public void SpawnInvisRematerializeConverge(Vector2 targetPos) => _superPower.SpawnInvisRematerializeConverge(targetPos);
-
-        public void SpawnInvisExitBurst(Vector2 pos) => _superPower.SpawnInvisExitBurst(pos);
-
-        public void SpawnConfusionCue(Vector2 pos) => _superPower.SpawnConfusionCue(pos);
 
         public void SpawnChronoWave(Vector2 center, bool isEnter) => _superPower.SpawnChronoWave(center, isEnter);
 

@@ -56,15 +56,41 @@ Shader "Hidden/CrimsonCampus/TimeGold"
                 return OUT;
             }
 
+            half3 Ramp(half k)
+            {
+                // Encre, bronze, vieil or, or vif, lumiere : les ombres du dessin restent des ombres
+                half3 c = lerp(half3(0.094, 0.035, 0.063), half3(0.400, 0.195, 0.090), saturate(k / 0.22));
+                c = lerp(c, half3(0.770, 0.475, 0.115), saturate((k - 0.22) / 0.28));
+                c = lerp(c, half3(0.975, 0.755, 0.235), saturate((k - 0.50) / 0.26));
+                return lerp(c, half3(1.000, 0.950, 0.750), saturate((k - 0.76) / 0.24));
+            }
+
             half4 frag(v2f IN) : SV_Target
             {
                 half4 tex = tex2D(_MainTex, IN.texcoord);
-                // Shading kept, hue replaced by a gold ramp : dark sprites still read as gold
-                half lum = pow(saturate(max(tex.r, max(tex.g, tex.b))), 0.55);
-                half3 dark = half3(0.075, 0.026, 0.006);
-                half3 mid = half3(0.72, 0.36, 0.035);
-                half3 light = half3(1.0, 0.86, 0.42);
-                half3 gold = lum < 0.5 ? lerp(dark, mid, lum * 2.0) : lerp(mid, light, lum * 2.0 - 1.0);
+                half3 src = tex.rgb;
+                half3 tone = IN.color.rgb; // r = ton le plus sombre du personnage, g = le plus clair, b = courbe
+                #ifndef UNITY_COLORSPACE_GAMMA
+                src = LinearToGammaSpace(src);
+                tone = LinearToGammaSpace(tone);
+                #endif
+
+                half lum = dot(src, half3(0.35, 0.45, 0.20));
+                half k = pow(saturate((lum - tone.r) / max(0.05, tone.g - tone.r)), tone.b);
+                half3 gold = Ramp(k);
+
+                // Yeux, gueule et eclats magiques (couleurs vives et claires) gardent leur couleur
+                half mx = max(src.r, max(src.g, src.b));
+                half sat = (mx - min(src.r, min(src.g, src.b))) / max(mx, 0.001);
+                half cool = smoothstep(0.10, 0.25, src.b - src.r) * smoothstep(0.45, 0.65, sat) * smoothstep(0.45, 0.65, mx);
+                half red = smoothstep(0.45, 0.60, src.r - max(src.g, src.b)) * smoothstep(0.60, 0.75, sat);
+                half yellow = smoothstep(0.35, 0.50, src.g - src.b) * smoothstep(0.70, 0.85, sat) * smoothstep(0.80, 0.92, mx);
+                gold = lerp(gold, saturate(src * 1.08), max(cool, red));
+                gold = lerp(gold, half3(1.0, 0.985, 0.72), yellow); // des yeux jaunes se perdraient dans l'or : ils brillent
+
+                #ifndef UNITY_COLORSPACE_GAMMA
+                gold = GammaToLinearSpace(gold);
+                #endif
                 // Opaque body only : the soft ground shadow keeps its own look
                 return half4(gold, step(0.72, tex.a) * IN.color.a);
             }

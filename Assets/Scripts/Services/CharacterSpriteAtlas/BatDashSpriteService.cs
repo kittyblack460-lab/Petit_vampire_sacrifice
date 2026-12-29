@@ -1,131 +1,173 @@
 using System.Collections.Generic;
 using UnityEngine;
-using static CrimsonCampus.CharacterSpriteCommon;
 
 namespace CrimsonCampus
 {
-    /// <summary>Procedural bat dash sprite.</summary>
+    /// <summary>Angle sous lequel on voit la chauve-souris du Dash.</summary>
+    internal enum BatDashView { Side, Front, Back }
+
+    /// <summary>
+    /// Chauve-souris du Dash au style Enhanced (37,5 pixels par unite) : vol de cote, de face et de dos, cape qui se ferme et s'ouvre,
+    /// mini chauves-souris et brume. Planches dessinees avec Blender, cases recadrees au plus juste et gardees en memoire.
+    /// </summary>
     internal static class BatDashSpriteService
     {
-        // =====================================================================
-        // 2. BAT DASH SPRITE (36x28, ppu=22, pivot=(0.5, 0.22))
-        // =====================================================================
+        internal const float Ppu = 37.5f;
+        internal const int FlightFrames = 10; // 0 a 4 : descente ailes tendues ; 5 a 9 : remontee, poignets plies
+        internal const int GlideFrame = 10;   // plane en fleche (10 et 11)
+        internal const int BurstFrame = 12;   // jaillit de la cape, ailes levees
+        internal const int FoldFrame = 13;    // replie ses ailes avant de redevenir vampire
+        internal const int FormFrames = 14;
+        internal const float BodyHeight = 35f / Ppu; // du sol au coeur de la chauve-souris
+        internal const int CapeOpenFrames = 4; // 0 a 3 : cape grande ouverte puis qui retombe, a placer derriere le vampire
+        internal const int CapeCloseFrame = 4; // cape refermee devant lui, a placer devant le vampire
+        internal const int CapeCocoonFrame = 5;
+        internal const int CapeFrames = 6;
+        internal const int MistVariants = 3;
+        internal const int MiniFlapFrames = 4;
+        private const int MistFrames = 6;
+        private const float GroundRow = 7f;   // rang du sol dans la planche de la cape (112 px)
+        private const float FlightRow = 32f;  // rang des pieds du vampire dans les planches de vol (144 px)
+
+        private static readonly string[] FormSheets =
+        {
+            "Characters/Designs/dash_bat_cote",
+            "Characters/Designs/dash_bat_face",
+            "Characters/Designs/dash_bat_dos"
+        };
+
+        // Bouts d'ailes en pixels depuis les pieds : gauche x, y puis droite x, y (calcules par _blender/bat/build.py, BOUTS=1)
+        private static readonly sbyte[][] WingTips =
+        {
+            new sbyte[] { -32, 91, 28, 111, -33, 86, 40, 107, -45, 62, 52, 89, -51, 23, 58, 55, -46, -5, 52, 24, -26, -25, 32, -5, -5, -18, 16, -7,
+                -6, -6, 16, 5, -36, 9, 26, 32, -46, 60, 28, 93, -64, 17, 40, 54, -64, 12, 40, 46, -28, 94, 23, 111, -15, 4, 19, 5 },
+            new sbyte[] { -42, 88, 42, 88, -46, 86, 46, 86, -61, 69, 61, 69, -68, 41, 68, 41, -62, 18, 62, 18, -40, -2, 40, -2, -19, 0, 19, 0,
+                -17, 8, 17, 8, -42, 22, 42, 22, -56, 66, 56, 66, -69, 34, 69, 34, -67, 30, 67, 30, -36, 89, 36, 89, -13, 16, 13, 16 },
+            new sbyte[] { -42, 84, 42, 84, -46, 84, 46, 84, -61, 68, 61, 68, -68, 42, 68, 42, -62, 20, 62, 20, -40, 0, 40, 0, -19, 1, 19, 1,
+                -18, 9, 18, 9, -42, 19, 42, 19, -56, 60, 56, 60, -69, 26, 69, 26, -67, 22, 67, 22, -36, 83, 36, 83, -12, 10, 12, 10 }
+        };
+
+        private static readonly Dictionary<int, Sprite> Cells = new Dictionary<int, Sprite>();
+        private static readonly HashSet<string> Missing = new HashSet<string>();
+        private static Sprite[] _miniFrames;
+        private static Sprite[][] _mistFrames;
+        private static Sprite _shadow;
+
+        /// <summary>Vol de cote, tourne vers la droite (signature d'origine).</summary>
         public static Sprite GetBatDashSprite(int frame)
         {
-            int f = WrapIndex(frame, 4);
-            string key = $"bat_dash_{f}";
-            if (SpriteCache.TryGetValue(key, out Sprite cached)) return cached;
+            return GetBatDashSprite(BatDashView.Side, CharacterSpriteCommon.WrapIndex(frame, FlightFrames));
+        }
 
-            Texture2D tex = PixelDraw.CreateBlank(36, 28);
+        /// <param name="frame">0 a 9 = battement d'ailes, puis GlideFrame, BurstFrame et FoldFrame.</param>
+        /// <param name="neutral">Version claire et sans couleur, a teinter avec SpriteRenderer.color.</param>
+        public static Sprite GetBatDashSprite(BatDashView view, int frame, bool neutral = false)
+        {
+            int f = Mathf.Clamp(frame, 0, FormFrames - 1);
+            int key = 1000 + (int)view * 100 + f + (neutral ? 5000 : 0);
+            return GetReadableCell(key, FormSheets[(int)view], f, neutral, FlightRow);
+        }
 
-            Color bodyDark = PixelDraw.Hex("#170621");
-            Color bodyMid = PixelDraw.Hex("#2b0d3d");
-            Color bodyHi = PixelDraw.Hex("#4c1d69");
-            Color boneDark = PixelDraw.Hex("#210519");
-            Color boneHi = PixelDraw.Hex("#6b1443");
-            Color memDark = PixelDraw.Hex("#6e0d28");
-            Color memMid = PixelDraw.Hex("#b81640");
-            Color memHi = PixelDraw.Hex("#f43f5e");
-            Color eyeGlow = PixelDraw.Hex("#ff2a6d");
+        /// <summary>Bout d'une aile dans le repere du joueur, en unites.</summary>
+        public static Vector2 GetWingTip(BatDashView view, int frame, bool right)
+        {
+            sbyte[] tips = WingTips[(int)view];
+            int i = Mathf.Clamp(frame, 0, FormFrames - 1) * 4 + (right ? 2 : 0);
+            return new Vector2(tips[i] / Ppu, tips[i + 1] / Ppu);
+        }
 
-            // Ground shadow below outline minY=5
-            DrawGroundShadow(tex, 18f, 2.5f, f == 1 ? 9.5f : 7.5f, 1.8f, 0.34f);
+        public static Sprite GetCapeSprite(int frame, bool neutral = false)
+        {
+            int f = Mathf.Clamp(frame, 0, CapeFrames - 1);
+            return GetReadableCell(2000 + f + (neutral ? 5000 : 0), "Characters/Designs/dash_cape", f, neutral, GroundRow);
+        }
 
-            int bodyY = f == 0 ? 10 : (f == 1 ? 12 : (f == 2 ? 13 : 11));
+        /// <summary>Battement d'une mini chauve-souris (null si la planche manque).</summary>
+        public static Sprite[] GetMiniBatFrames()
+        {
+            if (_miniFrames == null || _miniFrames[0] == null)
+                _miniFrames = SliceRow("FX/Powers/dash_mini", MiniFlapFrames, 0, 1);
+            return _miniFrames;
+        }
 
-            // 4-frame wing articulation parameters
-            // 0: high upstroke, 1: wide mid-up, 2: downstroke sweep, 3: tucked glide
-            int elbowDx, elbowDy, tipDx, tipDy, botOffset;
-            switch (f)
+        /// <summary>Volute de brume sombre qui gonfle puis s'effiloche.</summary>
+        public static Sprite[] GetMistFrames(int variant)
+        {
+            if (_mistFrames == null) _mistFrames = new Sprite[MistVariants][];
+            int v = CharacterSpriteCommon.WrapIndex(variant, MistVariants);
+            if (_mistFrames[v] == null || _mistFrames[v][0] == null)
+                _mistFrames[v] = SliceRow("FX/Powers/dash_brume", MistFrames, v, MistVariants);
+            return _mistFrames[v];
+        }
+
+        /// <summary>Ombre au sol, separee pour rester a plat quand la chauve-souris s'incline.</summary>
+        public static Sprite GetShadowSprite()
+        {
+            if (_shadow != null) return _shadow;
+            Texture2D tex = PixelDraw.CreateBlank(44, 12);
+            CharacterSpriteCommon.DrawGroundShadow(tex, 22f, 6f, 20f, 4.6f, 0.62f);
+            _shadow = PixelDraw.ToSprite(tex, Ppu, new Vector2(0.5f, 0.5f));
+            return _shadow;
+        }
+
+        // Texture a part et recadree : le contour du personnage la redessine, autant ne pas calculer du vide
+        internal static Sprite GetReadableCell(int key, string path, int frame, bool neutral, float groundRow)
+        {
+            if (Cells.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+            Texture2D sheet = LoadSheet(path);
+            if (sheet == null || !sheet.isReadable) return null;
+
+            int cell = sheet.height;
+            Color[] src = sheet.GetPixels(frame * cell, 0, cell, cell);
+            int x0 = cell, y0 = cell, x1 = -1, y1 = -1;
+            for (int i = 0; i < src.Length; i++)
             {
-                case 0: // high upstroke
-                    elbowDx = 7; elbowDy = 10; tipDx = 14; tipDy = 12; botOffset = 2;
-                    break;
-                case 1: // mid-up outstretched
-                    elbowDx = 8; elbowDy = 6; tipDx = 16; tipDy = 4; botOffset = 0;
-                    break;
-                case 2: // forceful downstroke
-                    elbowDx = 8; elbowDy = 1; tipDx = 15; tipDy = -5; botOffset = -5;
-                    break;
-                default: // tucked glide
-                    elbowDx = 6; elbowDy = 3; tipDx = 11; tipDy = -1; botOffset = -2;
-                    break;
+                if (src[i].a <= 0f) continue;
+                int x = i % cell, y = i / cell;
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+                if (neutral) src[i] = ToNeutral(src[i]);
             }
+            if (x1 < 0) return null;
 
-            // Symmetric ribbed bat wings
-            for (int side = -1; side <= 1; side += 2)
-            {
-                int sx = 18 + side * 3;
-                int sy = bodyY + 4;
-                int ex = Mathf.Clamp(18 + side * elbowDx, 2, 33);
-                int ey = Mathf.Clamp(bodyY + 4 + elbowDy, 7, 26);
-                int tx = Mathf.Clamp(18 + side * tipDx, 1, 34);
-                int ty = Mathf.Clamp(bodyY + 4 + tipDy, 7, 26);
-
-                int minX = Mathf.Min(sx, tx);
-                int maxX = Mathf.Max(sx, tx);
-                for (int px = minX; px <= maxX; px++)
-                {
-                    float u = Mathf.Abs(px - sx) / (float)Mathf.Max(1, Mathf.Abs(tx - sx));
-                    int topY = u < 0.5f
-                        ? Mathf.RoundToInt(Mathf.Lerp(sy, ey, u * 2f))
-                        : Mathf.RoundToInt(Mathf.Lerp(ey, ty, (u - 0.5f) * 2f));
-                    float arch = Mathf.Sin(u * Mathf.PI * 2f);
-                    int baseBot = Mathf.RoundToInt(Mathf.Lerp(bodyY + 1, bodyY + 1 + botOffset, u));
-                    int botY = Mathf.Clamp(Mathf.RoundToInt(baseBot + (arch > 0f ? 2.4f * arch : 0f)), 6, topY);
-
-                    for (int py = botY; py <= topY; py++)
-                    {
-                        Color mc = py == topY ? boneDark : (py >= topY - 1 ? memHi : (py <= botY + 1 ? memDark : memMid));
-                        PixelDraw.SetPx(tex, px, py, mc);
-                    }
-                }
-
-                // Articulated bone edge + claw thumb + crimson ribs
-                PixelDraw.DrawLine(tex, sx, sy, ex, ey, boneDark);
-                PixelDraw.DrawLine(tex, ex, ey, tx, ty, boneDark);
-                PixelDraw.SetPx(tex, ex, Mathf.Min(26, ey + 1), boneHi);
-                int rib1X = 18 + side * Mathf.RoundToInt(elbowDx * 0.9f);
-                int rib1Y = Mathf.Clamp(bodyY + 1 + botOffset / 2, 6, 24);
-                PixelDraw.DrawLine(tex, ex, ey, rib1X, rib1Y, boneDark);
-                int rib2X = 18 + side * Mathf.RoundToInt(tipDx * 0.78f);
-                int rib2Y = Mathf.Clamp(bodyY + 1 + botOffset, 6, 24);
-                PixelDraw.DrawLine(tex, ex, ey, rib2X, rib2Y, boneHi);
-            }
-
-            // Central sleek furry bat body
-            PixelDraw.FillEllipse(tex, 18f, bodyY + 3.5f, 4.3f, 4.8f, bodyMid);
-            PixelDraw.FillEllipse(tex, 18f, bodyY + 4.2f, 2.5f, 3.0f, bodyHi);
-            PixelDraw.FillRect(tex, 14, bodyY + 1, 8, 2, bodyDark);
-
-            // Little tucked hind claws
-            PixelDraw.SetPx(tex, 16, bodyY - 1, boneHi);
-            PixelDraw.SetPx(tex, 19, bodyY - 1, boneHi);
-
-            // Pointed tufted ears
-            PixelDraw.FillRect(tex, 14, bodyY + 7, 2, 4, bodyDark);
-            PixelDraw.SetPx(tex, 14, bodyY + 11, bodyMid);
-            PixelDraw.SetPx(tex, 15, bodyY + 9, memMid);
-
-            PixelDraw.FillRect(tex, 20, bodyY + 7, 2, 4, bodyDark);
-            PixelDraw.SetPx(tex, 21, bodyY + 11, bodyMid);
-            PixelDraw.SetPx(tex, 20, bodyY + 9, memMid);
-
-            // Glowing ruby eyes + specular
-            PixelDraw.FillRect(tex, 15, bodyY + 5, 2, 2, eyeGlow);
-            PixelDraw.FillRect(tex, 19, bodyY + 5, 2, 2, eyeGlow);
-            PixelDraw.SetPx(tex, 15, bodyY + 6, Color.white);
-            PixelDraw.SetPx(tex, 19, bodyY + 6, Color.white);
-
-            // Snarl + twin ivory fangs
-            PixelDraw.FillRect(tex, 16, bodyY + 2, 4, 1, memDark);
-            PixelDraw.SetPx(tex, 16, bodyY + 2, Color.white);
-            PixelDraw.SetPx(tex, 19, bodyY + 2, Color.white);
-
-            PixelDraw.AddPixelOutline(tex, OutlineCol, 5);
-            Sprite sp = PixelDraw.ToSprite(tex, 22f, new Vector2(0.5f, 0.22f));
-            SpriteCache[key] = sp;
+            int w = x1 - x0 + 3, h = y1 - y0 + 3; // 1 px vide tout autour
+            Texture2D tex = PixelDraw.CreateBlank(w, h);
+            Color[] dst = new Color[w * h];
+            for (int y = y0; y <= y1; y++)
+                System.Array.Copy(src, y * cell + x0, dst, (y - y0 + 1) * w + 1, x1 - x0 + 1);
+            tex.SetPixels(dst);
+            Vector2 pivot = new Vector2((cell * 0.5f - x0 + 1f) / w, (groundRow - y0 + 1f) / h);
+            Sprite sp = PixelDraw.ToSprite(tex, Ppu, pivot);
+            Cells[key] = sp;
             return sp;
+        }
+
+        private static Color ToNeutral(Color c)
+        {
+            float v = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+            v = Mathf.Clamp01(Mathf.Pow(v, 0.75f) * 1.08f);
+            return new Color(v, v, v, c.a);
+        }
+
+        internal static Sprite[] SliceRow(string path, int count, int row, int rows)
+        {
+            Texture2D sheet = LoadSheet(path);
+            if (sheet == null) return null;
+            float w = sheet.width / (float)count;
+            float h = sheet.height / (float)rows;
+            Sprite[] frames = new Sprite[count];
+            for (int i = 0; i < count; i++)
+                frames[i] = Sprite.Create(sheet, new Rect(i * w, sheet.height - (row + 1) * h, w, h), new Vector2(0.5f, 0.5f), Ppu, 0, SpriteMeshType.FullRect);
+            return frames;
+        }
+
+        private static Texture2D LoadSheet(string path)
+        {
+            Texture2D sheet = PixelArtCache.LoadArtTex(path);
+            if (sheet == null && Missing.Add(path)) Debug.LogError("[BatDash] Planche introuvable : " + path);
+            return sheet;
         }
     }
 }

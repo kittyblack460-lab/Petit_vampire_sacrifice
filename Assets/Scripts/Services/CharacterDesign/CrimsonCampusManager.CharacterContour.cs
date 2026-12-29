@@ -32,7 +32,7 @@ namespace CrimsonCampus
             if (!active || ContourLast.Count > 400) ContourLast.Clear();
 
             bool scene = (_isDead && _deathArt) || (_ascArt && IsAscensionAnimActive());
-            ApplyContour(_playerSr, true, GetContourMood(), !scene);
+            if (!IsDashNeonShown()) ApplyContour(_playerSr, true, GetContourMood(), !scene);
             WarmupVampireContour();
             for (int i = 0; i < _roamingGirls.Count; i++) ApplyContour(_roamingGirls[i]?.Sr);
             for (int i = 0; i < _followers.Count; i++) ApplyContour(_followers[i]?.Sr);

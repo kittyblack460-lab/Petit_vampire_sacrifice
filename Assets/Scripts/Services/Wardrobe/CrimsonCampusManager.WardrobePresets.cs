@@ -116,6 +116,12 @@ namespace CrimsonCampus
                 if (WardrobeCatalog.IsAuraColorUnlocked(state, au) && au.RequiredLifetimeBlood > bestReq)
                 { bestReq = au.RequiredLifetimeBlood; bestName = au.GetName(); }
             }
+            for (int i = 0; i < WardrobeCatalog.DashStyles.Length; i++)
+            {
+                var ds = WardrobeCatalog.DashStyles[i];
+                if (WardrobeCatalog.IsDashStyleUnlocked(state, ds) && ds.RequiredLifetimeBlood > bestReq)
+                { bestReq = ds.RequiredLifetimeBlood; bestName = ds.GetName(); }
+            }
             return string.IsNullOrEmpty(bestName)
                 ? CrimsonLoc.Pick("Nouveau style", "New style", "Nuevo estilo")
                 : bestName;
@@ -131,6 +137,7 @@ namespace CrimsonCampus
             _wardrobePreviewHairColorId = null;
             _wardrobePreviewEyeColorId = null;
             _wardrobePreviewAuraColorId = null;
+            _wardrobePreviewDashStyleId = null;
             _wardrobePreviewLockReason = null;
         }
 
@@ -184,6 +191,12 @@ namespace CrimsonCampus
                 _wardrobePreviewLockReason = $"{au.GetName()}  -  {WardrobeCatalog.FormatBloodShort(au.RequiredLifetimeBlood)}";
                 return;
             }
+            if (!string.IsNullOrEmpty(_wardrobePreviewDashStyleId))
+            {
+                WardrobeDashStyleDef ds = WardrobeCatalog.FindDashStyle(_wardrobePreviewDashStyleId);
+                _wardrobePreviewLockReason = $"{ds.GetName()}  -  {WardrobeCatalog.FormatBloodShort(ds.RequiredLifetimeBlood)}";
+                return;
+            }
             _wardrobePreviewLockReason = null;
         }
 
@@ -197,6 +210,7 @@ namespace CrimsonCampus
                 || !string.IsNullOrEmpty(_wardrobePreviewHairColorId)
                 || !string.IsNullOrEmpty(_wardrobePreviewEyeColorId)
                 || !string.IsNullOrEmpty(_wardrobePreviewAuraColorId)
+                || !string.IsNullOrEmpty(_wardrobePreviewDashStyleId)
                 || !string.IsNullOrEmpty(_wardrobePreviewLockReason);
         }
 
@@ -287,6 +301,7 @@ namespace CrimsonCampus
                 ? WardrobeCatalog.DefaultEyeColorId : _state.wardrobeEyeColorId;
             slot.auraColorId = string.IsNullOrEmpty(_state.wardrobeAuraColorId)
                 ? WardrobeCatalog.DefaultAuraColorId : _state.wardrobeAuraColorId;
+            slot.dashStyleId = WardrobeCatalog.ResolveDashStyle(_state).Id;
             slot.hasData = true;
 
             _wardrobeActivePresetIdx = slotIndex;
@@ -353,6 +368,9 @@ namespace CrimsonCampus
             _state.wardrobeAuraColorId = WardrobeCatalog.IsAuraColorUnlocked(_state, aura)
                 ? aura.Id : WardrobeCatalog.DefaultAuraColorId;
 
+            string presetDash = WardrobeCatalog.ResolvePresetDashStyle(_state, slot.dashStyleId);
+            if (presetDash.Length > 0) _state.wardrobeDashStyleId = presetDash;
+
             ClearWardrobeTryOnPreview();
             RefreshWardrobePlayerVisuals();
             SaveGame(false);
@@ -395,7 +413,8 @@ namespace CrimsonCampus
                 && NormId(p.hairStyleId, WardrobeCatalog.DefaultHairStyleId) == curHair
                 && NormId(p.hairColorId, WardrobeCatalog.DefaultHairColorId) == curHairCol
                 && NormId(p.eyeColorId, WardrobeCatalog.DefaultEyeColorId) == curEye
-                && NormId(p.auraColorId, WardrobeCatalog.DefaultAuraColorId) == curAura;
+                && NormId(p.auraColorId, WardrobeCatalog.DefaultAuraColorId) == curAura
+                && (string.IsNullOrEmpty(p.dashStyleId) || p.dashStyleId == WardrobeCatalog.ResolveDashStyle(_state).Id);
         }
 
         private static string NormId(string raw, string fallback)
@@ -436,6 +455,8 @@ namespace CrimsonCampus
                 if (WardrobeCatalog.IsAuraColorUnlocked(_state, WardrobeCatalog.AuraColors[i]))
                     auraColors.Add(WardrobeCatalog.AuraColors[i].Id);
 
+            List<string> dashStyles = CollectUnlockedDashStyles();
+
             string prevOutfit = NormId(_state.wardrobeOutfitId, WardrobeCatalog.DefaultOutfitId);
             string prevHead = WardrobeCatalog.GetEquippedAccessoryForSlot(_state, WardrobeAccessorySlot.Head);
             string prevFace = WardrobeCatalog.GetEquippedAccessoryForSlot(_state, WardrobeAccessorySlot.Face);
@@ -445,6 +466,8 @@ namespace CrimsonCampus
             string prevEye = NormId(_state.wardrobeEyeColorId, WardrobeCatalog.DefaultEyeColorId);
             string prevAura = NormId(_state.wardrobeAuraColorId, WardrobeCatalog.DefaultAuraColorId);
 
+            string prevDash = WardrobeCatalog.ResolveDashStyle(_state).Id;
+
             string pickOutfit = prevOutfit;
             string pickHead = prevHead;
             string pickFace = prevFace;
@@ -453,9 +476,10 @@ namespace CrimsonCampus
             string pickHairCol = prevHairCol;
             string pickEye = prevEye;
             string pickAura = prevAura;
+            string pickDash = prevDash;
 
             bool hasChoices = outfits.Count > 1 || heads.Count > 1 || faces.Count > 1 || necks.Count > 1
-                || hairStyles.Count > 1 || hairColors.Count > 1 || eyeColors.Count > 1 || auraColors.Count > 1;
+                || hairStyles.Count > 1 || hairColors.Count > 1 || eyeColors.Count > 1 || auraColors.Count > 1 || dashStyles.Count > 1;
 
             for (int attempt = 0; attempt < 6; attempt++)
             {
@@ -467,11 +491,12 @@ namespace CrimsonCampus
                 pickHairCol = PickRandomOrDefault(hairColors, WardrobeCatalog.DefaultHairColorId);
                 pickEye = PickRandomOrDefault(eyeColors, WardrobeCatalog.DefaultEyeColorId);
                 pickAura = PickRandomOrDefault(auraColors, WardrobeCatalog.DefaultAuraColorId);
+                pickDash = PickRandomOrDefault(dashStyles, WardrobeCatalog.DefaultDashStyleId);
 
                 if (!hasChoices) break;
                 bool same = pickOutfit == prevOutfit && pickHead == prevHead && pickFace == prevFace
                     && pickNeck == prevNeck && pickHair == prevHair && pickHairCol == prevHairCol
-                    && pickEye == prevEye && pickAura == prevAura;
+                    && pickEye == prevEye && pickAura == prevAura && pickDash == prevDash;
                 if (!same) break;
             }
 
@@ -483,6 +508,7 @@ namespace CrimsonCampus
             _state.wardrobeHairColorId = pickHairCol;
             _state.wardrobeEyeColorId = pickEye;
             _state.wardrobeAuraColorId = pickAura;
+            _state.wardrobeDashStyleId = pickDash;
 
             ClearWardrobeTryOnPreview();
             RefreshWardrobePlayerVisuals();
@@ -838,6 +864,18 @@ namespace CrimsonCampus
                     tryingLocked = _wardrobePreviewHairStyleId == hs.Id;
                     reqBlood = hs.RequiredLifetimeBlood;
                 }
+                return;
+            }
+
+            if (_wardrobeTab == WardrobeDashTab)
+            {
+                WardrobeDashStyleDef ds = WardrobeCatalog.DashStyles[Mathf.Clamp(_wardrobeFocusIdx, 0, WardrobeCatalog.DashStyles.Length - 1)];
+                name = ds.GetName();
+                desc = ds.GetDesc();
+                unlocked = WardrobeCatalog.IsDashStyleUnlocked(_state, ds);
+                equipped = _state.wardrobeDashStyleId == ds.Id && string.IsNullOrEmpty(_wardrobePreviewDashStyleId);
+                tryingLocked = _wardrobePreviewDashStyleId == ds.Id;
+                reqBlood = ds.RequiredLifetimeBlood;
                 return;
             }
 

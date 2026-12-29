@@ -13,16 +13,7 @@ namespace CrimsonCampus
         private float _slowMoClockPulse;
         private int _slowMoTickIndex;
 
-        private SpriteRenderer _slowMoClockFaceSr;
-        private SpriteRenderer _slowMoClockHandSr;
-        private static Sprite _superSlowMoClockFaceSprite;
-        private static Sprite _superSlowMoClockHandSprite;
-
         private const float SlowMoMoteInterval = 0.16f;
-        private const float SlowMoClockFadeSec = 0.20f;
-        private const int SlowMoClockFaceOrder = -9972; // au sol : sous les zones de danger et les personnages
-        private const int SlowMoClockHandOrder = -9971;
-        private const float SlowMoClockPpu = 34f; // cadran d'environ 6 unites de diametre
 
         private bool IsSlowMoSuperActive()
         {
@@ -58,6 +49,7 @@ namespace CrimsonCampus
             _audio?.Play("time_enter");
             _audio?.SetSuperPowerAudioState(false, true, false);
             _fx?.SpawnChronoWave(_playerPos + Vector2.up * 0.4f, true);
+            StartChronoWave(_playerPos, true);
             SpawnInitialChronoAmbientMotes(3);
             TriggerShake(0.14f, 0.16f);
             Color antiqueGold = GameCatalog.Hex("#fbbf24");
@@ -79,6 +71,7 @@ namespace CrimsonCampus
             _slowMoTickAccum = 0f;
             _slowMoClockPulse = 0f;
             _slowMoTickIndex = 0;
+            ResetSlowMoFx();
         }
 
         private void UpdateSuperSlowMo(float dt)
@@ -119,6 +112,7 @@ namespace CrimsonCampus
                 _slowMoClockPulse = 0f;
                 _audio?.Play("time_exit");
                 _fx?.SpawnChronoWave(_playerPos + Vector2.up * 0.4f, false);
+                StartChronoWave(_playerPos, false);
             }
         }
 
@@ -139,254 +133,6 @@ namespace CrimsonCampus
                 cp.x + Random.Range(-halfW, halfW),
                 cp.y + Random.Range(-halfH, halfH));
             _fx.SpawnChronoAmbientMote(motePos);
-        }
-
-        private void EnsureSlowMoWorldVeils()
-        {
-            if (_slowMoClockFaceSr == null)
-            {
-                GameObject faceGo = new GameObject("SlowMoClockFace");
-                faceGo.transform.SetParent(transform, false);
-                _slowMoClockFaceSr = faceGo.AddComponent<SpriteRenderer>();
-                _slowMoClockFaceSr.sprite = GetSuperSlowMoClockFaceSprite();
-                _slowMoClockFaceSr.sortingOrder = SlowMoClockFaceOrder;
-                _slowMoClockFaceSr.enabled = false;
-            }
-
-            if (_slowMoClockHandSr == null)
-            {
-                GameObject handGo = new GameObject("SlowMoClockHand");
-                handGo.transform.SetParent(transform, false);
-                _slowMoClockHandSr = handGo.AddComponent<SpriteRenderer>();
-                _slowMoClockHandSr.sprite = GetSuperSlowMoClockHandSprite();
-                _slowMoClockHandSr.sortingOrder = SlowMoClockHandOrder;
-                _slowMoClockHandSr.enabled = false;
-            }
-        }
-
-        private void HideSlowMoWorldVeils()
-        {
-            if (_slowMoClockFaceSr != null) _slowMoClockFaceSr.enabled = false;
-            if (_slowMoClockHandSr != null) _slowMoClockHandSr.enabled = false;
-            _slowMoBadgeFade = 0f;
-            HideSlowMoTargetBadges();
-        }
-
-        private void UpdateSlowMoWorldVeils(bool slowOn, Vector3 camPos, float camW, float camH, float t)
-        {
-            if (!slowOn || _isDead || _playerGo == null || IsPlayerClimbingOrDropping())
-            {
-                HideSlowMoWorldVeils();
-                return;
-            }
-
-            if (_slowMoClockFaceSr == null || _slowMoClockHandSr == null)
-                return;
-
-            float maxDur = Mathf.Max(0.5f, GetSuperPowerMaxDuration("super_slowmo"));
-            float elapsed = Mathf.Max(0f, maxDur - _slowMoTimeLeft);
-            float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / SlowMoClockFadeSec));
-            float fadeOut = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_slowMoTimeLeft / SlowMoClockFadeSec));
-            float fade = fadeIn * fadeOut;
-
-            Vector3 clockPos = new Vector3(_playerPos.x, _playerPos.y, 0f);
-            float entryScale = Mathf.Lerp(0.88f, 1.0f, fadeIn) * Mathf.Lerp(0.92f, 1.0f, fadeOut);
-            float pulse = Mathf.Clamp01(_slowMoClockPulse);
-
-            // Large gothic dial on the ground under the vampire (faint fill, gentle breathing)
-            _slowMoClockFaceSr.enabled = fade > 0.004f;
-            _slowMoClockFaceSr.sortingOrder = SlowMoClockFaceOrder;
-            _slowMoClockFaceSr.transform.position = clockPos;
-            _slowMoClockFaceSr.transform.localRotation = Quaternion.identity;
-            _slowMoClockFaceSr.transform.localScale = Vector3.one * (entryScale * (1.0f + pulse * 0.025f));
-            float faceAlpha = (0.80f + 0.12f * pulse + 0.03f * Mathf.Sin(t * 2.2f)) * fade;
-            _slowMoClockFaceSr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(faceAlpha));
-
-            // Single slender hand: clockwise sweep + crisp horological micro-spring on each tick
-            float progress01 = Mathf.Clamp01(elapsed / maxDur);
-            float baseAngle = -progress01 * 360f;
-            float microSpring = -pulse * Mathf.Sin((1f - pulse) * Mathf.PI * 2.5f) * 5.2f;
-            _slowMoClockHandSr.enabled = fade > 0.004f;
-            _slowMoClockHandSr.sortingOrder = SlowMoClockHandOrder;
-            _slowMoClockHandSr.transform.position = clockPos;
-            _slowMoClockHandSr.transform.localRotation = Quaternion.Euler(0f, 0f, baseAngle + microSpring);
-            _slowMoClockHandSr.transform.localScale = Vector3.one * (entryScale * (1.0f + pulse * 0.04f));
-            float handAlpha = (0.92f + 0.08f * pulse) * fade;
-            _slowMoClockHandSr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(handAlpha));
-
-            // Same angle on every slowed target: one full turn = time left
-            _slowMoBadgeFade = fade;
-            _slowMoBadgeAngle = baseAngle;
-        }
-
-        // Transition douce entre deux bords (Mathf.SmoothStep interpole entre deux valeurs : il effacait l'aiguille et les reperes)
-        private static float ClockEdge(float edge0, float edge1, float x)
-        {
-            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
-            return t * t * (3f - 2f * t);
-        }
-
-        private static Sprite GetSuperSlowMoClockFaceSprite()
-        {
-            if (_superSlowMoClockFaceSprite != null) return _superSlowMoClockFaceSprite;
-
-            const int size = 256;
-            Texture2D tex = PixelDraw.CreateBlank(size, size, FilterMode.Bilinear);
-            float cx = (size - 1) * 0.5f;
-            float cy = (size - 1) * 0.5f;
-            const float half = 120.0f;
-            const float sectorStep = Mathf.PI / 6f;
-
-            Color paleGold = new Color(1.00f, 0.96f, 0.80f, 1f);
-            Color antiqueGold = new Color(0.984f, 0.749f, 0.141f, 1f);
-            Color amethystWhisper = new Color(0.545f, 0.310f, 0.945f, 1f);
-
-            for (int y = 0; y < size; y++)
-            {
-                float ny = (y - cy) / half;
-                for (int x = 0; x < size; x++)
-                {
-                    float nx = (x - cx) / half;
-                    float r = Mathf.Sqrt(nx * nx + ny * ny);
-                    if (r > 1.02f) continue;
-
-                    Color col = Color.clear;
-
-                    // 0. Faint warm fill so the dial reads as one shape
-                    if (r < 0.88f)
-                        col = BlendClockLayer(col, antiqueGold, 0.10f);
-
-                    // 1. Discreet thin gold/amethyst ring at r = 0.88
-                    float ameDist = Mathf.Abs(r - 0.905f);
-                    if (ameDist < 0.048f)
-                    {
-                        float ameA = Mathf.Exp(-(ameDist * ameDist) / (0.022f * 0.022f)) * 0.32f;
-                        col = BlendClockLayer(col, amethystWhisper, ameA);
-                    }
-
-                    float ringDist = Mathf.Abs(r - 0.88f);
-                    if (ringDist < 0.038f)
-                    {
-                        float core = 1f - ClockEdge(0.014f, 0.030f, ringDist);
-                        float glow = Mathf.Exp(-(ringDist * ringDist) / (0.018f * 0.018f)) * 0.28f;
-                        Color ringCol = Color.Lerp(antiqueGold, paleGold, core * 0.45f);
-                        col = BlendClockLayer(col, ringCol, Mathf.Clamp01(core * 0.88f + glow));
-                    }
-
-                    // 2. 12 crisp hour markers (4 cardinals slightly longer in pale gold)
-                    if (r >= 0.675f && r <= 0.875f)
-                    {
-                        float ang = Mathf.Atan2(ny, nx);
-                        float sectorF = Mathf.Round(ang / sectorStep);
-                        int hourIdx = ((int)sectorF % 12 + 12) % 12;
-                        bool isCardinal = (hourIdx % 3) == 0;
-                        float dAng = Mathf.Abs(ang - sectorF * sectorStep);
-                        float perp = r * Mathf.Sin(dAng);
-
-                        float rInner = isCardinal ? 0.70f : 0.775f;
-                        const float rOuter = 0.856f;
-                        float halfW = isCardinal ? 0.024f : 0.015f;
-                        const float aa = 0.011f;
-
-                        if (perp < halfW + aa && r > rInner - aa && r < rOuter + aa)
-                        {
-                            float perpMask = 1f - ClockEdge(halfW - aa * 0.35f, halfW + aa, perp);
-                            float radMask = ClockEdge(rInner - aa, rInner + aa, r)
-                                * (1f - ClockEdge(rOuter - aa, rOuter + aa, r));
-                            float tickA = perpMask * radMask * (isCardinal ? 0.96f : 0.72f);
-                            Color tickCol = isCardinal ? paleGold : Color.Lerp(antiqueGold, paleGold, 0.25f);
-                            col = BlendClockLayer(col, tickCol, tickA);
-                        }
-                    }
-
-                    // 3. Discreet central pivot point
-                    if (r < 0.095f)
-                    {
-                        float pivotHalo = Mathf.Exp(-(r * r) / (0.048f * 0.048f)) * 0.28f;
-                        float pivotCore = 1f - ClockEdge(0.026f, 0.048f, r);
-                        col = BlendClockLayer(col, antiqueGold, pivotHalo);
-                        col = BlendClockLayer(col, paleGold, pivotCore * 0.92f);
-                    }
-
-                    if (col.a > 0.001f)
-                        tex.SetPixel(x, y, col);
-                }
-            }
-
-            tex.Apply(false, false);
-            _superSlowMoClockFaceSprite = Sprite.Create(
-                tex,
-                new Rect(0, 0, size, size),
-                new Vector2(0.5f, 0.5f),
-                SlowMoClockPpu,
-                0,
-                SpriteMeshType.FullRect);
-            return _superSlowMoClockFaceSprite;
-        }
-
-        private static Sprite GetSuperSlowMoClockHandSprite()
-        {
-            if (_superSlowMoClockHandSprite != null) return _superSlowMoClockHandSprite;
-
-            const int size = 256;
-            Texture2D tex = PixelDraw.CreateBlank(size, size, FilterMode.Bilinear);
-            float cx = (size - 1) * 0.5f;
-            float cy = (size - 1) * 0.5f;
-            const float half = 120.0f;
-
-            Color paleGold = new Color(1.00f, 0.975f, 0.86f, 1f);
-            Color warmGold = new Color(0.984f, 0.749f, 0.141f, 1f);
-
-            for (int y = 0; y < size; y++)
-            {
-                float ny = (y - cy) / half;
-                if (ny < -0.18f || ny > 0.82f) continue;
-
-                float halfW = ny >= 0f
-                    ? Mathf.Lerp(0.030f, 0.010f, Mathf.Clamp01(ny / 0.75f))
-                    : Mathf.Lerp(0.021f, 0.007f, Mathf.Clamp01(-ny / 0.12f));
-                float yMask = ClockEdge(-0.135f, -0.105f, ny)
-                    * (1f - ClockEdge(0.735f, 0.765f, ny));
-
-                for (int x = 0; x < size; x++)
-                {
-                    float nx = (x - cx) / half;
-                    float dX = Mathf.Abs(nx);
-                    if (dX > 0.14f) continue;
-
-                    Color col = Color.clear;
-
-                    if (yMask > 0.001f)
-                    {
-                        float haloSigma = halfW + 0.026f;
-                        float halo = Mathf.Exp(-(dX * dX) / (haloSigma * haloSigma)) * yMask * 0.24f;
-                        float core = (1f - ClockEdge(halfW - 0.006f, halfW + 0.011f, dX)) * yMask;
-                        col = BlendClockLayer(col, warmGold, halo);
-                        col = BlendClockLayer(col, paleGold, core * 0.96f);
-                    }
-
-                    // Anchor bead at pivot
-                    float r = Mathf.Sqrt(nx * nx + ny * ny);
-                    if (r < 0.065f)
-                    {
-                        float jewel = 1f - ClockEdge(0.022f, 0.040f, r);
-                        col = BlendClockLayer(col, paleGold, jewel * 0.94f);
-                    }
-
-                    if (col.a > 0.001f)
-                        tex.SetPixel(x, y, col);
-                }
-            }
-
-            tex.Apply(false, false);
-            _superSlowMoClockHandSprite = Sprite.Create(
-                tex,
-                new Rect(0, 0, size, size),
-                new Vector2(0.5f, 0.5f),
-                SlowMoClockPpu,
-                0,
-                SpriteMeshType.FullRect);
-            return _superSlowMoClockHandSprite;
         }
     }
 }

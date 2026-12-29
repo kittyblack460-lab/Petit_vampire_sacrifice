@@ -32,6 +32,8 @@ Ce fichier liste chaque version officielle du jeu pour pouvoir facilement reveni
 - **Chien de meute retiré** : il n'apparaît plus, les loups-garous prennent sa place, et le guide du menu Pause ne le cite plus.
 - **Map v3, maintenant la carte par défaut** (l'originale reste au choix) : dans l'onglet *Design*, campus par quartiers, tout en images Blender, avec lumieres et guirlandes. Un vent par rafales agite feuillages, herbes, bannieres et guirlandes, plus fort sous la pluie ; balancoire, astrolabe, coupole et enseigne du cafe sont animes.
 - **Armoire du Château en 3D** : la salle est refaite dans Blender puis rendue en pixels (fenêtre à vitrail, lustre, rideaux, miroir) ; lune, torches et bougies l'éclairent vraiment, et s'allument à l'ouverture.
+- **Pouvoirs redessinés** : Baiser de Charme, onde hypnotique, Dash et double Dash, Gel Glacial, Temps Ralenti (avec traînée) et Invisibilité (vraie transparence).
+- **Style du Dash** : chauve-souris gothique par défaut, version néon à débloquer (40 000 Sang au total) et à équiper dans l'onglet *Dash* de l'Armoire.
 - **Apparence par défaut** : design *Ameliore*, vampire *Ameliore 3* et contour *Lune* ; les choix deja enregistres sont conserves.
 
 ## v1.0.0 — 2026-11-29 (Version complète actuelle)

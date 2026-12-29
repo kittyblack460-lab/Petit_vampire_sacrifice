@@ -367,36 +367,12 @@ namespace CrimsonCampus
 
                 if (_bossSr != null)
                 {
-                    Color frozenTint = new Color(0.64f, 0.90f, 1f, 1f);
+                    Color frozenTint = new Color(0.84f, 0.95f, 1f, 1f);
                     float tintWhite = cracking ? (0.18f * crackT + 0.35f * jolt01) : 0f;
                     _bossSr.color = tintWhite > 0.001f ? Color.Lerp(frozenTint, Color.white, Mathf.Clamp01(tintWhite)) : frozenTint;
                 }
-                if (_bossIceSr != null)
-                {
-                    Sprite targetIce = cracking ? GetIcePrisonCrackedSprite() : GetIcePrisonSprite();
-                    if (_bossIceSr.sprite != targetIce)
-                        _bossIceSr.sprite = targetIce;
-                    _bossIceSr.enabled = true;
-                    if (_bossSr != null) _bossIceSr.sortingOrder = _bossSr.sortingOrder + 2;
-                    _bossIceSr.transform.localScale = EvaluateIceEruptionScale(_bossFreezeAnimElapsed, BossIceBlockBaseScale);
-
-                    if (jolt01 > 0.001f)
-                    {
-                        _bossIceSr.color = Color.Lerp(new Color(0.86f, 0.96f, 1f, 0.94f), Color.white, jolt01);
-                    }
-                    else if (cracking)
-                    {
-                        _bossIceSr.color = Color.Lerp(
-                            new Color(0.84f, 0.96f, 1f, 0.92f),
-                            new Color(0.94f, 0.99f, 1f, 0.97f),
-                            0.45f * crackT);
-                    }
-                    else
-                    {
-                        float shimmer = 0.89f + 0.07f * Mathf.Sin(Time.unscaledTime * 2.4f);
-                        _bossIceSr.color = new Color(0.86f, 0.97f, 1f, shimmer);
-                    }
-                }
+                ApplyIcePrison(_bossIceSr, _bossSr, FreezeArt.Giant, _bossFreezeAnimElapsed, jolt01);
+                HideFrozenRing(_bossAuraSr);
                 if (jolt01 > 0.001f)
                 {
                     float damped = jolt01 * jolt01 * Mathf.Sin(jolt01 * Mathf.PI * 2.5f);
@@ -415,12 +391,7 @@ namespace CrimsonCampus
                 _bossFreezeWaveHit = false;
                 _bossFreezeAnimElapsed = 0f;
                 _bossFreezeCrackJoltTimer = 0f;
-                if (_bossIceSr != null)
-                {
-                    _bossIceSr.enabled = false;
-                    _bossIceSr.flipX = false;
-                    _bossIceSr.transform.localScale = Vector3.one * BossIceBlockBaseScale;
-                }
+                if (_bossIceSr != null) _bossIceSr.enabled = false;
                 _bossGo.transform.position = new Vector3(_bossWorldPos.x, _bossWorldPos.y, 0f);
             }
             if (_frozenBossProjColors.Count > 0)

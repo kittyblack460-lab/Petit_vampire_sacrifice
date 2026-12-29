@@ -203,11 +203,6 @@ namespace CrimsonCampus
             return VfxSuperPowerSprites.GetChronoSparkSprite();
         }
 
-        public static Sprite GetConfusionMarkSprite()
-        {
-            return VfxSuperPowerSprites.GetConfusionMarkSprite();
-        }
-
         public static Sprite GetRainStreakSprite(bool bloodRain, bool heavy)
         {
             return VfxWeatherSprites.GetRainStreakSprite(bloodRain, heavy);

@@ -58,6 +58,7 @@ namespace CrimsonCampus
         public string hairColorId = "midnight";
         public string eyeColorId = "default";
         public string auraColorId = "default";
+        public string dashStyleId = ""; // vide = favori d'avant les styles de Dash
     }
 
     /// <summary>
@@ -511,6 +512,10 @@ namespace CrimsonCampus
                 if (IsAuraColorUnlocked(state, AuraColors[i]))
                     keys.Add(MakeItemKey("aura:", AuraColors[i].Id));
 
+            for (int i = 0; i < DashStyles.Length; i++)
+                if (IsDashStyleUnlocked(state, DashStyles[i]))
+                    keys.Add(MakeItemKey(DashKeyPrefix, DashStyles[i].Id));
+
             return keys;
         }
 
@@ -586,6 +591,13 @@ namespace CrimsonCampus
                             AddSeenKeyIfMissing(state.wardrobeSeenItemIds, "aura:", AuraColors[i].Id);
                     }
                     break;
+                case 4:
+                    for (int i = 0; i < DashStyles.Length; i++)
+                    {
+                        if (IsDashStyleUnlocked(state, DashStyles[i]))
+                            AddSeenKeyIfMissing(state.wardrobeSeenItemIds, DashKeyPrefix, DashStyles[i].Id);
+                    }
+                    break;
             }
 
             SyncSeenUnlockCount(state);
@@ -649,6 +661,13 @@ namespace CrimsonCampus
                             count++;
                     }
                     break;
+                case 4:
+                    for (int i = 0; i < DashStyles.Length; i++)
+                    {
+                        if (IsRewardDashStyleUnlocked(state, DashStyles[i].Id) && !ContainsSeenKey(seen, DashKeyPrefix, DashStyles[i].Id))
+                            count++;
+                    }
+                    break;
             }
 
             return count;
@@ -660,7 +679,8 @@ namespace CrimsonCampus
             return CountUnseenInTab(state, 0)
                  + CountUnseenInTab(state, 1)
                  + CountUnseenInTab(state, 2)
-                 + CountUnseenInTab(state, 3);
+                 + CountUnseenInTab(state, 3)
+                 + CountUnseenInTab(state, 4);
         }
 
         private static bool IsStarterFreeOutfit(WardrobeOutfitDef def)
@@ -723,6 +743,7 @@ namespace CrimsonCampus
                 }
                 return false;
             }
+            if (prefix == DashKeyPrefix) return IsRewardDashStyleUnlocked(state, id);
             if (prefix == "aura:")
             {
                 for (int i = 0; i < AuraColors.Length; i++)

@@ -135,9 +135,9 @@ namespace CrimsonCampus
                     _playerSr.sprite,
                     ghostPos,
                     _playerSr.flipX,
-                    new Color(0.68f, 0.28f, 0.96f, 0.66f),
-                    0.22f,
-                    _playerSr.sortingOrder - 1,
+                    InvisGhostTint(new Color(0.52f, 0.30f, 0.86f, 0.38f)),
+                    0.18f,
+                    _playerSr.sortingOrder - 40,
                     ghostScale,
                     0f);
             }
@@ -152,10 +152,12 @@ namespace CrimsonCampus
             _dashLandingTimer = 0f;
             _dashArcOffsetY = 0f;
             _dashCharges = Math.Max(0, _dashCharges - 1);
+            SyncDashStyle();
+            BeginSecondDashLook(dashDur);
             if (_dashCooldown <= 0f)
                 _dashCooldown = CrimsonBalance.CalcDashCooldown(_state, batDashCooldown, batDashWingsCooldown);
-            _dashTrailAccum = 0f;
             _dashAfterimageAccum = 0f;
+            BeginDashForm();
             _pointerTarget = null;
             for (int i = 0; i < _enemies.Count; i++)
                 _enemies[i].PerfectDodgedThisDash = false;
@@ -166,7 +168,7 @@ namespace CrimsonCampus
             NotifyHudSlotTriggered(0);
             NotifyTutorialDashed();
             TelemetryOnDashUsed();
-            if (!IsMorganaDuelActive())
+            if (!_secondDashLook && !IsPlayerInvisible() && !IsMorganaDuelActive())
                 _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, true);
         }
 
@@ -200,6 +202,7 @@ namespace CrimsonCampus
 
         private void UpdatePlayerMovement(float dt)
         {
+            UpdateSecondDashReadyCue();
             if (_paused || _drawerOpen || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal || _showVictoryOverlay || _isDead)
             {
                 _pointerTarget = null;
@@ -253,36 +256,15 @@ namespace CrimsonCampus
                 ClampPlayerInsideMorganaArena();
                 TryBreakMorganaAnchorsByDash(_playerPos);
 
-                _dashTrailAccum += dt;
-                if (_dashTrailAccum >= 0.055f)
-                {
-                    _dashTrailAccum = 0f;
-                    Vector2 off = UnityEngine.Random.insideUnitCircle * 0.32f;
-                    SpawnParticle(_playerPos + off + Vector2.up * (0.4f + _dashArcOffsetY), -_dashDir * 1.4f + UnityEngine.Random.insideUnitCircle * 0.75f, 0.40f, Color.white, ParticleKind.MiniBat, 0.82f);
-                }
-
                 // Envol en cloche + inclinaison directionnelle douce + squash/stretch vivant
                 _dashArcOffsetY = Mathf.Sin(prog * Mathf.PI) * 0.22f;
-                float dashEtherY = IsPlayerInvisible() ? (0.14f + Mathf.Sin(Time.time * 3.8f) * 0.09f) : 0f;
-                float rawTilt = -_dashDir.x * 13f + (_dashDir.x >= 0f ? _dashDir.y : -_dashDir.y) * 5.5f;
-                float bankEnv = Mathf.Sin(Mathf.Pow(prog, 0.72f) * Mathf.PI);
-                float tiltDeg = rawTilt * bankEnv;
+                float dashEtherY = GetInvisFloatY();
+                float bankEnv = Mathf.Clamp01(Mathf.Sin(prog * Mathf.PI) * 1.6f);
+                float tiltDeg = GetDashTilt() * bankEnv;
 
-                float wingPulse = Mathf.Sin(elapsed * 21f * Mathf.PI * 0.5f) * 0.035f;
                 float stretchEnv = Mathf.Sin(prog * Mathf.PI);
-                float dsx, dsy;
-                if (prog < 0.22f)
-                {
-                    float u = prog / 0.22f;
-                    float ease = 1f - (1f - u) * (1f - u);
-                    dsx = Mathf.Lerp(1.20f, 1.12f, ease);
-                    dsy = Mathf.Lerp(0.82f, 0.90f, ease);
-                }
-                else
-                {
-                    dsx = Mathf.Lerp(1.02f, 1.12f, stretchEnv) + wingPulse;
-                    dsy = Mathf.Lerp(0.98f, 0.90f, stretchEnv) - wingPulse * 0.8f;
-                }
+                float dsx = 1f + 0.05f * stretchEnv;
+                float dsy = 1f - 0.03f * stretchEnv;
                 Vector3 dashScale = new Vector3(dsx, dsy, 1f);
 
                 _playerMoving = true;
@@ -294,16 +276,17 @@ namespace CrimsonCampus
                     : (Mathf.RoundToInt(-_playerPos.y * 100f) + 5);
                 RefreshPlayerSprite();
 
+                UpdateDashForm(dt);
                 _dashAfterimageAccum += dt;
-                if (_dashAfterimageAccum >= 0.042f)
+                if (!DashStyle.Neon && !_secondDashLook && IsPlayerInvisible() && _dashAfterimageAccum >= 0.055f) // sinon, le voile de DashVeil suffit
                 {
                     _dashAfterimageAccum = 0f;
                     _fx?.SpawnAfterimage(
                         _playerSr.sprite,
                         _playerGo.transform.position,
                         _playerSr.flipX,
-                        new Color(0.88f, 0.16f, 0.42f, 0.58f),
-                        0.24f,
+                        InvisGhostTint(new Color(0.80f, 0.20f, 0.42f, 0.34f)),
+                        0.18f,
                         _playerSr.sortingOrder - 2,
                         dashScale,
                         tiltDeg);
@@ -315,8 +298,9 @@ namespace CrimsonCampus
                     _dashInvulnTimer = 0f;
                     _dashArcOffsetY = 0f;
                     _dashLandingTimer = DashLandingDuration;
+                    EndDashForm();
                     _playerGo.transform.localRotation = Quaternion.identity;
-                    if (!IsMorganaDuelActive())
+                    if (!_secondDashLook && !IsPlayerInvisible() && !IsMorganaDuelActive())
                         _fx?.SpawnDashBurst(_playerPos + Vector2.up * 0.4f, _dashDir, false);
                 }
 
@@ -324,6 +308,7 @@ namespace CrimsonCampus
                 return;
             }
 
+            UpdateDashForm(dt);
             Vector2 move = ReadKeyboardDirection();
 
             if (_blockWorldMouseUntilRelease)
@@ -412,7 +397,7 @@ namespace CrimsonCampus
                 _playerGo.transform.localScale = new Vector3(curS.x * (1f + settle * 0.11f), curS.y * (1f - settle * 0.10f), 1f);
             }
 
-            float etherFloatY = IsPlayerInvisible() ? (0.14f + Mathf.Sin(Time.time * 3.8f) * 0.09f) : 0f;
+            float etherFloatY = GetInvisFloatY();
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y + etherFloatY, 0f);
             _playerSr.sortingOrder = (IsSlowMoSuperActive() || IsFreezeSuperActive() || IsPlayerInvisible())
                 ? 5600
@@ -500,6 +485,7 @@ namespace CrimsonCampus
                     }
                 }
             }
+            ApplyFreezeAuraVisual(_auraSr, dt);
             if (_dashTimer > 0f)
             {
                 float dashProg = 1f - Mathf.Clamp01(_dashTimer / Mathf.Max(0.05f, _dashTotalDuration));
@@ -539,7 +525,7 @@ namespace CrimsonCampus
 
             if (invisible)
             {
-                CrimsonHdrMaterials.ApplySubtleRim(_playerSr);
+                if (!TryApplyInvisBodyMaterial()) CrimsonHdrMaterials.ApplySubtleRim(_playerSr);
             }
             else if (_playerDefaultMaterial != null && _playerSr.sharedMaterial != _playerDefaultMaterial)
             {
@@ -572,15 +558,9 @@ namespace CrimsonCampus
             bool invisible = IsPlayerInvisible();
             ApplyPlayerInvisMaterial(invisible);
 
-            if (_dashTimer > 0f)
+            if (_dashTimer > 0f && TryApplyDashFormSprite(invisible))
             {
-                float dashElapsed = Mathf.Max(0f, _dashTotalDuration - _dashTimer);
-                int batFrame = Mathf.FloorToInt(dashElapsed * 21f) % 4;
-                _playerSr.sprite = PixelSpriteFactory.GetBatDashSprite(batFrame);
-                _playerSr.flipX = _dashDir.x < -0.1f;
-                _playerSr.color = invisible
-                    ? GetEtherealInvisPlayerTint()
-                    : Color.white;
+                ApplySecondDashLook();
                 return;
             }
 
@@ -626,6 +606,7 @@ namespace CrimsonCampus
 
         private Color GetEtherealInvisPlayerTint()
         {
+            if (HasInvisVeilShader()) return Color.white; // voile entierement dessine par CrimsonInvisVeil.shader
             float t = Time.unscaledTime;
             float shimmer = 0.5f + 0.5f * Mathf.Sin(t * 2.4f);
             float breath = 0.5f + 0.5f * Mathf.Sin(t * 2.1f);

@@ -124,7 +124,7 @@ namespace CrimsonCampus
             _paused = false;
             if (_auraSr != null) _auraSr.enabled = false;
             if (_bloodShieldSr != null) _bloodShieldSr.enabled = false;
-            if (_pulseWaveSr != null) _pulseWaveSr.enabled = false;
+            ResetCharmKissPose();
 
             CreateDeathVisualHelpers();
             ApplyDeathPlayerVisuals();

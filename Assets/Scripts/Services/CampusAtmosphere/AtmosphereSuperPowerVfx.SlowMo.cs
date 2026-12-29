@@ -16,10 +16,8 @@ namespace CrimsonCampus
 
             if (isEnter)
             {
-                // Single crisp golden shockwave expanding into suspended time
-                _fx.SpawnRing(center, "chrono_gold_ring", ChronoGold, 96, 0.35f, 8.8f, 0.42f, 0f, 5608, 42f);
-
-                // Discreet warm golden halo
+                // L'onde elle-meme est dessinee en pixels nets par CrimsonSuperPowers.SlowMoFx.cs
+                // Discreet warm golden halo (behind the vampire)
                 _fx.SpawnCue(
                     VfxSpriteAtlas.GetSoftGlowSprite("chrono_wave_bloom", ChronoGold, 64),
                     center,
@@ -29,10 +27,10 @@ namespace CrimsonCampus
                     2.8f,
                     3.4f,
                     0f,
-                    PixelDraw.Alpha(ChronoAmber, 0.38f),
+                    PixelDraw.Alpha(ChronoAmber, 0.20f),
                     PixelDraw.Alpha(ChronoGold, 0f),
                     0.32f,
-                    5600
+                    5588
                 );
 
                 // 8 fine horological sparks braking sharply into suspended time
@@ -44,21 +42,20 @@ namespace CrimsonCampus
                     float life = Random.Range(0.75f, 1.10f);
 
                     TransientParticle sp = _fx.AcquireParticle();
-                    sp.Sr = _ctx.AcquireTransientRenderer("ChronoSpark", VfxSpriteAtlas.GetChronoSparkSprite(), 5625);
+                    sp.Sr = _ctx.AcquireTransientRenderer("ChronoSpark", SlowMoArt.GetSpark(i % 2 == 1), 5589);
                     CrimsonHdrMaterials.ApplyGlow(sp.Sr);
                     sp.Kind = TransientKind.RuneFragment;
-                    sp.ScaleMode = ScaleCurve.PopOut;
-                    sp.Pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 0.25f;
+                    sp.ScaleMode = ScaleCurve.Linear;
+                    sp.Pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 0.95f;
                     sp.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd);
                     sp.Drag = 6.2f;
-                    sp.RotSpeed = Random.Range(-95f, 95f);
                     sp.TwinkleSpeed = 14f;
                     sp.TwinkleAmp = 0.34f;
                     sp.Phase = Random.Range(0f, Mathf.PI * 2f);
                     sp.Life = life;
                     sp.MaxLife = life;
-                    sp.StartScale = Random.Range(0.62f, 0.92f);
-                    sp.EndScale = 0.16f;
+                    sp.StartScale = 1f;
+                    sp.EndScale = 1f;
                     sp.UseMidColor = true;
                     sp.StartColor = ChronoWhiteGold;
                     sp.MidColor = (i % 4 == 0) ? ChronoAmethyst : ChronoGold;
@@ -68,9 +65,6 @@ namespace CrimsonCampus
             }
             else
             {
-                // Reverse contracting implosion ring snapping back to the vampire
-                _fx.SpawnRing(center, "chrono_exit_ring", ChronoAmber, 96, 7.2f, 0.25f, 0.28f, 0f, 5608, -82f);
-
                 // Compact golden snap bloom at the center
                 _fx.SpawnCue(
                     VfxSpriteAtlas.GetSoftGlowSprite("chrono_wave_bloom", ChronoGold, 64),
@@ -81,10 +75,10 @@ namespace CrimsonCampus
                     0.95f,
                     0.25f,
                     0f,
-                    PixelDraw.Alpha(ChronoWhiteGold, 0.34f),
+                    PixelDraw.Alpha(ChronoWhiteGold, 0.20f),
                     PixelDraw.Alpha(ChronoGold, 0f),
                     0.26f,
-                    5600
+                    5588
                 );
 
                 // 6 converging horological sparks snapping inward toward the vampire
@@ -96,20 +90,18 @@ namespace CrimsonCampus
                     const float life = 0.29f;
 
                     TransientParticle sp = _fx.AcquireParticle();
-                    sp.Sr = _ctx.AcquireTransientRenderer("ChronoSpark", VfxSpriteAtlas.GetChronoSparkSprite(), 5625);
+                    sp.Sr = _ctx.AcquireTransientRenderer("ChronoSpark", SlowMoArt.GetSpark(i % 2 == 1), 5589);
                     CrimsonHdrMaterials.ApplyGlow(sp.Sr);
                     sp.Kind = TransientKind.RuneFragment;
                     sp.ScaleMode = ScaleCurve.EaseOut;
                     sp.Pos = center + dir * 2.6f;
                     sp.Vel = -dir * 8.5f;
                     sp.Drag = 0f;
-                    sp.OrientToVelocity = true;
-                    sp.StretchBySpeed = 0.10f;
                     sp.Phase = Random.Range(0f, Mathf.PI * 2f);
                     sp.Life = life;
                     sp.MaxLife = life;
-                    sp.StartScale = 0.45f;
-                    sp.EndScale = 0.82f;
+                    sp.StartScale = 1f;
+                    sp.EndScale = 1f;
                     sp.UseMidColor = true;
                     sp.StartColor = PixelDraw.Alpha(ChronoAmber, 0.25f);
                     sp.MidColor = ChronoGold;
@@ -128,21 +120,20 @@ namespace CrimsonCampus
             float life = Random.Range(1.10f, 1.70f);
 
             TransientParticle p = _fx.AcquireParticle();
-            p.Sr = _ctx.AcquireTransientRenderer("ChronoAmbientMote", VfxSpriteAtlas.GetChronoSparkSprite(), 5585);
+            p.Sr = _ctx.AcquireTransientRenderer("ChronoAmbientMote", SlowMoArt.GetSpark(Random.value < 0.6f), 5585);
             CrimsonHdrMaterials.ApplyGlow(p.Sr);
             p.Kind = TransientKind.RuneFragment;
-            p.ScaleMode = ScaleCurve.BellPulse;
+            p.ScaleMode = ScaleCurve.Linear;
             p.Pos = pos;
             p.Vel = new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd);
             p.Drag = 0.25f;
-            p.RotSpeed = Random.Range(-18f, 18f);
             p.TwinkleSpeed = Random.Range(3.2f, 5.4f);
             p.TwinkleAmp = 0.30f;
             p.Phase = Random.Range(0f, Mathf.PI * 2f);
             p.Life = life;
             p.MaxLife = life;
-            p.StartScale = Random.Range(0.38f, 0.68f);
-            p.EndScale = 0.08f;
+            p.StartScale = 1f;
+            p.EndScale = 1f;
             p.UseMidColor = true;
             p.StartColor = PixelDraw.Alpha(ChronoWhiteGold, 0.05f);
             p.MidColor = PixelDraw.Alpha(ChronoAmber, Random.Range(0.68f, 0.88f));

@@ -140,39 +140,12 @@ namespace CrimsonCampus
                     float crackT = cracking ? GetFreezeCrackProgress01() : 0f;
                     float jolt01 = e.FreezeCrackJoltTimer > 0f ? Mathf.Clamp01(e.FreezeCrackJoltTimer / FreezeCrackJoltDuration) : 0f;
 
-                    Color frozenTint = new Color(0.64f, 0.90f, 1f, 1f);
+                    Color frozenTint = new Color(0.84f, 0.95f, 1f, 1f);
                     float tintWhite = cracking ? (0.18f * crackT + 0.35f * jolt01) : 0f;
                     e.Sr.color = tintWhite > 0.001f ? Color.Lerp(frozenTint, Color.white, Mathf.Clamp01(tintWhite)) : frozenTint;
 
-                    if (e.IceBlockSr != null)
-                    {
-                        Sprite targetIce = cracking ? GetIcePrisonCrackedSprite() : GetIcePrisonSprite();
-                        if (e.IceBlockSr.sprite != targetIce)
-                            e.IceBlockSr.sprite = targetIce;
-                        e.IceBlockSr.enabled = true;
-                        e.IceBlockSr.sortingOrder = e.Sr.sortingOrder + 2;
-
-                        float baseScale = GetEnemyIceBlockBaseScale(e.Kind);
-                        e.IceBlockSr.transform.localScale = EvaluateIceEruptionScale(e.FreezeAnimElapsed, baseScale);
-                        e.IceBlockSr.flipX = e.Go != null ? (e.Go.GetInstanceID() & 1) != 0 : (i & 1) != 0;
-
-                        if (jolt01 > 0.001f)
-                        {
-                            e.IceBlockSr.color = Color.Lerp(new Color(0.86f, 0.96f, 1f, 0.94f), Color.white, jolt01);
-                        }
-                        else if (cracking)
-                        {
-                            e.IceBlockSr.color = Color.Lerp(
-                                new Color(0.84f, 0.96f, 1f, 0.92f),
-                                new Color(0.94f, 0.99f, 1f, 0.97f),
-                                0.45f * crackT);
-                        }
-                        else
-                        {
-                            float shimmer = 0.89f + 0.07f * Mathf.Sin(Time.unscaledTime * 2.6f + i * 1.3f);
-                            e.IceBlockSr.color = new Color(0.86f, 0.97f, 1f, shimmer);
-                        }
-                    }
+                    ApplyIcePrison(e.IceBlockSr, e.Sr, GetIcePrisonSize(e.Kind), e.FreezeAnimElapsed, jolt01);
+                    HideFrozenEnemyRings(e);
 
                     if (e.Go != null)
                     {
@@ -195,12 +168,7 @@ namespace CrimsonCampus
                     e.FreezeWaveHit = false;
                     e.FreezeAnimElapsed = 0f;
                     e.FreezeCrackJoltTimer = 0f;
-                    if (e.IceBlockSr != null)
-                    {
-                        e.IceBlockSr.enabled = false;
-                        e.IceBlockSr.flipX = false;
-                        e.IceBlockSr.transform.localScale = Vector3.one * GetEnemyIceBlockBaseScale(e.Kind);
-                    }
+                    if (e.IceBlockSr != null) e.IceBlockSr.enabled = false;
                     if (e.Go != null)
                         e.Go.transform.position = new Vector3(e.Pos.x, e.Pos.y, 0f);
                 }

@@ -43,13 +43,7 @@ namespace CrimsonCampus
                 _dashInvulnTimer = Mathf.Max(0f, _dashInvulnTimer - dt);
 
             if (_pulseWaveAlpha > 0f)
-            {
-                _pulseWaveScale += dt * 13f;
                 _pulseWaveAlpha = Mathf.Max(0f, _pulseWaveAlpha - dt * 2.0f);
-                _pulseWaveSr.enabled = _pulseWaveAlpha > 0.01f;
-                _pulseWaveSr.transform.localScale = Vector3.one * _pulseWaveScale;
-                _pulseWaveSr.color = new Color(1f, 1f, 1f, _pulseWaveAlpha);
-            }
 
             bool atAltar = IsPlayerAtAltar();
             int totalGirls = GetTotalGirls();

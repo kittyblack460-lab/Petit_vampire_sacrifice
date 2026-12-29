@@ -135,6 +135,7 @@ namespace CrimsonCampus
         public string wardrobeHairColorId = "midnight";
         public string wardrobeEyeColorId = "default";
         public string wardrobeAuraColorId = "default";
+        public string wardrobeDashStyleId = "gothic"; // apparence du Dash : gothic ou neon
         public bool wardrobeShowCrown = true;
         public int wardrobeSeenUnlockCount = -1;
         public List<string> wardrobeSeenItemIds = new List<string>();
@@ -352,6 +353,8 @@ namespace CrimsonCampus
             else
                 wardrobeAuraColorId = resolvedAura.Id;
 
+            wardrobeDashStyleId = WardrobeCatalog.ResolveDashStyle(this).Id;
+
             if (wardrobePresets == null) wardrobePresets = new WardrobePresetSlot[3];
             else if (wardrobePresets.Length != 3) Array.Resize(ref wardrobePresets, 3);
             for (int i = 0; i < wardrobePresets.Length; i++)
@@ -369,6 +372,7 @@ namespace CrimsonCampus
                     if (p.hairColorId == null) p.hairColorId = WardrobeCatalog.DefaultHairColorId;
                     if (p.eyeColorId == null) p.eyeColorId = WardrobeCatalog.DefaultEyeColorId;
                     if (p.auraColorId == null) p.auraColorId = WardrobeCatalog.DefaultAuraColorId;
+                    if (p.dashStyleId == null) p.dashStyleId = "";
                     continue;
                 }
 
@@ -389,6 +393,7 @@ namespace CrimsonCampus
 
                 WardrobeAuraColorDef pa = WardrobeCatalog.FindAuraColor(p.auraColorId);
                 p.auraColorId = WardrobeCatalog.IsAuraColorUnlocked(this, pa) ? pa.Id : WardrobeCatalog.DefaultAuraColorId;
+                p.dashStyleId = WardrobeCatalog.ResolvePresetDashStyle(this, p.dashStyleId);
             }
 
             if (wardrobeSeenItemIds == null)

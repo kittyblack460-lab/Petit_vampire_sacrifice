@@ -33,9 +33,8 @@ namespace CrimsonCampus
                 return;
             }
             _pulseCooldown = _state.upgrades.Contains("fangs") ? 1.8f : 2.8f;
-            _pulseWaveScale = 0.8f;
             _pulseWaveAlpha = 0.95f;
-            _pulseWaveSr.enabled = true;
+            StartCharmKissPose();
             _audio.Play("pulse");
             TriggerHapticCharmPulse();
             NotifyHudSlotTriggered(1);
@@ -46,10 +45,7 @@ namespace CrimsonCampus
             float charmGain = 0.72f * (wavePlus ? 1.35f : 1.0f);
             _fx?.SpawnWinkWave(_playerPos, pulseRange);
             if (wavePlus)
-            {
-                _fx?.SpawnWinkWave(_playerPos, pulseRange * 1.08f);
-                SpawnParticle(_playerPos + Vector2.up * 0.4f, Vector2.zero, 0.50f, GameCatalog.Hex("#ec4899"), ParticleKind.PerfectDodgeRing, 1.15f);
-            }
+                TriggerHypnoWave(_playerPos, pulseRange);
             OnBossCharmPulseTriggered(_playerPos, pulseRange);
             OnMorganaCharmPulseTriggered(_playerPos);
 
@@ -59,11 +55,10 @@ namespace CrimsonCampus
                 if (Vector2.Distance(g.Pos, _playerPos) > pulseRange) continue;
                 CalmPanickedGirl(g);
                 g.CharmProgress += g.IsTeddyBearGirl ? (0.72f / TeddyCharmTimeMultiplier) : charmGain;
-                SpawnBurst(g.Pos + Vector2.up * 0.7f, wavePlus ? 5 : 3, GameCatalog.Hex(g.IsTeddyBearGirl ? "#c026d3" : (wavePlus ? "#ec4899" : "#f43f5e")));
-                _fx?.SpawnCharmSparkle(g.Pos + Vector2.up * 0.7f);
-                if (g.CharmProgress >= 1f) CollectGirl(g, i);
+                float heartDelay = AtmosphereCharmVfx.GetWaveArrival(Vector2.Distance(g.Pos, _playerPos), pulseRange);
+                if (g.CharmProgress >= 1f) CollectGirl(g, i, heartDelay);
+                else _fx?.SpawnCharmBurst(g.Go.transform, g.Pos, 2, heartDelay);
             }
-            SpawnBurst(_playerPos + Vector2.up * 0.7f, wavePlus ? 9 : 5, GameCatalog.Hex(wavePlus ? "#f472b6" : "#fb7185"));
         }
 
         private void SpawnBurst(Vector2 pos, int count, Color color)
@@ -321,6 +316,7 @@ namespace CrimsonCampus
             }
 
             UpdateVarehimPortals(dt);
+            UpdateHypnoWave(dt);
         }
     }
 }

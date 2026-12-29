@@ -173,6 +173,7 @@ namespace CrimsonCampus
     /// - Accessories across 3 slots (Head, Face, Neck)
     /// - Hairstyles (5 cuts) & Hair colors (8 circular color swatches)
     /// - Eye colors (7) & Aura colors (6) in WardrobeCatalog.Extras.cs
+    /// - Dash forms (2) in WardrobeCatalog.DashStyles.cs
     /// </summary>
     public static partial class WardrobeCatalog
     {
@@ -759,11 +760,11 @@ namespace CrimsonCampus
                 if (IsEyeColorUnlocked(state, EyeColors[i])) count++;
             for (int i = 0; i < AuraColors.Length; i++)
                 if (IsAuraColorUnlocked(state, AuraColors[i])) count++;
-            return count;
+            return count + CountUnlockedDashStyles(state);
         }
 
         public static int CountTotalItems() =>
-            Outfits.Length + Accessories.Length + HairStyles.Length + HairColors.Length + EyeColors.Length + AuraColors.Length;
+            Outfits.Length + Accessories.Length + HairStyles.Length + HairColors.Length + EyeColors.Length + AuraColors.Length + DashStyles.Length;
 
         public static VampireAppearance BuildAppearance(SaveState state)
         {

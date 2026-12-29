@@ -154,10 +154,11 @@ namespace CrimsonCampus
                     if (haloSr != null)
                     {
                         haloSr.enabled = true;
+                        haloSr.sprite = GetFrozenBoltSprite(p.Pos);
                         if (p.Sr != null) haloSr.sortingOrder = p.Sr.sortingOrder + 1;
                         haloSr.transform.localRotation = Quaternion.identity;
 
-                        float shimmer = 0.78f + 0.14f * Mathf.Sin(Time.unscaledTime * 2.4f + i * 1.1f);
+                        float shimmer = 0.94f + 0.06f * Mathf.Sin(Time.unscaledTime * 2.4f + i * 1.1f);
                         float pulse01 = GetFreezeCrackPulse01();
                         Color baseHalo = new Color(0.84f, 0.97f, 1f, shimmer);
                         if (pulse01 > 0.001f)

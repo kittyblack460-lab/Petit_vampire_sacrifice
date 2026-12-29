@@ -152,6 +152,8 @@ namespace CrimsonCampus
         public float TumbleSpeed;
         public bool OrientToVelocity;
         public float StretchBySpeed;
+        public Sprite[] Frames; // images propres a la particule : en boucle si FrameFps > 0, sinon etalees sur sa vie
+        public float FrameFps;
         public bool UseMidColor;
         public Color StartColor;
         public Color MidColor;
@@ -184,6 +186,8 @@ namespace CrimsonCampus
             TumbleSpeed = 0f;
             OrientToVelocity = false;
             StretchBySpeed = 0f;
+            Frames = null;
+            FrameFps = 0f;
             UseMidColor = false;
             StartColor = Color.white;
             MidColor = Color.white;
