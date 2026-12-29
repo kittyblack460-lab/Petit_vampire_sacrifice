@@ -10,7 +10,7 @@ namespace CrimsonCampus
         private const float AltarCalmEnemyRange = 17f;
         private const float GardenCell = 3.7f;
 
-        private readonly List<Rect> _pavedRects = new List<Rect>(32);
+        private readonly List<Rect> _gardenPavedRects = new List<Rect>(32);
         private SpriteRenderer _altarBaseVisualSr;
         private Transform _groundMist;
         private Vector3 _groundMistHome;
@@ -69,7 +69,7 @@ namespace CrimsonCampus
 
         private void RegisterPavedRect(Vector2 center, Vector2 size)
         {
-            _pavedRects.Add(new Rect(center.x - size.x * 0.5f, center.y - size.y * 0.5f, size.x, size.y));
+            _gardenPavedRects.Add(new Rect(center.x - size.x * 0.5f, center.y - size.y * 0.5f, size.x, size.y));
         }
 
         private void BuildGothicGarden(Transform parent, MapVariantDefinition map)
@@ -99,7 +99,7 @@ namespace CrimsonCampus
                     Vector2 pos = new Vector2(
                         (gx + 0.12f + 0.76f * PixelDraw.Hash01(gx, gy, 72)) * GardenCell,
                         (gy + 0.12f + 0.76f * PixelDraw.Hash01(gx, gy, 73)) * GardenCell);
-                    if (IsPointBlocked(pos.x, pos.y, 0.85f) || IsPaved(pos, 0.7f)) continue;
+                    if (IsPointBlocked(pos.x, pos.y, 0.85f) || IsGardenPaved(pos, 0.7f)) continue;
                     PlaceGardenPiece(parent, map, pos, PixelDraw.Hash01(gx, gy, 74));
                 }
             }
@@ -129,11 +129,11 @@ namespace CrimsonCampus
             sr.color = Color.Lerp(Color.white, map.BaseGroundTint, 0.35f);
         }
 
-        private bool IsPaved(Vector2 p, float pad)
+        private bool IsGardenPaved(Vector2 p, float pad)
         {
-            for (int i = 0; i < _pavedRects.Count; i++)
+            for (int i = 0; i < _gardenPavedRects.Count; i++)
             {
-                Rect r = _pavedRects[i];
+                Rect r = _gardenPavedRects[i];
                 if (p.x > r.xMin - pad && p.x < r.xMax + pad && p.y > r.yMin - pad && p.y < r.yMax + pad) return true;
             }
             return false;

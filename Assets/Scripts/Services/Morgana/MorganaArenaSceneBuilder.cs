@@ -433,6 +433,7 @@ namespace CrimsonCampus
                     l.Lit = true;
                     l.Original.enabled = false;
                     l.Flame.enabled = true;
+                    SetWarmPool(l.Original, false);
                     if (l.Glow != null)
                     {
                         l.GlowSprite = l.Glow.sprite;
@@ -443,13 +444,24 @@ namespace CrimsonCampus
             }
         }
 
+        // Halo chaud au sol du decor original : il jurerait sous une flamme violette
+        private static void SetWarmPool(SpriteRenderer lamp, bool on)
+        {
+            Transform pool = lamp.transform.Find("LightPool");
+            if (pool != null) pool.gameObject.SetActive(on);
+        }
+
         private void RestoreMapLights()
         {
             for (int i = 0; i < _lights.Count; i++)
             {
                 EclipseLight l = _lights[i];
                 if (!l.Lit) continue;
-                if (l.Original != null) l.Original.enabled = true;
+                if (l.Original != null)
+                {
+                    l.Original.enabled = true;
+                    SetWarmPool(l.Original, true);
+                }
                 if (l.Glow != null) l.Glow.sprite = l.GlowSprite;
             }
             _lights.Clear();

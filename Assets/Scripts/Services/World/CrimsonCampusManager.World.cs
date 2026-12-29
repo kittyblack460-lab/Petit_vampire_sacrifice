@@ -201,7 +201,7 @@ namespace CrimsonCampus
             _campusWorldRoot = worldRoot;
             _fx.Initialize(worldRoot.transform);
             BeginWorldV2(map);
-            _pavedRects.Clear();
+            _gardenPavedRects.Clear();
 
             // Pourtour nocturne etendu (empeche toute bordure abrupte lors d'un zoom arriere en 21:9 / 32:9)
             GameObject outerBackdrop = new GameObject("OuterVoidBackdrop");
