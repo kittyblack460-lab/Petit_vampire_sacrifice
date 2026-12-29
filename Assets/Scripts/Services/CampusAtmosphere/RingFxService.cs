@@ -109,6 +109,14 @@ namespace CrimsonCampus
             SpawnRingInternal(pos, key, col, texSize, startR, endR, duration, delay, sortingOrder, rotSpeed, Mathf.Clamp01(peakAlpha), false);
         }
 
+        // Sacrifice, morsure et amelioration ; l'Ascension garde ses anneaux
+        private static bool IsRitualRing(string key)
+        {
+            return key.StartsWith("sac_", System.StringComparison.Ordinal)
+                || key.StartsWith("bite_", System.StringComparison.Ordinal)
+                || key.StartsWith("upgrade_", System.StringComparison.Ordinal);
+        }
+
         private void SpawnRingInternal(Vector2 pos, string key, Color col, int texSize, float startR, float endR, float duration, float delay, int sortingOrder, float rotSpeed, float peakAlpha, bool useHdrPulse)
         {
             if (_rings.Count >= MaxRings)
@@ -122,13 +130,16 @@ namespace CrimsonCampus
             Sprite sp = useHdrPulse
                 ? VfxSpriteAtlas.GetShockwaveRingSprite(key, col, texSize)
                 : VfxSpriteAtlas.GetDelicateSingleRingSprite(key, col, texSize);
+            Color tint = Color.white;
+            if (EnvArtV2.WorldActive && IsRitualRing(key))
+                sp = AltarVisualService.GetWaveSprite(sp, col, out tint);
             SpriteRenderer sr = _ctx.AcquireTransientRenderer("RingFx", sp, sortingOrder);
             if (useHdrPulse)
                 CrimsonHdrMaterials.ApplyMagicPulse(sr);
             sr.transform.position = new Vector3(pos.x, pos.y, 0f);
             sr.transform.localScale = Vector3.one * startR;
-            Color startCol = new Color(1f, 1f, 1f, peakAlpha);
-            sr.color = startR > endR ? new Color(1f, 1f, 1f, 0.05f * peakAlpha) : startCol;
+            Color startCol = new Color(tint.r, tint.g, tint.b, peakAlpha);
+            sr.color = startR > endR ? new Color(tint.r, tint.g, tint.b, 0.05f * peakAlpha) : startCol;
             sr.enabled = delay <= 0f;
 
             ExpandingRingFx fx = _pool.Count > 0 ? _pool.Pop() : new ExpandingRingFx();
@@ -141,7 +152,7 @@ namespace CrimsonCampus
             fx.Delay = Mathf.Max(0f, delay);
             fx.RotSpeed = rotSpeed;
             fx.StartColor = startCol;
-            fx.EndColor = new Color(1f, 1f, 1f, 0f);
+            fx.EndColor = new Color(tint.r, tint.g, tint.b, 0f);
             _rings.Add(fx);
         }
 

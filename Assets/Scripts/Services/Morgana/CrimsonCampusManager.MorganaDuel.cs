@@ -420,6 +420,8 @@ namespace CrimsonCampus
 
                 MorganaAnimPose pose = GetCurrentMorganaAnimPose();
                 int frameToDraw = pose == MorganaAnimPose.PreShootWindup ? GetMorganaPreShootAnimFrame() : _morganaAnimFrame;
+                if (pose == MorganaAnimPose.DefeatDissolve && CharacterArtV2.Active) // les petales ne se reforment pas
+                    frameToDraw = Mathf.Clamp(Mathf.FloorToInt(_morganaModeElapsed / MorganaDuelDefeatSec * 4f), 0, 3);
                 _morganaAntagSr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, frameToDraw, _morganaDuelPhase >= 3);
                 _morganaAntagSr.flipX = _playerPos.x < _morganaPos.x;
                 _morganaAntagSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 12;

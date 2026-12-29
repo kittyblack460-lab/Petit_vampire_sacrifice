@@ -7,13 +7,16 @@ namespace CrimsonCampus
     /// </summary>
     public partial class CrimsonCampusManager
     {
-        // 4 designs, puis Vampire, Contour, Papier, Retour
+        // 4 designs, puis Vampire, Contour, Papier, Decor, Retour
         private const int DesignItemVampire = CharacterDesignArt.ModeCount;
         private const int DesignItemContour = DesignItemVampire + 1;
         private const int DesignItemPaper = DesignItemContour + 1;
-        private const int DesignItemBack = DesignItemPaper + 1;
+        private const int DesignItemWorld = DesignItemPaper + 1;
+        private const int DesignItemBack = DesignItemWorld + 1;
         private const int DesignTabItemCount = DesignItemBack + 1;
+        private const int DesignTabRowCount = DesignTabItemCount - DesignItemVampire + 1;
         private const int DesignPreviewSlots = 7;
+        private static readonly Color AscensionSealGold = new Color(1f, 0.86f, 0.52f, 1f); // sceau v2 quand l'Ascension est prete
         private bool _designPlayerLeft;
 
         private void SetCharacterDesign(int mode)
@@ -53,17 +56,49 @@ namespace CrimsonCampus
             if (g.Dir == 2) g.DesignLeft = true;
             else if (g.Dir == 3) g.DesignLeft = false;
 
-            Sprite sp = CharacterDesignArt.Active
-                ? CharacterDesignArt.GetGirl(CharacterDesignArt.Mode, g.Type.Index, inLove, g.DesignLeft, Mathf.FloorToInt(g.WalkTimer), !walking)
-                : null;
+            g.Walk.Step(g.Pos, 3f, 7f, 17f);
+            Sprite sp = CharacterArtV2.GetGirl(g.Type.Index, inLove, g.DesignLeft, in g.Walk, walking);
+            if (sp == null && CharacterDesignArt.Active)
+                sp = CharacterDesignArt.GetGirl(CharacterDesignArt.Mode, g.Type.Index, inLove, g.DesignLeft, Mathf.FloorToInt(g.WalkTimer), !walking);
             g.Sr.sprite = sp != null
                 ? sp
                 : PixelSpriteFactory.GetGirlSprite(g.Type, inLove, g.Dir, walking ? g.Frame : 0, g.Variant);
         }
 
-        private static void ApplyEnemyDesign(EnemyEntity e)
+        private static string GetEnemyArtName(EnemyKind kind)
+        {
+            switch (kind)
+            {
+                case EnemyKind.Hunter: return "chasseur";
+                case EnemyKind.HunterElite: return "chasseur_elite";
+                case EnemyKind.Werewolf: return "loup";
+                case EnemyKind.WerewolfAlpha: return "loup_alpha";
+                case EnemyKind.PackHound: return "chien";
+                case EnemyKind.Exorcist: return "exorciste";
+                case EnemyKind.Varehim: return "varehim";
+                case EnemyKind.WerewolfBoss: return "boss_fenrir";
+                default: return null;
+            }
+        }
+
+        private static void ApplyEnemyDesign(EnemyEntity e, bool attacking = false)
         {
             if (!CharacterDesignArt.Active) return;
+            string art = CharacterArtV2.Active ? GetEnemyArtName(e.Kind) : null;
+            if (art != null)
+            {
+                bool beast = e.Kind == EnemyKind.Werewolf || e.Kind == EnemyKind.WerewolfAlpha || e.Kind == EnemyKind.WerewolfBoss || e.Kind == EnemyKind.PackHound;
+                e.Walk.Step(e.Pos, beast && e.Kind != EnemyKind.WerewolfBoss ? 8f : 4f, beast ? 9f : 7f, beast ? 20f : 18f);
+                Sprite v2 = attacking
+                    ? CharacterArtV2.Get(art, CharacterArtV2.Anim.Attack, Mathf.FloorToInt(Time.time * 11f))
+                    : (e.Walk.IsStill ? CharacterArtV2.Get(art, CharacterArtV2.Anim.Idle, Mathf.FloorToInt(Time.time * 5.5f)) : null);
+                if (v2 == null) v2 = CharacterArtV2.Get(art, CharacterArtV2.Anim.Walk, e.Walk.Frame);
+                if (v2 != null)
+                {
+                    e.Sr.sprite = v2;
+                    return;
+                }
+            }
             int mode = CharacterDesignArt.Mode;
             int frame = Mathf.FloorToInt(e.WalkTimer);
             Sprite sp = null;
@@ -77,11 +112,11 @@ namespace CrimsonCampus
         private void UpdateAltarDesign()
         {
             if (_altarRingSr == null) return;
-            bool active = CharacterDesignArt.Active;
+            bool active = CharacterDesignArt.Active && !AltarEvolutionService.UsesV2Base; // le socle v2 gagne pour tous les designs
             _altarRingSr.enabled = !active || _altarShowingAscension;
             _altarRingSr.color = active
                 ? new Color(1f, 0.90f, 0.62f, 0.16f + 0.08f * Mathf.Sin(Time.time * 3f))
-                : Color.white;
+                : (_altarShowingAscension && EnvArtV2.WorldActive && EnvArtV2.Has("autel_sceau") ? AscensionSealGold : Color.white);
         }
 
         private Sprite GetDesignPreviewSprite(int mode, int slot, int frame)
@@ -112,16 +147,17 @@ namespace CrimsonCampus
             else if (idx == DesignItemVampire) SetVampireLook(VampireLookArt.Look + 1);
             else if (idx == DesignItemContour) SetCharacterContour(CharacterContour.Style + 1, CharacterContour.Paper);
             else if (idx == DesignItemPaper) SetCharacterContour(CharacterContour.Style, CharacterContour.Paper + 1);
+            else if (idx == DesignItemWorld) SetWorldArt(WorldArtSetting.Mode + 1);
             else ClosePauseOptionsPage();
         }
 
         private bool IsPauseDesignTabOpen() => _pausePage == PausePage.Options && _pauseOptionsTab == PauseTabDesign;
 
-        // Haut / bas : designs, vampire, contour, papier, retour
+        // Haut / bas : designs, vampire, contour, papier, decor, retour
         private void MovePauseDesignFocus(int dir)
         {
             int row = _pauseFocusIdx < DesignItemVampire ? 0 : _pauseFocusIdx - DesignItemVampire + 1;
-            row = (row + dir + 5) % 5;
+            row = (row + dir + DesignTabRowCount) % DesignTabRowCount;
             _pauseFocusIdx = row == 0 ? CharacterDesignArt.Mode : DesignItemVampire + row - 1;
         }
 
@@ -136,6 +172,8 @@ namespace CrimsonCampus
                 SetCharacterContour(CharacterContour.Style + dir, CharacterContour.Paper);
             else if (_pauseFocusIdx == DesignItemPaper)
                 SetCharacterContour(CharacterContour.Style, CharacterContour.Paper + dir);
+            else if (_pauseFocusIdx == DesignItemWorld)
+                SetWorldArt(WorldArtSetting.Mode + dir);
         }
 
         // Ligne "< reglage >" : renvoie -1, +1, ou 0 si rien n'est clique
@@ -204,7 +242,12 @@ namespace CrimsonCampus
             step = DrawDesignStepper("paper", new Rect(x + halfW + gap, rowY, halfW, 32f), paperLbl, paper > 0, DesignItemPaper);
             if (step != 0) SetCharacterContour(style, paper + step);
 
-            if (DrawPauseMenuButton("pdesign_back", new Rect(x + (w - 190f) * 0.5f, btnY, 190f, 34f), T("RETOUR"), _btnRedStyle, DesignItemBack))
+            // Decor de la carte a gauche, retour a droite
+            int world = WorldArtSetting.Mode;
+            step = DrawDesignStepper("world", new Rect(x, btnY, halfW, 34f), WorldArtSetting.GetLabel(world), world > 0, DesignItemWorld);
+            if (step != 0) SetWorldArt(world + step);
+
+            if (DrawPauseMenuButton("pdesign_back", new Rect(x + halfW + gap + (halfW - 190f) * 0.5f, btnY, 190f, 34f), T("RETOUR"), _btnRedStyle, DesignItemBack))
                 ClosePauseOptionsPage();
         }
     }

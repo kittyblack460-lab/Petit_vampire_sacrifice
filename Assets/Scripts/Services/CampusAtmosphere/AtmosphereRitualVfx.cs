@@ -41,7 +41,7 @@ namespace CrimsonCampus
                     float life = Random.Range(0.36f, 0.55f);
 
                     TransientParticle dr = _fx.AcquireParticle();
-                    dr.Sr = _ctx.AcquireTransientRenderer("SacBloodDrop", VfxSpriteAtlas.GetBloodDropSprite(1), 5745);
+                    dr.Sr = _ctx.AcquireTransientRenderer("SacBloodDrop", EnvArtV2.Fit("goutte_sang", 1, VfxSpriteAtlas.GetBloodDropSprite(1)), 5745);
                     dr.Kind = TransientKind.BloodDrop;
                     dr.ScaleMode = ScaleCurve.PopOut;
                     dr.Pos = center + Vector2.up * 0.28f + Random.insideUnitCircle * 0.28f;
@@ -81,7 +81,7 @@ namespace CrimsonCampus
             // Layer 2: Central radiant bloom + crisp pixel-art impact flash
             Color bloomCol = atAltar ? Gold : Crimson;
             _fx.SpawnCue(
-                VfxSpriteAtlas.GetSoftGlowSprite("sac_climax_bloom", bloomCol, 64),
+                EnvArtV2.Fit("halo_rond", 0, VfxSpriteAtlas.GetSoftGlowSprite("sac_climax_bloom", bloomCol, 64)),
                 center + Vector2.up * 0.35f,
                 Vector2.zero,
                 0f,
@@ -96,7 +96,7 @@ namespace CrimsonCampus
             );
 
             _fx.SpawnCue(
-                VfxSpriteAtlas.GetPixelHaloSprite("sac_impact_halo", atAltar ? WarmIvory : Rose, 48),
+                EnvArtV2.Fit("onde_sacrifice", 0, VfxSpriteAtlas.GetPixelHaloSprite("sac_impact_halo", atAltar ? WarmIvory : Rose, 48)),
                 center + Vector2.up * 0.35f,
                 Vector2.zero,
                 0f,
@@ -119,7 +119,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.45f, 0.72f);
 
                 TransientParticle vx = _fx.AcquireParticle();
-                vx.Sr = _ctx.AcquireTransientRenderer("SacVortex", VfxSpriteAtlas.GetBloodDropSprite(i % 3), 5735);
+                vx.Sr = _ctx.AcquireTransientRenderer("SacVortex", EnvArtV2.Fit("goutte_sang", i % 3, VfxSpriteAtlas.GetBloodDropSprite(i % 3)), 5735);
                 vx.Kind = TransientKind.VortexSwirl;
                 vx.ScaleMode = ScaleCurve.BellPulse;
                 vx.Anchor = center + Vector2.up * 0.25f;
@@ -153,7 +153,7 @@ namespace CrimsonCampus
                 Color runeCol = (i % 2 == 0) ? Gold : Rose;
 
                 TransientParticle rn = _fx.AcquireParticle();
-                rn.Sr = _ctx.AcquireTransientRenderer("SacRune", VfxSpriteAtlas.GetRuneFragmentSprite(i % 4), 5755);
+                rn.Sr = _ctx.AcquireTransientRenderer("SacRune", EnvArtV2.Fit("rune_volante", i % 4, VfxSpriteAtlas.GetRuneFragmentSprite(i % 4)), 5755);
                 rn.Kind = TransientKind.SpiralStar;
                 rn.ScaleMode = ScaleCurve.PopOut;
                 rn.Anchor = center + Vector2.up * 0.25f;
@@ -186,7 +186,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.45f, 0.80f);
 
                 TransientParticle dr = _fx.AcquireParticle();
-                dr.Sr = _ctx.AcquireTransientRenderer("SacBloodDrop", VfxSpriteAtlas.GetBloodDropSprite(1), 5745);
+                dr.Sr = _ctx.AcquireTransientRenderer("SacBloodDrop", EnvArtV2.Fit("goutte_sang", 1, VfxSpriteAtlas.GetBloodDropSprite(1)), 5745);
                 dr.Kind = TransientKind.BloodDrop;
                 dr.ScaleMode = ScaleCurve.PopOut;
                 dr.Pos = center + Vector2.up * 0.35f + Random.insideUnitCircle * 0.45f;
@@ -216,7 +216,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.68f, 1.30f);
 
                 TransientParticle em = _fx.AcquireParticle();
-                em.Sr = _ctx.AcquireTransientRenderer("SacEmber", VfxSpriteAtlas.GetEmberSprite(), 5740);
+                em.Sr = _ctx.AcquireTransientRenderer("SacEmber", EnvArtV2.Fit("braise", i % 4, VfxSpriteAtlas.GetEmberSprite()), 5740);
                 em.Kind = TransientKind.Ember;
                 em.ScaleMode = ScaleCurve.PopOut;
                 em.Pos = center + Random.insideUnitCircle * 0.85f;
@@ -250,7 +250,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.55f, 1.05f);
 
                 TransientParticle sp = _fx.AcquireParticle();
-                sp.Sr = _ctx.AcquireTransientRenderer("SacSparkle", VfxSpriteAtlas.GetSparkleSprite(1), 5760);
+                sp.Sr = _ctx.AcquireTransientRenderer("SacSparkle", EnvArtV2.Fit("etincelle", i % 6, VfxSpriteAtlas.GetSparkleSprite(1)), 5760);
                 sp.Kind = TransientKind.Sparkle;
                 sp.ScaleMode = ScaleCurve.PopOut;
                 sp.Pos = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * Random.Range(0.2f, 1.0f);
@@ -292,7 +292,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.32f, 0.58f);
 
                 TransientParticle d = _fx.AcquireParticle();
-                d.Sr = _ctx.AcquireTransientRenderer("BiteBlood", VfxSpriteAtlas.GetBloodDropSprite(i % 2), 5770);
+                d.Sr = _ctx.AcquireTransientRenderer("BiteBlood", EnvArtV2.Fit("goutte_sang", i % 2, VfxSpriteAtlas.GetBloodDropSprite(i % 2)), 5770);
                 d.Kind = TransientKind.BloodDrop;
                 d.ScaleMode = ScaleCurve.PopOut;
                 d.Pos = pos + Random.insideUnitCircle * 0.25f;
@@ -360,7 +360,7 @@ namespace CrimsonCampus
             _fx.SpawnRing(pos + Vector2.up * 0.4f, "upgrade_gold", Gold, 96, 0.35f, 3.4f, 0.52f, 0f, 5260, 52f);
             _fx.SpawnRing(pos + Vector2.up * 0.4f, "upgrade_rose", HotRose, 64, 0.25f, 2.3f, 0.46f, 0.08f, 5261, -66f);
             _fx.SpawnCue(
-                VfxSpriteAtlas.GetSoftGlowSprite("upgrade_bloom", Gold, 64),
+                EnvArtV2.Fit("halo_rond", 0, VfxSpriteAtlas.GetSoftGlowSprite("upgrade_bloom", Gold, 64)),
                 pos + Vector2.up * 0.6f,
                 Vector2.zero,
                 0f,
@@ -381,7 +381,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.72f, 1.05f);
 
                 TransientParticle rn = _fx.AcquireParticle();
-                rn.Sr = _ctx.AcquireTransientRenderer("UpgradeRune", VfxSpriteAtlas.GetRuneFragmentSprite(i % 4), 5785);
+                rn.Sr = _ctx.AcquireTransientRenderer("UpgradeRune", EnvArtV2.Fit("rune_volante", i % 4, VfxSpriteAtlas.GetRuneFragmentSprite(i % 4)), 5785);
                 rn.Kind = TransientKind.SpiralStar;
                 rn.ScaleMode = ScaleCurve.PopOut;
                 rn.Anchor = pos + Vector2.up * 0.35f;
@@ -410,7 +410,7 @@ namespace CrimsonCampus
                 Color starCol = (i % 3 == 0) ? WarmIvory : Gold;
 
                 TransientParticle st = _fx.AcquireParticle();
-                st.Sr = _ctx.AcquireTransientRenderer("UpgradeSpiralStar", VfxSpriteAtlas.GetSparkleSprite(i % 3), 5780);
+                st.Sr = _ctx.AcquireTransientRenderer("UpgradeSpiralStar", EnvArtV2.Fit("etincelle", i % 6, VfxSpriteAtlas.GetSparkleSprite(i % 3)), 5780);
                 st.Kind = TransientKind.SpiralStar;
                 st.ScaleMode = ScaleCurve.PopOut;
                 st.Pos = pos + Vector2.up * 0.25f;
@@ -441,7 +441,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.34f, 0.58f);
 
                 TransientParticle em = _fx.AcquireParticle();
-                em.Sr = _ctx.AcquireTransientRenderer("UpgradeStreak", VfxSpriteAtlas.GetSparkStreakSprite(), 5770);
+                em.Sr = _ctx.AcquireTransientRenderer("UpgradeStreak", EnvArtV2.Fit("trainee_etincelle", 0, VfxSpriteAtlas.GetSparkStreakSprite()), 5770);
                 em.Kind = TransientKind.SparkStreak;
                 em.ScaleMode = ScaleCurve.EaseOut;
                 em.Pos = pos + Vector2.up * 0.55f;

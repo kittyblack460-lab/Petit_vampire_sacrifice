@@ -112,9 +112,7 @@ namespace CrimsonCampus
             bool canAscend = CrimsonBalance.CalcRunPrestigePoints(_state, true, false) >= 1 && !IsAscensionBlockedByVarehim();
             if (!force && canAscend == _altarShowingAscension) return;
             _altarShowingAscension = canAscend;
-            _altarRingSr.sprite = canAscend
-                ? PixelSpriteFactory.GetAltarAscensionSprite()
-                : PixelSpriteFactory.GetAltarSprite();
+            _altarRingSr.sprite = AltarVisualService.GetSealSprite(canAscend);
         }
 
         private void UpdatePassiveBloodTithe(float dt)

@@ -266,6 +266,7 @@ namespace CrimsonCampus
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
             LateUpdateCharacterContour();
             LateUpdateSlowMoTargets();
+            LateUpdateWorldV2(Time.unscaledDeltaTime);
         }
 
         private bool IsMenuSlowMotionActive()

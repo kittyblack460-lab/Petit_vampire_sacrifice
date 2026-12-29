@@ -427,7 +427,9 @@ namespace CrimsonCampus
                 {
                     MapZoneLabel z = map.Zones[i];
                     if (z != null && z.Bounds.Contains(pos))
-                        return CrimsonLoc.Pick(z.NameFr, z.NameEn, z.NameEs);
+                        return z.NameDe != null
+                            ? CrimsonLoc.Pick6(z.NameFr, z.NameEn, z.NameEs, z.NameDe, z.NameIt, z.NamePt)
+                            : CrimsonLoc.Pick(z.NameFr, z.NameEn, z.NameEs);
                 }
                 return CrimsonLoc.Pick(map.DefaultZoneFr, map.DefaultZoneEn, map.DefaultZoneEs);
             }

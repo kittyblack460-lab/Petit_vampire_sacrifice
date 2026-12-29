@@ -75,6 +75,8 @@ namespace CrimsonCampus
 
         public static Sprite GetSprite(MorganaAnimPose pose, int frame, bool phase3Awakened = false)
         {
+            Sprite v2 = CharacterArtV2.GetMorgana(pose, frame);
+            if (v2 != null) return v2;
             Sprite design = CharacterDesignArt.GetMorgana(CharacterDesignArt.Mode, frame * 2);
             return design != null ? design : GetOriginalSprite(pose, frame, phase3Awakened);
         }

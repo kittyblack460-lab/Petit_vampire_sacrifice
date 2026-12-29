@@ -72,19 +72,8 @@ namespace CrimsonCampus
                 && _state.eternalNightAchieved
                 && (prevMap == null || !string.Equals(prevMap.Id, next.Id, StringComparison.OrdinalIgnoreCase));
 
-            ResetTreeClimbState();
-            _pointerTarget = null;
             _dashTimer = 0f;
-
-            // Tear down old world cleanly without losing ambient mist or transient pools
-            _fx?.PrepareWorldRebuild();
-            if (_campusWorldRoot != null)
-            {
-                Destroy(_campusWorldRoot);
-                _campusWorldRoot = null;
-            }
-
-            BuildCampusWorld();
+            RebuildWorldForActiveMap();
             ClearProjectiles();
             ClearHolyWaterZones();
             if (switchingToNewPostGameChallenge)
@@ -131,6 +120,23 @@ namespace CrimsonCampus
             }
         }
 
+        private void RebuildWorldForActiveMap()
+        {
+            ResetTreeClimbState();
+            _pointerTarget = null;
+
+            // Tear down old world cleanly without losing ambient mist or transient pools
+            _fx?.PrepareWorldRebuild();
+            if (_campusWorldRoot != null)
+            {
+                _campusWorldRoot.SetActive(false); // Destroy n'agit qu'en fin d'image
+                Destroy(_campusWorldRoot);
+                _campusWorldRoot = null;
+            }
+
+            BuildCampusWorld();
+        }
+
         private Vector2 FindSafeWalkablePos(Vector2 desired, float pad)
         {
             if (!IsPointBlocked(desired.x, desired.y, pad))
@@ -150,12 +156,12 @@ namespace CrimsonCampus
             return WorldConfig.AltarPos + new Vector2(0f, -6f);
         }
 
-        private void RelocateEntitiesOutOfBlockedTiles()
+        private void RelocateEntitiesOutOfBlockedTiles(bool regroupFollowers = true)
         {
             for (int i = 0; i < _followers.Count; i++)
             {
                 GirlEntity f = _followers[i];
-                if (f == null) continue;
+                if (f == null || (!regroupFollowers && !IsPointBlocked(f.Pos.x, f.Pos.y, 0.55f))) continue;
                 float ang = (i * 0.85f) % (Mathf.PI * 2f);
                 float dist = 1.6f + (i % 5) * 0.45f;
                 Vector2 target = FindSafeWalkablePos(_playerPos + new Vector2(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist), 0.55f);
@@ -194,13 +200,14 @@ namespace CrimsonCampus
             GameObject worldRoot = new GameObject("CampusWorld_" + map.Id);
             _campusWorldRoot = worldRoot;
             _fx.Initialize(worldRoot.transform);
+            BeginWorldV2(map);
 
             // Pourtour nocturne etendu (empeche toute bordure abrupte lors d'un zoom arriere en 21:9 / 32:9)
             GameObject outerBackdrop = new GameObject("OuterVoidBackdrop");
             outerBackdrop.transform.SetParent(worldRoot.transform);
             outerBackdrop.transform.position = new Vector3(WorldConfig.WorldW * 0.5f, WorldConfig.WorldH * 0.5f, 0f);
             SpriteRenderer bgsr = outerBackdrop.AddComponent<SpriteRenderer>();
-            bgsr.sprite = EnvironmentSpriteAtlas.GetGroundTileSprite(map.BaseGroundKind);
+            bgsr.sprite = GetWorldGroundSprite(map.BaseGroundKind);
             bgsr.drawMode = SpriteDrawMode.Tiled;
             bgsr.size = new Vector2(WorldConfig.WorldW + 64f, WorldConfig.WorldH + 44f);
             Color outerTint = CrimsonDisplayProfile.IsOledProfileActive
@@ -214,7 +221,7 @@ namespace CrimsonCampus
             baseGround.transform.SetParent(worldRoot.transform);
             baseGround.transform.position = new Vector3(WorldConfig.WorldW * 0.5f, WorldConfig.WorldH * 0.5f, 0f);
             SpriteRenderer gsr = baseGround.AddComponent<SpriteRenderer>();
-            gsr.sprite = EnvironmentSpriteAtlas.GetGroundTileSprite(map.BaseGroundKind);
+            gsr.sprite = GetWorldGroundSprite(map.BaseGroundKind);
             gsr.drawMode = SpriteDrawMode.Tiled;
             gsr.size = new Vector2(WorldConfig.WorldW, WorldConfig.WorldH);
             gsr.color = map.BaseGroundTint;
@@ -241,6 +248,8 @@ namespace CrimsonCampus
                 }
             }
 
+            BuildWorldV2Ground(worldRoot.transform, map);
+
             // Gothic blood splatters on the ground
             if (map.BloodSpots != null)
             {
@@ -261,7 +270,7 @@ namespace CrimsonCampus
             }
 
             // Perimeter gothic wrought-iron fences
-            if (map.ShowPerimeterFence)
+            if (map.ShowPerimeterFence && !TryBuildWorldV2Fence(worldRoot.transform, map, gateGap))
             {
                 float fenceHalfW = (WorldConfig.WorldW - gateGap) * 0.5f;
                 CreateTiledFence(worldRoot.transform, "FenceN_L", new Vector2(fenceHalfW * 0.5f, WorldConfig.WorldH - 0.85f), new Vector2(fenceHalfW, 1.5f), true, -9985, map.FenceTint);
@@ -281,7 +290,7 @@ namespace CrimsonCampus
                 for (int i = 0; i < map.RectObstacles.Length; i++)
                 {
                     MapObstacleRect obs = map.RectObstacles[i];
-                    if (obs == null) continue;
+                    if (obs == null || TrySpawnWorldV2Hedge(worldRoot.transform, obs)) continue;
                     GameObject oGo = new GameObject("Obs_" + (string.IsNullOrEmpty(obs.Id) ? i.ToString() : obs.Id));
                     oGo.transform.SetParent(worldRoot.transform);
                     oGo.transform.position = new Vector3(obs.Bounds.x, obs.Bounds.y, 0f);
@@ -308,6 +317,7 @@ namespace CrimsonCampus
                     SpriteRenderer bsr = bGo.AddComponent<SpriteRenderer>();
                     bsr.sprite = EnvironmentSpriteAtlas.GetBuildingSprite(b);
                     bsr.sortingOrder = Mathf.RoundToInt(-b.Bounds.y * 100f);
+                    ApplyWorldV2Building(worldRoot.transform, b, bsr, map);
 
                     Color spillCol = new Color(b.WindowColor.r, b.WindowColor.g, b.WindowColor.b, 0.34f);
                     Sprite spillSprite = VfxSpriteAtlas.GetWindowSpillSprite(spillCol);
@@ -321,8 +331,14 @@ namespace CrimsonCampus
                         float scale = s == 1 ? 1.35f : 1.15f;
                         spGo.transform.localScale = new Vector3(scale, scale, 1f);
                         SpriteRenderer spSr = spGo.AddComponent<SpriteRenderer>();
-                        spSr.sprite = spillSprite;
                         spSr.sortingOrder = -9981;
+                        // Map v3 : tache ronde au sol, sans trainee ; masquee quand la vraie lumiere est active
+                        if (TryRegisterWorldV2Glow(spSr, "halo_sol", spillCol, 3f * scale, 1.8f, 0.06f))
+                        {
+                            _worldGroundGlows.Add(spSr);
+                            continue;
+                        }
+                        spSr.sprite = spillSprite;
                         _fx.RegisterFlickerLight(spSr, 0.92f, scale, 1.8f, 0.06f);
                     }
                 }
@@ -373,16 +389,19 @@ namespace CrimsonCampus
                     SpriteRenderer lsr = lGo.AddComponent<SpriteRenderer>();
                     lsr.sprite = EnvironmentSpriteAtlas.GetLampSprite();
                     lsr.sortingOrder = Mathf.RoundToInt(-lp.y * 100f);
+                    ApplyWorldV2Lamp(lsr, lp, i);
 
                     GameObject glowGo = new GameObject("LampGlow");
                     glowGo.transform.SetParent(lGo.transform);
                     glowGo.transform.localPosition = new Vector3(0f, 0.9f, 0f);
                     glowGo.transform.localScale = Vector3.one * 2.8f;
                     SpriteRenderer glowSr = glowGo.AddComponent<SpriteRenderer>();
-                    glowSr.sprite = lampGlowSprite;
                     glowSr.sortingOrder = -9980;
-                    _fx.RegisterFlickerLight(glowSr, 0.92f, 2.8f, 3.8f, 0.10f);
                     _fx.RegisterLampPoint(lp);
+                    if (_worldV2Active) _worldGroundGlows.Add(glowSr);
+                    if (TryRegisterWorldV2Glow(glowSr, "halo_sol", map.LampGlowColor, 5.6f, 3.8f, 0.10f)) continue;
+                    glowSr.sprite = lampGlowSprite;
+                    _fx.RegisterFlickerLight(glowSr, 0.92f, 2.8f, 3.8f, 0.10f);
                 }
             }
 
@@ -392,7 +411,7 @@ namespace CrimsonCampus
                 for (int i = 0; i < map.Props.Length; i++)
                 {
                     CampusSceneryData.PropPlacement p = map.Props[i];
-                    if (p == null) continue;
+                    if (p == null || TrySpawnWorldV2Prop(worldRoot.transform, p, i)) continue;
                     GameObject pGo = new GameObject("Prop_" + p.Kind + "_" + i);
                     pGo.transform.SetParent(worldRoot.transform);
                     pGo.transform.position = new Vector3(p.Pos.x, p.Pos.y, 0f);
@@ -409,35 +428,9 @@ namespace CrimsonCampus
                         _fx.RegisterAnimatedSprite(psr, frames, fps);
                     }
 
-                    if (p.Kind == "brazier" || p.Kind == "candelabra")
-                    {
-                        _fx.RegisterBrazierPoint(p.Pos + Vector2.up * 0.8f);
-                    }
-                    else if (p.Kind == "ground_puddle")
-                    {
-                        _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 0.95f, 0.55f, false));
-                    }
-                    else if (p.Kind == "fountain")
-                    {
-                        _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 1.15f, 0.75f, true));
-                    }
-
-                    if (p.HasWarmGlow)
-                    {
-                        GameObject pgGo = new GameObject("PropGlow");
-                        pgGo.transform.SetParent(pGo.transform);
-                        float glowY = p.Kind == "campus_gate" ? 1.2f
-                            : (p.Kind == "fountain" ? 0.6f
-                            : (p.Kind == "candelabra" ? 1.15f : 0.75f));
-                        pgGo.transform.localPosition = new Vector3(0f, glowY, 0f);
-                        pgGo.transform.localScale = Vector3.one * p.GlowScale;
-                        SpriteRenderer pgSr = pgGo.AddComponent<SpriteRenderer>();
-                        string glowKey = "prop_glow_" + p.Kind + "_" + ColorUtility.ToHtmlStringRGB(p.GlowColor);
-                        pgSr.sprite = VfxSpriteAtlas.GetSoftGlowSprite(glowKey, p.GlowColor, 64);
-                        pgSr.sortingOrder = -9980;
-                        bool isFire = p.Kind == "brazier" || p.Kind == "candelabra";
-                        _fx.RegisterFlickerLight(pgSr, 0.92f, p.GlowScale, isFire ? 6.5f : 3.2f, isFire ? 0.16f : 0.10f);
-                    }
+                    RegisterPropAmbience(p);
+                    if (p.HasWarmGlow) AttachPropGlow(pGo.transform, p);
+                    DecorateWorldV2Prop(pGo.transform, p, false);
 
                     if (p.SwaysInWind)
                     {
@@ -446,7 +439,45 @@ namespace CrimsonCampus
                 }
             }
 
+            BuildWorldV2Scenery(worldRoot.transform, map);
             RebuildNavGrid();
+        }
+
+        private void RegisterPropAmbience(CampusSceneryData.PropPlacement p)
+        {
+            if (p.Kind == "brazier" || p.Kind == "candelabra")
+            {
+                _fx.RegisterBrazierPoint(p.Pos + Vector2.up * 0.8f);
+            }
+            else if (p.Kind == "ground_puddle")
+            {
+                _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 0.95f, 0.55f, false));
+            }
+            else if (p.Kind == "fountain")
+            {
+                _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 1.15f, 0.75f, true));
+            }
+        }
+
+        private void AttachPropGlow(Transform prop, CampusSceneryData.PropPlacement p)
+        {
+            GameObject pgGo = new GameObject("PropGlow");
+            pgGo.transform.SetParent(prop);
+            float glowY = p.Kind == "campus_gate" ? 1.2f
+                : (p.Kind == "fountain" ? 0.6f
+                : (p.Kind == "candelabra" ? 1.15f : 0.75f));
+            pgGo.transform.localPosition = new Vector3(0f, glowY, 0f);
+            pgGo.transform.localScale = Vector3.one * p.GlowScale;
+            SpriteRenderer pgSr = pgGo.AddComponent<SpriteRenderer>();
+            pgSr.sortingOrder = -9980;
+            if (_worldV2Active) _worldGroundGlows.Add(pgSr);
+            bool isFire = p.Kind == "brazier" || p.Kind == "candelabra";
+            float speed = isFire ? 6.5f : 3.2f;
+            float amp = isFire ? 0.16f : 0.10f;
+            if (TryRegisterWorldV2Glow(pgSr, "halo_rond", p.GlowColor, 2f * p.GlowScale, speed, amp)) return;
+            string glowKey = "prop_glow_" + p.Kind + "_" + ColorUtility.ToHtmlStringRGB(p.GlowColor);
+            pgSr.sprite = VfxSpriteAtlas.GetSoftGlowSprite(glowKey, p.GlowColor, 64);
+            _fx.RegisterFlickerLight(pgSr, 0.92f, p.GlowScale, speed, amp);
         }
 
         private void BuildClassicCrossSurfaces(Transform parent, float cx, float cy, MapVariantDefinition map)
@@ -504,7 +535,9 @@ namespace CrimsonCampus
             altarGlowGo.transform.localPosition = Vector3.zero;
             altarGlowGo.transform.localScale = Vector3.one * (5.2f * altarScale);
             SpriteRenderer altarGlowSr = altarGlowGo.AddComponent<SpriteRenderer>();
-            altarGlowSr.sprite = VfxSpriteAtlas.GetSoftGlowSprite("altar_glow_" + map.Id, map.AltarGlowColor, 64);
+            Sprite paintedGlow = VfxSpriteAtlas.GetSoftGlowSprite("altar_glow_" + map.Id, map.AltarGlowColor, 64);
+            altarGlowSr.sprite = EnvArtV2.Fit("halo_rond", 0, paintedGlow);
+            if (altarGlowSr.sprite != paintedGlow) altarGlowSr.color = map.AltarGlowColor; // image v2 blanche
             altarGlowSr.sortingOrder = -9979;
             _fx.RegisterFlickerLight(altarGlowSr, 0.90f, 5.2f * altarScale, 2.2f, 0.14f);
 
@@ -513,7 +546,7 @@ namespace CrimsonCampus
             altarBaseGo.transform.localPosition = Vector3.zero;
             altarBaseGo.transform.localScale = Vector3.one * altarScale;
             SpriteRenderer altarBaseSr = altarBaseGo.AddComponent<SpriteRenderer>();
-            altarBaseSr.sprite = EnvironmentSpriteAtlas.GetAltarBaseSprite();
+            altarBaseSr.sprite = EnvArtV2.Fit("autel_socle", 1, EnvironmentSpriteAtlas.GetAltarBaseSprite());
             altarBaseSr.sortingOrder = -9978;
 
             GameObject altarSanctuaryGo = new GameObject("AltarSanctuaryAura");
@@ -521,7 +554,7 @@ namespace CrimsonCampus
             altarSanctuaryGo.transform.localPosition = Vector3.zero;
             altarSanctuaryGo.transform.localScale = Vector3.one * WorldConfig.AltarSanctuaryRadius;
             _altarSanctuarySr = altarSanctuaryGo.AddComponent<SpriteRenderer>();
-            _altarSanctuarySr.sprite = VfxSpriteAtlas.GetAltarSanctuaryAuraSprite();
+            _altarSanctuarySr.sprite = EnvArtV2.Fit("autel_aura", 0, VfxSpriteAtlas.GetAltarSanctuaryAuraSprite());
             _altarSanctuarySr.sortingOrder = -9976;
             _altarSanctuarySr.enabled = WorldConfig.AltarSanctuaryEnabled;
 
@@ -530,14 +563,17 @@ namespace CrimsonCampus
             altarSigilGo.transform.localPosition = Vector3.zero;
             altarSigilGo.transform.localScale = Vector3.one * altarScale;
             _altarRingSr = altarSigilGo.AddComponent<SpriteRenderer>();
-            _altarRingSr.sprite = EnvironmentSpriteAtlas.GetAltarSigilSprite(false);
+            _altarRingSr.sprite = AltarVisualService.GetSealSprite(false);
             _altarRingSr.sortingOrder = -9975;
 
             GameObject altarChargeGo = new GameObject("AltarCharge");
             altarChargeGo.transform.SetParent(altarGo.transform);
             altarChargeGo.transform.localPosition = Vector3.zero;
             _altarChargeSr = altarChargeGo.AddComponent<SpriteRenderer>();
-            _altarChargeSr.sprite = PixelSpriteFactory.GetRingSprite("altar_charge", 64, new Color(0.95f, 0.15f, 0.25f, 0.18f), GameCatalog.Hex("#f2cc72"), 3f);
+            Color chargeGold = GameCatalog.Hex("#f2cc72");
+            _altarChargeSr.sprite = AltarVisualService.GetWaveSprite(
+                PixelSpriteFactory.GetRingSprite("altar_charge", 64, new Color(0.95f, 0.15f, 0.25f, 0.18f), chargeGold, 3f), chargeGold, out Color chargeTint);
+            _altarChargeSr.color = chargeTint;
             _altarChargeSr.sortingOrder = -9974;
             _altarChargeSr.enabled = false;
 
@@ -552,6 +588,7 @@ namespace CrimsonCampus
             {
                 _altarGroundMemory.RebuildFromSave(map.AltarPos, _state.runAltarMemoryMinor, _state.runAltarMemoryMajor, _state.runAltarMemoryEclipse);
             }
+            RegisterWorldV2AltarLights(map.AltarPos, altarScale, altarGlowSr);
         }
 
         private void SpawnWorldTree(Transform parent, string name, int climbIndex, Vector2 pos, int style, bool registerClimbable)
@@ -562,8 +599,9 @@ namespace CrimsonCampus
             SpriteRenderer tsr = tGo.AddComponent<SpriteRenderer>();
             tsr.sprite = EnvironmentSpriteAtlas.GetTreeSprite(style);
             tsr.sortingOrder = Mathf.RoundToInt(-pos.y * 100f);
-            _fx.RegisterSwayObject(tGo.transform, 2.2f, 1.4f);
+            if (!_worldV2Active) _fx.RegisterSwayObject(tGo.transform, 2.2f, 1.4f); // v2 : le feuillage bouge, pas le tronc
             if (style == 0 || style == 1) _fx.RegisterCherryTreePoint(pos);
+            ApplyWorldV2Tree(tsr, style);
             if (registerClimbable && climbIndex >= 0) RegisterClimbableTree(climbIndex, pos, tGo.transform, tsr);
         }
 
@@ -573,7 +611,7 @@ namespace CrimsonCampus
             go.transform.SetParent(parent);
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = EnvironmentSpriteAtlas.GetGroundTileSprite(surfaceKind);
+            sr.sprite = GetWorldGroundSprite(surfaceKind);
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = size;
             sr.color = tint;
@@ -631,6 +669,7 @@ namespace CrimsonCampus
             _playerGo = new GameObject("VampirePlayer");
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
             _playerSr = _playerGo.AddComponent<SpriteRenderer>();
+            CampusGroundShadows.Attach(_playerGo.transform, 0.9f, 1.1f, 0.8f); // visible sur la map v2 seulement
 
             GameObject auraGo = new GameObject("CharmAura");
             auraGo.transform.SetParent(_playerGo.transform);

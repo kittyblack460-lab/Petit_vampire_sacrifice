@@ -34,7 +34,13 @@ namespace CrimsonCampus
             ApplyContour(_playerSr, true, GetContourMood());
             for (int i = 0; i < _roamingGirls.Count; i++) ApplyContour(_roamingGirls[i]?.Sr);
             for (int i = 0; i < _followers.Count; i++) ApplyContour(_followers[i]?.Sr);
-            for (int i = 0; i < _enemies.Count; i++) ApplyContour(_enemies[i]?.Sr);
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                EnemyEntity e = _enemies[i];
+                if (e == null) continue;
+                ApplyContour(e.Sr);
+                EnemySpotlightService.SyncRim(e.SpotlightRig, e.Sr);
+            }
             ApplyContour(_bossSr);
             ApplyContour(_morganaAntagSr);
             // Les doubles suivent Morgana, sinon le contour trahirait la vraie

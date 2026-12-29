@@ -237,7 +237,7 @@ namespace CrimsonCampus
             OpenPauseOptionsPage();
             SelectPauseOptionsTab(PauseTabDesign);
             int focusStart = _pauseFocusIdx;
-            for (int i = 0; i < 5; i++) MovePauseDesignFocus(1);
+            for (int i = 0; i < DesignTabRowCount; i++) MovePauseDesignFocus(1);
             bool loops = _pauseFocusIdx == focusStart;
             MovePauseDesignFocus(1);
             for (int i = 0; i < 3; i++)

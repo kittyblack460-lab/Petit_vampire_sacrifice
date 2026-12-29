@@ -92,11 +92,11 @@ namespace CrimsonCampus
             if (!_initialized) Initialize();
         }
 
-        public static void SetVfxLevel(int level)
+        public static void SetVfxLevel(int level, bool persist = true)
         {
             EnsureInitialized();
             _vfxLevel = Mathf.Clamp(level, LevelOff, LevelHigh);
-            PlayerPrefs.SetInt(PrefVfxLevel, _vfxLevel);
+            if (persist) PlayerPrefs.SetInt(PrefVfxLevel, _vfxLevel);
         }
 
         public static void SetScreenShakeEnabled(bool enabled)

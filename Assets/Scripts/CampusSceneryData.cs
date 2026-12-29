@@ -23,6 +23,8 @@ namespace CrimsonCampus
             public Color GlowColor;
             public float GlowScale;
             public bool SwaysInWind;
+            public bool ArtFlip; // map v3 : image retournee
+            public int ArtFrame; // map v2 : numero de l'image a partir de 1, 0 = au hasard
         }
 
         [Serializable]

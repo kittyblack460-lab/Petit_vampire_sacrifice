@@ -166,7 +166,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.36f, 0.62f);
 
                 TransientParticle sp = _fx.AcquireParticle();
-                sp.Sr = _ctx.AcquireTransientRenderer("SacTierStreak", VfxSpriteAtlas.GetSparkStreakSprite(), 5762);
+                sp.Sr = _ctx.AcquireTransientRenderer("SacTierStreak", EnvArtV2.Fit("trainee_etincelle", 0, VfxSpriteAtlas.GetSparkStreakSprite()), 5762);
                 CrimsonHdrMaterials.ApplyGlow(sp.Sr);
                 sp.Kind = TransientKind.SparkStreak;
                 sp.ScaleMode = ScaleCurve.EaseOut;
@@ -190,7 +190,7 @@ namespace CrimsonCampus
         private void SpawnCentralHdrHalo(Vector2 center, float startScale, float endScale, float duration, Color coreColor, Color midColor, Color fadeColor)
         {
             TransientParticle halo = _fx.AcquireParticle();
-            halo.Sr = _ctx.AcquireTransientRenderer("SacTierHdrHalo", VfxSpriteAtlas.GetContrastedHaloSprite("sac_tier_hdr_halo", midColor, 64), 5156);
+            halo.Sr = _ctx.AcquireTransientRenderer("SacTierHdrHalo", EnvArtV2.Fit("halo_rond", 0, VfxSpriteAtlas.GetContrastedHaloSprite("sac_tier_hdr_halo", midColor, 64)), 5156);
             CrimsonHdrMaterials.ApplySubtleRim(halo.Sr);
             halo.Kind = TransientKind.RuneFragment;
             halo.ScaleMode = ScaleCurve.EaseOut;
@@ -220,7 +220,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.72f, 1.18f);
 
                 TransientParticle rn = _fx.AcquireParticle();
-                rn.Sr = _ctx.AcquireTransientRenderer("SacTierRune", VfxSpriteAtlas.GetRuneFragmentSprite(i % 4), 5759);
+                rn.Sr = _ctx.AcquireTransientRenderer("SacTierRune", EnvArtV2.Fit("rune_volante", i % 4, VfxSpriteAtlas.GetRuneFragmentSprite(i % 4)), 5759);
                 if (secondStrand) CrimsonHdrMaterials.ApplyMagicPulse(rn.Sr);
                 else CrimsonHdrMaterials.ApplyGlow(rn.Sr);
                 rn.Kind = TransientKind.VortexSwirl;
@@ -257,7 +257,9 @@ namespace CrimsonCampus
                 Color petalCol = (i % 2 == 0) ? DarkPetalObsidian : DarkPetalCrimson;
 
                 TransientParticle pt = _fx.AcquireParticle();
-                pt.Sr = _ctx.AcquireTransientRenderer("SacDarkPetal", VfxSpriteAtlas.GetSakuraPetalSprite(i % 3), 5752);
+                Sprite pinkPetal = VfxSpriteAtlas.GetSakuraPetalSprite(i % 3);
+                Sprite petalSprite = EnvArtV2.Fit("autel_petale_noir", i % 3, pinkPetal);
+                pt.Sr = _ctx.AcquireTransientRenderer("SacDarkPetal", petalSprite, 5752);
                 pt.Kind = TransientKind.VortexSwirl;
                 pt.ScaleMode = ScaleCurve.PopOut;
                 pt.Anchor = center + Vector2.up * 0.28f;
@@ -277,6 +279,11 @@ namespace CrimsonCampus
                 pt.StartColor = DarkPetalCrimson;
                 pt.MidColor = petalCol;
                 pt.EndColor = PixelDraw.Alpha(DarkPetalObsidian, 0f);
+                if (petalSprite != pinkPetal) // image v2 deja noire : la teinter la rendrait invisible
+                {
+                    pt.StartColor = pt.MidColor = Color.white;
+                    pt.EndColor = new Color(1f, 1f, 1f, 0f);
+                }
                 _fx.AddTransientParticle(pt);
             }
         }
@@ -291,7 +298,7 @@ namespace CrimsonCampus
                 float life = Random.Range(0.46f, 0.82f);
 
                 TransientParticle dr = _fx.AcquireParticle();
-                dr.Sr = _ctx.AcquireTransientRenderer("SacTierBloodDrop", VfxSpriteAtlas.GetBloodDropSprite(i % 3), 5748);
+                dr.Sr = _ctx.AcquireTransientRenderer("SacTierBloodDrop", EnvArtV2.Fit("goutte_sang", i % 3, VfxSpriteAtlas.GetBloodDropSprite(i % 3)), 5748);
                 dr.Kind = TransientKind.BloodDrop;
                 dr.ScaleMode = ScaleCurve.PopOut;
                 dr.Pos = center + Vector2.up * 0.35f + Random.insideUnitCircle * 0.45f;
@@ -315,7 +322,7 @@ namespace CrimsonCampus
         private void SpawnConvergingRitualBeams(Vector2 center, Color startTint, Color peakTint, float startRadius, float duration)
         {
             const int beamCount = 6;
-            Sprite beamSprite = VfxSpriteAtlas.GetLightBeamSprite();
+            Sprite beamSprite = EnvArtV2.Fit("rayon_rituel", 0, VfxSpriteAtlas.GetLightBeamSprite());
             for (int i = 0; i < beamCount; i++)
             {
                 float angDeg = i * 60f + 15f;
@@ -349,7 +356,7 @@ namespace CrimsonCampus
         private void SpawnAltarLightColumn(Vector2 center, float duration)
         {
             TransientParticle col = _fx.AcquireParticle();
-            col.Sr = _ctx.AcquireTransientRenderer("SacAltarColumn", VfxSpriteAtlas.GetCrimsonSkyBeamSprite(), 5160);
+            col.Sr = _ctx.AcquireTransientRenderer("SacAltarColumn", EnvArtV2.Fit("rayon_rituel", 0, VfxSpriteAtlas.GetCrimsonSkyBeamSprite()), 5160);
             CrimsonHdrMaterials.ApplyGlow(col.Sr);
             col.Kind = TransientKind.RuneFragment;
             col.ScaleMode = ScaleCurve.PopOut;
@@ -371,7 +378,7 @@ namespace CrimsonCampus
 
         private void SpawnEclipseDoubleSkyBeam(Vector2 center, float duration)
         {
-            Sprite skyBeam = VfxSpriteAtlas.GetCrimsonSkyBeamSprite();
+            Sprite skyBeam = EnvArtV2.Fit("rayon_rituel", 0, VfxSpriteAtlas.GetCrimsonSkyBeamSprite());
 
             // Outer wide blood-purple sheath anchored squarely on the Altar dais
             TransientParticle sheath = _fx.AcquireParticle();
@@ -420,7 +427,7 @@ namespace CrimsonCampus
         {
             // In-world obsidian-indigo swirling eclipse vortex with purple-gold rim around the Altar
             TransientParticle vortex = _fx.AcquireParticle();
-            vortex.Sr = _ctx.AcquireTransientRenderer("SacEclipseGroundVortex", GetEclipseGroundVortexSprite(), -9971);
+            vortex.Sr = _ctx.AcquireTransientRenderer("SacEclipseGroundVortex", EnvArtV2.Fit("vortex_eclipse", 0, GetEclipseGroundVortexSprite()), -9971);
             vortex.Kind = TransientKind.RuneFragment;
             vortex.ScaleMode = ScaleCurve.EaseOut;
             vortex.Pos = center;
@@ -458,7 +465,7 @@ namespace CrimsonCampus
                 float vyArc = gravity * life * Random.Range(0.47f, 0.56f);
 
                 TransientParticle drop = _fx.AcquireParticle();
-                drop.Sr = _ctx.AcquireTransientRenderer("SacFallingBloodDrop", VfxSpriteAtlas.GetBloodDropSprite(i % 3), 5749);
+                drop.Sr = _ctx.AcquireTransientRenderer("SacFallingBloodDrop", EnvArtV2.Fit("goutte_sang", i % 3, VfxSpriteAtlas.GetBloodDropSprite(i % 3)), 5749);
                 drop.Kind = TransientKind.BloodDrop;
                 drop.ScaleMode = ScaleCurve.PopOut;
                 drop.Pos = center + Vector2.up * 0.42f + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang) * 0.65f) * startJitter;
@@ -538,7 +545,7 @@ namespace CrimsonCampus
         private void SpawnEclipseGroundPool(Vector2 center, float duration)
         {
             TransientParticle pool = _fx.AcquireParticle();
-            pool.Sr = _ctx.AcquireTransientRenderer("SacEclipseGroundPool", VfxSpriteAtlas.GetCrimsonGroundPoolSprite(), -9969);
+            pool.Sr = _ctx.AcquireTransientRenderer("SacEclipseGroundPool", EnvArtV2.Fit("nappe_sang", 0, VfxSpriteAtlas.GetCrimsonGroundPoolSprite()), -9969);
             CrimsonHdrMaterials.ApplySubtleRim(pool.Sr);
             pool.Kind = TransientKind.RuneFragment;
             pool.ScaleMode = ScaleCurve.EaseOut;
@@ -557,7 +564,7 @@ namespace CrimsonCampus
         private void SpawnAltarCornerEmberFountains(Vector2 center)
         {
             int perCorner = ScaledCapped(4, 2, 5);
-            Sprite emberSprite = VfxSpriteAtlas.GetEmberSprite();
+            Sprite emberSprite = EnvArtV2.Fit("braise", 0, VfxSpriteAtlas.GetEmberSprite());
 
             for (int c = 0; c < AltarCornerOffsets.Length; c++)
             {

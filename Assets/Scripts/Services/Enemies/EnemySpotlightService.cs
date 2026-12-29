@@ -350,6 +350,15 @@ namespace CrimsonCampus
             return rig;
         }
 
+        /// <summary>Le lisere suit l'image finale de l'ennemi, sinon il garde la silhouette de l'image precedente.</summary>
+        public static void SyncRim(EnemySpotlightRig rig, SpriteRenderer enemySr)
+        {
+            if (rig == null || rig.RimHighlightSr == null || enemySr == null) return;
+            if (rig.RimHighlightSr.sprite != enemySr.sprite) rig.RimHighlightSr.sprite = enemySr.sprite;
+            rig.RimHighlightSr.flipX = enemySr.flipX;
+            rig.RimHighlightSr.sortingOrder = enemySr.sortingOrder - 1;
+        }
+
         public static void UpdateRig(
             EnemySpotlightRig rig,
             SpriteRenderer enemySr,

@@ -42,6 +42,12 @@ namespace CrimsonCampus
                     sr.sprite = PixelSpriteFactory.GetSilverBoltSprite();
                     break;
             }
+            if (EnvArtV2.WorldActive)
+            {
+                Sprite v2 = EnvArtV2.Get(kind == ProjectileKind.HolyWaterJet ? "jet_eau_benite"
+                    : (kind == ProjectileKind.WoodenArrow ? "fleche_bois" : (kind == ProjectileKind.WoodenSpear ? "lance_bois" : "carreau_argent")));
+                if (v2 != null) sr.sprite = v2;
+            }
             sr.sortingOrder = 5400;
 
             _projectiles.Add(new ProjectileEntity

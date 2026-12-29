@@ -474,7 +474,8 @@ namespace CrimsonCampus
             _bossGo.transform.position = new Vector3(_bossWorldPos.x, _bossWorldPos.y, 0f);
             if (_bossSr != null)
             {
-                _bossSr.sprite = BossMysterySpriteAtlas.GetBossSprite(_bossSealIndex, frame, attacking);
+                Sprite bossV2 = CharacterArtV2.GetBoss(_bossSealIndex, _bossAnimTimer, attacking);
+                _bossSr.sprite = bossV2 != null ? bossV2 : BossMysterySpriteAtlas.GetBossSprite(_bossSealIndex, frame, attacking);
                 _bossSr.flipX = (_playerPos.x - _bossWorldPos.x) < -0.1f;
                 _bossSr.sortingOrder = Mathf.RoundToInt(-_bossWorldPos.y * 100f);
 

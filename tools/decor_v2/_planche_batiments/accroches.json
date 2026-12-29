@@ -1,0 +1,349 @@
+{
+ "unite": "pixels depuis le pied (centre, rang 7 du bas), x a droite, y vers le haut ; diviser par 37,5 pour les unites du jeu",
+ "pieces_animees": {
+  "coupole_telescope": {
+   "batiment": "bat_observatoire",
+   "pied_px": [
+    0,
+    228.3
+   ],
+   "offset_unites": [
+    0.0,
+    6.088
+   ]
+  },
+  "enseigne_cafe": {
+   "batiment": "bat_cafe",
+   "pied_px": [
+    193,
+    168.8
+   ],
+   "offset_unites": [
+    5.147,
+    4.501
+   ]
+  },
+  "fumee_cheminee": [
+   {
+    "batiment": "bat_bibliotheque",
+    "pied_px": [
+     -262,
+     389.9
+    ],
+    "offset_unites": [
+     -6.987,
+     10.397
+    ]
+   },
+   {
+    "batiment": "bat_cafe",
+    "pied_px": [
+     246,
+     413.0
+    ],
+    "offset_unites": [
+     6.56,
+     11.013
+    ]
+   },
+   {
+    "batiment": "bat_sororite",
+    "pied_px": [
+     -116,
+     358.7
+    ],
+    "offset_unites": [
+     -3.093,
+     9.565
+    ]
+   },
+   {
+    "batiment": "bat_sororite",
+    "pied_px": [
+     116,
+     358.7
+    ],
+    "offset_unites": [
+     3.093,
+     9.565
+    ]
+   }
+  ]
+ },
+ "bat_bibliotheque": {
+  "fenetres_silhouette": [
+   {
+    "x": -204,
+    "y": 110.6,
+    "genre": "lecteur",
+    "largeur": 32,
+    "hauteur": 94
+   },
+   {
+    "x": -328,
+    "y": 169.6,
+    "genre": "debout",
+    "largeur": 20,
+    "hauteur": 56
+   },
+   {
+    "x": 270,
+    "y": 110.6,
+    "genre": "chat",
+    "largeur": 32,
+    "hauteur": 94
+   }
+  ],
+  "cheminees": [
+   {
+    "x": -262,
+    "y": 389.9
+   }
+  ],
+  "vitraux": [
+   {
+    "x": 0,
+    "y": 191.2,
+    "rayon": 31
+   }
+  ],
+  "porte": [
+   {
+    "x": 0,
+    "y": 22.0,
+    "largeur": 62,
+    "hauteur": 100
+   }
+  ],
+  "lanternes": [
+   {
+    "x": -72,
+    "y": 88.3
+   },
+   {
+    "x": 72,
+    "y": 88.3
+   }
+  ]
+ },
+ "bat_cafe": {
+  "fenetres_silhouette": [
+   {
+    "x": -204,
+    "y": 76.9,
+    "genre": "tasse",
+    "largeur": 66,
+    "hauteur": 71
+   },
+   {
+    "x": -108,
+    "y": 76.9,
+    "genre": "plante",
+    "largeur": 66,
+    "hauteur": 71
+   },
+   {
+    "x": 112,
+    "y": 76.9,
+    "genre": "tasse",
+    "largeur": 66,
+    "hauteur": 71
+   },
+   {
+    "x": 112,
+    "y": 207.0,
+    "genre": "chat",
+    "largeur": 32,
+    "hauteur": 49
+   },
+   {
+    "x": -312,
+    "y": 72.3,
+    "genre": "debout",
+    "largeur": 34,
+    "hauteur": 79
+   },
+   {
+    "x": 249.6,
+    "y": 68.9,
+    "genre": "verriere",
+    "largeur": 194,
+    "hauteur": 78
+   }
+  ],
+  "cheminees": [
+   {
+    "x": 246,
+    "y": 413.0
+   }
+  ],
+  "vitraux": [
+   {
+    "x": 0,
+    "y": 288.4,
+    "rayon": 17
+   }
+  ],
+  "lanternes": [
+   {
+    "x": -89,
+    "y": 190.2
+   },
+   {
+    "x": 89,
+    "y": 190.2
+   }
+  ],
+  "porte": [
+   {
+    "x": 0,
+    "y": 22.2,
+    "largeur": 62,
+    "hauteur": 86
+   }
+  ],
+  "enseigne": [
+   {
+    "x": 193,
+    "y": 232.7,
+    "note": "crochet de enseigne_cafe",
+    "pied_du_sprite": [
+     193,
+     168.8
+    ]
+   }
+  ]
+ },
+ "bat_sororite": {
+  "fenetres_silhouette": [
+   {
+    "x": -144,
+    "y": 70.2,
+    "genre": "tasse",
+    "largeur": 34,
+    "hauteur": 55
+   },
+   {
+    "x": -230,
+    "y": 158.3,
+    "genre": "debout",
+    "largeur": 34,
+    "hauteur": 58
+   },
+   {
+    "x": -331,
+    "y": 66.9,
+    "genre": "lecteur",
+    "largeur": 38,
+    "hauteur": 56
+   },
+   {
+    "x": 230,
+    "y": 70.2,
+    "genre": "plante",
+    "largeur": 34,
+    "hauteur": 55
+   },
+   {
+    "x": 230,
+    "y": 158.3,
+    "genre": "chat",
+    "largeur": 34,
+    "hauteur": 58
+   },
+   {
+    "x": 0,
+    "y": 162.2,
+    "genre": "debout",
+    "largeur": 46,
+    "hauteur": 70
+   }
+  ],
+  "cheminees": [
+   {
+    "x": -116,
+    "y": 358.7
+   },
+   {
+    "x": 116,
+    "y": 358.7
+   }
+  ],
+  "porte": [
+   {
+    "x": 0,
+    "y": 28.5,
+    "largeur": 62,
+    "hauteur": 86
+   }
+  ],
+  "lanternes": [
+   {
+    "x": -67,
+    "y": 80.5
+   },
+   {
+    "x": 67,
+    "y": 80.5
+   }
+  ]
+ },
+ "bat_observatoire": {
+  "fenetres_silhouette": [
+   {
+    "x": -200,
+    "y": 90.1,
+    "genre": "lunette",
+    "largeur": 28,
+    "hauteur": 73
+   }
+  ],
+  "vitraux": [
+   {
+    "x": -316,
+    "y": 135.1,
+    "rayon": 13
+   },
+   {
+    "x": 316,
+    "y": 135.1,
+    "rayon": 13
+   }
+  ],
+  "lunes": [
+   {
+    "x": -54.4,
+    "y": 173.6
+   },
+   {
+    "x": 54.4,
+    "y": 173.6
+   }
+  ],
+  "coupole": [
+   {
+    "x": 0,
+    "y": 228.3,
+    "note": "pied de coupole_telescope"
+   }
+  ],
+  "porte": [
+   {
+    "x": 0,
+    "y": 21.4,
+    "largeur": 62,
+    "hauteur": 96
+   }
+  ],
+  "lanternes": [
+   {
+    "x": -66,
+    "y": 82.4
+   },
+   {
+    "x": 66,
+    "y": 82.4
+   }
+  ]
+ }
+}
