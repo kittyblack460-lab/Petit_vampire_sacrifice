@@ -80,6 +80,7 @@ namespace CrimsonCampus
                 if (sr.sortingOrder < -10000 || sr.sortingOrder > OrderPavedDetail || sr.sprite == null || sr.name == "GroundMist") continue;
                 if (plain == null) plain = sr.sharedMaterial;
                 if (sr.sharedMaterial != plain || sr.sprite == GetWorldGroundSprite("water_pond")) continue;
+                _fx.GroundRelief.Apply(sr); // avant le sol mouille, qui rend ce materiau quand il seche
 
                 bool stone = _worldV2Active ? IsWetStoneArt(sr.sprite.name) : stones.Contains(sr.sprite);
                 if (!stone)

@@ -44,6 +44,7 @@ namespace CrimsonCampus
             float pulseRange = GetCharmAuraRadius() * 1.95f * (wavePlus ? 1.50f : 1.0f);
             float charmGain = 0.72f * (wavePlus ? 1.35f : 1.0f);
             _fx?.SpawnWinkWave(_playerPos, pulseRange);
+            StartCharmWaveLight(_playerPos, pulseRange);
             if (wavePlus)
                 TriggerHypnoWave(_playerPos, pulseRange);
             OnBossCharmPulseTriggered(_playerPos, pulseRange);
@@ -57,7 +58,11 @@ namespace CrimsonCampus
                 g.CharmProgress += g.IsTeddyBearGirl ? (0.72f / TeddyCharmTimeMultiplier) : charmGain;
                 float charmDelay = AtmosphereCharmVfx.GetWaveArrival(Vector2.Distance(g.Pos, _playerPos), pulseRange);
                 if (g.CharmProgress >= 1f) CollectGirl(g, i, charmDelay);
-                else _fx?.SpawnCharmBurst(g.Go.transform, g.Pos, 2, charmDelay);
+                else
+                {
+                    _fx?.SpawnCharmBurst(g.Go.transform, g.Pos, 2, charmDelay);
+                    AddCharmLight(g, charmDelay, 0.55f);
+                }
             }
         }
 

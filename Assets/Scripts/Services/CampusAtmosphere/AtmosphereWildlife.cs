@@ -52,7 +52,12 @@ namespace CrimsonCampus
             new Vector2(8.4f, 27.8f), new Vector2(13.6f, 31.2f), new Vector2(5.8f, 33.0f), new Vector2(17.4f, 27.2f),
             new Vector2(93.6f, 43.6f), new Vector2(88.2f, 47.4f)
         };
-        private static readonly Color WispLight = new Color(0.34f, 0.62f, 1.00f, 1f);
+        // Lumiere emissive des feux follets : elle teinte le sol et accroche son relief (CampusLightLayer.Relief).
+        // Composante negative : couleur retiree au decor, voir CampusLightLayer.Power
+        private static readonly Color WispLight = new Color(-0.30f, 0.46f, 1.05f, 1f);
+        private static readonly Color WispBloodLight = new Color(0.62f, -0.30f, 0.72f, 1f);
+        private const float WispLightX = 3.7f, WispLightY = 2.8f, WispLightPower = 1.50f;
+        private const float WispCoreGlow = 0.55f; // eclat ajoute a la flamme elle-meme
         private static readonly Color WispBloodTint = new Color(1.00f, 0.52f, 0.72f, 1f);
         private static readonly Color GlintMoon = new Color(0.72f, 0.86f, 1.00f, 1f);
         private static readonly Color GlintBlood = new Color(1.00f, 0.34f, 0.42f, 1f);
@@ -83,9 +88,10 @@ namespace CrimsonCampus
         private sealed class Wisp
         {
             public SpriteRenderer Sr;
+            public SpriteRenderer Core; // meme image en additif, null sans le shader emissif
             public Transform Tr;
-            public Vector2 Home;
-            public float Phase, Alpha;
+            public Vector2 Home, Ground;
+            public float Phase, Alpha, Glow;
         }
 
         private readonly List<Crow> _crows = new List<Crow>(16);
@@ -99,7 +105,7 @@ namespace CrimsonCampus
         private int _mothCount;
         private bool _enabled;
         private bool _shown;
-        private float _time;
+        private float _time, _wispBlood;
 
         public void SetEnabled(bool enabled, Transform host)
         {
@@ -173,7 +179,7 @@ namespace CrimsonCampus
             }
         }
 
-        public void Tick(float dt, Vector2 camera, Vector2 viewHalf, float bloodBlend, float rain, CampusLightLayer light)
+        public void Tick(float dt, Vector2 camera, Vector2 viewHalf, float bloodBlend, float rain)
         {
             if (!_enabled || _root == null) return;
             bool show = CrimsonVfxSettings.VfxLevel > CrimsonVfxSettings.LevelOff;
@@ -184,7 +190,7 @@ namespace CrimsonCampus
             _time += dt;
             for (int i = 0; i < _crows.Count; i++) UpdateCrow(_crows[i], dt);
             UpdateMoths(camera, viewHalf, rain);
-            UpdateWisps(dt, camera, viewHalf, bloodBlend, light);
+            UpdateWisps(dt, camera, viewHalf, bloodBlend);
             DrawGlints(camera, viewHalf, bloodBlend, rain);
         }
 
@@ -396,17 +402,31 @@ namespace CrimsonCampus
             {
                 SpriteRenderer sr = CreateRenderer("WillOWisp", _wispFrames[0], 0);
                 sr.transform.localScale = new Vector3(WispScale, WispScale, 1f);
-                _wisps.Add(new Wisp { Sr = sr, Tr = sr.transform, Home = WispSites[i], Phase = i * 2.4f });
+                Wisp w = new Wisp { Sr = sr, Tr = sr.transform, Home = WispSites[i], Phase = i * 2.4f };
+                Material emissive = CrimsonHdrMaterials.AdditiveGlow;
+                if (emissive != null)
+                {
+                    w.Core = CreateRenderer("WillOWispCore", _wispFrames[0], 0);
+                    w.Core.transform.SetParent(sr.transform, false);
+                    w.Core.sharedMaterial = emissive;
+                }
+                _wisps.Add(w);
             }
         }
 
-        private void UpdateWisps(float dt, Vector2 camera, Vector2 viewHalf, float bloodBlend, CampusLightLayer light)
+        private void UpdateWisps(float dt, Vector2 camera, Vector2 viewHalf, float bloodBlend)
         {
+            _wispBlood = bloodBlend;
             for (int i = 0; i < _wisps.Count; i++)
             {
                 Wisp w = _wisps[i];
                 bool visible = InView(w.Home, camera, viewHalf, 4f);
-                if (w.Sr.enabled != visible) w.Sr.enabled = visible;
+                if (w.Sr.enabled != visible)
+                {
+                    w.Sr.enabled = visible;
+                    if (w.Core != null) w.Core.enabled = visible;
+                }
+                w.Glow = 0f;
                 if (!visible) continue;
                 float t = _time * 0.42f + w.Phase;
                 Vector2 ground = w.Home + new Vector2(Mathf.Sin(t) * 1.7f + Mathf.Sin(t * 2.3f) * 0.4f, Mathf.Sin(t * 1.4f + 0.8f) * 0.9f);
@@ -421,7 +441,24 @@ namespace CrimsonCampus
                 w.Sr.sprite = _wispFrames[frame];
                 Color c = Color.Lerp(Color.white, WispBloodTint, bloodBlend);
                 w.Sr.color = new Color(c.r, c.g, c.b, glow);
-                light.AddFreeLight(new Vector2(ground.x, ground.y + lift * 0.6f), 2.6f, 2.0f, WispLight * c, 0.55f * glow, 0f);
+                w.Ground = ground;
+                w.Glow = glow;
+                if (w.Core == null) continue;
+                w.Core.sprite = w.Sr.sprite;
+                w.Core.sortingOrder = w.Sr.sortingOrder + 1;
+                w.Core.color = new Color(c.r, c.g, c.b, glow * WispCoreGlow);
+            }
+        }
+
+        /// <summary>Declare les feux follets visibles parmi les lumieres emissives. Apres ClearPowerLights, a chaque image.</summary>
+        public void AddWispLights(CampusLightLayer light)
+        {
+            if (!_shown) return;
+            Color c = Color.Lerp(WispLight, WispBloodLight, _wispBlood);
+            for (int i = 0; i < _wisps.Count; i++)
+            {
+                Wisp w = _wisps[i];
+                if (w.Glow > 0f) light.AddPowerLight(w.Ground + new Vector2(0f, 0.35f), WispLightX, WispLightY, c, WispLightPower * w.Glow);
             }
         }
 

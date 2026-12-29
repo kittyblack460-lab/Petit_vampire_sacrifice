@@ -546,7 +546,8 @@ namespace CrimsonCampus
                 VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
                 bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
                 bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
-                Sprite sp = PixelSpriteFactory.GetVampireSprite(
+                Sprite sp = VampireDressArt.GetPose(appearance, 0, true, false, 0f);
+                if (sp == null) sp = PixelSpriteFactory.GetVampireSprite(
                     true, true, false, false, false, false, 0, 0, true,
                     showKingCrown, hasKingRegalia, hasGoldenGothic, appearance);
                 if (sp != null && sp.texture != null)

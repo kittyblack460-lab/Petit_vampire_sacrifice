@@ -10,7 +10,10 @@ namespace CrimsonCampus
     {
         public readonly int NightPhase;
         public readonly bool InquisitionRaidActive;
+        /// <summary>Lune de Sang a l'image : lune geante, sol, lumiere et pluie rouges.</summary>
         public readonly bool BloodMoonActive;
+        /// <summary>Frenesie de la Lune de Sang en cours (bonus x2), meme sans son decor rouge : les nuees de chauves-souris.</summary>
+        public readonly bool BloodFrenzyActive;
         public readonly bool EternalNightActive;
         public readonly float BloodGoalProgress01;
         public readonly float MorganaProximity01;
@@ -30,11 +33,13 @@ namespace CrimsonCampus
             bool morganaDuelActive,
             string mapId,
             bool inMenuSlowMo,
-            bool scripted = false)
+            bool scripted = false,
+            bool bloodFrenzyActive = false)
         {
             NightPhase = Mathf.Clamp(nightPhase, 0, 3);
             InquisitionRaidActive = inquisitionRaidActive;
             BloodMoonActive = bloodMoonActive;
+            BloodFrenzyActive = bloodFrenzyActive || bloodMoonActive;
             EternalNightActive = eternalNightActive;
             BloodGoalProgress01 = Mathf.Clamp01(bloodGoalProgress01);
             MorganaProximity01 = Mathf.Clamp01(morganaProximity01);

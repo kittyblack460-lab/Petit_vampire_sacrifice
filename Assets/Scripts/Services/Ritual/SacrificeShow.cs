@@ -1,10 +1,9 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Impact du sacrifice : court noir (autel et corps en silhouette rouge), couronne de sang dessinee,
+    /// Impact du sacrifice : couronne de sang dessinee, sans ecran noir (retire a la demande de la creatrice),
     /// une seule onde fine au sol, puis pluie de petales de rose qui se posent et s'effacent.
     /// Image seulement, aucune regle de jeu. Objets crees une fois, zero allocation par image.
     /// </summary>
@@ -13,7 +12,6 @@ namespace CrimsonCampus
         private const int MaxBursts = 10;
         private const int MaxPetals = 230;
         private const int PrewarmPerTick = 8;
-        private const int VeilOrder = 6100; // au-dessus des particules (6000)
         private const int WaveOrder = -9970;
         private const int StainOrder = -9971;
         private const int RestOrder = -9969;
@@ -52,30 +50,22 @@ namespace CrimsonCampus
 
         private readonly Burst[] _bursts = new Burst[MaxBursts];
         private readonly Petal[] _petals = new Petal[MaxPetals];
-        private readonly List<SpriteRenderer> _shapes = new List<SpriteRenderer>(48);
         private int _petalPool;
         private int _nextPetal;
         private int _livePetals;
-        private int _shapesUsed;
-        private int _shapesShown;
 
         private const int RainOrder = 4300; // couche de lumiere : 4250
         private const float BodiesClearSeconds = 1.0f;
         private const float CalmSeconds = 4.5f;
 
         private Transform _root;
-        private SpriteRenderer _veil;
         private SpriteRenderer _wave;
         private SpriteRenderer _stain;
-        private float _veilAlpha;
         private float _waveAge = -1f;
         private float _waveRadius;
         private float _stainAge = -1f;
         private float _calmAge = CalmSeconds;
         private Vector2 _calmCenter;
-
-        /// <summary>Flash retenu pendant le noir, rendu a l'ecran avec le sang.</summary>
-        internal float HeldFlash;
 
         // =====================================================================
         // DECLENCHEMENT
@@ -224,8 +214,7 @@ namespace CrimsonCampus
                 b.Live = s != null;
                 b.Sr.enabled = b.Live;
                 b.Sr.sprite = s;
-                // Pendant la fin du noir, le sang passe devant : premier eclat rouge sur fond eteint
-                b.Sr.sortingOrder = _veilAlpha > 0.02f ? VeilOrder + 1 : Mathf.Min(Mathf.RoundToInt(-b.Pos.y * 100f), playerOrder - 2);
+                b.Sr.sortingOrder = Mathf.Min(Mathf.RoundToInt(-b.Pos.y * 100f), playerOrder - 2);
             }
         }
 
@@ -320,71 +309,11 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // COURT NOIR : voile plein cadre, puis silhouettes par-dessus
-        // =====================================================================
-
-        internal void BeginVeil(Transform host, Camera cam, float alpha)
-        {
-            EnsureRoot(host);
-            if (_veil == null)
-            {
-                _veil = NewRenderer("CourtNoir", VeilOrder);
-                _veil.sprite = SacrificeShowArt.GetQuad();
-            }
-            _veilAlpha = alpha;
-            _shapesUsed = 0;
-            float h = cam.orthographicSize * 2.4f;
-            Vector3 c = cam.transform.position;
-            _veil.transform.position = new Vector3(c.x, c.y, 0f);
-            _veil.transform.localScale = new Vector3(h * Mathf.Max(1f, cam.aspect), h, 1f);
-            _veil.color = new Color(0.020f, 0.004f, 0.016f, alpha);
-            _veil.enabled = true;
-        }
-
-        /// <summary>Copie rouge d'une image du jeu, au-dessus du noir. layer : ordre entre silhouettes.</summary>
-        internal void AddShape(SpriteRenderer source, Color color, bool detail, int layer)
-        {
-            if (source == null || !source.enabled || source.sprite == null || !source.gameObject.activeInHierarchy) return;
-            Material mat = detail ? SacrificeShowArt.GetDetail() : SacrificeShowArt.GetFlat();
-            if (mat == null) return;
-            if (_shapesUsed == _shapes.Count) _shapes.Add(NewRenderer("Silhouette", 0));
-            SpriteRenderer sr = _shapes[_shapesUsed++];
-            Transform from = source.transform;
-            Transform to = sr.transform;
-            to.position = from.position;
-            to.rotation = from.rotation;
-            to.localScale = from.lossyScale;
-            sr.sprite = source.sprite;
-            sr.flipX = source.flipX;
-            sr.flipY = source.flipY;
-            sr.sharedMaterial = mat;
-            sr.sortingOrder = VeilOrder + 2 + layer;
-            color.a = (detail ? source.color.a : 1f) * _veilAlpha; // un corps qui s'efface reste une silhouette pleine
-            sr.color = color;
-            sr.enabled = true;
-        }
-
-        internal void EndShapes()
-        {
-            for (int i = _shapesUsed; i < _shapesShown; i++) _shapes[i].enabled = false;
-            _shapesShown = _shapesUsed;
-        }
-
-        internal void HideVeil()
-        {
-            if (_veilAlpha <= 0f) return;
-            _veilAlpha = 0f;
-            if (_veil != null) _veil.enabled = false;
-            _shapesUsed = 0;
-            EndShapes();
-        }
-
-        // =====================================================================
         // VIE DES OBJETS
         // =====================================================================
 
         /// <summary>Cree quelques petales par image pendant le rituel : rien a creer au moment de l'impact.</summary>
-        /// <summary>Vrai du debut du noir a la fin de la gerbe, autour de l'autel : rien d'autre ne couvre les corps.</summary>
+        /// <summary>Vrai du rituel a la fin de la gerbe, autour de l'autel : rien d'autre ne couvre les corps.</summary>
         internal bool Hides(Vector2 pos)
         {
             return _calmAge < BodiesClearSeconds && (pos - _calmCenter).sqrMagnitude < 25f;
@@ -408,7 +337,6 @@ namespace CrimsonCampus
 
         internal void Clear()
         {
-            HideVeil();
             ClearPetals();
             for (int i = 0; i < MaxBursts; i++)
             {
@@ -417,7 +345,6 @@ namespace CrimsonCampus
             }
             _waveAge = _stainAge = -1f;
             _calmAge = CalmSeconds;
-            HeldFlash = 0f;
             if (_wave != null) _wave.enabled = false;
             if (_stain != null) _stain.enabled = false;
         }

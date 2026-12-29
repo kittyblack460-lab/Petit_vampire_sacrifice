@@ -61,7 +61,8 @@ namespace CrimsonCampus
         private readonly List<Source> _sources = new List<Source>(64);
         private readonly List<PuddleAnchor> _puddles = new List<PuddleAnchor>(24);
         private readonly List<int> _visiblePuddles = new List<int>(24);
-        private readonly Dictionary<Vector4, Material> _stoneMats = new Dictionary<Vector4, Material>();
+        private readonly Dictionary<(Vector4, Texture2D), Material> _stoneMats = new Dictionary<(Vector4, Texture2D), Material>();
+        private readonly Dictionary<Texture2D, Material> _soilReliefMats = new Dictionary<Texture2D, Material>();
         private readonly Vector4[] _srcA = new Vector4[MaxSources];
         private readonly Vector4[] _srcB = new Vector4[MaxSources];
         private readonly float[] _srcScore = new float[MaxSources];
@@ -120,7 +121,20 @@ namespace CrimsonCampus
         }
 
         /// <summary>Herbe et terre : seulement un peu plus sombres sous la pluie.</summary>
-        public void AddSoil(SpriteRenderer sr) => AddSurface(sr, _soilMat);
+        public void AddSoil(SpriteRenderer sr)
+        {
+            if (!_ready) return;
+            Texture2D relief = EnvArtV2.GetReliefMap(sr.sprite);
+            Material mat = _soilMat;
+            if (relief != null && !_soilReliefMats.TryGetValue(relief, out mat))
+            {
+                mat = NewMaterial(_groundShader, "WetSoil_" + relief.name);
+                mat.SetFloat(Props.Stone, 0f);
+                mat.SetTexture(CampusGroundRelief.ReliefMap, relief);
+                _soilReliefMats[relief] = mat;
+            }
+            AddSurface(sr, mat);
+        }
 
         /// <summary>
         /// Pierre. levels = luminance (0 a 1) des joints, des faces, puis du debut et de la fin des aretes claires ;
@@ -129,12 +143,14 @@ namespace CrimsonCampus
         public void AddStone(SpriteRenderer sr, Vector4 levels, bool mossy)
         {
             if (!_ready) return;
-            Vector4 key = mossy ? levels : levels + new Vector4(10f, 0f, 0f, 0f);
+            Texture2D relief = EnvArtV2.GetReliefMap(sr.sprite);
+            (Vector4, Texture2D) key = (mossy ? levels : levels + new Vector4(10f, 0f, 0f, 0f), relief);
             if (!_stoneMats.TryGetValue(key, out Material mat))
             {
                 mat = NewMaterial(_groundShader, "WetStone");
                 mat.SetVector(Props.Levels, levels);
                 mat.SetFloat(Props.Mossy, mossy ? 1f : 0f);
+                if (relief != null) mat.SetTexture(CampusGroundRelief.ReliefMap, relief);
                 _stoneMats[key] = mat;
             }
             AddSurface(sr, mat);
@@ -435,6 +451,8 @@ namespace CrimsonCampus
             if (_puddleMesh != null) Object.Destroy(_puddleMesh);
             foreach (Material m in _stoneMats.Values) Object.Destroy(m);
             _stoneMats.Clear();
+            foreach (Material m in _soilReliefMats.Values) Object.Destroy(m);
+            _soilReliefMats.Clear();
             if (_soilMat != null) Object.Destroy(_soilMat);
             if (_puddleMat != null) Object.Destroy(_puddleMat);
             if (_actorMat != null) Object.Destroy(_actorMat);

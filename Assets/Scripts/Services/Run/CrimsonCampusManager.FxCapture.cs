@@ -16,11 +16,19 @@ namespace CrimsonCampus
             switch (name)
             {
                 case "lumieres": return FxCaseLumieres(outDir);
+                case "pouvoirs_dash": return FxCasePouvoirsDash(outDir);
+                case "pouvoirs_charme": return FxCasePouvoirsCharme(outDir);
+                case "pouvoirs_sacrifice": return FxCasePouvoirsSacrifice(outDir);
+                case "feux_follets": return FxCaseFeuxFollets(outDir);
                 case "nuit": return FxCaseNuit(outDir);
                 case "sacrifice": return FxCaseSacrifice(outDir);
                 case "etudiantes": return FxCaseEtudiantes(outDir);
                 case "ennemis": return FxCaseEnnemis(outDir);
                 case "cape": return FxCaseCape(outDir);
+                case "biais": return FxCaseBiais(outDir);
+                case "tenues": return FxCaseTenues(outDir);
+                case "tenues_armoire": return FxCaseTenuesArmoire(outDir);
+                case "tenues_scenes": return FxCaseTenuesScenes(outDir);
                 case "sol": return FxCaseSol(outDir);
                 case "decor": return FxCaseDecor(outDir);
                 case "trailer": return FxCaseTrailer(outDir);
@@ -28,6 +36,8 @@ namespace CrimsonCampus
                 case "demo_action": return FxCaseDemoAction(outDir);
                 case "demo_sacrifice": return FxCaseDemoSacrifice(outDir);
                 case "verif": return FxCaseVerif(outDir);
+                case "fin_roi": return FxEnding(outDir, "roi", VictoryEndingKind.MorganaKingCoronation, 85, 160);
+                case "fin_soleil": return FxEnding(outDir, "soleil", VictoryEndingKind.BallroomSolarAscension, 15, 205);
                 default: return null;
             }
         }

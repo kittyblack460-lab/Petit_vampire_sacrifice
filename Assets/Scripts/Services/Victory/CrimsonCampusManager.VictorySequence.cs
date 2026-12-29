@@ -349,6 +349,7 @@ namespace CrimsonCampus
             float liftU = Mathf.Clamp01((t - liftStart) / 1.15f);
             float liftEase = 1f - Mathf.Pow(1f - liftU, 3f);
             float hover = Mathf.Sin((t - liftStart) * 3.4f) * 0.14f;
+            bool art = VampireCoronationArt.Available;
             _victoryPlayerLiftY = Mathf.Lerp(0f, 1.55f, liftEase) + hover * liftEase;
 
             VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
@@ -380,7 +381,17 @@ namespace CrimsonCampus
 
             int animFrame = Mathf.FloorToInt(t * 6.5f) % 4;
             _playerSr.flipX = false;
-            _playerSr.sprite = VampireCoronationSpriteService.GetLevitatingKingSprite(
+            if (art)
+            {
+                int artFrame = VampireCoronationArt.SceneFrame(t - liftStart);
+                VampireAnimArt.Clip clip = VampireCoronationArt.GetClip(showCrown, isSolar && t >= 4.15f);
+                _playerSr.sprite = VampireAnimArt.Get(clip, artFrame);
+                PrepareVampireScene(clip, artFrame);
+                // Contour de la tenue suivante pret avant le changement (couronne, or)
+                if (isCoronation && !showCrown) PrepareVampireScene(VampireCoronationArt.GetClip(true, false), artFrame);
+                else if (isSolar && t < 4.15f) PrepareVampireScene(VampireCoronationArt.GetClip(showCrown, true), artFrame);
+            }
+            else _playerSr.sprite = VampireCoronationSpriteService.GetLevitatingKingSprite(
                 _state != null && _state.upgrades.Contains("hair"),
                 true,
                 _state != null && _state.upgrades.Contains("fangs"),
@@ -396,7 +407,8 @@ namespace CrimsonCampus
             else if (isSolar && t >= 4.15f && t < 4.70f)
                 popScale += 0.18f * Mathf.Sin(((t - 4.15f) / 0.55f) * Mathf.PI);
 
-            _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y + _victoryPlayerLiftY, 0f);
+            float artLift = art ? VampireCoronationArt.BodyLift * liftEase : 0f; // le nouveau dessin s'eleve deja dans sa case
+            _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y + _victoryPlayerLiftY - artLift, 0f);
             _playerGo.transform.localScale = Vector3.one * popScale;
             _playerSr.sortingOrder = 5610;
             _playerSr.color = Color.white;
@@ -512,15 +524,18 @@ namespace CrimsonCampus
             {
                 // Act I (0..3.8s): smooth zoom-in 1.00 -> 0.90 framing Castle + Altar + Honor Semicircle
                 // Act II (3.8..6.2s): regal close-up 0.90 -> 0.80 on the levitating crowned Vampire King
+                // Nouveau chateau, plus grand : cadre plus large pour garder ses fleches a l'image
+                float actOne = VictoryCastleArt.Available ? 1.00f : 0.90f;
+                float actTwo = VictoryCastleArt.Available ? 0.92f : 0.80f;
                 if (t < 3.80f)
                 {
                     float u1 = Mathf.Clamp01(t / 3.80f);
                     float e1 = u1 * u1 * (3f - 2f * u1);
-                    return Mathf.Lerp(1.00f, 0.90f, e1);
+                    return Mathf.Lerp(1.00f, actOne, e1);
                 }
                 float u2 = Mathf.Clamp01((t - 3.80f) / 2.40f);
                 float e2 = 1f - Mathf.Pow(1f - u2, 2.6f);
-                return Mathf.Lerp(0.90f, 0.80f, e2);
+                return Mathf.Lerp(actOne, actTwo, e2);
             }
 
             float u = Mathf.Clamp01(t / Mathf.Max(0.1f, _victoryAwakeningDuration * 0.78f));

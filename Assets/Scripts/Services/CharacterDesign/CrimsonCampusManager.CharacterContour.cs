@@ -26,6 +26,7 @@ namespace CrimsonCampus
         private void LateUpdateCharacterContour()
         {
             CharacterContour.Purge();
+            VampireDressArt.Purge();
             bool active = CharacterContour.Active;
             if (!active && !_contourWasActive) return;
             _contourWasActive = active;
@@ -56,7 +57,7 @@ namespace CrimsonCampus
         private void WarmupVampireContour()
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
-            int key = GetActiveWardrobeRebirthIndex() * 100000 + VampireLookArt.Look * 10000 + CharacterContour.Style * 100 + CharacterContour.Paper;
+            int key = VampireDressArt.WornVersion * 1000000 + GetActiveWardrobeRebirthIndex() * 100000 + VampireLookArt.Look * 10000 + CharacterContour.Style * 100 + CharacterContour.Paper;
             if (key != _contourWarmupKey)
             {
                 _contourWarmupKey = key;

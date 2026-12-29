@@ -60,7 +60,7 @@ namespace CrimsonCampus
                 if (idle) StopRunning(time);
                 else StartRunning(time);
             }
-            else if (dir != _dir && _move != Move.None)
+            else if (dir != _dir && _move != Move.None && !VampireAnimArt.AreNeighbours(dir, _dir)) // un huitieme de tour : la transition continue dans la nouvelle vue
             {
                 CutToLoop(steps, time);
             }
@@ -70,13 +70,13 @@ namespace CrimsonCampus
             _idle = idle;
             _lastFrame = now;
 
-            int view = Mathf.Clamp(dir, 0, 2);
+            int view = VampireAnimArt.ViewOf(dir);
             if (_move != Move.None)
             {
                 VampireAnimArt.Clip clip = GetClip(view);
                 if (time - _moveStart < clip.Duration)
                 {
-                    Sprite sp = VampireAnimArt.Get(clip, clip.FrameAt(time - _moveStart), dir == 2);
+                    Sprite sp = VampireAnimArt.Get(clip, clip.FrameAt(time - _moveStart), VampireAnimArt.IsLeft(dir));
                     if (sp != null) return sp;
                 }
                 _move = Move.None;
@@ -152,11 +152,11 @@ namespace CrimsonCampus
             if (_dashTimer > 0f)
             {
                 // Premier instant du Dash, avant la chauve-souris : cape tendue. Le style neon garde son image
-                if (!DashStyle.Neon) return VampireAnimArt.Get(VampireAnimArt.CapeLaunch[Mathf.Clamp(_playerDir, 0, 2)], 0, _playerDir == 2);
+                if (!DashStyle.Neon) return VampireAnimArt.Get(VampireAnimArt.CapeLaunch[VampireAnimArt.ViewOf(VampireViewDir)], 0, VampireAnimArt.IsLeft(VampireViewDir));
                 _capeMotion.Clear();
             }
             else if (IsPlayerClimbingOrDropping()) _capeMotion.Clear();
-            return _capeMotion.Get(_playerDir, isIdle, slow, _playerWalkTimer, Time.time);
+            return _capeMotion.Get(VampireViewDir, isIdle, slow, _playerWalkTimer, Time.time);
         }
     }
 }

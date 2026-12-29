@@ -14,7 +14,7 @@ namespace CrimsonCampus
             yield return FxSacrifice(outDir, "s20", 20, 0f);
             yield return FxSacrifice(outDir, "lune", 8, 60f);
             yield return FxSacrifice(outDir, "s32", 32, 0f);
-            CrimsonVfxSettings.SetScreenShakeEnabled(false); // confort : le noir devient un simple assombrissement
+            CrimsonVfxSettings.SetScreenShakeEnabled(false); // confort : eclat rouge plus doux
             yield return FxSacrifice(outDir, "calme", 5, 0f);
             CrimsonVfxSettings.SetScreenShakeEnabled(true);
             CrimsonVfxSettings.SetVfxLevel(CrimsonVfxSettings.LevelLow, false);

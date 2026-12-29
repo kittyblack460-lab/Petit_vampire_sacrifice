@@ -8,6 +8,7 @@ Shader "Hidden/CrimsonCampus/WetGround"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Stone ("1 = stone, 0 = grass or soil", Float) = 1
         _Mossy ("1 = green pixels are not stone", Float) = 1
+        _ReliefMap ("Normal Map (asset_relief, linear)", 2D) = "gray" {}
         _Levels ("Luminance: joint, face, bevel, bright bevel", Vector) = (0.13, 0.20, 0.27, 0.36)
     }
 
@@ -28,6 +29,7 @@ Shader "Hidden/CrimsonCampus/WetGround"
             #pragma target 3.0
             #include "UnityCG.cginc"
             #include "CampusWet.cginc"
+            #include "CampusRelief.cginc"
 
             struct appdata_t
             {
@@ -109,6 +111,7 @@ Shader "Hidden/CrimsonCampus/WetGround"
                     g = lerp(g * lerp(1.0, 0.86, wet), lerp(g, soaked, wet), stone);
                 }
 
+                g = ApplyRelief(g, IN.texcoord, IN.world); // apres les joints et les aretes, lus dans l'image d'origine
                 c.rgb = WetFromGamma(saturate(g));
                 c.rgb *= c.a;
                 return c;

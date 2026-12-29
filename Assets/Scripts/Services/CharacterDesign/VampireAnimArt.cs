@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Animations du vampire "Ameliore 3" rendues depuis son modele 3D : marches de cote, de face et de dos, mort, resurrection, ascension.
+    /// Animations du vampire "Ameliore 3" rendues depuis son modele 3D : marches de cote, de face, de dos et en biais, mort, resurrection, ascension.
     /// Planches design_v3_NOM en cases carrees, lues de gauche a droite puis de haut en bas, vues de droite, pieds a 6 px du bas.
     /// Les images sont recadrees autour du dessin : le contour se calcule plus vite et pese moins en memoire.
     /// </summary>
@@ -42,8 +42,16 @@ namespace CrimsonCampus
         private const float Feet = 6f;
         private const string Root = "Characters/Designs/design_v3_";
 
-        // Par direction du joueur : 0 = bas (face), 1 = haut (dos), 2 et 3 = cote
-        private static readonly string[] Views = { "bas", "haut", "cote" };
+        // Directions en biais, a la suite de celles du joueur (0 = bas, 1 = haut, 2 = gauche, 3 = droite)
+        internal const int DownLeft = 4;
+        internal const int DownRight = 5;
+        internal const int UpLeft = 6;
+        internal const int UpRight = 7;
+
+        // Biais : trois quarts face, trois quarts dos. Les vues de cote et en biais regardent a droite et se retournent
+        private static readonly string[] Views = { "bas", "haut", "cote", "biais_bas", "biais_haut" };
+        private static readonly int[] DirViews = { 0, 1, 2, 2, 3, 3, 4, 4 };
+        private static readonly float[] DirAngles = { -90f, 90f, 180f, 0f, -135f, -45f, 135f, 45f };
         private static readonly Clip[] Idle = Loop("arret_", 180);
         private static readonly Clip[] Walk = Loop("marche_", 100);
         private static readonly Clip[] Run = Loop("course_", 70);
@@ -72,16 +80,31 @@ namespace CrimsonCampus
         /// <summary>Vrai si ce vampire est choisi et que ses planches sont presentes ; sinon le jeu garde ses anciennes scenes.</summary>
         internal static bool Available => VampireLookArt.Look == Look && Get(Death, 0) != null && Get(VampireRebirthArt.Default.Clip, 0) != null && Get(Ascension, 0) != null;
 
+        internal static int ViewOf(int dir) => DirViews[Mathf.Clamp(dir, 0, DirViews.Length - 1)];
+        internal static bool IsLeft(int dir) => dir == 2 || dir == DownLeft || dir == UpLeft;
+
+        /// <summary>Vrai si les deux directions sont a un huitieme de tour au plus.</summary>
+        internal static bool AreNeighbours(int a, int b) => a >= 0 && b >= 0 && Mathf.Abs(Mathf.DeltaAngle(DirAngles[a], DirAngles[b])) < 50f;
+
+        internal static Clip GetMoveClip(int dir, bool idle, bool slow) => (idle ? Idle : (slow ? Walk : Run))[ViewOf(dir)];
+
         /// <param name="walkTimer">Compteur de pas du joueur (9,5 par seconde).</param>
         internal static Sprite GetMove(int dir, bool idle, bool slow, float walkTimer, float time)
         {
-            int view = Mathf.Clamp(dir, 0, 2);
-            Clip clip = idle ? Idle[view] : (slow ? Walk[view] : Run[view]);
+            Clip clip = GetMoveClip(dir, idle, slow);
             int frame = idle ? Mathf.FloorToInt(time / 0.18f) : Mathf.FloorToInt(walkTimer * (slow ? 1.05f : 1.5f));
-            return Get(clip, frame % clip.Count, dir == 2);
+            return Get(clip, frame % clip.Count, IsLeft(dir));
         }
 
+        /// <summary>Le vampire dans la tenue portee.</summary>
         internal static Sprite Get(Clip clip, int frame, bool left = false)
+        {
+            Sprite dressed = VampireDressArt.GetWorn(clip, frame, left);
+            return dressed != null ? dressed : GetSheet(clip, frame, left);
+        }
+
+        /// <summary>Planche d'origine, sans la garde-robe.</summary>
+        internal static Sprite GetSheet(Clip clip, int frame, bool left)
         {
             string key = clip.Name + "_" + frame + (left ? "_L" : "_R");
             if (Cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
@@ -122,7 +145,7 @@ namespace CrimsonCampus
             {
                 for (int view = 0; view < set.Length; view++)
                 {
-                    int sides = view == 2 ? 2 : 1;
+                    int sides = view >= 2 ? 2 : 1;
                     if (index < set[view].Count * sides) return Get(set[view], index % set[view].Count, index >= set[view].Count);
                     index -= set[view].Count * sides;
                 }

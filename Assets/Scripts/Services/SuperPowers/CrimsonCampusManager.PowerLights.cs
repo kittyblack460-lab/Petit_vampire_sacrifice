@@ -3,15 +3,22 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Les pouvoirs eclairent le decor : dash violet, gel bleu, sacrifice rouge sang, orbes de sang.
+    /// Les pouvoirs eclairent le decor et le relief du sol : dash simple cramoisi, second dash amethyste, charme rose
+    /// (CrimsonCampusManager.CharmLights.cs), gel bleu, sacrifice rouge sang, orbes de sang.
     /// Lit seulement l'etat du jeu, a chaque image ; monte vite, s'eteint en douceur. Rien pendant le duel de Morgana.
     /// </summary>
     public partial class CrimsonCampusManager
     {
         // Composante negative : couleur retiree au decor (voir CampusLightLayer.Power)
-        private static readonly Color DashLightColor = new Color(0.62f, -0.34f, 0.95f);
+        // Le dash prend la couleur de la chauve-souris affichee : cramoisi ou rose neon, puis amethyste pour le second
+        private static readonly Color DashLightColor = new Color(1.02f, -0.34f, 0.16f);
+        private static readonly Color DashNeonLightColor = new Color(1.02f, -0.34f, 0.52f);
+        private static readonly Color SecondDashLightColor = new Color(0.50f, -0.34f, 1.05f);
         private static readonly Color FreezeLightColor = new Color(-0.34f, 0.14f, 0.95f);
         private static readonly Color BloodLightColor = new Color(1.05f, -0.36f, -0.34f);
+
+        /// <summary>Force du dash, du charme, du sacrifice et de ses orbes : reglage de la creatrice. Le gel n'est pas concerne.</summary>
+        private const float PowerLightGain = 0.5f;
 
         private const int DashTrailLights = 5;
         private const float DashTrailStep = 1.3f;
@@ -21,6 +28,8 @@ namespace CrimsonCampus
 
         private readonly Vector2[] _dashTrailPos = new Vector2[DashTrailLights];
         private readonly float[] _dashTrailPower = new float[DashTrailLights];
+        private readonly Color[] _dashTrailColor = new Color[DashTrailLights];
+        private Color _dashLightColor = DashLightColor;
         private int _dashTrailNext;
         private Vector2 _dashLightPos;
         private float _dashLight;
@@ -36,6 +45,7 @@ namespace CrimsonCampus
         {
             for (int i = 0; i < DashTrailLights; i++) _dashTrailPower[i] = 0f;
             _dashLight = _freezeLight = _freezeFlash = _sacrificeGlow = _sacrificeFlash = 0f;
+            ResetCharmLights();
             _fx?.ClearPowerLights();
         }
 
@@ -49,6 +59,7 @@ namespace CrimsonCampus
             float calm = CrimsonVfxSettings.ScreenShakeEnabled ? 1f : 0.6f; // confort : pas de grand eclat
 
             UpdateDashLight(dt, quiet);
+            UpdateCharmLights(dt, quiet, calm);
             UpdateFreezeLight(dt, quiet, calm);
             UpdateSacrificeLight(dt, quiet, calm);
             if (!quiet) AddOrbLights();
@@ -60,11 +71,13 @@ namespace CrimsonCampus
             if (_dashTimer > 0f && !quiet && !IsPlayerInvisible())
             {
                 Vector2 now = _playerPos + new Vector2(0f, 0.6f);
+                _dashLightColor = _secondDashLook ? SecondDashLightColor : DashStyle.Neon ? DashNeonLightColor : DashLightColor;
                 if (_dashLight <= 0.001f || (now - _dashLightPos).sqrMagnitude >= DashTrailStep * DashTrailStep)
                 {
                     _dashLightPos = now;
                     _dashTrailPos[_dashTrailNext] = now;
                     _dashTrailPower[_dashTrailNext] = 1f;
+                    _dashTrailColor[_dashTrailNext] = _dashLightColor; // deux dash enchaines : chaque bout de trainee garde sa couleur
                     _dashTrailNext = (_dashTrailNext + 1) % DashTrailLights;
                 }
                 _dashLight = Mathf.MoveTowards(_dashLight, 1f, dt / 0.06f);
@@ -74,12 +87,12 @@ namespace CrimsonCampus
                 _dashLight = Mathf.MoveTowards(_dashLight, 0f, dt / DashFade);
             }
 
-            _fx.AddPowerLight(_playerPos + new Vector2(0f, 0.6f), 5.4f, 4.4f, DashLightColor, 1.35f * SoftLight(_dashLight));
+            _fx.AddPowerLight(_playerPos + new Vector2(0f, 0.6f), 5.4f, 4.4f, _dashLightColor, 1.35f * PowerLightGain * SoftLight(_dashLight));
             for (int i = 0; i < DashTrailLights; i++)
             {
                 if (_dashTrailPower[i] <= 0f) continue;
                 _dashTrailPower[i] = Mathf.MoveTowards(_dashTrailPower[i], 0f, dt / (DashFade + 0.15f));
-                _fx.AddPowerLight(_dashTrailPos[i], 3.8f, 3.1f, DashLightColor, 0.65f * SoftLight(_dashTrailPower[i]));
+                _fx.AddPowerLight(_dashTrailPos[i], 3.8f, 3.1f, _dashTrailColor[i], 0.65f * PowerLightGain * SoftLight(_dashTrailPower[i]));
             }
         }
 
@@ -134,10 +147,10 @@ namespace CrimsonCampus
             if (_sacrificeFlash > 0f) _sacrificeFlash = Mathf.MoveTowards(_sacrificeFlash, 0f, dt / 1.5f);
 
             float g = _sacrificeGlow;
-            _fx.AddPowerLight(_sacrificeLightPos, 5f + 4.5f * g, 4f + 3.6f * g, BloodLightColor, 0.75f * g); // la gerbe de sang doit ressortir : le sol reste plus sombre qu'elle
+            _fx.AddPowerLight(_sacrificeLightPos, 5f + 4.5f * g, 4f + 3.6f * g, BloodLightColor, 0.85f * PowerLightGain * g, 2.4f); // la gerbe de sang doit ressortir : le sol reste plus sombre qu'elle
             float open = 1f - _sacrificeFlash;
             float reach = Mathf.Lerp(_sacrificeReach * 0.55f, _sacrificeReach, 1f - Mathf.Exp(-open * 9f));
-            _fx.AddPowerLight(_sacrificeLightPos, reach, reach * 0.80f, BloodLightColor, 0.80f * calm * SoftLight(_sacrificeFlash));
+            _fx.AddPowerLight(_sacrificeLightPos, reach, reach * 0.80f, BloodLightColor, 1.45f * PowerLightGain * calm * SoftLight(_sacrificeFlash), 3f); // surtout sur les aretes des pierres
         }
 
         private void AddOrbLights()
@@ -150,7 +163,7 @@ namespace CrimsonCampus
             }
             for (int i = 0; _fx.TryGetSoulWisp(i, out Vector2 pos); i++) KeepNearLight(pos, 1f, OrbLights);
             // Groupees sur l'autel, elles ne doivent pas noyer le pentagramme
-            float each = 1.7f / (1f + 0.22f * Mathf.Max(0, _nearLightCount - 1)) * (1f - 0.6f * Mathf.Clamp01(_sacrificeFlash));
+            float each = 1.7f * PowerLightGain / (1f + 0.22f * Mathf.Max(0, _nearLightCount - 1)) * (1f - 0.6f * Mathf.Clamp01(_sacrificeFlash));
             for (int i = 0; i < _nearLightCount; i++)
                 _fx.AddPowerLight(_nearLightPos[i], 1.9f, 1.5f, BloodLightColor, each * _nearLightPower[i]);
         }

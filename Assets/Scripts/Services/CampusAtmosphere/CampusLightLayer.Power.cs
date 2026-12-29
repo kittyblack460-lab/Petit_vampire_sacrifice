@@ -9,7 +9,7 @@ namespace CrimsonCampus
     /// </summary>
     internal sealed partial class CampusLightLayer
     {
-        public const int MaxPowerLights = 24;
+        public const int MaxPowerLights = 32;
         /// <summary>L'image du halo tombe a moitie a 36 % de son rayon : on l'agrandit pour que la lumiere couvre vraiment la zone.</summary>
         private const float PowerReach = 1.45f;
         /// <summary>Nappe de couleur posee sur le sol seul, sous dangers et personnages : multiplier ne suffit pas sur une herbe sombre.</summary>
@@ -42,7 +42,8 @@ namespace CrimsonCampus
             _powerGround.End();
         }
 
-        public void AddPowerLight(Vector2 pos, float radiusX, float radiusY, Color color, float intensity)
+        /// <summary>relief : force sur les aretes du sol seulement (CampusLightLayer.Relief), sans eclaircir les faces plates.</summary>
+        public void AddPowerLight(Vector2 pos, float radiusX, float radiusY, Color color, float intensity, float relief = 1f)
         {
             if (_powerLightCount >= MaxPowerLights || intensity <= 0.004f) return;
             _powerLights[_powerLightCount++] = new FreeLight
@@ -51,7 +52,8 @@ namespace CrimsonCampus
                 RadiusX = radiusX * PowerReach,
                 RadiusY = radiusY * PowerReach,
                 Rgb = new Vector3(color.r, color.g, color.b),
-                Intensity = intensity
+                Intensity = intensity,
+                Coverage = relief
             };
         }
 

@@ -63,7 +63,7 @@ namespace CrimsonCampus
         private const int MaxTargetHeight = 400;
         private const int MaxVisibleLights = 64;
         private const int MaxRegisteredLights = 512;
-        private const int MaxFreeLights = AtmosphereLimits.MaxMoonRays + 8; // rayons de lune et feux follets
+        private const int MaxFreeLights = AtmosphereLimits.MaxMoonRays + 8; // rayons de lune, plus une marge
         private const int QuadCapacity = MaxVisibleLights + 1 + MaxFreeLights + MaxPowerLights; // + l'aura du joueur
         private const float ViewOverscan = 1.02f;
         // Toutes les frequences de vacillement sont des multiples de 0,1 : la boucle est invisible
@@ -301,6 +301,8 @@ namespace CrimsonCampus
             DestroyObject(_haloGo);
             DestroyObject(_screenMesh);
             DestroyObject(_lightMesh);
+            DestroyObject(_powerMesh);
+            _powerMesh = null;
             DestroyObject(_haloMesh);
             DestroyObject(_accumMat);
             DestroyObject(_compositeMat);
@@ -410,6 +412,7 @@ namespace CrimsonCampus
             _cmd.SetRenderTarget(new RenderTargetIdentifier(_target), RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             _cmd.ClearRenderTarget(false, true, Color.clear);
             _cmd.DrawMesh(_lightMesh, Matrix4x4.identity, _accumMat, 0, 0);
+            DrawPowerRelief(camPos.x, camPos.y, 1f / halfW, 1f / halfH);
             Graphics.ExecuteCommandBuffer(_cmd);
             RenderTexture.active = previous;
 
@@ -418,6 +421,7 @@ namespace CrimsonCampus
             _compositeMat.SetVector(Props.LightNeutral, new Vector4(_neutral.r, _neutral.g, _neutral.b, 1f));
             float strength = _blend * _blend * (3f - 2f * _blend);
             _compositeMat.SetFloat(Props.LightStrength, strength);
+            PushRelief(camPos.x, camPos.y, halfW, halfH, strength);
             _haloMat.SetFloat(Props.HaloStrength, strength * (CrimsonVfxSettings.ScreenShakeEnabled ? 1f : ComfortHaloScale));
         }
 
@@ -425,6 +429,7 @@ namespace CrimsonCampus
         {
             _compositeMat.SetFloat(Props.LightStrength, 0f);
             _haloMat.SetFloat(Props.HaloStrength, 0f);
+            PushFlatRelief();
         }
 
         /// <summary>Garde les lampes qui touchent la vue ; au-dela du plafond, les plus faibles et lointaines sortent.</summary>
@@ -767,6 +772,7 @@ namespace CrimsonCampus
             _target.Release();
             DestroyObject(_target);
             _target = null;
+            ReleasePowerRelief();
         }
 
         private void Hide()
@@ -787,6 +793,7 @@ namespace CrimsonCampus
             if (!_subscribed) return;
             _subscribed = false;
             Camera.onPreCull -= OnCameraPreCull;
+            PushFlatRelief();
         }
 
         private static void DestroyObject(Object obj)

@@ -66,6 +66,13 @@ namespace CrimsonCampus
             _fx = fx;
         }
 
+        /// <summary>Rayon de l'onde a cet age (0 a 1 de sa portee) et ce qu'il reste d'elle : la lumiere au sol la suit.</summary>
+        internal static float GetWaveReach01(float age, out float left01)
+        {
+            left01 = 1f - Mathf.Clamp01((age - WaveExpand) / (WaveHold + WaveFade));
+            return Mathf.Sin(Mathf.Clamp01(age / WaveExpand) * Mathf.PI * 0.5f);
+        }
+
         /// <summary>Instant ou l'onde atteint une fille : ses eclats s'allument au passage.</summary>
         internal static float GetWaveArrival(float distance, float maxRadius)
         {

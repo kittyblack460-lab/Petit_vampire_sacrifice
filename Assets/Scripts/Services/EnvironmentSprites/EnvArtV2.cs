@@ -15,6 +15,7 @@ namespace CrimsonCampus
         private const string Folder = "World/V2/";
         private const string LightSuffix = "_lumiere";
         private const string WindSuffix = "_vent";
+        private const string ReliefSuffix = "_relief";
 
         // Une entree a null = PNG cherche et absent
         private static readonly Dictionary<string, Sprite[]> Frames = new Dictionary<string, Sprite[]>();
@@ -73,6 +74,17 @@ namespace CrimsonCampus
 
         /// <summary>Carte des pixels souples (asset_vent), ou null si l'asset ne bouge pas au vent.</summary>
         internal static Texture2D GetWindMap(string asset) => PixelArtCache.LoadArtTex(Folder + asset + WindSuffix);
+
+        /// <summary>Normal map du sol (asset_relief, faite par tools/decor_v2/relief.py), decoupee comme l'image, ou null.</summary>
+        internal static Texture2D GetReliefMap(Sprite sprite)
+        {
+            if (sprite == null) return null;
+            int cut = sprite.name.LastIndexOf('_'); // les images s'appellent asset_numero
+            string asset = cut > 0 ? sprite.name.Substring(0, cut) : null;
+            Sprite[] frames = null;
+            if (asset == null || !Frames.TryGetValue(asset, out frames) || frames == null || frames[0].texture != sprite.texture) return null;
+            return PixelArtCache.LoadArtTex(Folder + asset + ReliefSuffix);
+        }
 
         /// <summary>Images dans l'ordre de lecture : un asset PingPong revient en arriere au lieu de sauter au debut.</summary>
         internal static Sprite[] GetPlayFrames(string asset)

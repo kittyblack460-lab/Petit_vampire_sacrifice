@@ -141,12 +141,17 @@ namespace CrimsonCampus
             return sprite != null && SourceOf.TryGetValue(sprite, out Sprite original) && original != null ? original : sprite;
         }
 
-        /// <summary>Libere le dessin tire d'une image que son proprietaire va detruire (etudiantes, voir GirlArtV3).</summary>
-        internal static void Release(Sprite source)
+        /// <summary>Libere le dessin tire d'une image que son proprietaire va detruire (etudiantes, voir GirlArtV3 ; tenues du vampire, voir VampireDressArt).</summary>
+        internal static void Release(Sprite source, bool isVampire = false)
         {
-            int style = Style == ContourPainter.Blood || Style == ContourPainter.Gold ? ContourPainter.Fine : Style;
+            int style = !isVampire && (Style == ContourPainter.Blood || Style == ContourPainter.Gold) ? ContourPainter.Fine : Style;
             Compact.Remove(source);
-            long key = ((long)source.GetInstanceID() << 8) | (uint)(style * 4);
+            for (int mood = isVampire && style == ContourPainter.Reactive ? 2 : 0; mood >= 0; mood--) Release(source, style, mood);
+        }
+
+        private static void Release(Sprite source, int style, int mood)
+        {
+            long key = ((long)source.GetInstanceID() << 8) | (uint)(style * 4 + mood);
             Jobs.Remove(key);
             if (!Cache.TryGetValue(key, out Sprite drawn)) return;
             Cache.Remove(key);

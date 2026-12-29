@@ -110,9 +110,12 @@ namespace CrimsonCampus
         private SpriteRenderer _fissureSr;
         private GameObject _crownGo;
         private SpriteRenderer _crownSr;
+        private bool _crownArt; // couronne du nouveau vampire, ancree a sa base
         private GameObject _kingHaloGo;
         private SpriteRenderer _kingHaloSr;
         private Vector2 _castleAnchorPos;
+        private bool _castleArt; // nouveau chateau Blender, a sa vraie taille
+        private float _castleScale = 1.24f;
 
         // Extra Map 1: Nightmare Reveal Actor
         private GameObject _nightmareRevealGo;
@@ -139,8 +142,8 @@ namespace CrimsonCampus
             {
                 if (_castleGo != null && _kind == VictoryEndingKind.MorganaKingCoronation)
                 {
-                    Vector2 castleAltarFocus = Vector2.Lerp(_centerPos, _castleAnchorPos + Vector2.up * 1.6f, 0.36f);
-                    Vector2 kingCloseFocus = _latestPlayerPos + Vector2.up * 1.25f;
+                    Vector2 castleAltarFocus = Vector2.Lerp(_centerPos, _castleAnchorPos + Vector2.up * (_castleArt ? 6.2f : 1.6f), 0.36f);
+                    Vector2 kingCloseFocus = _latestPlayerPos + Vector2.up * (_castleArt ? 3.6f : 1.25f);
                     if (_elapsed < 3.85f)
                         return castleAltarFocus;
                     float u = Mathf.Clamp01((_elapsed - 3.85f) / 1.05f);
@@ -193,24 +196,26 @@ namespace CrimsonCampus
             _castleAnchorPos = new Vector2(
                 Mathf.Clamp(playerPos.x, 12f, WorldConfig.WorldW - 12f),
                 Mathf.Clamp(playerPos.y + 3.2f, 12f, WorldConfig.WorldH - 12f));
+            _castleArt = VictoryCastleArt.Available;
+            _castleScale = _castleArt ? 1f : 1.24f;
             int castleOrder = Mathf.RoundToInt(-_castleAnchorPos.y * 100f) - 24;
 
             // Glowing crimson ground fissure where the castle breaks through the floor
             _fissureGo = new GameObject("CastleGroundFissure");
             _fissureGo.transform.SetParent(_root, false);
-            _fissureGo.transform.position = new Vector3(_castleAnchorPos.x, _castleAnchorPos.y - 0.15f, 0f);
+            _fissureGo.transform.position = new Vector3(_castleAnchorPos.x, _castleAnchorPos.y - (_castleArt ? 0.25f : 0.15f), 0f);
             _fissureGo.transform.localScale = Vector3.zero;
             _fissureSr = _fissureGo.AddComponent<SpriteRenderer>();
-            _fissureSr.sprite = VictoryPropsSpriteService.GetGroundFissureSprite();
+            _fissureSr.sprite = _castleArt ? VictoryCastleArt.GetFissure() : VictoryPropsSpriteService.GetGroundFissureSprite();
             _fissureSr.sortingOrder = castleOrder + 6;
 
             // Gothic Castle emerging via 24 crisp vertical slices at constant scale (zero vertical squash)
             _castleGo = new GameObject("RisingVampireCastle");
             _castleGo.transform.SetParent(_root, false);
             _castleGo.transform.position = new Vector3(_castleAnchorPos.x, _castleAnchorPos.y - 0.25f, 0f);
-            _castleGo.transform.localScale = Vector3.one * 1.24f;
+            _castleGo.transform.localScale = Vector3.one * _castleScale;
             _castleSr = _castleGo.AddComponent<SpriteRenderer>();
-            _castleSr.sprite = VictoryPropsSpriteService.GetGothicCastleRiseSlice(0.04f);
+            _castleSr.sprite = GetCastleRise(0.04f);
             _castleSr.sortingOrder = castleOrder;
             _castleSr.color = new Color(1f, 0.94f, 0.96f, 0f);
 
@@ -218,9 +223,9 @@ namespace CrimsonCampus
             _castleGlowGo = new GameObject("RisingVampireCastleGlow");
             _castleGlowGo.transform.SetParent(_root, false);
             _castleGlowGo.transform.position = new Vector3(_castleAnchorPos.x, _castleAnchorPos.y - 0.25f, 0f);
-            _castleGlowGo.transform.localScale = Vector3.one * 1.24f;
+            _castleGlowGo.transform.localScale = Vector3.one * _castleScale;
             _castleGlowSr = _castleGlowGo.AddComponent<SpriteRenderer>();
-            _castleGlowSr.sprite = VictoryPropsSpriteService.GetGothicCastleWindowsGlowSprite();
+            _castleGlowSr.sprite = _castleArt ? VictoryCastleArt.GetLights() : VictoryPropsSpriteService.GetGothicCastleWindowsGlowSprite();
             _castleGlowSr.sortingOrder = castleOrder + 2;
             _castleGlowSr.color = new Color(1f, 0.96f, 0.82f, 0f);
 
@@ -230,7 +235,7 @@ namespace CrimsonCampus
             {
                 float side = (i % 2 == 0) ? -1f : 1f;
                 int pair = i / 2;
-                Vector2 origin = _castleAnchorPos + new Vector2(side * (0.55f + pair * 0.68f), -0.18f + (pair % 2) * 0.12f);
+                Vector2 origin = _castleAnchorPos + new Vector2(side * (_castleArt ? 1.6f + pair * 1.9f : 0.55f + pair * 0.68f), -0.18f + (pair % 2) * 0.12f);
                 GameObject dGo = new GameObject("CastleDustPuff_" + i);
                 dGo.transform.SetParent(_root, false);
                 dGo.transform.position = new Vector3(origin.x, origin.y, 0f);
@@ -294,7 +299,9 @@ namespace CrimsonCampus
             _crownGo.transform.position = new Vector3(playerPos.x, playerPos.y + 5.8f, 0f);
             _crownGo.transform.localScale = Vector3.one * 1.15f;
             _crownSr = _crownGo.AddComponent<SpriteRenderer>();
-            _crownSr.sprite = VampireCoronationSpriteService.GetFloatingCrownSprite();
+            Sprite crownArt = VampireCoronationArt.GetCrown();
+            _crownArt = crownArt != null;
+            _crownSr.sprite = _crownArt ? crownArt : VampireCoronationSpriteService.GetFloatingCrownSprite();
             _crownSr.sortingOrder = 5645;
             _crownSr.color = new Color(1f, 1f, 1f, 0f);
 
@@ -518,7 +525,8 @@ namespace CrimsonCampus
             go.transform.position = new Vector3(start.x, start.y, 0f);
             go.transform.localScale = Vector3.one * 0.94f;
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = VictoryPropsSpriteService.GetHappyVampireSprite(variant, 0);
+            Sprite guest = VampireCoronationArt.GetGuest(variant, false, 0f);
+            sr.sprite = guest != null ? guest : VictoryPropsSpriteService.GetHappyVampireSprite(variant, 0);
             sr.color = new Color(1f, 1f, 1f, 0f);
             sr.sortingOrder = Mathf.RoundToInt(-start.y * 100f) + 4;
 
@@ -563,6 +571,9 @@ namespace CrimsonCampus
             TickHappyVampires(dt, master);
         }
 
+        private Sprite GetCastleRise(float progress01) =>
+            _castleArt ? VictoryCastleArt.GetRise(progress01) : VictoryPropsSpriteService.GetGothicCastleRiseSlice(progress01);
+
         private void TickMorganaCoronation(float dt, float master, Vector2 playerPos, float playerLiftY)
         {
             // 1. Ground fissure opens at t = 1.20s..2.05s
@@ -571,8 +582,10 @@ namespace CrimsonCampus
                 float ft = Mathf.Clamp01((_elapsed - 1.20f) / 0.85f);
                 float fe = 1f - Mathf.Pow(1f - ft, 3f);
                 float pulse = 0.94f + 0.06f * Mathf.Sin(_elapsed * 7f);
-                _fissureGo.transform.localScale = new Vector3(1.45f * fe * pulse, 1.25f * fe, 1f);
-                _fissureSr.color = new Color(1f, 0.9f, 0.92f, fe * master);
+                _fissureGo.transform.localScale = _castleArt
+                    ? new Vector3(fe, Mathf.Clamp01(fe * 1.3f), 1f)
+                    : new Vector3(1.45f * fe * pulse, 1.25f * fe, 1f);
+                _fissureSr.color = _castleArt ? new Color(1f, 0.94f + pulse * 0.06f, 1f, fe * master) : new Color(1f, 0.9f, 0.92f, fe * master);
             }
 
             // 2. Gothic Vampire Castle emerges via 24 crisp vertical slices at constant scale (t = 1.45s -> 3.50s)
@@ -584,9 +597,9 @@ namespace CrimsonCampus
                 float tremorX = (ct > 0f && ct < 0.98f) ? Mathf.Sin(_elapsed * 50f) * 0.09f * (1f - ct) : 0f;
                 castlePos = new Vector3(_castleAnchorPos.x + tremorX, _castleAnchorPos.y - 0.25f, 0f);
                 _castleGo.transform.position = castlePos;
-                _castleGo.transform.localScale = Vector3.one * 1.24f;
+                _castleGo.transform.localScale = Vector3.one * _castleScale;
                 if (ct > 0f)
-                    _castleSr.sprite = VictoryPropsSpriteService.GetGothicCastleRiseSlice(Mathf.Max(0.04f, ce));
+                    _castleSr.sprite = GetCastleRise(Mathf.Max(0.04f, ce));
                 _castleSr.color = new Color(1f, 0.94f, 0.96f, Mathf.Clamp01(ct * 4.5f) * master);
             }
 
@@ -594,11 +607,13 @@ namespace CrimsonCampus
             if (_castleGlowGo != null && _castleGlowSr != null)
             {
                 _castleGlowGo.transform.position = castlePos;
-                _castleGlowGo.transform.localScale = Vector3.one * 1.24f;
+                _castleGlowGo.transform.localScale = Vector3.one * _castleScale;
                 float gt = Mathf.Clamp01((_elapsed - 3.25f) / 1.20f);
                 float ge = gt * gt * (3f - 2f * gt);
                 float shimmer = 0.90f + 0.10f * Mathf.Sin(_elapsed * 6.8f) * Mathf.Cos(_elapsed * 2.9f);
-                _castleGlowSr.color = new Color(1f, 0.96f, 0.80f, 0.92f * ge * shimmer * master);
+                _castleGlowSr.color = _castleArt
+                    ? new Color(1f, 1f, 1f, ge * (0.80f + 0.20f * shimmer) * master)
+                    : new Color(1f, 0.96f, 0.80f, 0.92f * ge * shimmer * master);
             }
 
             // 2c. 8 stone dust puffs billowing left/right along fissure during emergence (t = 1.45s -> 3.55s)
@@ -673,6 +688,12 @@ namespace CrimsonCampus
                     float yStart = playerPos.y + playerLiftY + 4.55f;
                     float yHover = playerPos.y + playerLiftY + 2.18f;
                     float yEnd = playerPos.y + playerLiftY + 1.76f;
+                    if (_crownArt)
+                    {
+                        yEnd = playerPos.y + playerLiftY - VampireCoronationArt.BodyLift + VampireCoronationArt.CrownSeat * 1.08f;
+                        yHover = yEnd + 0.42f;
+                        yStart = yEnd + 2.8f;
+                    }
                     float y;
                     float sc;
                     float alpha;
@@ -699,7 +720,7 @@ namespace CrimsonCampus
                         float s = Mathf.Clamp01((_elapsed - 5.95f) / 0.13f);
                         float easeSettle = s * s * (3f - 2f * s);
                         y = Mathf.Lerp(yHover, yEnd, easeSettle);
-                        sc = Mathf.Lerp(1.12f, 1.04f, easeSettle);
+                        sc = Mathf.Lerp(1.12f, _crownArt ? 1.08f : 1.04f, easeSettle);
                         alpha = 1f;
                     }
 
@@ -880,7 +901,8 @@ namespace CrimsonCampus
                     ? ((Mathf.FloorToInt(v.JumpPhase * 1.6f) & 1) == 0 ? 1 : 3)
                     : (Mathf.FloorToInt(v.WalkPhase) % 4);
 
-                v.Sr.sprite = VictoryPropsSpriteService.GetHappyVampireSprite(v.Variant, frame);
+                Sprite guest = VampireCoronationArt.GetGuest(v.Variant, v.Arrived, v.Arrived ? v.JumpPhase : v.WalkPhase * 1.3f);
+                v.Sr.sprite = guest != null ? guest : VictoryPropsSpriteService.GetHappyVampireSprite(v.Variant, frame);
                 v.Go.transform.position = new Vector3(v.CurrentPos.x, v.CurrentPos.y + bounce, 0f);
                 v.Sr.sortingOrder = Mathf.RoundToInt(-v.CurrentPos.y * 100f) + 8;
                 v.Sr.color = new Color(1f, 0.96f, 0.98f, appear * master);

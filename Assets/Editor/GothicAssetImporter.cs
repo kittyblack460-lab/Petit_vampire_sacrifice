@@ -114,6 +114,7 @@ namespace CrimsonCampus.Editor
                 imp.filterMode = tiny || StartsWithAny(file, V2Soft) ? FilterMode.Bilinear : FilterMode.Point;
                 imp.mipmapEnabled = tiny;
                 if (file.EndsWith("_vent", System.StringComparison.Ordinal)) imp.sRGBTexture = false; // des forces, pas des couleurs
+                if (file.EndsWith("_relief", System.StringComparison.Ordinal)) imp.sRGBTexture = false; // des pentes, pas des couleurs
                 imp.isReadable = file.EndsWith("_lumiere", System.StringComparison.Ordinal); // EnvArtV2 y lit la place des flammes
             }
         }

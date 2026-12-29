@@ -86,13 +86,13 @@ namespace CrimsonCampus
             _time = Mathf.Repeat(_time + dt, 3600f);
 
             bool allowed = CrimsonVfxSettings.VfxLevel > CrimsonVfxSettings.LevelLow && !frame.Scripted && !frame.MorganaDuelActive;
-            bool moon = allowed && frame.BloodMoonActive;
+            bool moon = allowed && frame.BloodFrenzyActive;
             if (!_ready && allowed) EnsureResources();
 
             // Sans la couche de lumiere (autres cartes), aucune lampe ne percerait l'ombre : le sol reste comme avant hors Lune de Sang
             float nightTarget = allowed && _light.Visible ? 1f : 0f;
             _night = Mathf.MoveTowards(_night, nightTarget, dt * 1.6f);
-            TickMoon(dt, moon);
+            TickMoon(dt, moon, frame.BloodMoonActive);
             TickWater(camera, viewHalf);
             TickBats(dt, camera, viewHalf, allowed);
 
@@ -122,7 +122,7 @@ namespace CrimsonCampus
             _timeLeft = seconds;
         }
 
-        private void TickMoon(float dt, bool active)
+        private void TickMoon(float dt, bool active, bool visible)
         {
             if (active)
             {
@@ -134,6 +134,12 @@ namespace CrimsonCampus
                     _farewell = false;
                 }
                 _moonTime += dt;
+            }
+            if (!visible && active)
+            {
+                // Frenesie sans decor : ni lune, ni rouge, ni assombrissement ; seules les nuees gardent leur horloge
+                _presence = _blood = _hush = _flare = 0f;
+                return;
             }
             float rise = active ? Smooth(Mathf.Clamp01((_moonTime - 0.35f) / RiseSeconds)) : 0f;
             float set = active && _timeLeft >= 0f ? Smooth(1f - Mathf.Clamp01(_timeLeft / SetSeconds)) : 0f;

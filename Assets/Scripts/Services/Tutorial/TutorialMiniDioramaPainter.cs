@@ -273,7 +273,8 @@ namespace CrimsonCampus
             bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
             int frame = isWalking ? (Mathf.FloorToInt(t * 8.0f) & 3) : (Mathf.FloorToInt(t * 4.0f) & 3);
 
-            Sprite sp = PixelSpriteFactory.GetVampireSprite(
+            Sprite dressed = VampireDressArt.GetPose(appearance, 3, !isWalking, false, t);
+            Sprite sp = dressed != null ? dressed : PixelSpriteFactory.GetVampireSprite(
                 hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, 3, frame, !isWalking,
                 showKingCrown, hasKingRegalia, hasGoldenGothic, appearance);
             if (sp == null || sp.texture == null) return;
@@ -281,7 +282,7 @@ namespace CrimsonCampus
             float w = 29f;
             float h = 32f;
             float bob = isWalking ? -Mathf.Abs(Mathf.Sin(t * 8.0f)) * 2.0f : Mathf.Sin(t * 4.5f) * 0.7f;
-            float vy = vampBaseY - h * 0.72f + bob;
+            float vy = vampBaseY - h * (dressed != null ? 0.80f : 0.72f) + bob; // les nouvelles images s'arretent aux pieds
 
             if (altarFlash > 0.05f)
             {

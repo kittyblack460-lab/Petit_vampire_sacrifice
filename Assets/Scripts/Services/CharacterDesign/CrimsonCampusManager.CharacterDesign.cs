@@ -36,13 +36,15 @@ namespace CrimsonCampus
 
         private const float VampireWalkSpeed = 3.5f; // en dessous (joystick a peine pousse, affaibli) : marche au lieu de course
 
-        // Le vampire 3D se tourne dans les quatre directions. Les autres designs n'existent que de profil : ils gardent le dernier cote regarde
+        // Le vampire 3D se tourne dans huit directions. Les autres designs n'existent que de profil : ils gardent le dernier cote regarde
         private bool TryApplyPlayerDesign(bool isIdle)
         {
             if (_playerDir == 2) _designPlayerLeft = true;
             else if (_playerDir == 3) _designPlayerLeft = false;
 
             int look = VampireLookArt.Look;
+            VampireDressArt.Wear(WardrobeCatalog.BuildAppearance(_state));
+            if (look == VampireAnimArt.Look && _playerDiagonal != 0) _designPlayerLeft = VampireAnimArt.IsLeft(_playerDiagonal);
             // Avant l'animation 3D : sinon la pose du baiser ne serait jamais vue
             if (TryGetCharmKissPose(look, isIdle, out Sprite kissPose) && kissPose != null)
             {
@@ -222,6 +224,8 @@ namespace CrimsonCampus
             switch (slot)
             {
                 case 0:
+                    Sprite dressed = VampireDressArt.GetPose(WardrobeCatalog.BuildAppearance(_state), 3, false, false, frame * 0.07f);
+                    if (dressed != null) return dressed;
                     Sprite look = VampireLookArt.Get(VampireLookArt.Look, false, frame, false, false, 0f);
                     if (look != null) return look;
                     Sprite vamp = CharacterDesignArt.GetVampire(mode, false, frame, false);

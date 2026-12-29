@@ -355,6 +355,7 @@ namespace CrimsonCampus
                     _playerDir = move.x > 0f ? 3 : 2;
                 else
                     _playerDir = move.y > 0f ? 1 : 0;
+                SetPlayerDiagonal(move);
 
                 _footstepDustTimer += dt;
                 if (_footstepDustTimer >= 0.24f)

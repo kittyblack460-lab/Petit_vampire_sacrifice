@@ -244,7 +244,7 @@ namespace CrimsonCampus
             _groundMoonlight.Tick(dt, cameraPos, in frame);
             _lightLayer.ClearFreeLights();
             _moonRays.Tick(dt, cameraPos, viewHalf, in frame, _weather.CurrentRainDensity, _weather.BloodRainBlend, _lightLayer);
-            _wildlife.Tick(dt, cameraPos, viewHalf, _ctx.BloodMoonBlend, _weather.CurrentRainDensity, _lightLayer);
+            _wildlife.Tick(dt, cameraPos, viewHalf, _ctx.BloodMoonBlend, _weather.CurrentRainDensity);
             TickDecorLife(dt, cameraPos, viewHalf, in frame);
             _lightLayer.Tick(dt, in frame, _weather.LightningFlash01, transform);
             _nightStage.Tick(dt, cameraPos, viewHalf, in frame, transform);
@@ -506,6 +506,7 @@ namespace CrimsonCampus
             _moonRays.Dispose();
             _weather.Dispose();
             _wetGround.Dispose();
+            _groundRelief.Dispose();
             _wildlife.Dispose();
             DisposeDecorLife();
             CampusGroundShadows.SyncVisibility(false);

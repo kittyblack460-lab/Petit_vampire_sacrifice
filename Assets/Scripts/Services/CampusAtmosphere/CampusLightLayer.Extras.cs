@@ -3,7 +3,7 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Complements de la couche de lumiere v2 : lumieres libres redeclarees a chaque image (rayons de lune, feux follets)
+    /// Complements de la couche de lumiere v2 : lumieres libres redeclarees a chaque image (rayons de lune)
     /// et voile cramoisi pose sur le sol en Lune de Sang.
     /// </summary>
     internal sealed partial class CampusLightLayer

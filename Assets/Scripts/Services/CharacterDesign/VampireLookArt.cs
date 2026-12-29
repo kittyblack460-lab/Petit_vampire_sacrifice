@@ -66,7 +66,11 @@ namespace CrimsonCampus
         internal const int KissFrames = 4;
 
         /// <summary>Pose du Baiser de Charme (main aux levres, puis bras tendu), dessinee pour l'Ameliore 3.</summary>
-        internal static Sprite GetKiss(int frame, bool left) => GetCell(KissLook, "baiser", frame, left);
+        internal static Sprite GetKiss(int frame, bool left)
+        {
+            Sprite dressed = VampireDressArt.GetWorn(VampireDressArt.Kiss, frame, left);
+            return dressed != null ? dressed : GetCell(KissLook, "baiser", frame, left);
+        }
 
         private static Sprite GetCell(int look, string anim, int frame, bool left)
         {

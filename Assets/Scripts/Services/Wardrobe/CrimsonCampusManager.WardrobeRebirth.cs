@@ -76,6 +76,7 @@ namespace CrimsonCampus
             string title = CrimsonLoc.Pick6("REVEIL APRES L'ASCENSION", "AWAKENING AFTER ASCENSION", "DESPERTAR TRAS LA ASCENSION", "ERWACHEN NACH DEM AUFSTIEG", "RISVEGLIO DOPO L'ASCENSIONE", "DESPERTAR APOS A ASCENSAO");
             DrawWardrobeSectionHeader(new Rect(2f, 2f, innerW - 4f, headerH), title, WardrobeCatalog.ResolveRebirth(_state).GetName());
 
+            VampireAppearance look = BuildPedestalPreviewAppearance();
             int active = GetActiveWardrobeRebirthIndex();
             for (int i = 0; i < count; i++)
             {
@@ -93,7 +94,7 @@ namespace CrimsonCampus
                 int frame = aimed ? GetRebirthLoopFrame(scene, _rebirthTileStart) : scene.Poster;
                 Rect art = new Rect(tileR.x + 6f, tileR.y + 6f, tileR.width - 12f, tileR.height - 34f);
                 float scale = Mathf.Min(1.5f, art.width / 140f, art.height / 134f); // les ailes montent a 129 px au-dessus des pieds
-                DrawWardrobeDashSprite(VampireAnimArt.Get(scene.Clip, frame), false, art.center.x, art.yMax - 5f * scale, scale, Color.white);
+                DrawWardrobeDashSprite(VampireDressArt.Get(look, scene.Clip, frame, false), false, art.center.x, art.yMax - 5f * scale, scale, Color.white);
                 if (clicked) SelectWardrobeRebirth(i);
             }
 
@@ -139,7 +140,7 @@ namespace CrimsonCampus
                 _rebirthShowId = scene.Id;
                 _rebirthShowStart = Time.unscaledTime;
             }
-            Sprite sp = VampireAnimArt.Get(scene.Clip, GetRebirthLoopFrame(scene, _rebirthShowStart));
+            Sprite sp = VampireDressArt.Get(BuildPedestalPreviewAppearance(), scene.Clip, GetRebirthLoopFrame(scene, _rebirthShowStart), false);
             if (sp == null) return false;
             DrawWardrobeDashSprite(sp, false, cx, feetY, Mathf.Min(2f, (stageW - 40f) / 140f), Color.white);
             return true;

@@ -46,6 +46,7 @@ namespace CrimsonCampus
         {
             if (Mathf.Abs(_dashDir.x) > Mathf.Abs(_dashDir.y)) _playerDir = _dashDir.x > 0f ? 3 : 2;
             else _playerDir = _dashDir.y > 0f ? 1 : 0;
+            SetPlayerDiagonal(_dashDir);
             _dashFormLeft = _dashDir.x < -0.1f || (_dashDir.x < 0.1f && _designPlayerLeft);
             _dashCapeTimer = 0f;
             _dashPose = -1;

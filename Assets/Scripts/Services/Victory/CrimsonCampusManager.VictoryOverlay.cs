@@ -459,6 +459,17 @@ namespace CrimsonCampus
             GUI.Label(descR, summary.RewardDesc, _vicRewardDescStyle);
         }
 
+        // Le nouveau vampire plane ailes ouvertes dans le medaillon ; false si ses planches ne servent pas
+        private bool TryDrawVictoryKingArt(Rect stageR, float uTime, float bob, bool crown, bool gold)
+        {
+            if (!VampireCoronationArt.Available) return false;
+            Color tint = GUI.color;
+            Sprite sp = VampireAnimArt.Get(VampireCoronationArt.GetClip(crown, gold), VampireCoronationArt.LoopFrame(uTime));
+            VampireCoronationArt.FitLoop(new Rect(stageR.x + 5f, stageR.y + 8f, stageR.width - 10f, stageR.height - 16f), out float scale, out float feetY);
+            DrawWardrobeDashSprite(sp, false, stageR.center.x, feetY + bob * 0.6f, scale, tint);
+            return true;
+        }
+
         private void DrawVictoryRewardSprite(Rect stageR, float uTime)
         {
             float bob = Mathf.Sin(uTime * 3.0f) * 4.5f;
@@ -503,6 +514,7 @@ namespace CrimsonCampus
                         "golden_gothic", baseApp.HairStyleId, baseApp.HairColorId, baseApp.ShowCrown,
                         baseApp.HeadAccessoryId, baseApp.FaceAccessoryId, baseApp.NeckAccessoryId,
                         baseApp.EyeColorId, baseApp.AuraColorId);
+                    if (TryDrawVictoryKingArt(stageR, uTime, bob, _state.vampireKingUnlocked && baseApp.ShowCrown, true)) break;
                     Sprite solarSp = VampireCoronationSpriteService.GetLevitatingKingSprite(
                         hasHair, true, hasFangs, true, baseApp.ShowCrown, true, frame, goldApp);
                     DrawSpriteUi(new Rect(stageR.x + 8f, stageR.y + 6f + bob, stageR.width - 16f, stageR.height - 12f), solarSp, 0.92f, false);
@@ -513,6 +525,7 @@ namespace CrimsonCampus
                 {
                     int frame = Mathf.FloorToInt(uTime * 5.0f) % 4;
                     VampireAppearance app = WardrobeCatalog.BuildAppearance(_state);
+                    if (TryDrawVictoryKingArt(stageR, uTime, bob, true, false)) break;
                     Sprite kingSp = VampireCoronationSpriteService.GetLevitatingKingSprite(
                         hasHair, true, hasFangs, true, true, app.OutfitId == "golden_gothic", frame, app);
                     DrawSpriteUi(new Rect(stageR.x + 8f, stageR.y + 6f + bob, stageR.width - 16f, stageR.height - 12f), kingSp, 0.92f, false);

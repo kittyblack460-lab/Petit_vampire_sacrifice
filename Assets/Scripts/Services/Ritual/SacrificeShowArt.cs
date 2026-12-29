@@ -25,8 +25,6 @@ namespace CrimsonCampus
         private static readonly Sprite[] Stains = new Sprite[3];
         private static Sprite[] _petals;
         private static Sprite _quad;
-        private static Material _flat;
-        private static Material _detail;
         private static Material _wave;
 
         /// <summary>Image de la gerbe a cet age, ou null quand elle est finie (ou si le PNG manque).</summary>
@@ -68,7 +66,7 @@ namespace CrimsonCampus
             return frames;
         }
 
-        /// <summary>Carre blanc d'une unite : le noir et le support de l'onde.</summary>
+        /// <summary>Carre blanc d'une unite : le support de l'onde.</summary>
         internal static Sprite GetQuad()
         {
             if (_quad == null)
@@ -77,17 +75,6 @@ namespace CrimsonCampus
                 _quad = Sprite.Create(t, new Rect(0f, 0f, t.width, t.height), new Vector2(0.5f, 0.5f), t.width, 0, SpriteMeshType.FullRect);
             }
             return _quad;
-        }
-
-        internal static Material GetFlat() => _flat != null ? _flat : _flat = NewSilhouette(0f);
-
-        internal static Material GetDetail() => _detail != null ? _detail : _detail = NewSilhouette(0.8f);
-
-        private static Material NewSilhouette(float detail)
-        {
-            Material m = NewMaterial("CrimsonSilhouette");
-            if (m != null) m.SetFloat("_Detail", detail);
-            return m;
         }
 
         /// <summary>Onde au sol : l'anneau en vrais pixels du jeu, fin et rouge sombre. Une seule matiere, une seule onde.</summary>

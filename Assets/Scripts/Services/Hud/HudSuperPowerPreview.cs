@@ -367,11 +367,22 @@ namespace CrimsonCampus
             bool wings = _state != null && _state.upgrades.Contains("wings");
             bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
             VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+            Sprite dressed = VampireDressArt.GetPose(appearance, dir, isIdle, false, isIdle ? Time.unscaledTime : frame * 0.14f);
+            if (dressed != null) return dressed;
             bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
             bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
             return PixelSpriteFactory.GetVampireSprite(
                 hair, eyes, fangs, cape, rose, wings, dir, frame, isIdle,
                 showKingCrown, hasKingRegalia, hasGoldenGothic, appearance);
+        }
+
+        // Garde les proportions du vampire, pieds en bas du cadre
+        private void DrawPreviewVampire(Rect r, int dir, int frame, Color tint)
+        {
+            Sprite sp = GetPreviewVampireSprite(dir, frame);
+            if (sp == null) return;
+            float w = sp.rect.width, h = sp.rect.height, scale = Mathf.Min(r.height / h, r.width * 1.3f / w);
+            DrawPreviewSprite(new Rect(r.center.x - w * scale * 0.5f, r.yMax - h * scale, w * scale, h * scale), sp, tint);
         }
 
         private void DrawPreviewSprite(Rect r, Sprite spr, Color tint, bool flipX = false)
@@ -479,15 +490,14 @@ namespace CrimsonCampus
             {
                 float tx = vampX - t * 14f;
                 if (tx < -20f) continue;
-                Sprite ghost = GetPreviewVampireSprite(3, vampFrame);
-                DrawPreviewSprite(new Rect(tx, vampY + t * 0.6f, 28f, 28f), ghost, new Color(0.80f, 0.78f, 1f, (0.22f - t * 0.055f) * alpha));
+                DrawPreviewVampire(new Rect(tx, vampY + t * 0.6f, 28f, 28f), 3, vampFrame, new Color(0.80f, 0.78f, 1f, (0.22f - t * 0.055f) * alpha));
             }
 
             // Double halo ethere lavande/perle + vampire levitant tres translucide
             DrawPreviewRing(new Vector2(vampX + 14f, vampY + 18f), 14f + Mathf.Sin(elapsed * 3.2f) * 1.8f, 2f, new Color(0.76f, 0.72f, 1f, 0.38f * alpha), 18);
             DrawPreviewRing(new Vector2(vampX + 14f, vampY + 26f), 10f, 1.5f, new Color(0.88f, 0.95f, 1f, 0.42f * alpha), 14);
             float ghostAlpha = (0.28f + 0.14f * Mathf.Sin(elapsed * 5.2f)) * alpha;
-            DrawPreviewSprite(new Rect(vampX, vampY, 28f, 28f), GetPreviewVampireSprite(3, vampFrame), new Color(0.86f, 0.88f, 1f, ghostAlpha));
+            DrawPreviewVampire(new Rect(vampX, vampY, 28f, 28f), 3, vampFrame, new Color(0.86f, 0.88f, 1f, ghostAlpha));
 
             // Chasseur & Loup-Garou qui patrouillent devant sans le voir + "?" animes
             float hunterX = 148f + Mathf.Sin(elapsed * 1.45f) * 36f;
@@ -603,9 +613,9 @@ namespace CrimsonCampus
                 float gx = vampX - g * 13f;
                 Color gCol = g % 2 == 0 ? GameCatalog.Hex("#c084fc") : GameCatalog.Hex("#67e8f9");
                 gCol.a = (0.48f - g * 0.11f) * alpha;
-                DrawPreviewSprite(new Rect(gx, vampY, 28f, 28f), GetPreviewVampireSprite(3, fastFrame), gCol);
+                DrawPreviewVampire(new Rect(gx, vampY, 28f, 28f), 3, fastFrame, gCol);
             }
-            DrawPreviewSprite(new Rect(vampX, vampY, 28f, 28f), GetPreviewVampireSprite(3, fastFrame), new Color(1f, 1f, 1f, alpha));
+            DrawPreviewVampire(new Rect(vampX, vampY, 28f, 28f), 3, fastFrame, new Color(1f, 1f, 1f, alpha));
 
             // Bandeau bas
             Rect botBar = new Rect(0f, r.height - 21f, r.width, 21f);
@@ -718,7 +728,7 @@ namespace CrimsonCampus
             }
 
             // Vampire en securite au premier plan
-            DrawPreviewSprite(new Rect(vampX, vampY, 28f, 28f), GetPreviewVampireSprite(vampDir, vampFrame), new Color(1f, 1f, 1f, alpha));
+            DrawPreviewVampire(new Rect(vampX, vampY, 28f, 28f), vampDir, vampFrame, new Color(1f, 1f, 1f, alpha));
 
             // Bandeau bas
             Rect botBar = new Rect(0f, r.height - 21f, r.width, 21f);

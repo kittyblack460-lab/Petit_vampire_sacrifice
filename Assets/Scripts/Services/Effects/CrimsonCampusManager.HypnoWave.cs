@@ -4,40 +4,26 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Onde Hypnotique+ : spirale au sol jusqu'a la vraie portee, puis yeux en spirale et leger balancement
-    /// des etudiantes touchees. Purement visuel : aucune position ni statistique n'est modifiee.
+    /// Onde Hypnotique+ : yeux en spirale et leger balancement des etudiantes touchees. Purement visuel :
+    /// aucune position ni statistique n'est modifiee. La grande spirale violette au sol a ete retiree a la
+    /// demande de la creatrice (elle donnait le tournis) ; l'onde rose du Baiser montre deja la portee.
     /// </summary>
     public partial class CrimsonCampusManager
     {
-        private const float HypnoGrowTime = 0.62f;
-        private const float HypnoFadeStart = 0.95f;
-        private const float HypnoSpiralLife = 1.60f;
-        private const float HypnoSpinSpeed = 2.4f;
-        private const int HypnoSpiralOrder = -9942; // au sol, sous tous les personnages
+        private const float HypnoGrowTime = 0.62f; // temps que met l'onde pour atteindre sa portee
         private const float HypnoGazeLife = 1.15f;
         private const int HypnoMaxGazes = 40;
         private const float HypnoSwayDegrees = 6.5f;
-
-        private static readonly int HypnoCenterId = Shader.PropertyToID("_Center");
-        private static readonly int HypnoRadiusId = Shader.PropertyToID("_Radius");
-        private static readonly int HypnoTipId = Shader.PropertyToID("_Tip");
-        private static readonly int HypnoRotId = Shader.PropertyToID("_Rot");
-        private static readonly int HypnoDissolveId = Shader.PropertyToID("_Dissolve");
-        private static readonly int HypnoRingId = Shader.PropertyToID("_RingAlpha");
-        private static readonly int HypnoOpacityId = Shader.PropertyToID("_Opacity");
 
         // Regard hypnotise : garde la fille elle-meme, donc la suit quand elle change de liste
         private sealed class HypnoGaze
         {
             public GirlEntity Girl;
-            public float Age; // negatif tant que la spirale n'est pas arrivee jusqu'a elle
+            public float Age; // negatif tant que l'onde n'est pas arrivee jusqu'a elle
             public SpriteRenderer LeftEye;
             public SpriteRenderer RightEye;
         }
 
-        private SpriteRenderer _hypnoSpiralSr;
-        private Material _hypnoSpiralMat;
-        private float _hypnoSpiralAge = -1f;
         private Transform _hypnoEyeRoot;
         private readonly List<HypnoGaze> _hypnoGazes = new List<HypnoGaze>(HypnoMaxGazes);
         private readonly Stack<HypnoGaze> _hypnoGazePool = new Stack<HypnoGaze>(HypnoMaxGazes);
@@ -45,8 +31,6 @@ namespace CrimsonCampus
         private void TriggerHypnoWave(Vector2 center, float range)
         {
             if (!CrimsonVfxSettings.DecorativeFxEnabled) return;
-            StartHypnoSpiral(center, range);
-
             int max = CrimsonVfxSettings.ScaleCount(HypnoMaxGazes, 8);
             for (int i = 0; i < _roamingGirls.Count; i++)
             {
@@ -55,47 +39,6 @@ namespace CrimsonCampus
                 if (dist > range) continue;
                 StartHypnoGaze(g, HypnoGrowTime * 0.55f * (dist / Mathf.Max(0.1f, range)), max);
             }
-        }
-
-        private void StartHypnoSpiral(Vector2 center, float range)
-        {
-            if (_hypnoSpiralSr == null)
-            {
-                Shader sh = Resources.Load<Shader>("GothicArt/Shaders/CrimsonHypnoSpiral");
-                if (sh == null || !sh.isSupported)
-                {
-                    // Carte graphique trop ancienne : simple anneau violet a la bonne portee
-                    _fx?.SpawnSoftRing(center, "hypno_ring", GameCatalog.Hex("#a855f7"), 0.5f, range, 0.70f, HypnoSpiralOrder);
-                    return;
-                }
-                _hypnoSpiralMat = new Material(sh) { name = "Crimson_HypnoSpiral", hideFlags = HideFlags.HideAndDontSave };
-                GameObject go = new GameObject("HypnoSpiral");
-                go.transform.SetParent(transform, false);
-                _hypnoSpiralSr = go.AddComponent<SpriteRenderer>();
-                _hypnoSpiralSr.sprite = PixelSpriteFactory.GetSolidRectSprite("hypno_quad", 8, 8, Color.white, 8f);
-                _hypnoSpiralSr.sharedMaterial = _hypnoSpiralMat;
-                _hypnoSpiralSr.sortingOrder = HypnoSpiralOrder;
-            }
-
-            _hypnoSpiralAge = 0f;
-            _hypnoSpiralSr.enabled = true;
-            _hypnoSpiralSr.transform.position = new Vector3(center.x, center.y, 0f);
-            _hypnoSpiralSr.transform.localScale = new Vector3(range * 2f + 0.2f, range * 2f + 0.2f, 1f);
-            _hypnoSpiralMat.SetVector(HypnoCenterId, center);
-            _hypnoSpiralMat.SetFloat(HypnoRadiusId, range);
-            _hypnoSpiralMat.SetFloat(HypnoOpacityId, CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelLow ? 0.65f : 1f);
-            RefreshHypnoSpiral();
-        }
-
-        private void RefreshHypnoSpiral()
-        {
-            float grow = Mathf.Clamp01(_hypnoSpiralAge / HypnoGrowTime);
-            float fade = Mathf.Clamp01((_hypnoSpiralAge - HypnoFadeStart) / (HypnoSpiralLife - HypnoFadeStart));
-            float ring = Mathf.Clamp01((_hypnoSpiralAge - HypnoGrowTime * 0.60f) / 0.15f) * (1f - fade);
-            _hypnoSpiralMat.SetFloat(HypnoTipId, 1f - Mathf.Pow(1f - grow, 2.2f));
-            _hypnoSpiralMat.SetFloat(HypnoRotId, -HypnoSpinSpeed * _hypnoSpiralAge);
-            _hypnoSpiralMat.SetFloat(HypnoDissolveId, fade);
-            _hypnoSpiralMat.SetFloat(HypnoRingId, ring);
         }
 
         private void StartHypnoGaze(GirlEntity girl, float delay, int max)
@@ -147,25 +90,12 @@ namespace CrimsonCampus
 
         private void ClearHypnoWave()
         {
-            _hypnoSpiralAge = -1f;
-            if (_hypnoSpiralSr != null) _hypnoSpiralSr.enabled = false;
             for (int i = _hypnoGazes.Count - 1; i >= 0; i--) ReleaseHypnoGaze(i);
         }
 
         // Meme horloge que les particules : ralentit avec les menus, s'arrete avec la pause
         private void UpdateHypnoWave(float dt)
         {
-            if (_hypnoSpiralAge >= 0f && _hypnoSpiralSr != null)
-            {
-                _hypnoSpiralAge += dt;
-                if (_hypnoSpiralAge >= HypnoSpiralLife)
-                {
-                    _hypnoSpiralAge = -1f;
-                    _hypnoSpiralSr.enabled = false;
-                }
-                else RefreshHypnoSpiral();
-            }
-
             for (int i = _hypnoGazes.Count - 1; i >= 0; i--)
             {
                 HypnoGaze gaze = _hypnoGazes[i];

@@ -7,7 +7,10 @@ namespace CrimsonCampus
     {
         private readonly CampusWetGround _wetGround = new CampusWetGround();
 
+        private readonly CampusGroundRelief _groundRelief = new CampusGroundRelief();
+
         internal CampusWetGround WetGround => _wetGround;
+        internal CampusGroundRelief GroundRelief => _groundRelief;
         internal AtmosphereWeatherService Weather => _weather;
 
         /// <summary>0 = sol sec, 1 = trempe.</summary>

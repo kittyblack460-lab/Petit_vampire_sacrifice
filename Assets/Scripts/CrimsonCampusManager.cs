@@ -56,7 +56,6 @@ namespace CrimsonCampus
         private Vector2 _playerPos;
         private Vector2 _playerVelocity;
         private Vector2 _prevPlayerPosForVel;
-        private int _playerDir; // 0=down, 1=up, 2=left, 3=right
         private float _facingAngle = -Mathf.PI * 0.5f;
         private float _playerWalkTimer;
         private float _footstepDustTimer;
@@ -295,6 +294,11 @@ namespace CrimsonCampus
             _sacrificeHitstopScale = Mathf.Clamp(scale, 0.05f, 1f);
         }
 
+        // Lune geante et ecran rouge de la Lune de Sang coupes a la demande de la creatrice ; bonus, jauge et chauves-souris restent
+        private static readonly bool BloodMoonSceneryEnabled = false;
+
+        private bool IsBloodMoonFrenzyShown() => _state != null && _state.moonTimeLeft > 0f && !IsMorganaDuelActive();
+
         private AtmosphereFrameState BuildAtmosphereFrameState(bool inMenuSlowMo = false)
         {
             float bloodProg = _state != null ? CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood) : 0f;
@@ -303,13 +307,14 @@ namespace CrimsonCampus
             return new AtmosphereFrameState(
                 _currentNightPhase,
                 IsInquisitionRaidActive(),
-                _state != null && _state.moonTimeLeft > 0f && !IsMorganaDuelActive(),
+                BloodMoonSceneryEnabled && IsBloodMoonFrenzyShown(),
                 _state != null && _state.eternalNightAchieved,
                 bloodProg,
                 morganaProx,
                 IsMorganaDuelActive(),
                 mapId,
-                inMenuSlowMo);
+                inMenuSlowMo,
+                bloodFrenzyActive: IsBloodMoonFrenzyShown());
         }
 
         private void TickRunSurvivalTimer(float deltaSec)
@@ -766,7 +771,7 @@ namespace CrimsonCampus
             // 1. Vignette atmospherique, Lune de Sang, Sceaux Lunaires, Nuit Eternelle, Pre-Aube, Eclipse Morgana & dangers (pixels natifs)
             GetMorganaEclipseOverlayInfo(out int morganaEclipsePhase, out float morganaEclipseIntensity, out Color morganaEclipseTint);
             _fx?.DrawScreenOverlay(
-                _state.moonTimeLeft > 0f && !IsMorganaDuelActive(), // en duel, un ecran rouge cacherait les attaques
+                BloodMoonSceneryEnabled && IsBloodMoonFrenzyShown(), // en duel, un ecran rouge cacherait les attaques
                 _crimsonFlashAlpha,
                 _state.lunarSealsBroken,
                 _state.eternalNightAchieved,

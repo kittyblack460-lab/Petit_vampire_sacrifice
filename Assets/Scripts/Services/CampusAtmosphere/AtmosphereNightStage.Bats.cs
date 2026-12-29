@@ -81,7 +81,7 @@ namespace CrimsonCampus
                 return;
             }
 
-            if (_moonTime >= 0f && _presence > 0f || _hush > 0f)
+            if (_moonTime >= 0f)
             {
                 _waveTimer -= dt;
                 bool leaving = _timeLeft >= 0f && _timeLeft < 2.1f && _moonTime > 3f;

@@ -554,9 +554,18 @@ namespace CrimsonCampus
             GUI.EndGroup();
         }
 
+        private const float WardrobeVampireScale = 3f;
+
         private void DrawVampireOnPedestal(float cx, float feetY, float t)
         {
             VampireAppearance appearance = BuildPedestalPreviewAppearance();
+            // Le meme vampire que dans le jeu, avec chaque piece essayee
+            Sprite dressed = VampireDressArt.GetPose(appearance, WardrobeDirOrder[_wardrobePreviewDir], !_wardrobePreviewWalk, true, t);
+            if (dressed != null)
+            {
+                DrawWardrobeDashSprite(dressed, false, cx, feetY, WardrobeVampireScale, _wardrobeStageAnim != null ? _wardrobeStageAnim.Room.ActorTint : Color.white);
+                return;
+            }
             bool hasKingRegalia = _state.vampireKingUnlocked;
             bool showCrown = appearance.ShowCrown;
             bool isGolden = appearance.OutfitId == "golden_gothic";
