@@ -8,7 +8,7 @@ namespace CrimsonCampus
         public const float ChargeTime = 0.30f;
 
         private static readonly Color ChargeCrimson = new Color(0.957f, 0.247f, 0.369f, 0.72f);
-        private static readonly Color ChargeGold = new Color(1f, 0.92f, 0.45f, 1f);
+        private static readonly Color ChargePeak = new Color(1f, 0.50f, 0.60f, 1f);
 
         /// <summary>Met a jour la jauge. Retourne true quand la charge est complete (sacrifice a declencher).</summary>
         public static bool TickCharge(SpriteRenderer chargeSr, ref float timer, bool active, float dt)
@@ -38,7 +38,7 @@ namespace CrimsonCampus
             sr.transform.localScale = Vector3.one * radius;
             sr.transform.Rotate(0f, 0f, (45f + prog * 190f) * dt * (charging ? 1f : -0.5f));
 
-            Color c = Color.Lerp(ChargeCrimson, ChargeGold, prog * prog);
+            Color c = Color.Lerp(ChargeCrimson, ChargePeak, prog * prog);
             c.a = Mathf.Lerp(0.25f, 1f, Mathf.Sqrt(prog));
             sr.color = c;
         }

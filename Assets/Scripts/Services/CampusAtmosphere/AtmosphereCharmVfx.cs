@@ -4,8 +4,8 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Baiser de Charme : empreinte de levres qui s'envole, onde unique en vrais pixels et coeurs autour des tetes.
-    /// Les coeurs suivent la fille et passent derriere les personnages, donc jamais devant un visage.
+    /// Baiser de Charme : empreinte de levres qui s'envole, onde unique en vrais pixels et eclats autour des tetes.
+    /// Les eclats suivent la fille et passent derriere les personnages, donc jamais devant un visage.
     /// </summary>
     internal sealed class AtmosphereCharmVfx
     {
@@ -25,11 +25,10 @@ namespace CrimsonCampus
         private static readonly int PropTrail = Shader.PropertyToID("_TrailLen");
         private static readonly int PropDissolve = Shader.PropertyToID("_Dissolve");
 
-        // Places des coeurs autour de la tete : gauche, droite, puis au-dessus
-        private static readonly Vector2[] HeartSpots = { new Vector2(-0.66f, 1.22f), new Vector2(0.68f, 1.42f), new Vector2(0.30f, 2.02f) };
-        private static readonly int[] HeartSizes = { 1, 2, 1 };
+        // Places des eclats autour de la tete : gauche, droite, puis au-dessus
+        private static readonly Vector2[] GlintSpots = { new Vector2(-0.66f, 1.22f), new Vector2(0.68f, 1.42f), new Vector2(0.30f, 2.02f) };
 
-        private enum FloaterKind { Lips, Heart, Crumb }
+        private enum FloaterKind { Lips, Glint, Crumb }
 
         private sealed class Floater
         {
@@ -43,7 +42,6 @@ namespace CrimsonCampus
             public float Age;
             public float Life;
             public float Phase;
-            public int Size;
         }
 
         private sealed class Wave
@@ -68,7 +66,7 @@ namespace CrimsonCampus
             _fx = fx;
         }
 
-        /// <summary>Instant ou l'onde atteint une fille : son coeur eclot au passage.</summary>
+        /// <summary>Instant ou l'onde atteint une fille : ses eclats s'allument au passage.</summary>
         internal static float GetWaveArrival(float distance, float maxRadius)
         {
             float k = Mathf.Clamp01(distance / Mathf.Max(0.1f, maxRadius));
@@ -113,18 +111,17 @@ namespace CrimsonCampus
             }
         }
 
-        /// <summary>Deux ou trois coeurs qui eclosent a cote et au-dessus de la tete, puis montent doucement.</summary>
+        /// <summary>Deux ou trois eclats qui s'allument a cote et au-dessus de la tete, puis montent doucement.</summary>
         public void SpawnCharmBurst(Transform girl, Vector2 feet, int count, float delay)
         {
-            count = Mathf.Min(HeartSpots.Length, CrimsonVfxSettings.ScaleCount(count, 1));
+            count = Mathf.Min(GlintSpots.Length, CrimsonVfxSettings.ScaleCount(count, 1));
             int order = Mathf.RoundToInt(-feet.y * 100f) - BehindCharacters;
             for (int i = 0; i < count; i++)
             {
-                Floater f = Add(FloaterKind.Heart, girl, feet, HeartSpots[i], order);
-                f.Travel = new Vector2(HeartSpots[i].x * 0.22f, 0.62f);
+                Floater f = Add(FloaterKind.Glint, girl, feet, GlintSpots[i], order);
+                f.Travel = new Vector2(GlintSpots[i].x * 0.22f, 0.62f);
                 f.Delay = delay + i * 0.07f;
                 f.Life = 0.95f + i * 0.08f;
-                f.Size = HeartSizes[i];
             }
         }
 
@@ -221,7 +218,7 @@ namespace CrimsonCampus
         {
             bool visible = f.Delay <= 0f;
             f.Sr.enabled = visible;
-            if (f.Follow != null && (f.Kind == FloaterKind.Heart || !visible)) // le baiser se detache du vampire en partant
+            if (f.Follow != null && (f.Kind == FloaterKind.Glint || !visible)) // le baiser se detache du vampire en partant
                 f.Anchor = f.Follow.position;
             if (!visible) return;
 
@@ -234,7 +231,9 @@ namespace CrimsonCampus
             }
             else
             {
-                f.Sr.sprite = CharmKissSprites.GetHeart(f.Size, t);
+                f.Sr.sprite = f.Kind == FloaterKind.Crumb
+                    ? CharmKissSprites.GetHeart(0, t)
+                    : VfxSpriteAtlas.GetSparkleSprite(t < 0.18f || t > 0.85f ? 0 : (t < 0.60f ? 1 : 2));
                 p.x += Mathf.Sin(f.Age * 5.5f + f.Phase) * 0.05f;
             }
             f.Sr.transform.position = new Vector3(p.x, p.y, 0f);
@@ -252,7 +251,6 @@ namespace CrimsonCampus
             f.Delay = 0f;
             f.Age = 0f;
             f.Life = 1f;
-            f.Size = 0;
             f.Phase = Random.Range(0f, Mathf.PI * 2f);
             f.Sr = _ctx.AcquireTransientRenderer("CharmFloater", null, order);
             f.Sr.enabled = false;

@@ -302,6 +302,7 @@ namespace CrimsonCampus
             slot.auraColorId = string.IsNullOrEmpty(_state.wardrobeAuraColorId)
                 ? WardrobeCatalog.DefaultAuraColorId : _state.wardrobeAuraColorId;
             slot.dashStyleId = WardrobeCatalog.ResolveDashStyle(_state).Id;
+            slot.rebirthId = WardrobeCatalog.ResolveRebirth(_state).Id;
             slot.hasData = true;
 
             _wardrobeActivePresetIdx = slotIndex;
@@ -370,6 +371,8 @@ namespace CrimsonCampus
 
             string presetDash = WardrobeCatalog.ResolvePresetDashStyle(_state, slot.dashStyleId);
             if (presetDash.Length > 0) _state.wardrobeDashStyleId = presetDash;
+            string presetRebirth = WardrobeCatalog.ResolvePresetRebirth(slot.rebirthId);
+            if (presetRebirth.Length > 0) _state.wardrobeRebirthId = presetRebirth;
 
             ClearWardrobeTryOnPreview();
             RefreshWardrobePlayerVisuals();
@@ -414,7 +417,8 @@ namespace CrimsonCampus
                 && NormId(p.hairColorId, WardrobeCatalog.DefaultHairColorId) == curHairCol
                 && NormId(p.eyeColorId, WardrobeCatalog.DefaultEyeColorId) == curEye
                 && NormId(p.auraColorId, WardrobeCatalog.DefaultAuraColorId) == curAura
-                && (string.IsNullOrEmpty(p.dashStyleId) || p.dashStyleId == WardrobeCatalog.ResolveDashStyle(_state).Id);
+                && (string.IsNullOrEmpty(p.dashStyleId) || p.dashStyleId == WardrobeCatalog.ResolveDashStyle(_state).Id)
+                && (string.IsNullOrEmpty(p.rebirthId) || p.rebirthId == WardrobeCatalog.ResolveRebirth(_state).Id);
         }
 
         private static string NormId(string raw, string fallback)
@@ -769,7 +773,10 @@ namespace CrimsonCampus
             }
             else
             {
-                string hint = equipped
+                string hint = equipped && _wardrobeTab == WardrobeRebirthTab
+                    ? CrimsonLoc.Pick6("Sera joue a votre prochaine Ascension.", "Will play at your next Ascension.", "Se vera en tu proxima Ascension.",
+                        "Laeuft bei deinem naechsten Aufstieg.", "Si vedra alla tua prossima Ascensione.", "Aparecera na sua proxima Ascensao.")
+                    : equipped
                     ? CrimsonLoc.Pick(
                         "Actuellement porte par votre vampire.",
                         "Currently worn by your vampire.",
@@ -876,6 +883,15 @@ namespace CrimsonCampus
                 equipped = _state.wardrobeDashStyleId == ds.Id && string.IsNullOrEmpty(_wardrobePreviewDashStyleId);
                 tryingLocked = _wardrobePreviewDashStyleId == ds.Id;
                 reqBlood = ds.RequiredLifetimeBlood;
+                return;
+            }
+
+            if (_wardrobeTab == WardrobeRebirthTab)
+            {
+                WardrobeRebirthDef rb = WardrobeCatalog.Rebirths[Mathf.Clamp(_wardrobeFocusIdx, 0, WardrobeCatalog.Rebirths.Length - 1)];
+                name = rb.GetName();
+                desc = rb.GetDesc();
+                equipped = WardrobeCatalog.ResolveRebirth(_state).Id == rb.Id;
                 return;
             }
 

@@ -60,12 +60,12 @@ namespace CrimsonCampus
                 DefaultZoneEs = v1.DefaultZoneEs,
                 Buildings = v1.Buildings,
                 Lamps = v1.Lamps,
+                LampRadius = 0.35f,
                 BloodSpots = v1.BloodSpots,
                 Zones = BuildZones(v1),
                 Surfaces = BuildSurfaces(v1, hasArt),
                 Trees = BuildTrees(hasArt),
                 Props = BuildProps(v1, hasArt),
-                RectObstacles = BuildHedges(hasArt),
                 V2 = BuildLayout()
             };
         }
@@ -120,20 +120,16 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // DECORS : ceux de l'originale, puis les nouveaux
+        // DECORS : le peu qui reste de l'originale, puis les nouveaux
         // =====================================================================
-        // Autour de la place, la bordure gravee et l'anneau de l'autel sont plus larges qu'avant : bancs et statues juste dehors, flaques a cote
-        private static Vector2 MoveOffCarvings(string kind, Vector2 pos, Vector2 altar)
-        {
-            Vector2 d = pos - altar;
-            // Bancs des grandes allees : pres du lampadaire, pas isoles dans le noir
-            if (kind == "bench_v") return new Vector2(pos.x, d.y > 0f ? 61.6f : 14.2f);
-            if (Mathf.Abs(d.x) > PlazaW * 0.5f + 2.5f || Mathf.Abs(d.y) > PlazaH * 0.5f + 2.5f) return pos;
-            if (kind == "bench_h") return new Vector2(pos.x, d.y > 0f ? pos.y + 0.75f : pos.y - 1.25f);
-            if (kind == "statue") return new Vector2(pos.x + Mathf.Sign(d.x) * 0.7f, pos.y);
-            if (kind == "ground_puddle") return altar + d.normalized * 8.6f;
-            return pos;
-        }
+        /// <summary>
+        /// Regle de lecture de la carte : ce qui est debout arrete le vampire, ce qui est a plat se traverse.
+        /// Le campus reste donc presque vide pour pouvoir fuir la meute : fontaines, crypte, arbres et lampadaires.
+        /// </summary>
+        internal static bool IsSolidProp(string kind) => kind == "fountain" || kind == "crypte";
+
+        // Piliers et portails font partie de l'enceinte, au-dela de la limite du joueur
+        internal static bool IsBorderProp(string kind) => kind == "fence_pillar" || kind == "campus_gate";
 
         private static CampusSceneryData.PropPlacement[] BuildProps(MapVariantDefinition v1, Func<string, bool> hasArt)
         {
@@ -141,15 +137,15 @@ namespace CrimsonCampus
             for (int i = 0; i < v1.Props.Length; i++)
             {
                 CampusSceneryData.PropPlacement p = v1.Props[i];
-                string art = EnvArtV2.AssetForProp(p.Kind);
+                if (!p.IsGroundDecal && !IsSolidProp(p.Kind) && !IsBorderProp(p.Kind)) continue;
                 // Ces decors sont replaces quartier par quartier des que leur nouvelle image existe
-                if (System.Array.IndexOf(RecomposedKinds, p.Kind) >= 0 && hasArt(art)) continue;
+                if (System.Array.IndexOf(RecomposedKinds, p.Kind) >= 0 && hasArt(EnvArtV2.AssetForProp(p.Kind))) continue;
+                if (p.Kind == "fountain")
+                {
+                    p = p.Clone(); // partagee avec la carte d'origine : ne jamais la modifier
+                    p.CollisionOffset = new Vector2(0f, 0.7f);
+                }
                 list.Add(p);
-            }
-            for (int i = 0; i < list.Count; i++)
-            {
-                Vector2 moved = MoveOffCarvings(list[i].Kind, list[i].Pos, v1.AltarPos);
-                if (moved != list[i].Pos || list[i].Kind == "bench_v") list[i] = MovedCopy(list[i], moved);
             }
             for (int i = 0; i < Extras.Length; i++)
             {
@@ -160,23 +156,14 @@ namespace CrimsonCampus
                     Kind = def.Name,
                     Pos = Extras[i].Pos,
                     ArtFrame = Extras[i].Frame + 1,
-                    ArtFlip = Extras[i].Flip,
                     BlocksMovement = def.Block > 0f,
                     CollisionRadius = def.Block,
+                    CollisionOffset = def.Name == "crypte" ? new Vector2(0f, 1.6f) : Vector2.zero,
                     IsGroundDecal = def.View == EnvArtV2.ArtView.Ground,
                     SwaysInWind = def.Sways
                 });
             }
             return list.ToArray();
-        }
-
-        private static MapObstacleRect[] BuildHedges(Func<string, bool> hasArt)
-        {
-            if (Hedges.Length == 0 || !hasArt("haie")) return Array.Empty<MapObstacleRect>();
-            MapObstacleRect[] list = new MapObstacleRect[Hedges.Length];
-            for (int i = 0; i < Hedges.Length; i++)
-                list[i] = new MapObstacleRect { Id = "haie_" + i, Bounds = Hedges[i], VisualKind = "haie", MinimapColor = new Color(0.10f, 0.22f, 0.16f, 1f) };
-            return list;
         }
 
         // =====================================================================

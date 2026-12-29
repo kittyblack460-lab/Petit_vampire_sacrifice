@@ -20,6 +20,7 @@ namespace CrimsonCampus
         private static readonly Dictionary<Sprite, Sprite> SourceOf = new Dictionary<Sprite, Sprite>();
         private static readonly List<KeyValuePair<float, Sprite>> Trash = new List<KeyValuePair<float, Sprite>>();
         private static readonly Dictionary<long, Task<Drawing>> Jobs = new Dictionary<long, Task<Drawing>>();
+        internal static readonly HashSet<Sprite> Compact = new HashSet<Sprite>(); // images dont le dessin ne garde pas de copie en memoire centrale
         private static int _style = -1;
         private static int _paper;
 
@@ -140,6 +141,21 @@ namespace CrimsonCampus
             return sprite != null && SourceOf.TryGetValue(sprite, out Sprite original) && original != null ? original : sprite;
         }
 
+        /// <summary>Libere le dessin tire d'une image que son proprietaire va detruire (etudiantes, voir GirlArtV3).</summary>
+        internal static void Release(Sprite source)
+        {
+            int style = Style == ContourPainter.Blood || Style == ContourPainter.Gold ? ContourPainter.Fine : Style;
+            Compact.Remove(source);
+            long key = ((long)source.GetInstanceID() << 8) | (uint)(style * 4);
+            Jobs.Remove(key);
+            if (!Cache.TryGetValue(key, out Sprite drawn)) return;
+            Cache.Remove(key);
+            if (drawn == null || drawn == source) return;
+            SourceOf.Remove(drawn);
+            Object.Destroy(drawn.texture);
+            Object.Destroy(drawn);
+        }
+
         internal static void Purge()
         {
             for (int i = Trash.Count - 1; i >= 0; i--)
@@ -199,7 +215,9 @@ namespace CrimsonCampus
             tex.SetPixels32(d.Pixels);
             tex.Apply(true); // versions reduites, pour rester net sur les petits ecrans
             Vector2 pivot = new Vector2((src.pivot.x + d.Pad) * d.Scale / d.W, (src.pivot.y + d.Pad) * d.Scale / d.H);
-            return PixelDraw.ToSprite(tex, src.pixelsPerUnit * d.Scale, pivot);
+            Sprite drawn = PixelDraw.ToSprite(tex, src.pixelsPerUnit * d.Scale, pivot);
+            if (Compact.Contains(src)) tex.Apply(false, true);
+            return drawn;
         }
     }
 }

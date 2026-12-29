@@ -365,7 +365,7 @@ namespace CrimsonCampus
 
                 if (_state.upgrades.Contains("cologne") && UnityEngine.Random.value < dt * 6f)
                 {
-                    SpawnParticle(_playerPos + UnityEngine.Random.insideUnitCircle * 0.4f, new Vector2(0f, -0.4f), 0.75f, GameCatalog.Hex("#fb7185"), ParticleKind.Heart, 0.35f);
+                    SpawnParticle(_playerPos + UnityEngine.Random.insideUnitCircle * 0.4f, new Vector2(0f, -0.4f), 0.75f, GameCatalog.Hex("#fb7185"), ParticleKind.Spark, 0.35f);
                 }
             }
             else

@@ -21,6 +21,7 @@ namespace CrimsonCampus
         private readonly CampusLightLayer _lightLayer;
         private readonly AtmosphereMoonRays _moonRays;
         private readonly AtmosphereWildlife _wildlife;
+        private readonly AtmosphereNightStage _nightStage;
         private Camera _viewCam;
 
         public System.Action OnLightningTriggered
@@ -44,6 +45,7 @@ namespace CrimsonCampus
             _lightLayer = new CampusLightLayer();
             _moonRays = new AtmosphereMoonRays();
             _wildlife = new AtmosphereWildlife();
+            _nightStage = new AtmosphereNightStage(_lightLayer);
         }
 
         private void Awake()
@@ -77,9 +79,12 @@ namespace CrimsonCampus
             _props.ClearAll();
             _ambient.ClearWorldBoundEmitters();
             _weather.PrepareWorldRebuild();
+            _nightStage.PrepareWorldRebuild();
             _groundMoonlight.PrepareWorldRebuild();
             _lightLayer.PrepareWorldRebuild();
+            _wetGround.PrepareWorldRebuild();
             _wildlife.PrepareWorldRebuild();
+            ClearDecorWorld();
         }
 
         /// <summary>
@@ -95,6 +100,7 @@ namespace CrimsonCampus
             _weather.SetWorldV2(enabled, transform);
             _ambient.SetWorldV2(enabled);
             _wildlife.SetEnabled(enabled, transform);
+            SetDecorLifeEnabled(enabled);
         }
 
         /// <summary>Demi-taille de la vue en unites, pour ne dessiner que ce qui se voit.</summary>
@@ -178,6 +184,7 @@ namespace CrimsonCampus
             _ctx.Host = transform;
             _weather.RegisterPuddleAnchor(anchor);
             _wildlife.RegisterPuddle(in anchor);
+            _nightStage.RegisterWater(in anchor, transform);
         }
 
         public void TriggerRaidStartLightning()
@@ -232,11 +239,16 @@ namespace CrimsonCampus
 
             Vector2 viewHalf = GetViewHalf();
             _weather.Tick(dt, cameraPos, viewHalf, in frame);
+            _wetGround.Tick(dt, cameraPos, viewHalf, in frame, _weather);
+            SetWindowPaneWetness(GroundWetness); // sous la pluie, les reflets remplacent en partie les carreaux
             _groundMoonlight.Tick(dt, cameraPos, in frame);
             _lightLayer.ClearFreeLights();
             _moonRays.Tick(dt, cameraPos, viewHalf, in frame, _weather.CurrentRainDensity, _weather.BloodRainBlend, _lightLayer);
             _wildlife.Tick(dt, cameraPos, viewHalf, _ctx.BloodMoonBlend, _weather.CurrentRainDensity, _lightLayer);
+            TickDecorLife(dt, cameraPos, viewHalf, in frame);
             _lightLayer.Tick(dt, in frame, _weather.LightningFlash01, transform);
+            _nightStage.Tick(dt, cameraPos, viewHalf, in frame, transform);
+            _ctx.NightShade01 = _nightStage.Shade01;
             CampusGroundShadows.SyncVisibility(_lightLayer.Enabled);
             _ctx.CataclysmDarkenTimer = Mathf.Max(0f, _ctx.CataclysmDarkenTimer - dt);
 
@@ -489,10 +501,13 @@ namespace CrimsonCampus
         private void OnDestroy()
         {
             _overlay.Dispose();
+            _nightStage.Dispose();
             _lightLayer.Dispose();
             _moonRays.Dispose();
             _weather.Dispose();
+            _wetGround.Dispose();
             _wildlife.Dispose();
+            DisposeDecorLife();
             CampusGroundShadows.SyncVisibility(false);
         }
     }

@@ -115,6 +115,8 @@ namespace CrimsonCampus
         public MapObstacleRect[] RectObstacles = Array.Empty<MapObstacleRect>();
         public CampusSceneryData.ExtraTree[] Trees = Array.Empty<CampusSceneryData.ExtraTree>();
         public Vector2[] Lamps = Array.Empty<Vector2>();
+        /// <summary>Rayon solide au pied des lampadaires ; 0 = on passe a travers.</summary>
+        public float LampRadius;
         public CampusSceneryData.PropPlacement[] Props = Array.Empty<CampusSceneryData.PropPlacement>();
         public Vector2[] BloodSpots = Array.Empty<Vector2>();
         public MapZoneLabel[] Zones = Array.Empty<MapZoneLabel>();

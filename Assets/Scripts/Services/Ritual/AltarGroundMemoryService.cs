@@ -41,15 +41,15 @@ namespace CrimsonCampus
         private static readonly float[] InnerSpeedByTier = { -20f, -26f, -32f };
         private static readonly float[] BaseScaleByTier = { 0.94f, 1.06f, 1.18f };
 
-        // Color palettes per node tier + incandescent gold surge target
+        // Color palettes per node tier + rose surge target
         private static readonly Color Tier0Base = new Color(1.00f, 0.72f, 0.78f, 1.00f);
-        private static readonly Color Tier0Peak = new Color(1.00f, 0.90f, 0.66f, 1.00f);
-        private static readonly Color Tier1Base = new Color(1.00f, 0.78f, 0.44f, 1.00f);
-        private static readonly Color Tier1Peak = new Color(1.00f, 0.96f, 0.68f, 1.00f);
+        private static readonly Color Tier0Peak = new Color(1.00f, 0.62f, 0.70f, 1.00f);
+        private static readonly Color Tier1Base = new Color(1.00f, 0.32f, 0.85f, 1.00f);
+        private static readonly Color Tier1Peak = new Color(1.00f, 0.46f, 0.95f, 1.00f);
         private static readonly Color Tier2Base = new Color(0.90f, 0.54f, 1.00f, 1.00f);
-        private static readonly Color Tier2Peak = new Color(1.00f, 0.86f, 0.52f, 1.00f);
-        private static readonly Color IncandescentGold = new Color(1.00f, 0.95f, 0.66f, 1.00f);
-        private static readonly Color SurgeIvory = new Color(1.00f, 0.98f, 0.90f, 1.00f);
+        private static readonly Color Tier2Peak = new Color(1.00f, 0.60f, 0.86f, 1.00f);
+        private static readonly Color SurgeRose = new Color(1.00f, 0.36f, 0.80f, 1.00f);
+        private static readonly Color SurgePale = new Color(1.00f, 0.70f, 0.76f, 1.00f);
         private static readonly Color PetalTint = new Color(1.00f, 0.94f, 0.96f, 1.00f);
 
         private struct SatelliteNode
@@ -545,9 +545,9 @@ namespace CrimsonCampus
 
             Color outerCol = Color.Lerp(baseCol, peakCol, breathWave * 0.58f * pulseScale);
             if (goldPull > 0.005f)
-                outerCol = Color.Lerp(outerCol, IncandescentGold, goldPull);
+                outerCol = Color.Lerp(outerCol, SurgeRose, goldPull);
             if (rippleBoost > 0.05f)
-                outerCol = Color.Lerp(outerCol, SurgeIvory, rippleBoost * 0.45f);
+                outerCol = Color.Lerp(outerCol, SurgePale, rippleBoost * 0.45f);
 
             float baseAlpha = tier == 0 ? 0.78f : (tier == 1 ? 0.86f : 0.92f);
             float scaleBreath = 1f + (breathWave - 0.5f) * 0.065f * pulseScale + energy01 * 0.075f + rippleBoost * 0.11f;
@@ -569,9 +569,9 @@ namespace CrimsonCampus
             SpriteRenderer innerSr = _nodes[index].InnerSr;
             if (innerSr != null)
             {
-                Color ic = Color.Lerp(peakCol, IncandescentGold, Mathf.Clamp01(0.25f + breathWave * 0.35f + goldPull * 0.75f));
+                Color ic = Color.Lerp(peakCol, SurgeRose, Mathf.Clamp01(0.25f + breathWave * 0.35f + goldPull * 0.75f));
                 if (rippleBoost > 0.05f)
-                    ic = Color.Lerp(ic, SurgeIvory, rippleBoost * 0.55f);
+                    ic = Color.Lerp(ic, SurgePale, rippleBoost * 0.55f);
                 ic.a = Mathf.Clamp01((baseAlpha + 0.06f) + (breathWave - 0.5f) * 0.26f * pulseScale + energy01 * 0.20f) * fade01;
                 innerSr.color = ic;
                 Transform tr = innerSr.transform;
@@ -584,7 +584,7 @@ namespace CrimsonCampus
             SpriteRenderer leySr = _nodes[index].LeyLineSr;
             if (leySr != null)
             {
-                Color lc = Color.Lerp(baseCol, IncandescentGold, Mathf.Clamp01(breathWave * 0.32f + goldPull * 0.85f));
+                Color lc = Color.Lerp(baseCol, SurgeRose, Mathf.Clamp01(breathWave * 0.32f + goldPull * 0.85f));
                 lc.a = Mathf.Clamp01((0.36f + tier * 0.09f) + breathWave * 0.18f * pulseScale + energy01 * 0.36f + rippleBoost * 0.30f) * fade01;
                 leySr.color = lc;
             }
@@ -604,7 +604,7 @@ namespace CrimsonCampus
                 float sy = Mathf.Lerp(0.70f, 1.06f, energy01);
                 ptr.localScale = new Vector3(sx, sy, 1f);
 
-                Color pc = Color.Lerp(peakCol, SurgeIvory, Mathf.Clamp01(0.35f + energy01 * 0.55f));
+                Color pc = Color.Lerp(peakCol, SurgePale, Mathf.Clamp01(0.35f + energy01 * 0.55f));
                 pc.a = Mathf.Clamp01(env * (0.62f + tier * 0.10f + energy01 * 0.32f) * pulseScale) * fade01;
                 pulseSr.color = pc;
             }

@@ -26,6 +26,8 @@ namespace CrimsonCampus
         public void SpawnSoulWisp(Vector2 startPos, Vector2 targetPos, Color tint)
             => _soulWisps.SpawnSoulWisp(startPos, targetPos, tint);
 
+        internal bool TryGetSoulWisp(int i, out Vector2 pos) => _soulWisps.TryGet(i, out pos);
+
         public void ClearTransientFx()
         {
             _afterimages.Clear();

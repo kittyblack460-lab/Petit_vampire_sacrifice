@@ -20,6 +20,7 @@ namespace CrimsonCampus
         // Global timing & mood state
         public float Time;
         public float BloodMoonBlend;
+        public float NightShade01; // ombre portee par le sol (AtmosphereNightStage)
 
         // Per-frame weather & cataclysm screen overlay snapshot
         public float WeatherRainDensity;

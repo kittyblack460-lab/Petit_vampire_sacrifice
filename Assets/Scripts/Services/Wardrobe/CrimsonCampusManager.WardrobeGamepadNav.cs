@@ -146,6 +146,11 @@ namespace CrimsonCampus
                 _wardrobeFocusSubSection = 0;
                 _wardrobeFocusIdx = GetActiveWardrobeDashStyleIndex();
             }
+            else if (_wardrobeTab == WardrobeRebirthTab)
+            {
+                _wardrobeFocusSubSection = 0;
+                _wardrobeFocusIdx = WardrobeCatalog.Rebirths.Length - RebirthCols;
+            }
             else
             {
                 _wardrobeFocusSubSection = 1;
@@ -256,6 +261,7 @@ namespace CrimsonCampus
             }
 
             if (_wardrobeTab == WardrobeDashTab) return StepWardrobeDashNavigation(navH, navV);
+            if (_wardrobeTab == WardrobeRebirthTab) return StepWardrobeRebirthNavigation(navH, navV);
 
             // Tab 3: SubSection 0 = Eyes (4 cols), SubSection 1 = Aura (3 cols)
             int eyeLen = WardrobeCatalog.EyeColors.Length;

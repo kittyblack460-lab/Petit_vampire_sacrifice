@@ -408,7 +408,7 @@ namespace CrimsonCampus
 
             DrawCalloutCard(lbBox, lblLB, dashAction, CrimsonLoc.Pick("SHIFT / Onglet", "SHIFT / Tab", "SHIFT / Pestana"), dashCol, actLB, cardStyle, whiteTex);
             DrawCalloutCard(lsBox, "L", CrimsonLoc.Pick("Deplacer", "Move", "Mover"), CrimsonLoc.Pick("ZQSD / Clic G.", "WASD / L-Click", "WASD / Clic I."), stickCol, actLS, cardStyle, whiteTex);
-            DrawCalloutCard(dpBox, "+", CrimsonLoc.Pick("Changer Pouvoir", "Switch Power", "Cambiar Poder"), "< / >", dpadCol, actDP, cardStyle, whiteTex);
+            DrawCalloutCard(dpBox, "+", CrimsonLoc.Pick("Changer Pouvoir", "Switch Power", "Cambiar Poder"), CrimsonLoc.Pick6("Haut tenu : Trailer", "Hold up: Trailer", "Arriba: Trailer", "Hoch halten: Trailer", "Su tenuto: Trailer", "Cima: Trailer"), dpadCol, actDP, cardStyle, whiteTex);
 
             DrawCalloutCard(rbBox, lblRB, dashAction, CrimsonLoc.Pick("Clic D. / Onglet", "R-Click / Tab", "Clic Der. / Pestana"), dashCol, actRB, cardStyle, whiteTex);
             DrawCalloutCard(yBox, lblY, CrimsonLoc.Pick("Sacrifier", "Sacrifice", "Sacrificar"), "F", colY, actY, cardStyle, whiteTex);
@@ -446,7 +446,7 @@ namespace CrimsonCampus
                 "Clavier : [B / TAB] Grimoire  |  [ECHAP / P] Pause  |  [O] Son  |  [M] Cartes",
                 "Keyboard: [B / TAB] Grimoire  |  [ESC / P] Pause  |  [O] Sound  |  [M] Maps",
                 "Teclado: [B / TAB] Grimorio  |  [ESC / P] Pausa  |  [O] Sonido  |  [M] Mapas");
-            GUI.Label(kbStripR, kbStripTxt, _demoBadgeStyle);
+            GUI.Label(kbStripR, kbStripTxt + "  |  [T] Trailer", _demoBadgeStyle);
             GUI.color = prev;
         }
 

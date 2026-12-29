@@ -183,6 +183,8 @@ namespace CrimsonCampus
                 {
                     int frame = Mathf.FloorToInt(_varehimAltarAnimTimer * 12f) % 4;
                     _varehimAltarSpriteSr.sprite = PixelSpriteFactory.GetVarehimSprite(frame);
+                    Sprite altarArt = CharacterArtV2.Get("varehim", CharacterArtV2.Anim.Idle, Mathf.FloorToInt(_varehimAltarAnimTimer * 7f));
+                    if (altarArt != null) _varehimAltarSpriteSr.sprite = altarArt;
                     float bob = Mathf.Sin(_varehimAltarAnimTimer * 4.8f) * 0.22f;
                     _varehimAltarSpriteSr.transform.localPosition = new Vector3(0f, 0.95f + bob, 0f);
                     _varehimAltarSpriteSr.flipX = (_playerPos.x < WorldConfig.AltarPos.x);

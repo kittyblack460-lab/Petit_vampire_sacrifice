@@ -89,6 +89,7 @@ namespace CrimsonCampus
 
                 _sacrificeGhosts.Add(new SacrificeGhost
                 {
+                    Girl = f,
                     Go = f.Go,
                     Sr = f.Sr,
                     BeamGo = beamGo,
@@ -110,19 +111,6 @@ namespace CrimsonCampus
             sigilSr.sortingOrder = -9950;
             sigilGo.transform.localScale = Vector3.one * 0.1f; // 144px / 18ppu = 8u diam (radius 4u) -> 0.1 = 0.4u radius
 
-            GameObject w1Go = new GameObject("SacWave1");
-            w1Go.transform.position = new Vector3(center.x, center.y, 0f);
-            SpriteRenderer w1Sr = w1Go.AddComponent<SpriteRenderer>();
-            w1Sr.sortingOrder = 5100;
-            w1Sr.enabled = false;
-
-            GameObject w2Go = new GameObject("SacWave2");
-            w2Go.transform.position = new Vector3(center.x, center.y, 0f);
-            SpriteRenderer w2Sr = w2Go.AddComponent<SpriteRenderer>();
-            w2Sr.sortingOrder = 5101;
-            w2Sr.enabled = false;
-
-            SacrificeImpactProfile initImpact = SacrificeImpactCalculator.Evaluate(count, atAltar);
             float climaxTime = (cascadeEnabled && cascadePlan != null) ? cascadePlan.ClimaxTimeSec : 0.78f;
             float totalSigilDuration = climaxTime + 0.57f;
 
@@ -130,10 +118,6 @@ namespace CrimsonCampus
             {
                 Go = sigilGo,
                 Sr = sigilSr,
-                Wave1Go = w1Go,
-                Wave1Sr = w1Sr,
-                Wave2Go = w2Go,
-                Wave2Sr = w2Sr,
                 CenterPos = center,
                 Elapsed = 0f,
                 Duration = totalSigilDuration,
@@ -144,14 +128,11 @@ namespace CrimsonCampus
                 WasHunted = wasHunted,
                 SacrificedCount = count,
                 ComboMult = comboMult,
-                Wave1MaxRadius = initImpact.Wave1Radius,
-                Wave2MaxRadius = initImpact.Wave2Radius,
                 CascadeEnabled = cascadeEnabled,
                 CascadePlan = cascadePlan,
                 CascadeNextAudioIdx = 0,
                 CascadeNextVisualIdx = 0
             };
-            ApplyRitualWaveSprites(ritual);
             _ritualFx.Add(ritual);
 
             if (!cascadeEnabled)
@@ -159,22 +140,11 @@ namespace CrimsonCampus
             TriggerHapticSacrificeStart();
         }
 
-        private static void ApplyRitualWaveSprites(RitualSigilFx fx)
-        {
-            Color red = GameCatalog.Hex("#e11d48");
-            Color gold = GameCatalog.Hex("#fde047");
-            fx.Wave1Sr.sprite = AltarVisualService.GetWaveSprite(PixelSpriteFactory.GetRingSprite("sac_wave_red", 64, Color.clear, red, 4f), red, out fx.Wave1Tint);
-            fx.Wave2Sr.sprite = AltarVisualService.GetWaveSprite(PixelSpriteFactory.GetRingSprite("sac_wave_gold", 64, Color.clear, gold, 3f), gold, out fx.Wave2Tint);
-        }
-
         // Changement de decor pendant un sacrifice : les effets en cours prennent les images de la nouvelle map
         private void RefreshRitualSprites()
         {
             for (int i = 0; i < _ritualFx.Count; i++)
-            {
                 _ritualFx[i].Sr.sprite = AltarVisualService.GetRitualSealSprite();
-                ApplyRitualWaveSprites(_ritualFx[i]);
-            }
             for (int i = 0; i < _sacrificeGhosts.Count; i++)
                 _sacrificeGhosts[i].BeamSr.sprite = AltarVisualService.GetRitualBeamSprite();
         }
@@ -187,21 +157,10 @@ namespace CrimsonCampus
                 g.Elapsed += dt;
                 float t = Mathf.Clamp01(g.Elapsed / g.Duration);
 
-                float spiralStart = Mathf.Lerp(0.05f, 0.25f, Mathf.Clamp01((g.Duration - 0.18f) / 0.55f));
-                float spiralT = Mathf.Clamp01((t - spiralStart) / Mathf.Max(0.15f, 1f - spiralStart));
-                float curRadius = Mathf.Lerp(g.StartRadius, 0.08f, spiralT * spiralT);
-                float spinRad = g.SpinTotalRad > 0.1f ? g.SpinTotalRad : 5.2f;
-                float curAngle = g.Angle + spiralT * spinRad;
-                float liftY = Mathf.Sin(t * Mathf.PI) * Mathf.Lerp(1.35f, 2.25f, Mathf.Clamp01(g.Duration / 0.85f));
-
-                Vector2 pos = g.CenterPos + new Vector2(Mathf.Cos(curAngle) * curRadius, Mathf.Sin(curAngle) * curRadius);
-                g.Go.transform.position = new Vector3(pos.x, pos.y + liftY, 0f);
-                g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, spiralT * spiralT);
-                bool calmDuel = IsMorganaDuelActive() && !IsMorganaStrikeShow();
-                g.Sr.color = calmDuel
-                    ? Color.Lerp(GameCatalog.Hex("#b91c3a"), GameCatalog.Hex("#e11d48"), t)
-                    : Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), t);
-                g.Sr.sortingOrder = 5050;
+                bool duel = IsMorganaDuelActive(), calmDuel = duel && !IsMorganaStrikeShow();
+                Vector2 pos;
+                if (duel) PoseDuelGhost(g, t, calmDuel, out pos);
+                else PoseSacrificeGhost(g, out pos);
 
                 g.BeamGo.transform.position = new Vector3(pos.x, pos.y, 0f);
                 if (calmDuel)
@@ -211,19 +170,16 @@ namespace CrimsonCampus
                 else
                 {
                     g.BeamSr.enabled = true;
-                    float beamHeight = Mathf.Sin(t * Mathf.PI) * 3.8f;
+                    float beamHeight = Mathf.Sin(t * Mathf.PI) * (duel ? 3.8f : 1.25f); // une lueur qui monte du sceau, pas un rayon tombe du ciel
                     g.BeamGo.transform.localScale = new Vector3(Mathf.Lerp(0.9f, 0.2f, t), Mathf.Max(0.05f, beamHeight), 1f);
-                    g.BeamSr.color = new Color(1f, 1f, 1f, 1f - t * 0.75f);
+                    g.BeamSr.color = duel ? new Color(1f, 1f, 1f, 1f - t * 0.75f) : new Color(1f, 0.30f, 0.42f, 0.75f - t * 0.5f);
                 }
 
                 if (t >= 1f)
                 {
                     if (!calmDuel)
                     {
-                        SpawnBurst(pos, 4, GameCatalog.Hex("#e11d48"));
                         _fx?.SpawnSoulWisp(pos, _playerPos + Vector2.up * 0.6f, GameCatalog.Hex("#fb7185"));
-                        for (int k = 0; k < 3; k++)
-                            SpawnParticle(pos + UnityEngine.Random.insideUnitCircle * 0.5f, UnityEngine.Random.insideUnitCircle * 2.5f, 0.75f, GameCatalog.Hex("#e11d48"), ParticleKind.BloodOrb, 1f);
                     }
 
                     Destroy(g.Go);
@@ -254,7 +210,8 @@ namespace CrimsonCampus
                 else
                 {
                     fx.Sr.enabled = true;
-                    fx.Sr.color = new Color(1f, 1f, 1f, !fx.ClimaxDone ? 0.92f : Mathf.Lerp(0.92f, 0f, postT));
+                    Color seal = IsMorganaDuelActive() ? Color.white : new Color(1f, 0.32f, 0.85f); // le sceau du rituel est orange : ramene au rouge
+                    fx.Sr.color = new Color(seal.r, seal.g, seal.b, !fx.ClimaxDone ? 0.92f : Mathf.Lerp(0.92f, 0f, postT));
                 }
 
                 if (fx.CascadeEnabled && !fx.ClimaxDone && fx.CascadePlan != null && fx.CascadePlan.Events != null)
@@ -313,25 +270,17 @@ namespace CrimsonCampus
                     // 2. Effets visuels d'autel cales sur l'instant exact d'arrivee de chaque fille
                     while (fx.CascadeNextVisualIdx < events.Count && fx.Elapsed >= events[fx.CascadeNextVisualIdx].TimeSec)
                     {
-                        SacrificeCascadeEvent ev = events[fx.CascadeNextVisualIdx];
                         if (!calmDuelSigil)
                         {
-                            if (ev.IsMilestone)
-                            {
-                                SpawnBurst(fx.CenterPos, 5, GameCatalog.Hex("#fde047"));
-                            }
-                            else
-                            {
-                                float sparkFrac = events.Count > 1 ? fx.CascadeNextVisualIdx / (float)(events.Count - 1) : 0.5f;
-                                Color sparkColor = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), sparkFrac);
-                                SpawnParticle(
-                                    fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.55f,
-                                    new Vector2(UnityEngine.Random.Range(-1.1f, 1.1f), UnityEngine.Random.Range(1.4f, 2.8f)),
-                                    0.34f,
-                                    sparkColor,
-                                    ParticleKind.BloodOrb,
-                                    0.52f);
-                            }
+                            float sparkFrac = events.Count > 1 ? fx.CascadeNextVisualIdx / (float)(events.Count - 1) : 0.5f;
+                            Color sparkColor = Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#e11d48"), sparkFrac);
+                            SpawnParticle(
+                                fx.CenterPos + UnityEngine.Random.insideUnitCircle * 0.55f,
+                                new Vector2(UnityEngine.Random.Range(-1.1f, 1.1f), UnityEngine.Random.Range(1.4f, 2.8f)),
+                                0.34f,
+                                sparkColor,
+                                ParticleKind.BloodOrb,
+                                0.52f);
                         }
                         fx.CascadeNextVisualIdx++;
                     }
@@ -368,12 +317,14 @@ namespace CrimsonCampus
                     bool inMorganaDuel = IsMorganaDuelActive() && !IsMorganaStrikeShow();
                     if (!inMorganaDuel)
                         _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, impact.FlashAlpha);
-                    _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar, IsMorganaDuelActive()); // en duel, la colonne de sang fait le spectacle
-                    if (!inMorganaDuel)
+                    if (IsMorganaDuelActive())
                     {
-                        Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);
-                        SpawnParticle(bitePos, new Vector2(0f, -1.6f), 0.65f, Color.white, ParticleKind.FangBite, 1.35f);
+                        _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar, true); // en duel, la colonne de sang fait le spectacle
+                        if (!inMorganaDuel)
+                            SpawnParticle(fx.CenterPos + Vector2.up * 1.1f, new Vector2(0f, -1.6f), 0.65f, Color.white, ParticleKind.FangBite, 1.35f);
                     }
+                    else
+                        _sacrificeShow.Play(transform, fx.CenterPos, fx.SacrificedCount, impact.WaveRadius);
 
                     if (_state.moonTimeLeft <= 0f)
                     {
@@ -429,7 +380,7 @@ namespace CrimsonCampus
                             $" | {retreatedEnemies} nemico(i) lasciano il campus!",
                             $" | {retreatedEnemies} inimigo(s) deixam o campus!")
                         : "";
-                    SpawnFloatLabel(_playerPos + Vector2.up * 1.8f, "+" + GameCatalog.FormatNumber(fx.PendingPayout) + " " + T("Sang").ToUpperInvariant() + tag, GameCatalog.Hex("#fde047"));
+                    SpawnFloatLabel(_playerPos + Vector2.up * 1.8f, "+" + GameCatalog.FormatNumber(fx.PendingPayout) + " " + T("Sang").ToUpperInvariant() + tag, GameCatalog.Hex("#fda4af"));
                     ShowToast(CrimsonLoc.Pick6(
                         $"{fx.SacrificedCount} fidele(s) sacrifiee(s) : +{GameCatalog.FormatNumber(fx.PendingPayout)} Sang{tag}{retreatTag}",
                         $"{fx.SacrificedCount} follower(s) sacrificed: +{GameCatalog.FormatNumber(fx.PendingPayout)} Blood{tag}{retreatTag}",
@@ -440,35 +391,13 @@ namespace CrimsonCampus
                     SaveGame(false);
                 }
 
-                if (fx.ClimaxDone)
-                {
-                    if (IsMorganaDuelActive())
-                    {
-                        fx.Wave1Sr.enabled = false;
-                        fx.Wave2Sr.enabled = false;
-                    }
-                    else
-                    {
-                        float wt = Mathf.Clamp01((fx.Elapsed - climaxAt) / 0.55f);
-                        fx.Wave1Sr.enabled = true;
-                        fx.Wave2Sr.enabled = true;
-                        float w1Max = fx.Wave1MaxRadius > 0.1f ? fx.Wave1MaxRadius : 9.5f;
-                        float w2Max = fx.Wave2MaxRadius > 0.1f ? fx.Wave2MaxRadius : 6.8f;
-                        fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, w1Max, wt);
-                        fx.Wave1Sr.color = new Color(fx.Wave1Tint.r, fx.Wave1Tint.g, fx.Wave1Tint.b, 1f - wt);
-                        fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, w2Max, wt);
-                        fx.Wave2Sr.color = new Color(fx.Wave2Tint.r, fx.Wave2Tint.g, fx.Wave2Tint.b, 1f - wt);
-                    }
-                }
-
                 if (fx.Elapsed >= fx.Duration)
                 {
                     Destroy(fx.Go);
-                    Destroy(fx.Wave1Go);
-                    Destroy(fx.Wave2Go);
                     _ritualFx.RemoveAt(i);
                 }
             }
+            UpdateSacrificeShow(dt);
         }
     }
 }

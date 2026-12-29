@@ -15,9 +15,9 @@ namespace CrimsonCampus
         public int Frame => Mathf.FloorToInt(Frames);
 
         /// <summary>stridePx : recul du pied pose, en pixels par image. Au-dela de maxFps, la marche ne s'emballe plus.</summary>
-        public void Step(Vector2 pos, float stridePx, float minFps, float maxFps)
+        public void Step(Vector2 pos, float stridePx, float minFps, float maxFps, float dt = -1f)
         {
-            float dt = Time.deltaTime;
+            if (dt < 0f) dt = Time.deltaTime;
             if (dt <= 0f) return;
             float moved = (pos - LastPos).magnitude;
             LastPos = pos;
@@ -35,7 +35,9 @@ namespace CrimsonCampus
     /// </summary>
     internal static class CharacterArtV2
     {
-        internal enum Anim { Walk, Idle, Attack, CharmedWalk, CharmedIdle, Fly, Arrive, Taunt, Cast, Hit, Awaken, Defeat, Windup }
+        internal enum Anim { Walk, Idle, Attack, CharmedWalk, CharmedIdle, Fly, Arrive, Taunt, Cast, Hit, Awaken, Defeat, Windup, Run,
+            // Planches v3 : etudiantes, chasseurs, exorciste, Varehim
+            Fear, Swoon, Levitate, Aim, Shoot, Reload, ThrowWindup, Throw, Chant, Stunned, Flee, Mock }
 
         private const float IdleFps = 6f;
         // Longue pose calme, clignement, geste, retour
@@ -43,14 +45,18 @@ namespace CrimsonCampus
         private const int EnhancedMode = 2;
         private const float Ppu = 37.5f;
         private const float FeetPx = 6f;
+        // Le jeu agrandit Fenrir de 1,22 : dessin plus fin d'autant, il garde sa taille et les pixels des autres
+        internal const float FenrirPpu = Ppu * 1.22f;
         private const string Folder = "Characters/V2/";
         private static readonly string[] Suffix = { "_marche", "_attente", "_attaque", "_charmee_marche", "_charmee_attente",
-            "_vol", "_arrivee", "_moquerie", "_sort", "_touchee", "_eveil", "_defaite", "_prepare" };
+            "_vol", "_arrivee", "_moquerie", "_sort", "_touchee", "_eveil", "_defaite", "_prepare", "_course",
+            "_peur", "_coup_de_coeur", "_levite", "_vise", "_tire", "_recharge", "_prepare_lance", "_lance", "_incante", "_etourdi", "_fuite", "_nargue" };
 
         private sealed class Sheet
         {
             public Texture2D Tex;
             public int Cell;
+            public float Ppu;
             public Sprite[] Right, Left;
         }
 
@@ -81,7 +87,7 @@ namespace CrimsonCampus
             if (!Active) return null;
             if (!Sheets.TryGetValue(name, out Sheet[] set)) Sheets[name] = set = new Sheet[Suffix.Length];
             Sheet sheet = set[(int)anim];
-            if (sheet == null) set[(int)anim] = sheet = Load(Folder + name + Suffix[(int)anim]);
+            if (sheet == null) set[(int)anim] = sheet = Load(Folder + name + Suffix[(int)anim], name == "boss_fenrir" ? FenrirPpu : Ppu);
             if (sheet.Tex == null) return null;
 
             int count = sheet.Right.Length;
@@ -89,6 +95,28 @@ namespace CrimsonCampus
             Sprite[] side = left ? sheet.Left : sheet.Right;
             if (side[frame] == null) side[frame] = Cut(sheet, frame, left);
             return side[frame];
+        }
+
+        // Calques lumineux nom_animation_lumiere.png : memes cases que la planche, sans contour
+        private static readonly Dictionary<string, Sheet[]> Lights = new Dictionary<string, Sheet[]>();
+
+        internal static Sprite GetLight(string name, Anim anim, int frame)
+        {
+            if (!Active) return null;
+            if (!Lights.TryGetValue(name, out Sheet[] set)) Lights[name] = set = new Sheet[Suffix.Length];
+            Sheet sheet = set[(int)anim];
+            if (sheet == null) set[(int)anim] = sheet = Load(Folder + name + Suffix[(int)anim] + "_lumiere", name == "boss_fenrir" ? FenrirPpu : Ppu);
+            if (sheet.Tex == null) return null;
+            int count = sheet.Right.Length;
+            frame = ((frame % count) + count) % count;
+            if (sheet.Right[frame] == null) sheet.Right[frame] = Cut(sheet, frame, false);
+            return sheet.Right[frame];
+        }
+
+        /// <summary>Nombre d'images, 0 si la planche manque.</summary>
+        internal static int FrameCount(string name, Anim anim)
+        {
+            return Get(name, anim, 0) != null ? Sheets[name][(int)anim].Right.Length : 0;
         }
 
         private static readonly string[] BossNames = { "boss_valen", "boss_fenrir", "boss_seraphina", "boss_solarius", "boss_avatar" };
@@ -123,7 +151,7 @@ namespace CrimsonCampus
             }
         }
 
-        private static Sheet Load(string path)
+        private static Sheet Load(string path, float ppu)
         {
             Texture2D tex = PixelArtCache.LoadArtTex(path);
             if (tex != null && !tex.isReadable)
@@ -131,7 +159,7 @@ namespace CrimsonCampus
                 Debug.LogError("[CharacterArtV2] Planche illisible : " + path);
                 tex = null;
             }
-            Sheet sheet = new Sheet { Tex = tex };
+            Sheet sheet = new Sheet { Tex = tex, Ppu = ppu };
             if (tex == null) return sheet; // retenu : pas de nouvelle recherche a chaque image
             sheet.Cell = tex.height;
             int count = Mathf.Max(1, tex.width / tex.height);
@@ -150,7 +178,7 @@ namespace CrimsonCampus
             Texture2D tex = PixelDraw.CreateBlank(cell, cell, FilterMode.Point);
             tex.SetPixels(src);
             tex.Apply();
-            return PixelDraw.ToSprite(tex, Ppu, new Vector2(0.5f, FeetPx / cell));
+            return PixelDraw.ToSprite(tex, sheet.Ppu, new Vector2(0.5f, FeetPx / cell));
         }
     }
 }

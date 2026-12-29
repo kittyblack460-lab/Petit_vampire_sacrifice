@@ -204,16 +204,6 @@ namespace CrimsonCampus
             }
         }
 
-        public static void DrawHeart5x4(Texture2D tex, int x, int y, Color mainColor, Color glintColor)
-        {
-            SetPx(tex, x + 1, y + 3, mainColor);
-            SetPx(tex, x + 3, y + 3, mainColor);
-            for (int dx = 0; dx < 5; dx++) SetPx(tex, x + dx, y + 2, mainColor);
-            for (int dx = 1; dx <= 3; dx++) SetPx(tex, x + dx, y + 1, mainColor);
-            SetPx(tex, x + 2, y, mainColor);
-            SetPx(tex, x + 1, y + 2, glintColor);
-        }
-
         public static void DrawHeart7x6(Texture2D tex, int x, int y, Color mainCol, Color darkCol, Color glintCol)
         {
             FillRect(tex, x + 1, y + 4, 2, 2, mainCol);

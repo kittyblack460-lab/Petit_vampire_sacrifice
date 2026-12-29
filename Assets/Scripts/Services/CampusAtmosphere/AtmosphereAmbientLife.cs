@@ -29,6 +29,7 @@ namespace CrimsonCampus
         private const float LampFlameV2 = 2.15f;
         private Sprite[] _fireflyV2, _petalV2, _mistV2;
         private bool _worldV2;
+        internal bool DuelMist; // le duel de Morgana garde sa brume
 
         public void SetWorldV2(bool enabled)
         {

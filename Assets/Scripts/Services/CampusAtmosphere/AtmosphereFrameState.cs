@@ -17,6 +17,8 @@ namespace CrimsonCampus
         public readonly bool MorganaDuelActive;
         public readonly string MapId;
         public readonly bool InMenuSlowMo;
+        /// <summary>Ecran titre, demos, fin de partie : l'image d'origine, sans la mise en scene de la nuit.</summary>
+        public readonly bool Scripted;
 
         public AtmosphereFrameState(
             int nightPhase,
@@ -27,7 +29,8 @@ namespace CrimsonCampus
             float morganaProximity01,
             bool morganaDuelActive,
             string mapId,
-            bool inMenuSlowMo)
+            bool inMenuSlowMo,
+            bool scripted = false)
         {
             NightPhase = Mathf.Clamp(nightPhase, 0, 3);
             InquisitionRaidActive = inquisitionRaidActive;
@@ -38,6 +41,7 @@ namespace CrimsonCampus
             MorganaDuelActive = morganaDuelActive;
             MapId = string.IsNullOrEmpty(mapId) ? "classic" : mapId;
             InMenuSlowMo = inMenuSlowMo;
+            Scripted = scripted;
         }
 
         public static AtmosphereFrameState FromLegacy(bool bloodMoonActive)
@@ -51,7 +55,8 @@ namespace CrimsonCampus
                 morganaProximity01: 0f,
                 morganaDuelActive: false,
                 mapId: "classic",
-                inMenuSlowMo: false);
+                inMenuSlowMo: false,
+                scripted: true);
         }
     }
 }

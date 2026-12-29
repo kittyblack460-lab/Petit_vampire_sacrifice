@@ -23,7 +23,7 @@ $SSH hostname || { echo "SSH impossible (cle d'hote inconnue/modifiee ? mini ete
 # T7 : s'arreter s'il est absent (pas de repli sur le disque interne)
 $SSH "test -d '$T7' && touch '$T7/.w' && rm '$T7/.w'" || { echo "T7 absent/verrouille"; exit 4; }
 
-ID="run_$(date +%H%M%S)"
+ID="run_$(date +%H%M%S)_$$"
 COPY="/tmp/cc_$ID"                       # chemin court (socket Unity <= 104 car.)
 OUT="$T7/CrimsonCampus/$ID"
 $SSH "mkdir -p '$COPY' '$OUT'"
@@ -44,6 +44,7 @@ case "$MODE" in
   gameover_demo) METHOD="CrimsonCI.RecordGameOverDemo"; Q="" ;;
   morgana_demo) METHOD="CrimsonCI.RecordMorganaDemo"; Q="" ;;
   dash_demo) METHOD="CrimsonCI.RecordBatDashDemo"; Q="" ;;
+  loups_demo) METHOD="CrimsonCI.RecordWolfDemo"; Q="" ;;
   varehim_portal_demo) METHOD="CrimsonCI.RecordVarehimPortalDemo"; Q="" ;;
   polish_capture) METHOD="CrimsonCI.CapturePolish"; Q="" ;;
   bloodrain_capture) METHOD="CrimsonCI.CaptureBloodRain"; Q="" ;;

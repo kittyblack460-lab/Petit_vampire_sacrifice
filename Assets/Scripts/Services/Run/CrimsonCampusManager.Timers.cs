@@ -13,6 +13,7 @@ namespace CrimsonCampus
                 _state.moonTimeLeft = Mathf.Max(0f, _state.moonTimeLeft - dt);
                 if (_state.moonTimeLeft <= 0f) _state.moonCharge = 0f;
             }
+            FeedNightStage();
 
             if (_pulseCooldown > 0f)
                 _pulseCooldown = Mathf.Max(0f, _pulseCooldown - dt);
@@ -47,7 +48,8 @@ namespace CrimsonCampus
 
             bool atAltar = IsPlayerAtAltar();
             int totalGirls = GetTotalGirls();
-            bool altarBlocked = IsAltarBlockedByVarehim() || IsAltarBlockedByMorgana();
+            // Pas de sacrifice de foule pendant l'ascension : ses crocs et ses anneaux couvriraient la scene
+            bool altarBlocked = IsAltarBlockedByVarehim() || IsAltarBlockedByMorgana() || IsAscensionAnimActive();
             const float altarChargeDuration = AltarVisualService.ChargeTime;
             if (atAltar && totalGirls > 0 && !altarBlocked)
             {

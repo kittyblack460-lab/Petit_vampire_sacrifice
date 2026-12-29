@@ -59,6 +59,7 @@ namespace CrimsonCampus
         public string eyeColorId = "default";
         public string auraColorId = "default";
         public string dashStyleId = ""; // vide = favori d'avant les styles de Dash
+        public string rebirthId = ""; // vide = favori d'avant les reveils
     }
 
     /// <summary>

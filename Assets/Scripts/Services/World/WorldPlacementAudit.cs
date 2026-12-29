@@ -55,10 +55,13 @@ namespace CrimsonCampus
                 foreach (MapObstacleRect o in map.RectObstacles)
                     if (o != null && o.BlocksMovement)
                         list.Add(new Blocker { Name = o.Id, Pos = o.Bounds.center, Half = o.Bounds.size * 0.5f });
+            if (map.LampRadius > 0f && map.Lamps != null)
+                for (int i = 0; i < map.Lamps.Length; i++)
+                    list.Add(new Blocker { Name = "lampadaire_" + i, Pos = map.Lamps[i], Radius = map.LampRadius });
             if (map.Props != null)
                 foreach (CampusSceneryData.PropPlacement p in map.Props)
                     if (p != null && p.BlocksMovement)
-                        list.Add(new Blocker { Name = p.Kind, Pos = p.Pos, Radius = p.CollisionRadius });
+                        list.Add(new Blocker { Name = p.Kind, Pos = p.Pos + p.CollisionOffset, Radius = p.CollisionRadius });
             return list;
         }
 

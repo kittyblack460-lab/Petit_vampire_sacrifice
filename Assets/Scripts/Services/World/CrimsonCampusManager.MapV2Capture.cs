@@ -181,6 +181,7 @@ namespace CrimsonCampus
             WorldPlacementAudit auditV1 = WorldPlacementAudit.Run(original, solar, IsPointBlocked, null, null);
             _activeMap = v2;
             WorldPlacementAudit auditV2 = WorldPlacementAudit.Run(v2, solar, IsPointBlocked, original, auditV1);
+            CheckStandingIsSolid(v2, errors);
             _activeMap = active;
 
             LogAudit("ORIGINAL, defaut existant", auditV1.Errors);
@@ -188,6 +189,24 @@ namespace CrimsonCampus
             LogAudit("V2, a verifier a l'oeil", auditV2.Warnings);
             LogAudit("V2, ERREUR", auditV2.Errors);
             errors.AddRange(auditV2.Errors);
+        }
+
+        // Ce qui est debout arrete le vampire, ce qui est a plat non : le joueur ne doit jamais avoir a deviner
+        private void CheckStandingIsSolid(MapVariantDefinition map, List<string> errors)
+        {
+            int solid = map.Trees.Length + map.Lamps.Length;
+            foreach (CampusSceneryData.ExtraTree t in map.Trees)
+                if (!IsPointBlocked(t.Pos.x, t.Pos.y, 0.55f)) errors.Add($"arbre ({t.Pos.x:0.0} ; {t.Pos.y:0.0}) se traverse");
+            foreach (Vector2 l in map.Lamps)
+                if (!IsPointBlocked(l.x, l.y, 0.55f)) errors.Add($"lampadaire ({l.x:0.0} ; {l.y:0.0}) se traverse");
+            foreach (CampusSceneryData.PropPlacement p in map.Props)
+            {
+                if (ClassicMapVariantV2.IsBorderProp(p.Kind)) continue;
+                bool blocked = IsPointBlocked(p.Pos.x, p.Pos.y, 0.55f);
+                if (!p.IsGroundDecal) solid++;
+                if (blocked == p.IsGroundDecal) errors.Add($"{p.Kind} ({p.Pos.x:0.0} ; {p.Pos.y:0.0}) " + (blocked ? "arrete le vampire" : "se traverse"));
+            }
+            Debug.Log($"[MapV2Audit] obstacles hors batiments : {solid}");
         }
 
         private static void LogAudit(string title, List<string> lines)

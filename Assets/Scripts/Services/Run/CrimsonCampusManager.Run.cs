@@ -194,7 +194,9 @@ namespace CrimsonCampus
 
         private void ResetRunKeepMeta()
         {
+            StopTrailerMode(false);
             _showVictoryOverlay = false;
+            _fx?.DryGround();
             _state.EnsureValid();
             _state.blood = CrimsonBalance.CalcStartBlood(_state);
             _state.runBlood = 0.0;
@@ -271,6 +273,7 @@ namespace CrimsonCampus
             _dashCharges = GetMaxDashCharges();
             ResetDashFormState();
             ResetSuperPowersState();
+            ResetPowerLights();
             ResetCharmKissPose();
             _hunterHeat = 0f;
             _hunterCheckTimer = hunterCheckInterval;
@@ -405,8 +408,9 @@ namespace CrimsonCampus
         {
             foreach (SacrificeGhost g in _sacrificeGhosts) { if (g.Go) Destroy(g.Go); if (g.BeamGo) Destroy(g.BeamGo); }
             _sacrificeGhosts.Clear();
-            foreach (RitualSigilFx fx in _ritualFx) { if (fx.Go) Destroy(fx.Go); if (fx.Wave1Go) Destroy(fx.Wave1Go); if (fx.Wave2Go) Destroy(fx.Wave2Go); }
+            foreach (RitualSigilFx fx in _ritualFx) if (fx.Go) Destroy(fx.Go);
             _ritualFx.Clear();
+            _sacrificeShow.Clear();
             _audio?.StopSacrificeCascade();
             foreach (ParticleFx p in _particles) if (p.Go) Destroy(p.Go);
             _particles.Clear();
@@ -414,6 +418,7 @@ namespace CrimsonCampus
             CleanupVarehimPortals();
             ClearHypnoWave();
             _fx?.ClearTransientFx();
+            _fx?.ResetDecorLife();
         }
 
         private string GetCurrentZoneName()
@@ -514,6 +519,7 @@ namespace CrimsonCampus
         {
             if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal)
                 return true;
+            if (IsTrailerView()) return false;
             float s = GetUiScale();
             Vector2 m = new Vector2(Input.mousePosition.x / s, (Screen.height - Input.mousePosition.y) / s);
             if (_drawerAnimT > 0.05f)

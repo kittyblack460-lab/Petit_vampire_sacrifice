@@ -62,6 +62,7 @@ namespace CrimsonCampus
         {
             if (!_worldV2Active) return;
             SowLawns(parent, map.V2.LawnZones);
+            SowTallGrass(parent, map);
             SowPaved(parent, map);
             for (int i = 0; i < map.V2.WallSpots.Length; i++)
             {

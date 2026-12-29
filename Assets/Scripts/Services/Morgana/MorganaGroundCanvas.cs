@@ -17,6 +17,7 @@ namespace CrimsonCampus
         private GameObject _go;
         private Mesh _mesh;
         private Material _material;
+        internal MeshRenderer Renderer { get; private set; }
 
         internal MorganaGroundCanvas(string name, int sortingOrder)
         {
@@ -45,6 +46,7 @@ namespace CrimsonCampus
                 MeshRenderer mr = _go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = _material;
                 mr.sortingOrder = _order;
+                Renderer = mr;
             }
             _mesh.Clear();
             if (_v.Count == 0) return;

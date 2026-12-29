@@ -125,7 +125,7 @@ namespace CrimsonCampus
                 Color col = (i % 2 == 0) ? holyWhite : holyBright;
                 float life = UnityEngine.Random.Range(0.22f, 0.36f);
                 float scale = UnityEngine.Random.Range(0.32f, 0.48f);
-                SpawnParticle(spawnPos, vel, life, col, ParticleKind.Heart, scale);
+                SpawnParticle(spawnPos, vel, life, col, ParticleKind.Spark, scale);
             }
         }
 

@@ -58,11 +58,12 @@ namespace CrimsonCampus
             if (decorativeVfx && eternalNight && _flatWhiteTex != null)
             {
                 float shimmer = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 1.4f);
-                GUI.color = new Color(0.16f, 0.06f, 0.28f, (0.14f + 0.04f * shimmer) * ovScale);
+                float nightVeil = Mathf.Lerp(1f, 0.25f, _ctx.NightShade01) * ovScale; // la nouvelle nuit est deja sombre : teinte legere
+                GUI.color = new Color(0.16f, 0.06f, 0.28f, (0.14f + 0.04f * shimmer) * nightVeil);
                 GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
                 if (_edgeGlowTex != null)
                 {
-                    GUI.color = new Color(0.75f, 0.58f, 0.96f, (0.18f + 0.07f * shimmer) * ovScale);
+                    GUI.color = new Color(0.75f, 0.58f, 0.96f, (0.18f + 0.07f * shimmer) * nightVeil);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
                 }
             }
@@ -99,7 +100,8 @@ namespace CrimsonCampus
             Texture2D vig = VfxSpriteAtlas.GetVignetteTexture();
             if (vig != null && decorativeVfx)
             {
-                float vigAlpha = Mathf.Clamp01(Mathf.Lerp(0.56f, 0.72f, _ctx.BloodMoonBlend) * ovScale * linearOverlayScale);
+                // Le sol porte deja l'ombre des bords : un voile leger suffit, les dangers des coins restent nets
+                float vigAlpha = Mathf.Clamp01(Mathf.Lerp(Mathf.Lerp(0.56f, 0.72f, _ctx.BloodMoonBlend), 0.24f, _ctx.NightShade01) * ovScale * linearOverlayScale);
                 GUI.color = new Color(1f, 1f, 1f, vigAlpha);
                 GUI.DrawTexture(edgeScreen, vig, ScaleMode.StretchToFill);
             }
@@ -108,17 +110,18 @@ namespace CrimsonCampus
             float moonIntensity = bloodMoonActive ? Mathf.Max(_ctx.BloodMoonBlend, 0.35f) : _ctx.BloodMoonBlend;
             if (moonIntensity > 0.005f)
             {
+                // Bords seuls : le rouge vient du sol et de la lune (AtmosphereNightStage), plus d'un voile
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.1f);
 
                 if (_flatWhiteTex != null && decorativeVfx)
                 {
-                    GUI.color = new Color(0.76f, 0.05f, 0.18f, 0.012f * moonIntensity * ovScale);
+                    GUI.color = new Color(0.76f, 0.05f, 0.18f, 0.012f * (1f - _ctx.NightShade01) * moonIntensity * ovScale);
                     GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);
                 }
 
                 if (_edgeGlowTex != null)
                 {
-                    float edgeAlpha = (0.15f + 0.08f * pulse) * moonIntensity * ovScale;
+                    float edgeAlpha = (0.15f + 0.08f * pulse) * Mathf.Lerp(1f, 0.25f, _ctx.NightShade01) * moonIntensity * ovScale;
                     GUI.color = new Color(0.90f, 0.09f, 0.24f, edgeAlpha);
                     GUI.DrawTexture(fullScreen, _edgeGlowTex, ScaleMode.StretchToFill);
                 }

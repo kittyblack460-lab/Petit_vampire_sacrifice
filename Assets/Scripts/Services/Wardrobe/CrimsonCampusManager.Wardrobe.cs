@@ -17,7 +17,7 @@ namespace CrimsonCampus
         private bool _wardrobeReturnToPause;
         private bool _wardrobeReturnToLanding;
         private bool _wardrobePreviewFullForm;
-        private int _wardrobeTab; // 0 = Outfits, 1 = Accessories (3 slots), 2 = Hair, 3 = Eyes & Aura, 4 = Dash
+        private int _wardrobeTab; // 0 = Outfits, 1 = Accessories (3 slots), 2 = Hair, 3 = Eyes & Aura, 4 = Dash, 5 = Rebirth
         private int _wardrobeFocusSubSection;
         private int _wardrobeFocusIdx;
         private int _wardrobeColorFocusIdx;
@@ -173,6 +173,10 @@ namespace CrimsonCampus
             else if (tab == WardrobeDashTab)
             {
                 return GetActiveWardrobeDashStyleIndex();
+            }
+            else if (tab == WardrobeRebirthTab)
+            {
+                return GetActiveWardrobeRebirthIndex();
             }
             return 0;
         }
@@ -411,12 +415,12 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(0f, 0f, w, h), _whiteTex);
             _wardrobeStageAnim.Room.Draw(roomR);
 
-            // 2. Aura, vampire (ou forme du Dash) sur le piedestal, puis quelques petales devant lui
+            // 2. Aura, vampire (ou forme du Dash, ou reveil) sur le piedestal, puis quelques petales devant lui
             float vampFeetY = roomR.y + WardrobeRoomRenderer.FeetY * roomScale;
             float vampCx = roomR.x + WardrobeRoomRenderer.FeetX * roomScale;
             GetEffectivePreviewAuraColors(out Color auraPrimary, out _);
             _wardrobeStageAnim.DrawPedestalAuraAndEquipFx(vampCx, vampFeetY, _wardrobeEquipFlash, auraPrimary, _whiteTex);
-            if (!TryDrawDashFormOnPedestal(vampCx, vampFeetY, t, w)) DrawVampireOnPedestal(vampCx, vampFeetY, t);
+            if (!TryDrawRebirthOnPedestal(vampCx, vampFeetY, w) && !TryDrawDashFormOnPedestal(vampCx, vampFeetY, t, w)) DrawVampireOnPedestal(vampCx, vampFeetY, t);
             _wardrobeStageAnim.Room.DrawFrontPetals(roomR);
 
             // 3. Stage UI overlays: Title, Preset feedback, Locked Preview + Reset, Controls, Stats

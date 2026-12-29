@@ -8,6 +8,7 @@ sys.path.insert(0, os.environ['SPRITEKIT'])
 import bpy
 from mathutils import Vector as V
 import spritekit as sk, decorkit as dk
+import coeurs                                                  # meme dossier : ajoute au chemin par build.py
 T = 2 * math.pi
 _NEW = []; _MESH = {}
 
@@ -38,7 +39,7 @@ def debut(cheveux, robe, accent, peau, iris, **plus):
     c['ciel'] = {'hex': '4FB8F0', 'line': 'ink'}
     k = lambda n, h: c.__setitem__(n, {'hex': h, 'line': 'ink', 'keep': True, 'weight': 1.4})
     k('oeil_d', mix(iris, '1A0628', .62)); k('oeil', iris.lstrip('#').upper()); k('oeil_c', mix(iris, 'FFFFFF', .45)); k('oeil_b', 'F4EEFB'); k('eclat', 'FFFFFE')
-    k('coeur_d', '7E0F3C'); k('coeur', 'F0386E'); k('coeur_c', 'FF9AB8'); k('levre', 'C2305A' if not fonce else 'A82448'); k('levre_c', 'E8688A'); k('levre_d', '6E1836'); k('monture', '2A1C40')
+    k('coeur_d', '7E0F3C'); k('coeur_m', 'C81E5A'); k('coeur', 'F0386E'); k('coeur_c', 'FF9AB8'); k('levre', 'C2305A' if not fonce else 'A82448'); k('levre_c', 'E8688A'); k('levre_d', '6E1836'); k('monture', '2A1C40')
     rampe('blanc', 'F2ECFA', teintes=['7F739E', 'A79CC2', 'CDC4E0', 'F2ECFA', 'FFFFFF']); rampe('noir', '5E5088', teintes=['1E1732', '32284F', '483C70', '62548E', 'A396D0'])
     rampe('cuir', '7A4229', teintes=['2B1316', '4A2420', '6A3828', '8E5236', 'C48A5C']); rampe('or', 'F5A21A', teintes=['6A2E0C', 'A85A0A', 'D98414', 'F8B62E', 'FFE79A']); rampe('argent', '9D95B3', teintes=['3A3150', '5F5680', '8A80A8', 'B9B1D0', 'EFEAF6'])
     for n, v in plus.items(): rampe(n, **v) if isinstance(v, dict) else rampe(n, v)
@@ -222,9 +223,12 @@ YEUX = {                                                       # W blanc, D iris
  'mi_clos':(('......', '#.....', '######', '.WDEDW', '..III.'), ('.....', '.....', '#####', 'DEDW.', 'III..')),
  'ferme':  (('......', '......', '#....#', '.####.', '......'), ('.....', '.....', '....#', '####.', '.....')),
  'joie':   (('......', '..##..', '.#..#.', '#....#', '......'), ('.....', '.##..', '#..#.', '....#', '.....')),
- 'charme': (('.#####', '##HEH.', '.HHHHH', '.HKHHE', '..KKK.'), ('#####', 'HEH#.', 'HHHH.', 'KHHE.', 'KKK..')),
- 'reve':   (('......', '#.....', '######', '.HEHHH', '..KKK.'), ('.....', '.....', '#####', 'HEHH.', 'KKK..')),
 }
+# Charmee : un grand coeur a la place de chaque oeil, par-dessus les lunettes. Aucun coeur ailleurs. Le battement est ajoute par le jeu (coeurs.py).
+def yeux_coeur(P, un_oeil=False):
+    for k, (w, x, y) in enumerate(coeurs.YEUX['v2'][0]):
+        if un_oeil and not k: continue
+        motif('tete', coeurs.contour(coeurs.coeur(w)), P.tx - 8 + x, P.tz + 16 - y, -16.2, {'#': 'coeur', 'E': 'eclat', 'c': 'coeur_c', 'm': 'coeur_m', 'O': 'ink'})
 COUL = {'#': 'ink', 'W': 'oeil_b', 'D': 'oeil_d', 'I': 'oeil', 'C': 'oeil_c', 'E': 'eclat', 'H': 'coeur', 'K': 'coeur_c'}
 BOUCHES = {'sage': (('LLL', '.l.'), 2, 5), 'sourire': (('L..L', '.LL.'), 2, 5), 'moue': (('.LL.', '.ll.'), 2, 4), 'fine': (('LLL', '.l.'), 3, 4), 'coin': (('...L', 'LLL.'), 2, 5), 'rire': (('DDDD', 'LccL', '.LL.'), 2, 5), 'o': (('LL', 'LL'), 3, 5), 'reveuse': (('L..L', '.LL.'), 2, 5)}
 
@@ -234,18 +238,20 @@ def tete(P, yeux='grand', bouche='sourire', sourcils=None, oreille=False, lunett
     boule('tete', (X + 2, 0, Z + 11), (10.2, 7.5, 11), 's', 2.7, seg=48)
     if oreille: boule('tete', (X - 5.6, -9.5, Z + 8.5), (1.7, 1.2, 2.3), 's', 2)
     yv = -14
-    if P.charme: yeux, bouche = ('reve' if P.clos else 'charme'), 'reveuse'
+    if P.charme: bouche = 'reveuse'
     elif P.clos: yeux = 'ferme'
-    a, b = YEUX[yeux]
-    if not un_oeil: motif('tete', a, X - 4, Z + 12, yv, COUL)
-    motif('tete', b, X + 6, Z + 12, yv, COUL)
+    if P.charme: yeux_coeur(P, un_oeil)
+    else:
+        a, b = YEUX[yeux]
+        if not un_oeil: motif('tete', a, X - 4, Z + 12, yv, COUL)
+        motif('tete', b, X + 6, Z + 12, yv, COUL)
     lignes, mx, mz = BOUCHES[bouche]; motif('tete', lignes, X + mx, Z + mz, yv, {'L': 'levre', 'l': 'levre_c', 'D': 'levre_d', 'c': 'levre_c'})
     motif('tete', ['N'], X + 4, Z + 7, yv, {'N': 'nez'})
-    if P.charme: motif('tete', ['.JJJ.', 'JJJJJ'], X - 6, Z + 7, yv + .5, {'J': 'joue2'}); motif('tete', ['.JJJ', 'JJJJ'], X + 8, Z + 7, yv + .5, {'J': 'joue2'})
+    if P.charme: motif('tete', ['.JJJ.', 'JJJJJ'], X - 6, Z + 6, yv + .5, {'J': 'joue2'}); motif('tete', ['.JJJ', 'JJJJ'], X + 8, Z + 6, yv + .5, {'J': 'joue2'})
     elif joues: motif('tete', ['JJJ', 'JJJ'], X - 5, Z + 7, yv + .5, {'J': 'joue'}); motif('tete', ['JJ', 'JJ'], X + 9, Z + 7, yv + .5, {'J': 'joue'})
     if sourcils:
-        s = {'droit': (['SSSS'], ['SSS']), 'doux': (['.SS.', 'S..S'], ['SS.', '..S']), 'fier': (['SS..', '..SS'], ['.SS', 'S..']), 'triste': (['..SS', 'SS..'], ['SS.', '..S'])}['doux' if P.charme else sourcils]
-        motif('tete', s[0], X - 3, Z + 15, yv, {'S': 'h0'}); motif('tete', s[1], X + 6, Z + 15, yv, {'S': 'h0'})
+        s = {'droit': (['SSSS'], ['SSS']), 'doux': (['.SS.', 'S..S'], ['SS.', '..S']), 'fier': (['SS..', '..SS'], ['.SS', 'S..']), 'triste': (['..SS', 'SS..'], ['SS.', '..S'])}['doux' if P.charme else sourcils]; dz = 3 if P.charme else 0
+        motif('tete', s[0], X - 3, Z + 15 + dz, yv, {'S': 'h0'}); motif('tete', s[1], X + 6, Z + 15 + dz, yv, {'S': 'h0'})
     if lunettes == 'rondes':
         motif('tete', ['..####..', '.#....#.', '#......#', '#......#', '#......#', '.#....#.', '..####..'], X - 5, Z + 13, yv - 1, {'#': 'monture'}); motif('tete', ['..###', '.#...', '#....', '#....', '#....', '.#...', '..###'], X + 5, Z + 13, yv - 1, {'#': 'monture'}); motif('tete', ['##'], X + 3, Z + 11, yv - 1, {'#': 'monture'})
     if lunettes == 'carrees':
@@ -269,18 +275,10 @@ def pompon(grp, c, r, mats, tour=0, n=46, y=0):
         k = .7 + .1 * (i % 3); q = p.to_track_quat('Z', 'Y').to_euler()
         boule(grp, (c[0] + p.x * r * k, y + p.y * r * .75, c[1] + p.z * r * k), (r * .17, r * .17, r * .36), mats[i % len(mats)], 2, q, seg=12)
 
-COEUR = (['.##..##.', '#E######', '########', '.######.', '..####..', '...##...'], ['##..##', '#E####', '######', '.####.', '..##..'])
-def coeurs(P, places):
-    """Petits coeurs qui montent en ondulant sur les cotes de la tete, en boucle."""
-    for k, (x, z) in enumerate(places):
-        t = (P.a + k * .5) % 1
-        if t > .8: continue
-        motif(f'coeur{k}', COEUR[0 if .15 < t < .65 else 1], round(x + 1.4 * math.sin(T * t)), round(z + 9 * t), -30, {'#': 'coeur', 'E': 'eclat'})
-
 # ---------- rendu ----------
-PRIO = {'jambe_l': 1, 'cou': 3, 'bras_l': 2, 'dos': 0, 'cheveux_dos': 1, 'jambe_p': 4, 'jupe': 6, 'buste': 5, 'veste': 7, 'col': 9, 'tete': 10, 'visage': 11, 'cheveux': 12, 'lunettes': 13, 'bras_p': 14, 'objet': 13, 'couvre': 15, 'coeur0': 20, 'coeur1': 21, 'coeur2': 22}
-def finir(nom, dessin, prio=None, bob='calme', pas=100, attente=(520, 180, 420, 160), coeur=((-23, 40), (17, 44)), menton=30):
-    """coeur : coin haut gauche de depart des coeurs. Ils restent sur les cotes, sous 58 px de haut."""
+PRIO = {'jambe_l': 1, 'cou': 3, 'bras_l': 2, 'dos': 0, 'cheveux_dos': 1, 'jambe_p': 4, 'jupe': 6, 'buste': 5, 'veste': 7, 'col': 9, 'tete': 10, 'visage': 11, 'cheveux': 12, 'lunettes': 13, 'bras_p': 14, 'objet': 13, 'couvre': 15}
+def finir(nom, dessin, prio=None, bob='calme', pas=100, attente=(520, 180, 420, 160), coeur=None, menton=30):
+    """coeur : ancien reglage, accepte mais sans effet (les coeurs ne sont que dans les yeux)."""
     voulu = os.environ.get('CLIPS', '').split(',') if os.environ.get('CLIPS') else None
     sc = bpy.context.scene
     for clip, f0, n, ch in CLIPS:
@@ -291,7 +289,6 @@ def finir(nom, dessin, prio=None, bob='calme', pas=100, attente=(520, 180, 420, 
             P.bob = BOB['leger' if ch and bob != 'glisse' else bob][i % 4] if P.marche else (0, 0, 1, 1)[i]
             P.tx, P.tz = 1, menton + P.bob
             _NEW.clear(); dessin(P)
-            if ch: coeurs(P, coeur)
             for o in _NEW:
                 for g, h in ((P.f - 1, True), (P.f, False), (P.f + 1, True)): o.hide_render = h; o.keyframe_insert('hide_render', frame=g)
                 o.hide_render = True

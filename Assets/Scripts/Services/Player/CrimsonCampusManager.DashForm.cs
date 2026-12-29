@@ -150,6 +150,7 @@ namespace CrimsonCampus
             _dashVeil.Tick(dt);
             _dashTubeClock += dt;
             if (DashStyle.Neon) return;
+            if (_dashTimer > 0f) _capeMotion.DashFlying();
             if (_dashTimer <= 0f || _dashPose < 0 || _playerGo == null || _secondDashLook) return;
             if (!CrimsonVfxSettings.DecorativeFxEnabled || IsPlayerInvisible()) return;
             Transform tr = _playerGo.transform;

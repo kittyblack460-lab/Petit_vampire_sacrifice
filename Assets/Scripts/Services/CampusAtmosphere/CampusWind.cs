@@ -63,6 +63,7 @@ namespace CrimsonCampus
             Material mat = GetMaterial(asset);
             if (mat == null) return false;
             sr.sharedMaterial = mat;
+            CampusMeadow.Register(sr, asset);
             return true;
         }
 
@@ -85,6 +86,7 @@ namespace CrimsonCampus
                     mat.SetFloat("_Speed", style.Speed);
                     mat.SetFloat("_Lag", style.Lag);
                     mat.SetFloat("_Ppu", EnvArtV2.Ppu);
+                    if (CampusMeadow.Bends(asset)) mat.SetFloat("_Cell", EnvArtV2.Find(asset).Cell);
                 }
                 else Debug.LogWarning("[CampusWind] " + asset + " reste immobile : carte de vent ou shader absent");
             }

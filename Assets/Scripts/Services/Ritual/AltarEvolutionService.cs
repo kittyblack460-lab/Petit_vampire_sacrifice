@@ -40,7 +40,7 @@ namespace CrimsonCampus
         private static readonly Color CandleHaloEclipse = new Color(0.78f, 0.30f, 0.96f, 1.00f);
 
         private static readonly Color FissureDeep = new Color(0.95f, 0.28f, 0.34f, 1.00f);
-        private static readonly Color FissureMolten = new Color(1.00f, 0.86f, 0.52f, 1.00f);
+        private static readonly Color FissureMolten = new Color(1.00f, 0.42f, 0.46f, 1.00f);
         private static readonly Color FissureEclipse = new Color(0.86f, 0.42f, 1.00f, 1.00f);
 
         private static readonly Color EclipseGoldCrimson = new Color(1.00f, 0.86f, 0.68f, 1.00f);

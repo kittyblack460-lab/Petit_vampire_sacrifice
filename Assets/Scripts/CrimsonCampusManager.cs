@@ -90,6 +90,7 @@ namespace CrimsonCampus
         private float _shakeTimer;
         private float _shakeIntensity;
         private float _crimsonFlashAlpha;
+        private bool _hudHidden;
         private float _followerRedIntensity;
         private float _sacrificeHitstopLeft;
         private float _sacrificeHitstopScale = 1f;
@@ -268,6 +269,8 @@ namespace CrimsonCampus
             LateUpdateWorldV2(Time.unscaledDeltaTime);
             LateUpdateVisualPolish(Time.unscaledDeltaTime);
             LateUpdateHypnoGazes();
+            LateUpdateTrailer();
+            LateUpdateWetGround();
         }
 
         private bool IsMenuSlowMotionActive()
@@ -280,7 +283,7 @@ namespace CrimsonCampus
             bool menuSlow = IsMenuSlowMotionActive();
             if (menuSlow)
                 _sacrificeHitstopLeft = 0f;
-            float target = menuSlow ? MenuSlowMotionScale : 1f;
+            float target = menuSlow ? MenuSlowMotionScale : GetTrailerTimeScale();
             if (!Mathf.Approximately(Time.timeScale, target))
                 Time.timeScale = target;
         }
@@ -633,6 +636,7 @@ namespace CrimsonCampus
             float worldDt = dt * GetSuperWorldTimeScale() * hitstopMult;
             if (!morganaIntroLocked)
                 UpdateSpawning(worldDt);
+            UpdateGirlMoods(worldDt);
             UpdateRoamingGirls(morganaIntroLocked ? worldDt * 0.15f : worldDt, morganaIntroLocked ? worldDt * 0.15f : dt);
             UpdateFollowersFormation(morganaIntroLocked ? worldDt * 0.15f : worldDt);
             UpdateCompanions(dt);
@@ -782,6 +786,7 @@ namespace CrimsonCampus
                 morganaEclipseIntensity,
                 morganaEclipseTint);
             DrawFollowerBloodScreenFx();
+            if (_hudHidden || IsTrailerView()) { DrawTrailerHelp(); return; } // mode trailer et captures : le jeu seul, sans interface
 
             // 2. Mise a l'echelle responsive du HUD pour ecrans Retina / HiDPI / 1080p / 720p
             Matrix4x4 prevMatrix = GUI.matrix;

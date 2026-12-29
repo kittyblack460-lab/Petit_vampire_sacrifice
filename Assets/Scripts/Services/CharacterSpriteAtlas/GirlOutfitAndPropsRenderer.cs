@@ -203,10 +203,11 @@ namespace CrimsonCampus
                         PixelDraw.FillRect(tex, cx - 2, bodiceY + 5, 4, 2, hemStripe);
                         PixelDraw.FillRect(tex, cx - 2, bodiceY + 3, 1, 2, hemStripe);
                         PixelDraw.FillRect(tex, cx + 1, bodiceY + 3, 1, 2, hemStripe);
-                        // Pixel-heart / pixel-star emblem on chest
+                        // Petite etoile sur la poitrine
                         PixelDraw.SetPx(tex, cx - 1, bodiceY + 2, pal.AccentBase);
                         PixelDraw.SetPx(tex, cx + 1, bodiceY + 2, pal.AccentBase);
                         PixelDraw.SetPx(tex, cx, bodiceY + 1, pal.AccentBase);
+                        PixelDraw.SetPx(tex, cx, bodiceY + 2, PixelDraw.Hex("#fef08a"));
                         PixelDraw.SetPx(tex, cx, bodiceY + 3, PixelDraw.Hex("#fef08a"));
                     }
                     else

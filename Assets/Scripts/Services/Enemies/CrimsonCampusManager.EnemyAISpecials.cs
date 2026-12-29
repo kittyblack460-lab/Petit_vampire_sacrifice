@@ -207,8 +207,8 @@ namespace CrimsonCampus
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
-            ApplyEnemyDesign(e);
-            e.Sr.flipX = wanderDir.x < -0.1f;
+            ApplyEnemyDesign(e, false, dt);
+            e.Sr.flipX = EnemyFacesLeft(e, wanderDir.x < -0.1f);
 
             if (e.AuraSr != null)
             {
@@ -217,6 +217,7 @@ namespace CrimsonCampus
             }
             if (e.AlertRingSr != null)
                 e.AlertRingSr.transform.localScale = Vector3.one * 1.10f;
+            UpdateEnemyRing(e, dt);
         }
 
         private Vector2 ChooseExorcistZoneTarget()
@@ -310,8 +311,8 @@ namespace CrimsonCampus
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
-            ApplyEnemyDesign(e);
-            e.Sr.flipX = moveDir.x < -0.1f;
+            ApplyEnemyDesign(e, false, dt);
+            e.Sr.flipX = EnemyFacesLeft(e, moveDir.x < -0.1f);
 
             if (IsEnemyOffScreen(e.Pos, 2.0f))
                 return true;
@@ -444,8 +445,8 @@ namespace CrimsonCampus
             else if (e.Kind == EnemyKind.WerewolfBoss) e.Sr.sprite = BossMysterySpriteAtlas.GetBossSprite(1, frame, false);
             else if (isAlpha) e.Sr.sprite = PixelSpriteFactory.GetWerewolfAlphaSprite(frame, false, e.VisualPowerTier);
             else e.Sr.sprite = PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
-            ApplyEnemyDesign(e);
-            e.Sr.flipX = moveDir.x < -0.1f;
+            ApplyEnemyDesign(e, false, dt);
+            e.Sr.flipX = EnemyFacesLeft(e, moveDir.x < -0.1f);
 
             if (IsEnemyOffScreen(e.Pos, 2.4f))
                 return true;
@@ -703,9 +704,8 @@ namespace CrimsonCampus
             }
             else
             {
-                Color ringCol = isWolfBoss ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#f97316");
-                string ringKey = isWolfBoss ? "ring_enemy_wolfboss" : "ring_enemy_orange";
-                ringSr.sprite = VisualPolishSprites.GetDangerZone(ringKey, ringCol, isWolfBoss ? 0.42f : 0.38f, isWolfBoss ? 3.2f : 2.5f);
+                ringSr.sprite = EnemyRingArt.Get(isWolfBoss);
+                ringSr.color = EnemyRingArt.Tint(0f);
             }
             ringSr.sortingOrder = -9960;
 
@@ -725,7 +725,7 @@ namespace CrimsonCampus
                 auraGo.transform.localPosition = new Vector3(0f, 0.55f, 0f);
                 auraSr = auraGo.AddComponent<SpriteRenderer>();
                 auraSr.sprite = PixelSpriteFactory.GetThreatSkullAuraSprite();
-                if (isWolfBoss) auraSr.color = new Color(1f, 0.42f, 0.14f, 0.95f);
+                auraSr.color = isWolfBoss ? new Color(1f, 0.42f, 0.14f, 0.95f) : new Color(0.50f, 0.40f, 0.48f, 0.60f); // discret : seul le cercle s'allume
                 auraSr.sortingOrder = -9958;
             }
 
@@ -793,6 +793,11 @@ namespace CrimsonCampus
                 IsRaidUnit = isRaidUnit
             };
             _enemies.Add(spawnedEnemy);
+            if (!isVarehim)
+            {
+                spawnedEnemy.Walk.LastPos = spawnPos;
+                ApplyEnemyDesign(spawnedEnemy); // bon dessin des la premiere image, meme fige ou etourdi
+            }
 
             if (isVarehim)
             {

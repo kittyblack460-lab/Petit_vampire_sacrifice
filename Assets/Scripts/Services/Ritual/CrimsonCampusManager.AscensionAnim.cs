@@ -21,10 +21,10 @@ namespace CrimsonCampus
         private float AscAbsorbDuration => _ascArt ? AscAbsorbVanishTime + 0.85f : 1.08f;
         private float AscAbsorbVanishTime => _ascArt ? AscArtStart(VampireAnimArt.Ascension, VampireAnimArt.AscensionGone) - AscLevitateDuration : 0.76f;
         private const float AscFadeOutDuration = 0.38f;
-        private float AscBloodPoolDuration => _ascArt ? AscArtStart(VampireAnimArt.Rebirth, VampireAnimArt.RebirthHand) : 0.45f;
-        private float AscHandRiseDuration => _ascArt ? AscArtStart(VampireAnimArt.Rebirth, VampireAnimArt.RebirthGeyser) - AscBloodPoolDuration : 0.46f;
-        private float AscReformDuration => _ascArt ? AscArtStart(VampireAnimArt.Rebirth, VampireAnimArt.RebirthSpread) - AscArtStart(VampireAnimArt.Rebirth, VampireAnimArt.RebirthGeyser) : 0.72f;
-        private float AscRebornDuration => _ascArt ? VampireAnimArt.Rebirth.Duration - AscArtStart(VampireAnimArt.Rebirth, VampireAnimArt.RebirthSpread) : 0.55f;
+        private float AscBloodPoolDuration => _ascArt ? AscArtStart(_ascRebirth.Clip, _ascRebirth.Sign) : 0.45f;
+        private float AscHandRiseDuration => _ascArt ? AscArtStart(_ascRebirth.Clip, _ascRebirth.Burst) - AscBloodPoolDuration : 0.46f;
+        private float AscReformDuration => _ascArt ? AscArtStart(_ascRebirth.Clip, _ascRebirth.Peak) - AscArtStart(_ascRebirth.Clip, _ascRebirth.Burst) : 0.72f;
+        private float AscRebornDuration => _ascArt ? _ascRebirth.Clip.Duration - AscArtStart(_ascRebirth.Clip, _ascRebirth.Peak) : 0.55f;
 
         private AscensionAnimPhase _ascPhase = AscensionAnimPhase.None;
         private float _ascPhaseTimer;
@@ -109,6 +109,9 @@ namespace CrimsonCampus
 
             _ascArt = VampireAnimArt.Available;
             _ascArtSpreadDone = false;
+            _ascRebirth = VampireRebirthArt.Find(WardrobeCatalog.ResolveRebirth(_state).Id);
+            _ascRebirthBeat = 0;
+            _ascVfxAccum = 0f;
             _ascPhase = AscensionAnimPhase.Levitate;
             _ascPhaseTimer = 0f;
             _ascParticleAccum = 0f;
@@ -180,7 +183,7 @@ namespace CrimsonCampus
             _ascBeamSr.sortingOrder = 5620;
             _ascBeamSr.color = new Color(1f, 0.72f, 0.80f, 0f);
             _ascBeamGo.transform.localScale = new Vector3(1.2f, 0.5f, 1f);
-            _ascBeamSr.enabled = !_ascArt; // la lune des images le remplace
+            _ascBeamSr.enabled = !_ascArt; // les ailes de sang des images le remplacent
 
             // World-space crimson transition curtain (renders identically in gameplay & GIF capture)
             _ascVeilGo = new GameObject("AscensionBloodVeil");
@@ -293,6 +296,7 @@ namespace CrimsonCampus
 
             if (IsAscensionAnimActive())
             {
+                TickRebirthBeats();
                 ResetAscensionArtTransform();
                 ApplyAscensionPlayerVisuals();
             }
@@ -335,12 +339,13 @@ namespace CrimsonCampus
             }
 
             TickAscensionArtSpread();
+            TickAscensionArtVfx(dt);
             if (_ascParticleAccum >= (_ascArt ? 0.22f : 0.09f))
             {
                 _ascParticleAccum = 0f;
                 float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
                 Vector2 start = _ascOriginPos + new Vector2(Mathf.Cos(ang) * 1.25f, Mathf.Sin(ang) * 0.45f);
-                Color c = UnityEngine.Random.value < 0.45f ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#e11d48");
+                Color c = AscSparkColor(UnityEngine.Random.value < 0.45f);
                 SpawnParticle(start, new Vector2(-Mathf.Cos(ang) * 0.65f, UnityEngine.Random.Range(1.6f, 2.8f)), 0.60f, c, ParticleKind.BloodOrb, 0.50f);
             }
 
@@ -414,7 +419,7 @@ namespace CrimsonCampus
                     float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
                     Vector2 orbPos = _ascOriginPos + new Vector2(Mathf.Cos(ang) * 1.4f, Mathf.Sin(ang) * 0.8f);
                     Vector2 toCenter = (_ascOriginPos + Vector2.up * 0.25f - orbPos).normalized * 2.8f;
-                    Color c = UnityEngine.Random.value < 0.5f ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#fb7185");
+                    Color c = _ascArt ? AscSparkColor(UnityEngine.Random.value < 0.5f) : (UnityEngine.Random.value < 0.5f ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#fb7185"));
                     SpawnParticle(orbPos, toCenter, 0.42f, c, ParticleKind.BloodOrb, 0.48f);
                 }
             }
@@ -431,14 +436,15 @@ namespace CrimsonCampus
                     TriggerHapticSacrifice(6);
                     _crimsonFlashAlpha = 0.50f;
                     _audio?.Play("sacrifice_boom");
-                    _fx?.SpawnSacrificeClimax(_ascOriginPos, 8, _ascAtAltar);
-                    _fx?.SpawnAscensionClimax(_ascOriginPos + Vector2.up * AscArtLift);
-                    SpawnParticle(_ascOriginPos + Vector2.up * (0.25f + AscArtLift), Vector2.zero, 0.65f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.70f);
+                    _fx?.SpawnSacrificeClimax(_ascOriginPos, 8, _ascAtAltar, _ascArt); // vampire 3D : une seule onde rouge au sol
+                    if (_ascArt) _fx?.SpawnBloodAscensionDissolve(_ascOriginPos + Vector2.up * AscArtLift);
+                    else _fx?.SpawnAscensionClimax(_ascOriginPos);
+                    if (!_ascArt) SpawnParticle(_ascOriginPos + Vector2.up * 0.25f, Vector2.zero, 0.65f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.70f);
                     for (int i = 0; i < 12; i++)
                     {
                         float ang = (i / 12f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.15f, 0.15f);
                         float spd = UnityEngine.Random.Range(2.0f, 4.4f);
-                        Color col = (i % 2 == 0) ? GameCatalog.Hex("#e11d48") : GameCatalog.Hex("#fde047");
+                        Color col = AscSparkColor(i % 2 != 0);
                         SpawnParticle(_ascOriginPos + Vector2.up * (0.2f + AscArtLift), new Vector2(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd * 0.65f + 0.8f), 0.58f, col, ParticleKind.BloodOrb, 0.55f);
                     }
                     if (_ascPendingRoses > 0)
@@ -552,7 +558,7 @@ namespace CrimsonCampus
                 _playerGo.transform.localScale = new Vector3(1f, pop, 1f);
             }
 
-            if (!_ascHandBurstDone)
+            if (!_ascHandBurstDone && !_ascArt) // vampire 3D : TickRebirthBeats
             {
                 _ascHandBurstDone = true;
                 TriggerShake(0.14f, 0.14f);
@@ -613,12 +619,15 @@ namespace CrimsonCampus
             if (!_ascRebornBurstDone)
             {
                 _ascRebornBurstDone = true;
-                _crimsonFlashAlpha = 0.34f;
-                TriggerShake(0.20f, 0.22f);
-                if (!_ascArt) _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.45f); // cacherait le visage du vampire 3D
-                SpawnParticle(_playerPos + Vector2.up * 0.35f, Vector2.zero, 0.65f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.45f);
+                if (!_ascArt) // vampire 3D : TickRebirthBeats (les eclats dores cacheraient son visage)
+                {
+                    _crimsonFlashAlpha = 0.34f;
+                    TriggerShake(0.20f, 0.22f);
+                    _fx?.SpawnUpgradeBurst(_playerPos + Vector2.up * 0.45f);
+                    SpawnParticle(_playerPos + Vector2.up * 0.35f, Vector2.zero, 0.65f, GameCatalog.Hex("#fde047"), ParticleKind.PerfectDodgeRing, 1.45f);
+                }
                 SpawnFloatLabel(
-                    _playerPos + Vector2.up * (1.95f + (_ascArt ? 1.85f : 0f)),
+                    _playerPos + Vector2.up * (1.95f + (_ascArt ? _ascRebirth.RoseLift + 0.40f : 0f)),
                     CrimsonLoc.Pick("RENAISSANCE DE SANG !", "REBORN FROM BLOOD!", "RENACIDO DE LA SANGRE!"),
                     GameCatalog.Hex("#fb7185"));
             }
@@ -628,7 +637,7 @@ namespace CrimsonCampus
             float roseOut = 1f - Mathf.Clamp01((t - 0.68f) / 0.32f);
             float roseBob = Mathf.Sin(t * Mathf.PI * 2f) * 0.08f;
             UpdateAscensionEternalRoseVisual(
-                _playerPos + new Vector2(0f, 1.48f + roseIn * 0.28f + roseBob + (_ascArt ? 1.45f : 0f)),
+                _playerPos + new Vector2(0f, 1.48f + roseIn * 0.28f + roseBob + (_ascArt ? _ascRebirth.RoseLift : 0f)),
                 Mathf.Lerp(0.35f, 0.92f, roseIn),
                 roseIn * roseOut);
 

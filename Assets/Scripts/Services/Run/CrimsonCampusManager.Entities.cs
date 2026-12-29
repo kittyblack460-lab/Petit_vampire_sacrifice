@@ -6,7 +6,7 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
-        private enum ParticleKind { Heart, BloodOrb, MiniBat, FangBite, PerfectDodgeRing, AscensionBeam }
+        private enum ParticleKind { Spark, BloodOrb, MiniBat, FangBite, PerfectDodgeRing, AscensionBeam }
         private enum EnemyKind { Hunter, HunterElite, Werewolf, WerewolfAlpha, PackHound, Exorcist, Varehim, WerewolfBoss }
         private enum ProjectileKind { SilverBolt, HolyWaterJet, WoodenArrow, WoodenSpear }
 
@@ -16,7 +16,6 @@ namespace CrimsonCampus
             public GameObject Go;
             public SpriteRenderer Sr;
             public SpriteRenderer HeartIndicatorSr;
-            public float HeartIndicatorFrom; // le coeur permanent attend la fin de ceux du charme
             public bool DesignLeft;
             public WalkCycle Walk; // marche v2
             public SpriteRenderer TeddyIndicatorSr;
@@ -42,10 +41,12 @@ namespace CrimsonCampus
             public float StuckTimer;
             public float NavForceTimer;
             public Vector2 SmoothMoveDir;
+            public readonly GirlMood Mood = new GirlMood();
         }
 
         private class SacrificeGhost
         {
+            public GirlEntity Girl;
             public GameObject Go;
             public SpriteRenderer Sr;
             public GameObject BeamGo;
@@ -62,12 +63,6 @@ namespace CrimsonCampus
         {
             public GameObject Go;
             public SpriteRenderer Sr;
-            public GameObject Wave1Go;
-            public SpriteRenderer Wave1Sr;
-            public GameObject Wave2Go;
-            public SpriteRenderer Wave2Sr;
-            public Color Wave1Tint;
-            public Color Wave2Tint;
             public Vector2 CenterPos;
             public float Elapsed;
             public float Duration;
@@ -78,8 +73,6 @@ namespace CrimsonCampus
             public bool WasHunted;
             public int SacrificedCount;
             public double ComboMult;
-            public float Wave1MaxRadius;
-            public float Wave2MaxRadius;
             public bool CascadeEnabled;
             public SacrificeCascadePlan CascadePlan;
             public int CascadeNextAudioIdx;
@@ -144,6 +137,9 @@ namespace CrimsonCampus
             public float NavForceTimer;
             public int VisualPowerTier;
             public WalkCycle Walk; // marche v2
+            public float AttackAnimTime;
+            public bool WolfRunning;
+            public EnemyPose Pose; // geste affiche et cercle
             public int PatternCycle;
             public int ActivePatternId;
             public int PendingBurstShots;
@@ -226,6 +222,7 @@ namespace CrimsonCampus
             public Vector2 Vel;
             public float LifeLeft;
             public float HitRadius = 0.85f;
+            public Vector2 Muzzle; // ecart visuel au depart de l'arme, vite resorbe
         }
     }
 }

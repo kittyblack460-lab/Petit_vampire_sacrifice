@@ -20,6 +20,15 @@ namespace CrimsonCampus
                 return;
             }
 
+            string fxDir = GetCliArgValue("-captureFx");
+            if (!string.IsNullOrEmpty(fxDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunFxCapture(fxDir));
+                return;
+            }
+
             string pauseDir = GetCliArgValue("-capturePauseMenu");
             if (!string.IsNullOrEmpty(pauseDir))
             {

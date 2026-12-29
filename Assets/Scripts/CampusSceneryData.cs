@@ -16,6 +16,10 @@ namespace CrimsonCampus
             public Vector2 Pos;
             public bool BlocksMovement;
             public float CollisionRadius;
+            /// <summary>Decalage du cercle solide depuis le pied de l'image : sans lui, un gros decor arrete avant d'etre touche.</summary>
+            public Vector2 CollisionOffset;
+
+            public PropPlacement Clone() => (PropPlacement)MemberwiseClone();
             public bool IsGroundDecal;
             public bool IsAnimated;
             public int AnimFrameCount;

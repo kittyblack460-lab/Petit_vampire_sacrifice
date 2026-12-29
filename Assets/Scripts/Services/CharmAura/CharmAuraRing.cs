@@ -83,6 +83,13 @@ namespace CrimsonCampus
             };
         }
 
+        /// <summary>Mode trailer : anneau cache sans arreter son animation.</summary>
+        internal void SetTrailerHidden(bool hidden)
+        {
+            if (_ringMr != null) _ringMr.forceRenderingOff = hidden;
+            if (_roseMr != null) _roseMr.forceRenderingOff = hidden;
+        }
+
         /// <summary>Avance l'animation, et redessine l'anneau seulement si le rayon ou le palier a change.</summary>
         internal void Step(float dt, float radius, float power01, bool silver)
         {

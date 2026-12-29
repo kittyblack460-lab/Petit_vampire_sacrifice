@@ -76,6 +76,7 @@ namespace CrimsonCampus
                         EnemyAttackConfig.HunterArrowLife,
                         EnemyAttackConfig.HunterArrowHitRadius,
                         true);
+                    OnEnemyShot(e, e.Pos + Vector2.up * 0.55f, shotDir);
                 }
             }
 
@@ -119,6 +120,7 @@ namespace CrimsonCampus
                         EnemyAttackConfig.HunterArrowLife,
                         EnemyAttackConfig.HunterArrowHitRadius,
                         true);
+                    OnEnemyShot(e, e.Pos + Vector2.up * 0.55f, e.LungeDir);
 
                     if (e.ActivePatternId == 1)
                     {
@@ -209,6 +211,7 @@ namespace CrimsonCampus
                 SpawnSilverBolt(origin, RotateVec2(baseDir, -shift), true);
                 SpawnSilverBolt(origin, RotateVec2(baseDir, shift), false);
             }
+            OnEnemyShot(e, origin, baseDir);
         }
 
         private void StartEliteAttackTelegraph(EnemyEntity e, Vector2 dir, int volleyTier, float nightIntervalMult)
@@ -347,6 +350,7 @@ namespace CrimsonCampus
                 SpawnBurst(origin + baseDir * 0.45f, 5, GameCatalog.Hex("#fde047"));
             }
 
+            OnEnemyShot(e, origin, baseDir);
             float baseCd = e.ActivePatternId == 2 ? 4.1f : 3.8f;
             e.AttackTimer = Mathf.Max(1.75f, baseCd * nightIntervalMult);
         }
@@ -669,7 +673,7 @@ namespace CrimsonCampus
             Vector2 origin = e.Pos + Vector2.up * 0.65f;
 
             // Une seule goutte / jet d'eau benite vers le joueur, aucune zone consacree au sol
-            SpawnHolyWaterThrowSplash(e.Pos, _playerPos);
+            SpawnHolyWaterThrowSplash(GetHolySplashOrigin(e, throwDir), _playerPos);
             SpawnTypedProjectile(
                 ProjectileKind.HolyWaterJet,
                 origin,
@@ -678,6 +682,7 @@ namespace CrimsonCampus
                 EnemyAttackConfig.ExorcistJetLife,
                 EnemyAttackConfig.ExorcistJetHitRadius,
                 false);
+            OnEnemyShot(e, origin, throwDir);
             _audio?.PlayAt("holy_water_throw", e.Pos);
 
             e.PendingBurstShots = 0;

@@ -52,7 +52,7 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(w - 1.5f, 0f, 1.5f, h), _whiteTex);
             GUI.color = Color.white;
 
-            // 1. Main Section Tabs: [LB/L1] TENUES | ACCESSOIRES | COIFFURE | YEUX & AURA | DASH [RB/R1]
+            // 1. Main Section Tabs: [LB/L1] TENUES | ACCESSOIRES | COIFFURE | YEUX & AURA | DASH | REVEIL [RB/R1]
             bool showPadBadges = WardrobeGamepadBadges.ShouldShowGamepadBadges(_usingGamepad);
             float tabY = 10f;
             float tabH = 32f;
@@ -60,17 +60,16 @@ namespace CrimsonCampus
             float shoulderSlotW = showPadBadges ? 26f : 0f;
             float tabsStartX = 14f + (showPadBadges ? shoulderSlotW + 4f : 0f);
             float tabsAvailW = w - 28f - (showPadBadges ? (shoulderSlotW + 4f) * 2f : 0f);
-            // DASH est court : il laisse la largeur aux quatre autres libelles
-            float dashTabW = Mathf.Floor((tabsAvailW - tabGap * 4f) * 0.14f);
-            float tabW = (tabsAvailW - tabGap * 4f - dashTabW) / 4f;
             string[] tabLabels =
             {
                 CrimsonLoc.Pick("TENUES", "OUTFITS", "TRAJES"),
                 CrimsonLoc.Pick("ACCESSOIRES", "ACCESSORIES", "ACCESORIOS"),
                 CrimsonLoc.Pick("COIFFURE", "HAIRSTYLE", "PEINADO"),
                 CrimsonLoc.Pick("YEUX & AURA", "EYES & AURA", "OJOS Y AURA"),
-                "DASH"
+                "DASH",
+                CrimsonLoc.Pick6("REVEIL", "AWAKENING", "DESPERTAR", "ERWACHEN", "RISVEGLIO", "DESPERTAR")
             };
+            float[] tabWidths = GetWardrobeTabWidths(tabLabels, _tabActiveStyle, tabsAvailW - tabGap * (WardrobeTabCount - 1));
 
             if (showPadBadges)
             {
@@ -81,9 +80,11 @@ namespace CrimsonCampus
                 WardrobeGamepadBadges.DrawBadge(rbR, WardrobeGamepadBadges.BadgeKind.RB, _whiteTex);
             }
 
+            float tabX = tabsStartX;
             for (int i = 0; i < WardrobeTabCount; i++)
             {
-                Rect tr = new Rect(tabsStartX + i * (tabW + tabGap), tabY, i == WardrobeDashTab ? dashTabW : tabW, tabH);
+                Rect tr = new Rect(tabX, tabY, tabWidths[i], tabH);
+                tabX += tabWidths[i] + tabGap;
                 if (DrawBloodyButton($"wd_tab_{i}", tr, tabLabels[i], _wardrobeTab == i ? _tabActiveStyle : _tabInactiveStyle))
                 {
                     SwitchWardrobeTab(i);
@@ -117,6 +118,7 @@ namespace CrimsonCampus
             else if (_wardrobeTab == 1) DrawWardrobeAccessoriesScroll(gridViewport);
             else if (_wardrobeTab == 2) DrawWardrobeHairStylesGrid(gridViewport);
             else if (_wardrobeTab == WardrobeDashTab) DrawWardrobeDashScroll(gridViewport);
+            else if (_wardrobeTab == WardrobeRebirthTab) DrawWardrobeRebirthScroll(gridViewport);
             else DrawWardrobeEyesAndAuraScroll(gridViewport);
 
             if (_wardrobeTab == 2)
@@ -868,6 +870,10 @@ namespace CrimsonCampus
             else if (_wardrobeTab == WardrobeDashTab)
             {
                 SelectWardrobeDashStyle(_wardrobeFocusIdx);
+            }
+            else if (_wardrobeTab == WardrobeRebirthTab)
+            {
+                SelectWardrobeRebirth(_wardrobeFocusIdx);
             }
             else
             {

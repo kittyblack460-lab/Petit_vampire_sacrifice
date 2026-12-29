@@ -21,6 +21,8 @@ namespace CrimsonCampus
         private const int HaloSortingOrder = 4260;
         /// <summary>Luminance minimale de la nuit : garde ennemis, projectiles et zones de danger lisibles.</summary>
         private const float MinLuminance = 0.82f;
+        /// <summary>Plancher quand le sol porte l'ombre (AtmosphereNightStage) : decor et personnages baissent a peine.</summary>
+        private const float MinLuminanceDeep = 0.70f;
         /// <summary>Garde-fou par canal : le rouge et le vert descendent bien plus bas que le bleu, pas jusqu'au noir.</summary>
         private const float MinChannel = 0.64f;
         /// <summary>Eclaircissement maximal pres des lampes.</summary>
@@ -62,7 +64,7 @@ namespace CrimsonCampus
         private const int MaxVisibleLights = 64;
         private const int MaxRegisteredLights = 512;
         private const int MaxFreeLights = AtmosphereLimits.MaxMoonRays + 8; // rayons de lune et feux follets
-        private const int QuadCapacity = MaxVisibleLights + 1 + MaxFreeLights; // + l'aura du joueur
+        private const int QuadCapacity = MaxVisibleLights + 1 + MaxFreeLights + MaxPowerLights; // + l'aura du joueur
         private const float ViewOverscan = 1.02f;
         // Toutes les frequences de vacillement sont des multiples de 0,1 : la boucle est invisible
         private const float FlickerLoop = Mathf.PI * 20f;
@@ -75,9 +77,12 @@ namespace CrimsonCampus
         private static readonly Color EternalNightAmbient = new Color(0.87f, 0.81f, 1.25f, 1f);
         private static readonly Color RaidAmbient = new Color(1.06f, 0.90f, 0.80f, 1f);
         private static readonly Color BloodMoonAmbient = new Color(1.22f, 0.74f, 0.84f, 1f);
+        private static readonly Color BloodMoonStageAmbient = new Color(1.00f, 0.66f, 0.72f, 1f);
+        private static readonly Color NightDepthTint = new Color(0.90f, 0.86f, 0.90f, 1f);
         private static readonly Color MorganaAmbient = new Color(0.96f, 0.77f, 1.22f, 1f);
         private static readonly Color LightningAmbient = new Color(1.20f, 1.23f, 1.32f, 1f);
         private static readonly Color LampNeutral = new Color(0.95f, 0.85f, 0.79f, 1f);
+        private static readonly Color LampWarm = new Color(1.06f, 0.88f, 0.72f, 1f);
         private static readonly Color PlayerLightNight = new Color(0.74f, 0.66f, 0.92f, 1f);
         private static readonly Color PlayerLightBlood = new Color(1.00f, 0.52f, 0.60f, 1f);
         private static readonly Color HaloBloodColor = new Color(1.00f, 0.20f, 0.28f, 1f);
@@ -156,11 +161,15 @@ namespace CrimsonCampus
         private float _blend;
         private float _time;
         private float _bloodBlend;
+        private float _depth; // 1 en jeu ; 0 en duel, a l'ecran titre et dans les scenes scriptees : ambiance d'origine
         private Color _ambientBase = NightAmbient;
         private Color _ambient = NightAmbient;
         private Color _neutral = LampNeutral;
 
         public bool Enabled => _enabled;
+        internal const float ViewScale = ViewOverscan;
+        /// <summary>Lumieres additionnees de la vue, ou null tant que rien n'est rendu.</summary>
+        internal Texture LightMap => _target;
 
         /// <summary>Vrai si lumieres et halos s'affichent vraiment : couche active, shaders prets, effets Normal ou Eleve.</summary>
         public bool Visible => _enabled && _resourcesReady && CrimsonVfxSettings.VfxLevel > CrimsonVfxSettings.LevelLow;
@@ -183,6 +192,8 @@ namespace CrimsonCampus
             _blend = 0f;
             HideBloodGround();
             ClearFreeLights();
+            ClearPowerLights();
+            HideWindows();
             Hide();
             Unsubscribe();
             ReleaseTarget();
@@ -234,6 +245,8 @@ namespace CrimsonCampus
             _visibleCount = 0;
             _playerRadius = 0f;
             _playerIntensity = 0f;
+            ClearPowerLights();
+            ClearWindows();
         }
 
         public void Tick(float dt, in AtmosphereFrameState frame, float lightningFlash01, Transform host)
@@ -254,6 +267,7 @@ namespace CrimsonCampus
             _blend = _snapNextTick ? target : Mathf.MoveTowards(_blend, target, fadeDt / FadeSeconds);
             _snapNextTick = false;
             UpdateBloodGround(host);
+            UpdateWindows(safeDt, in frame);
 
             if (_blend > 0.001f && _resourcesReady)
             {
@@ -281,6 +295,8 @@ namespace CrimsonCampus
                 _cmd = null;
             }
             _bloodGround.Dispose();
+            _powerGround.Dispose();
+            ClearWindows();
             DestroyObject(_layerGo);
             DestroyObject(_haloGo);
             DestroyObject(_screenMesh);
@@ -325,33 +341,38 @@ namespace CrimsonCampus
             float morgana = frame.MorganaDuelActive
                 ? Mathf.Max(0.80f, frame.MorganaProximity01)
                 : frame.MorganaProximity01 * 0.45f;
+            float depthTarget = frame.Scripted || frame.MorganaDuelActive ? 0f : 1f;
+            target = Color.Lerp(target, target * NightDepthTint, depthTarget);
             target = Color.Lerp(target, MorganaAmbient, morgana);
 
             if (frame.BloodMoonActive)
-                target = Color.Lerp(target, BloodMoonAmbient, frame.MorganaDuelActive ? 0.55f : 0.88f);
+                target = Color.Lerp(target, frame.Scripted ? BloodMoonAmbient : BloodMoonStageAmbient, frame.MorganaDuelActive ? 0.55f : 0.88f);
 
             float bloodTarget = frame.BloodMoonActive ? 1f : 0f;
             float step = snap ? 1f : 1f - Mathf.Exp(-dt * AmbientResponse);
             _ambientBase = Color.Lerp(_ambientBase, target, step);
             _bloodBlend = Mathf.Lerp(_bloodBlend, bloodTarget, step);
+            _depth = Mathf.Lerp(_depth, depthTarget, step);
+            float floor = Mathf.Lerp(MinLuminance, MinLuminanceDeep, _depth);
 
             // Eclair : instantane, attenue quand les secousses et flashs sont coupes
             float comfort = CrimsonVfxSettings.ScreenShakeEnabled ? 0.90f : 0.35f;
             float flash = Mathf.Clamp01(lightningFlash01) * comfort;
-            _ambient = ApplyFloor(Color.Lerp(_ambientBase, LightningAmbient, flash));
+            _ambient = ApplyFloor(Color.Lerp(_ambientBase, LightningAmbient, flash), floor);
 
-            Color neutral = Color.Lerp(LampNeutral, _ambientBase, _bloodBlend * 0.40f);
-            _neutral = ApplyFloor(Color.Lerp(neutral, LightningAmbient, flash));
+            // Sous la Lune de Sang, les lampes restent dorees
+            Color neutral = Color.Lerp(Color.Lerp(LampNeutral, LampWarm, _depth), _ambientBase, _bloodBlend * Mathf.Lerp(0.40f, 0.10f, _depth));
+            _neutral = ApplyFloor(Color.Lerp(neutral, LightningAmbient, flash), floor);
         }
 
-        private static Color ApplyFloor(Color c)
+        private static Color ApplyFloor(Color c, float minLuminance)
         {
             float r = Mathf.Max(MinChannel, c.r);
             float g = Mathf.Max(MinChannel, c.g);
             float b = Mathf.Max(MinChannel, c.b);
             // Trop sombre : on remonte les trois canaux ensemble, la teinte de la nuit reste la meme
             float lum = r * 0.2126f + g * 0.7152f + b * 0.0722f;
-            float lift = lum < MinLuminance ? MinLuminance / lum : 1f;
+            float lift = lum < minLuminance ? minLuminance / lum : 1f;
             return new Color(r * lift, g * lift, b * lift, 1f);
         }
 
@@ -471,6 +492,7 @@ namespace CrimsonCampus
             }
 
             quad = WriteFreeLights(quad, cx, cy, invW, invH);
+            quad = WritePowerLights(quad, cx, cy, invW, invH);
 
             // Quads inutilises : surface nulle, donc aucun pixel dessine
             for (int v = quad * 4; v < _quadPos.Length; v++)

@@ -74,8 +74,13 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
                 half3 ambient = lerp(_LightAmbient.rgb, _LightNeutral.rgb, coverage);
 
                 // Montee douce vers le plafond : pas de disque blanc quand plusieurs halos se superposent
-                half3 headroom = max(half3(0.05, 0.05, 0.05), half3(_LightCap, _LightCap, _LightCap) - ambient);
-                half3 m = ambient + headroom * (1.0 - exp(-lit.rgb / headroom));
+                // Une lumiere de pouvoir retire les autres couleurs (canal negatif) et peut eclaircir davantage la sienne
+                half3 taken = max(-lit.rgb, 0.0);
+                half power = saturate(max(taken.r, max(taken.g, taken.b)) * 2.6);
+                half cap = lerp(_LightCap, 1.95, power);
+                half3 headroom = max(half3(0.05, 0.05, 0.05), half3(cap, cap, cap) - ambient);
+                half3 m = ambient + headroom * (1.0 - exp(-max(lit.rgb, 0.0) / headroom));
+                m -= min(taken, 0.42);
 
                 m = lerp(half3(1.0, 1.0, 1.0), m, _LightStrength);
                 m = pow(max(m, half3(0.001, 0.001, 0.001)), half3(_LightGamma, _LightGamma, _LightGamma));

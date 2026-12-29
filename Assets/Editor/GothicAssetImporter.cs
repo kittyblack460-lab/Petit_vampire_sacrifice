@@ -98,6 +98,7 @@ namespace CrimsonCampus.Editor
                 || assetPath.Contains("/Characters/Designs/")
                 || assetPath.Contains("/FX/Powers/aura_")
                 || assetPath.Contains("/Characters/V2/")
+                || assetPath.Contains("/Characters/V3/")
                 || assetPath.Contains("landing_title_crest");
 
             imp.wrapMode = isTile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;

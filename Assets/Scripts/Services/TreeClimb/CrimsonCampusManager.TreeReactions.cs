@@ -315,7 +315,8 @@ namespace CrimsonCampus
                 e.Go.transform.localScale = Vector3.one;
                 e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
                 e.Sr.sprite = GetEnemyTreeSprite(e.Kind, frame, false);
-                e.Sr.flipX = moveDir.x < -0.1f;
+                ApplyEnemyTreePose(e, true, dt);
+                e.Sr.flipX = EnemyFacesLeft(e, moveDir.x < -0.1f);
                 e.Sr.color = new Color(0.86f, 0.86f, 0.94f, alpha);
 
                 if (e.AlertRingSr != null)
@@ -417,7 +418,8 @@ namespace CrimsonCampus
                 e.Go.transform.localScale = new Vector3(scaleX, scaleY, 1f);
                 e.Sr.sortingOrder = Mathf.RoundToInt(-e.Pos.y * 100f);
                 e.Sr.sprite = GetEnemyTreeSprite(e.Kind, frame, hopping);
-                e.Sr.flipX = (treePos.x - e.Pos.x) < -0.05f;
+                ApplyEnemyTreePose(e, approaching, dt);
+                e.Sr.flipX = EnemyFacesLeft(e, (treePos.x - e.Pos.x) < -0.05f);
                 e.Sr.color = hopping
                     ? Color.Lerp(Color.white, new Color(1f, 0.76f, 0.56f, 1f), 0.55f)
                     : Color.white;

@@ -37,6 +37,7 @@ namespace CrimsonCampus
         }
 
         internal const int Look = 3;
+        internal const int RunFrames = 8;
         private const float Ppu = 37.5f;
         private const float Feet = 6f;
         private const string Root = "Characters/Designs/design_v3_";
@@ -47,28 +48,29 @@ namespace CrimsonCampus
         private static readonly Clip[] Walk = Loop("marche_", 100);
         private static readonly Clip[] Run = Loop("course_", 70);
 
+        // Cape entre deux boucles (VampireCapeMotion) : dernieres images raccordees a la course (foulee 0) ou a l'arret (image 0)
+        internal static readonly Clip[] CapeStart = Transition("depart_", 50, 55, 60, 60);
+        internal static readonly Clip[] CapeStop = Transition("freinage_", 50, 60, 70, 80, 90, 110);
+        internal static readonly Clip[] CapeDash = Transition("dash_", 50, 50, 50, 50, 55, 60, 60, 65); // sortie en courant, foulee 0 a 7
+        internal static readonly Clip[] CapeDashStop = Transition("dash_arret_", 50, 50, 55, 85, 80, 90, 110);
+        internal static readonly Clip[] CapeLaunch = Transition("elan_", 50); // premier instant du Dash, avant la chauve-souris
+
         internal static readonly Clip Death = new Clip("mort", 144,
             110, 50, 60, 70, 90, 110, 130, 130, 80, 90, 300, 110, 110, 130, 110, 340, 170, 90, 60, 110, 80, 120, 360, 120, 120, 120, 90, 420, 80, 60, 120, 190, 190, 190, 1500);
         internal const int DeathStagger = 5;    // fin de la projection en arriere
         internal const int DeathImpact = 19;    // le dos touche le sol
 
-        internal static readonly Clip Rebirth = new Clip("resurrection", 144,
-            150, 130, 110, 70, 90, 260, 80, 240, 120, 180, 60, 70, 90, 60, 80, 90, 90, 90, 90, 90, 100, 100, 100, 100, 100, 100, 110, 90, 80, 110, 110, 130, 450);
-        internal const int RebirthHand = 3;     // la main sort du sang
-        internal const int RebirthGeyser = 10;
-        internal const int RebirthSpread = 14;  // bras ecartes hors du geyser
-
         internal static readonly Clip Ascension = new Clip("ascension", 144,
             150, 110, 260, 90, 90, 90, 90, 90, 90, 220, 50, 70, 90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 90, 90, 90, 90, 130, 110, 80, 80, 80, 80, 80, 90, 90, 90, 90, 90, 350);
-        internal const int AscensionSpread = 11;   // bras ouverts devant la lune
-        internal const int AscensionDissolve = 31; // le corps devient lumiere et chauves-souris
+        internal const int AscensionSpread = 11;   // bras et ailes de sang s'ouvrent
+        internal const int AscensionDissolve = 31; // le corps et les ailes se changent en chauves-souris
         internal const int AscensionGone = 36;
 
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
         private static readonly HashSet<string> MissingSheets = new HashSet<string>();
 
         /// <summary>Vrai si ce vampire est choisi et que ses planches sont presentes ; sinon le jeu garde ses anciennes scenes.</summary>
-        internal static bool Available => VampireLookArt.Look == Look && Get(Death, 0) != null && Get(Rebirth, 0) != null && Get(Ascension, 0) != null;
+        internal static bool Available => VampireLookArt.Look == Look && Get(Death, 0) != null && Get(VampireRebirthArt.Default.Clip, 0) != null && Get(Ascension, 0) != null;
 
         /// <param name="walkTimer">Compteur de pas du joueur (9,5 par seconde).</param>
         internal static Sprite GetMove(int dir, bool idle, bool slow, float walkTimer, float time)
@@ -113,9 +115,9 @@ namespace CrimsonCampus
         }
 
         /// <summary>Toutes les images, dans l'ordre ou le jeu risque de les montrer ; null quand c'est fini.</summary>
-        internal static Sprite GetForWarmup(int index)
+        internal static Sprite GetForWarmup(int index, Clip rebirth)
         {
-            Clip[][] moves = { Run, Idle };
+            Clip[][] moves = { Run, Idle, CapeStart, CapeStop, CapeLaunch, CapeDash, CapeDashStop };
             foreach (Clip[] set in moves)
             {
                 for (int view = 0; view < set.Length; view++)
@@ -125,7 +127,7 @@ namespace CrimsonCampus
                     index -= set[view].Count * sides;
                 }
             }
-            foreach (Clip clip in new[] { Death, Ascension, Rebirth })
+            foreach (Clip clip in new[] { Death, Ascension, rebirth })
             {
                 if (index < clip.Count) return Get(clip, index);
                 index -= clip.Count;
@@ -137,6 +139,13 @@ namespace CrimsonCampus
         {
             Clip[] set = new Clip[Views.Length];
             for (int i = 0; i < set.Length; i++) set[i] = new Clip(name + Views[i], 84, ms, ms, ms, ms, ms, ms, ms, ms);
+            return set;
+        }
+
+        private static Clip[] Transition(string name, params int[] ms)
+        {
+            Clip[] set = new Clip[Views.Length];
+            for (int i = 0; i < set.Length; i++) set[i] = new Clip(name + Views[i], 84, ms);
             return set;
         }
 

@@ -446,6 +446,7 @@ namespace CrimsonCampus
 
             BuildWorldV2Scenery(worldRoot.transform, map);
             BuildGothicGarden(worldRoot.transform, map);
+            BuildWetGround(worldRoot.transform, map);
             RebuildNavGrid();
         }
 
@@ -455,7 +456,7 @@ namespace CrimsonCampus
             {
                 _fx.RegisterBrazierPoint(p.Pos + Vector2.up * 0.8f);
             }
-            else if (p.Kind == "ground_puddle")
+            else if (p.Kind == "ground_puddle" || p.Kind == "decal_flaque")
             {
                 _fx.RegisterPuddleAnchor(new PuddleAnchor(p.Pos, 0.95f, 0.55f, false));
             }

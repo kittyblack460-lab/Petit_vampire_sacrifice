@@ -184,6 +184,13 @@ namespace CrimsonCampus
             }
         }
 
+        internal bool TryGet(int i, out Vector2 pos)
+        {
+            bool found = i < _soulWisps.Count;
+            pos = found && _soulWisps[i].Sr != null ? (Vector2)_soulWisps[i].Sr.transform.position : Vector2.zero;
+            return found;
+        }
+
         internal void Clear()
         {
             for (int i = 0; i < _soulWisps.Count; i++)

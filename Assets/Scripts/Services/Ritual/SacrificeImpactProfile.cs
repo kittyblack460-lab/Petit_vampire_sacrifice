@@ -37,8 +37,7 @@ namespace CrimsonCampus
         public readonly float FlashAlpha;
         public readonly float CataclysmDarkenDuration;
 
-        public readonly float Wave1Radius;
-        public readonly float Wave2Radius;
+        public readonly float WaveRadius;
 
         public readonly int GroundPetalCount;
         public readonly int GroundRuneCount;
@@ -71,8 +70,7 @@ namespace CrimsonCampus
             float hitstopTimeScale,
             float flashAlpha,
             float cataclysmDarkenDuration,
-            float wave1Radius,
-            float wave2Radius,
+            float waveRadius,
             int groundPetalCount,
             int groundRuneCount,
             int groundMajorSealCount,
@@ -100,8 +98,7 @@ namespace CrimsonCampus
             HitstopTimeScale = hitstopTimeScale;
             FlashAlpha = flashAlpha;
             CataclysmDarkenDuration = cataclysmDarkenDuration;
-            Wave1Radius = wave1Radius;
-            Wave2Radius = wave2Radius;
+            WaveRadius = waveRadius;
             GroundPetalCount = groundPetalCount;
             GroundRuneCount = groundRuneCount;
             GroundMajorSealCount = groundMajorSealCount;
@@ -187,10 +184,9 @@ namespace CrimsonCampus
                         cameraZoomDuration: 0.56f,
                         hitstopDuration: 0.095f,
                         hitstopTimeScale: 0.08f,
-                        flashAlpha: 0.38f,
+                        flashAlpha: 0.20f,
                         cataclysmDarkenDuration: 0f,
-                        wave1Radius: 17.5f,
-                        wave2Radius: 13.5f,
+                        waveRadius: 17.5f,
                         groundPetalCount: 4,
                         groundRuneCount: 4,
                         groundMajorSealCount: 1,
@@ -221,10 +217,9 @@ namespace CrimsonCampus
                         cameraZoomDuration: 0.40f,
                         hitstopDuration: 0.045f,
                         hitstopTimeScale: 0.18f,
-                        flashAlpha: 0.30f,
+                        flashAlpha: 0.16f,
                         cataclysmDarkenDuration: 0f,
-                        wave1Radius: 14.0f,
-                        wave2Radius: 10.4f,
+                        waveRadius: 14.0f,
                         groundPetalCount: 3,
                         groundRuneCount: 2,
                         groundMajorSealCount: 1,
@@ -236,7 +231,7 @@ namespace CrimsonCampus
                         hapticAftershockDelay: 0.14f,
                         hapticAftershockStrength: 0.48f,
                         ledDuration: 0.78f,
-                        bannerColor: new Color(1.00f, 0.84f, 0.28f, 1f));
+                        bannerColor: new Color(1.00f, 0.46f, 0.56f, 1f));
                 }
 
                 case SacrificeImpactTier.Grand10:
@@ -255,10 +250,9 @@ namespace CrimsonCampus
                         cameraZoomDuration: 0.28f,
                         hitstopDuration: 0f,
                         hitstopTimeScale: 1f,
-                        flashAlpha: 0.22f,
+                        flashAlpha: 0.12f,
                         cataclysmDarkenDuration: 0f,
-                        wave1Radius: 11.2f,
-                        wave2Radius: 8.2f,
+                        waveRadius: 11.2f,
                         groundPetalCount: 2,
                         groundRuneCount: 1,
                         groundMajorSealCount: 0,
@@ -270,7 +264,7 @@ namespace CrimsonCampus
                         hapticAftershockDelay: 0f,
                         hapticAftershockStrength: 0f,
                         ledDuration: 0.62f,
-                        bannerColor: new Color(1.00f, 0.93f, 0.60f, 1f));
+                        bannerColor: new Color(1.00f, 0.68f, 0.75f, 1f));
                 }
 
                 default:
@@ -289,10 +283,9 @@ namespace CrimsonCampus
                         cameraZoomDuration: 0f,
                         hitstopDuration: 0f,
                         hitstopTimeScale: 1f,
-                        flashAlpha: 0.14f,
+                        flashAlpha: 0.08f,
                         cataclysmDarkenDuration: 0f,
-                        wave1Radius: Mathf.Lerp(7.8f, 9.0f, sub),
-                        wave2Radius: Mathf.Lerp(5.4f, 6.4f, sub),
+                        waveRadius: Mathf.Lerp(7.8f, 9.0f, sub),
                         groundPetalCount: safeCount >= 5 ? 1 : 0,
                         groundRuneCount: 0,
                         groundMajorSealCount: 0,
@@ -304,7 +297,7 @@ namespace CrimsonCampus
                         hapticAftershockDelay: 0f,
                         hapticAftershockStrength: 0f,
                         ledDuration: 0.48f,
-                        bannerColor: new Color(1.00f, 0.92f, 0.48f, 1f));
+                        bannerColor: new Color(1.00f, 0.78f, 0.83f, 1f));
                 }
             }
         }

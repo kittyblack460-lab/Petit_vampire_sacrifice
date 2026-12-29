@@ -35,14 +35,17 @@ namespace CrimsonCampus
             }
         }
 
-        // Au sol pres des chemins, sur les lampadaires (3,2 u) et sur les statues (3,3 u)
+        // Peu nombreux et toujours poses sur quelque chose : la moitie au cimetiere, les autres un par un sur le campus
         private static readonly Perch[] Perches =
         {
-            new Perch(39.2f, 24.8f), new Perch(40.5f, 24.3f), new Perch(47.59f, 17.32f, 3.12f), new Perch(64.75f, 47.59f, 2.62f),
-            new Perch(42.16f, 45.62f, 3.12f), new Perch(10.0f, 29.3f, 4.05f), new Perch(8.0f, 26.4f), new Perch(12.6f, 24.2f),
-            new Perch(27.49f, 40.77f, 3.12f), new Perch(66.2f, 52.4f), new Perch(67.6f, 53.0f), new Perch(93.6f, 41.8f),
-            new Perch(76.8f, 20.4f), new Perch(44.4f, 60.6f)
+            // Cimetiere : faitage de la crypte, arbre mort, grille ouest, terre
+            new Perch(9.05f, 29.3f, 3.80f), new Perch(11.0f, 29.3f, 3.80f), new Perch(6.10f, 32.0f, 2.72f),
+            new Perch(0.80f, 26.9f, 0.20f), new Perch(12.9f, 24.3f), new Perch(8.0f, 26.4f),
+            // Portail sud, lampadaires
+            new Perch(48.96f, 1.6f, 3.95f), new Perch(54.98f, 1.6f, 3.95f), new Perch(47.59f, 17.32f, 3.12f), new Perch(27.49f, 40.77f, 3.12f)
         };
+        private const int FlapFirst = 9, FlapCount = 6, BrakeFrame = 15, CrouchFrame = 6;
+        internal AtmosphereLeafWake Leaves; // recoit la plume perdue a l'envol
 
         private static readonly Vector2[] WispSites =
         {
@@ -64,7 +67,7 @@ namespace CrimsonCampus
             public SpriteRenderer Shadow;
             public CrowState State;
             public float Timer, Alarm, FlapPhase;
-            public Vector2 Pos, Vel, From;
+            public Vector2 Pos, Vel, From, Cruise;
             public int Frame;
             public bool Peck;
         }
@@ -118,6 +121,13 @@ namespace CrimsonCampus
             }
             for (int i = 0; i < _crows.Count; i++) Settle(_crows[i]);
             Show(true);
+        }
+
+        /// <summary>Nouvelle run : tous les corbeaux a leur perchoir.</summary>
+        public void Rest()
+        {
+            if (!_enabled) return;
+            for (int i = 0; i < _crows.Count; i++) Settle(_crows[i]);
         }
 
         /// <summary>La map se reconstruit : lampes et flaques vont etre declarees a nouveau.</summary>
@@ -179,12 +189,12 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // CORBEAUX : images 0-3 pose, 4-5 decollage, 6-9 vol
+        // CORBEAUX : images 0-5 pose (repos, picore, croasse, s'ebroue, regarde derriere, nous regarde), 6-8 envol, 9-14 vol, 15 freine
         // =====================================================================
         private void SpawnCrows()
         {
             _crowFrames = EnvArtV2.GetFrames("corbeau");
-            if (_crowFrames == null || _crowFrames.Length < 10) return;
+            if (_crowFrames == null || _crowFrames.Length < 16) return;
             for (int i = 0; i < Perches.Length; i++)
             {
                 SpriteRenderer sr = CreateRenderer("Crow", _crowFrames[0], 0);
@@ -238,10 +248,11 @@ namespace CrimsonCampus
 
                 case CrowState.Fleeing:
                     c.Timer += dt;
-                    c.Vel = Vector2.MoveTowards(c.Vel, c.Vel.normalized * 8f, dt * 9f);
+                    // Grand coup d'ailes vers le haut, puis il file en s'inclinant vers le large
+                    c.Vel = Vector2.MoveTowards(c.Vel, c.Cruise, dt * 9f);
                     c.Pos += c.Vel * dt;
                     c.Tr.position = new Vector3(c.Pos.x, c.Pos.y, 0f);
-                    SetFrame(c, c.Timer < 0.16f ? 4 + (int)(c.Timer / 0.08f) : FlightFrame(c));
+                    SetFrame(c, c.Timer < 0.27f ? CrouchFrame + (int)(c.Timer / 0.09f) : FlightFrame(c));
                     c.Sr.color = new Color(1f, 1f, 1f, Mathf.Clamp01((3.4f - c.Timer) / 0.8f));
                     if (c.Timer < 3.4f) return;
                     c.State = CrowState.Away;
@@ -268,7 +279,7 @@ namespace CrimsonCampus
                     c.Pos = Vector2.Lerp(c.From, to, ease) + new Vector2(0f, Mathf.Sin(t * Mathf.PI) * -0.8f);
                     c.Tr.position = new Vector3(c.Pos.x, c.Pos.y, 0f);
                     c.Sr.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t * 4f));
-                    SetFrame(c, t > 0.93f ? 4 : FlightFrame(c));
+                    SetFrame(c, t > 0.97f ? CrouchFrame : t > 0.86f ? BrakeFrame : FlightFrame(c));
                     if (t >= 1f) Settle(c);
                     return;
             }
@@ -295,10 +306,10 @@ namespace CrimsonCampus
                 c.Peck = true; // picore deux ou trois fois
                 c.Timer = 0.02f;
             }
-            else if (roll < 0.62f)
+            else if (roll < 0.70f)
             {
-                SetFrame(c, 2);
-                c.Timer = URandom.Range(0.35f, 0.8f);
+                SetFrame(c, roll < 0.50f ? 2 : roll < 0.62f ? 4 : 5);
+                c.Timer = URandom.Range(0.45f, 1.1f);
             }
             else if (roll < 0.84f)
             {
@@ -320,7 +331,10 @@ namespace CrimsonCampus
             c.Timer = 0f;
             c.Peck = false;
             c.FlapPhase = URandom.value * 4f;
-            c.Vel = new Vector2(side * URandom.Range(0.8f, 1.2f), URandom.Range(0.75f, 1.15f)).normalized * 3f;
+            c.Vel = new Vector2(side * URandom.Range(0.5f, 0.9f), URandom.Range(1.3f, 1.8f)) * 1.9f;
+            c.Cruise = new Vector2(side * URandom.Range(0.75f, 1.2f), URandom.Range(0.45f, 0.95f)).normalized * URandom.Range(6.8f, 8.6f);
+            if (Leaves != null && URandom.value < 0.7f)
+                Leaves.DropFeather(c.Home.Pos + new Vector2(-side * 0.15f, 0f), c.Home.Lift + 0.35f, new Vector2(-side * 0.6f, 0f));
             c.Sr.flipX = side < 0f; // l'image regarde a droite
             c.Sr.sortingOrder = CrowFlightOrder;
             if (c.Shadow != null) c.Shadow.enabled = false;
@@ -332,11 +346,11 @@ namespace CrimsonCampus
             {
                 Crow c = _crows[i];
                 if (c == source || c.State != CrowState.Perched || c.Alarm > 0f) continue;
-                if ((c.Home.Pos - source.Home.Pos).sqrMagnitude < CrowPanicRadius * CrowPanicRadius) c.Alarm = URandom.Range(0.08f, 0.35f);
+                if ((c.Home.Pos - source.Home.Pos).sqrMagnitude < CrowPanicRadius * CrowPanicRadius) c.Alarm = URandom.Range(0.10f, 0.30f) + 0.09f * (c.Home.Pos - source.Home.Pos).magnitude;
             }
         }
 
-        private int FlightFrame(Crow c) => 6 + (int)Mathf.Repeat(_time * 12f + c.FlapPhase, 4f) % 4;
+        private int FlightFrame(Crow c) => FlapFirst + (int)Mathf.Repeat(_time * 14f + c.FlapPhase, FlapCount) % FlapCount;
 
         private void SetFrame(Crow c, int frame)
         {

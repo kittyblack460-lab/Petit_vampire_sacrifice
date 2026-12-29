@@ -79,6 +79,10 @@ namespace CrimsonCampus
         private Color _currentRippleTint = new Color(0.86f, 0.94f, 1.00f, 0.76f);
 
         private AtmosphereRainV2 _rainV2;
+        private readonly List<PuddleAnchor> _rainPuddles = new List<PuddleAnchor>(24);
+
+        /// <summary>Flaques de pluie (CampusWetGround) : 0 = absentes, 1 = pleines. Les gouttes n'y font des ronds que si elles existent.</summary>
+        internal float RainPuddleFill { get; set; }
 
         public Action OnLightningTriggered;
 
@@ -102,6 +106,7 @@ namespace CrimsonCampus
                 _weatherRoot.SetParent(_host, false);
 
             _puddles.Clear();
+            _rainPuddles.Clear();
             _visiblePuddleIndices.Clear();
             _rippleSpawnAccum = 0f;
             _lightningActive = false;
@@ -130,6 +135,14 @@ namespace CrimsonCampus
         }
 
         public void RegisterPuddleAnchor(PuddleAnchor anchor) => _puddles.Add(anchor);
+
+        internal void SetRainPuddles(List<PuddleAnchor> puddles)
+        {
+            _rainPuddles.Clear();
+            _rainPuddles.AddRange(puddles);
+        }
+
+        internal void SpawnRainRipple(Vector2 pos) => SpawnRippleAt(pos, BloodRainBlend > 0.35f);
 
         /// <summary>Map v2 : gouttes, impacts et ondes passent par AtmosphereRainV2. Meteo et eclairs ne changent pas.</summary>
         public void SetWorldV2(bool enabled, Transform host)
@@ -433,6 +446,14 @@ namespace CrimsonCampus
                 if (nx * nx + ny * ny <= 1.15f) { isLargeWater = p.IsLargeWater; return true; }
             }
             isLargeWater = false;
+            for (int i = 0; i < _rainPuddles.Count && RainPuddleFill > 0.35f; i++)
+            {
+                PuddleAnchor p = _rainPuddles[i];
+                float reach = 0.72f * RainPuddleFill;
+                float nx = (pos.x - p.Pos.x) / (p.RadiusX * reach);
+                float ny = (pos.y - p.Pos.y) / (p.RadiusY * reach);
+                if (nx * nx + ny * ny <= 1f) return true;
+            }
             return false;
         }
 

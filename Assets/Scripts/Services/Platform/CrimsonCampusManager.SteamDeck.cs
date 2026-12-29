@@ -45,7 +45,7 @@ namespace CrimsonCampus
 
         private void UpdateCursorVisibilityForGamepad()
         {
-            bool shouldShow = !_usingGamepad;
+            bool shouldShow = !_usingGamepad && !IsTrailerView();
             ApplyCursorVisibility(shouldShow);
         }
 

@@ -55,20 +55,21 @@ namespace CrimsonCampus
                 if (Vector2.Distance(g.Pos, _playerPos) > pulseRange) continue;
                 CalmPanickedGirl(g);
                 g.CharmProgress += g.IsTeddyBearGirl ? (0.72f / TeddyCharmTimeMultiplier) : charmGain;
-                float heartDelay = AtmosphereCharmVfx.GetWaveArrival(Vector2.Distance(g.Pos, _playerPos), pulseRange);
-                if (g.CharmProgress >= 1f) CollectGirl(g, i, heartDelay);
-                else _fx?.SpawnCharmBurst(g.Go.transform, g.Pos, 2, heartDelay);
+                float charmDelay = AtmosphereCharmVfx.GetWaveArrival(Vector2.Distance(g.Pos, _playerPos), pulseRange);
+                if (g.CharmProgress >= 1f) CollectGirl(g, i, charmDelay);
+                else _fx?.SpawnCharmBurst(g.Go.transform, g.Pos, 2, charmDelay);
             }
         }
 
         private void SpawnBurst(Vector2 pos, int count, Color color)
         {
+            if (_sacrificeShow.Hides(pos)) return; // impact du sacrifice : rien ne cache le vampire
             int scaled = CrimsonVfxSettings.ScaleCount(count, 1);
             for (int i = 0; i < scaled; i++)
             {
                 float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
                 float spd = UnityEngine.Random.Range(1.2f, 3.0f);
-                SpawnParticle(pos, new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd + 1.0f), UnityEngine.Random.Range(0.55f, 0.95f), color, ParticleKind.Heart, 0.75f);
+                SpawnParticle(pos, new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd + 1.0f), UnityEngine.Random.Range(0.55f, 0.95f), color, ParticleKind.Spark, 0.75f);
             }
         }
 
@@ -175,7 +176,11 @@ namespace CrimsonCampus
                 _fx?.SpawnAscensionClimax(pos);
             }
             else
-                sr.sprite = PixelSpriteFactory.GetPixelHeartSprite(color);
+            {
+                // Etincelle teintee : les coeurs sont reserves aux yeux des etudiantes
+                sr.sprite = VfxSpriteAtlas.GetSparkleSprite(1);
+                sr.color = color;
+            }
 
             sr.sortingOrder = kind == ParticleKind.PerfectDodgeRing || kind == ParticleKind.AscensionBeam ? 5600 : 6000;
 
@@ -286,7 +291,7 @@ namespace CrimsonCampus
                         float s = baseScale * Mathf.Lerp(1.05f, 0.38f, prog);
                         tr.localScale = Vector3.one * s;
                     }
-                    else if (p.Kind == ParticleKind.Heart)
+                    else if (p.Kind == ParticleKind.Spark)
                     {
                         p.Pos.x += Mathf.Sin(elapsed * 7.5f + p.Pos.y) * 0.42f * dt;
                         float pop = prog < 0.16f

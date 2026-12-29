@@ -35,7 +35,6 @@ namespace CrimsonCampus
                 g.SmoothMoveDir = Vector2.zero;
                 g.BarBgSr.enabled = false;
                 g.BarFillSr.enabled = false;
-                g.HeartIndicatorFrom = CrimsonVfxSettings.DecorativeFxEnabled && !IsMorganaDuelActive() ? Time.time + heartDelay + 1.1f : 0f;
                 g.HeartIndicatorSr.enabled = false;
                 if (g.Sr != null) g.Sr.color = Color.white;
                 RefreshGirlSprite(g, true, false);
@@ -311,13 +310,7 @@ namespace CrimsonCampus
                 RefreshGirlSprite(f, true, f.Moving);
                 f.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
 
-                if (f.HeartIndicatorSr != null)
-                {
-                    f.HeartIndicatorSr.enabled = !victoryCeremony && !f.IsTeddyBearGirl && Time.time >= f.HeartIndicatorFrom;
-                    f.HeartIndicatorSr.sortingOrder = order + 40;
-                    float heartJitterX = playerInTree ? Mathf.Sin(Time.time * 24f + f.Seed) * 0.10f : 0f;
-                    f.HeartIndicatorSr.transform.localPosition = new Vector3(heartJitterX, 1.82f + Mathf.Sin(Time.time * (playerInTree ? 12f : 5f) + f.Seed) * 0.12f, 0f);
-                }
+                // Pas de coeur au-dessus des tetes : ceux des yeux suffisent et la foule reste lisible
                 if (f.IsTeddyBearGirl)
                     UpdateTeddyBearIndicatorVisual(f, order, dt);
             }

@@ -493,7 +493,7 @@ namespace CrimsonCampus
                         new Vector2(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(0.7f, 1.5f)),
                         0.52f,
                         pCol,
-                        ParticleKind.Heart,
+                        ParticleKind.Spark,
                         0.46f);
                 }
             }

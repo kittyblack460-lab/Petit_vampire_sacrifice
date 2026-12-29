@@ -102,7 +102,7 @@ namespace CrimsonCampus
                     continue;
                 }
 
-                bool visible = CrimsonVfxSettings.AllowAmbientEmitterTick(i);
+                bool visible = (!_worldV2 || DuelMist) && CrimsonVfxSettings.AllowAmbientEmitterTick(i); // map v2 : CampusLowMist, jamais autour du vampire
                 if (m.Sr.enabled != visible) m.Sr.enabled = visible;
                 if (!visible) continue;
 

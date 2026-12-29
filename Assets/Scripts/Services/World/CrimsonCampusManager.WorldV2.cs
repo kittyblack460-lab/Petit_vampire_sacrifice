@@ -224,6 +224,7 @@ namespace CrimsonCampus
             }
             RegisterWorldFade(sr, lit, 1f, 1f);
             RegisterBuildingLights(b, asset, art != null);
+            if (lit != null) _fx.RegisterFacade(foot, lit.sprite, lit); // carreaux au sol et passants
             if (art == null) return; // les pieces animees sont calees sur la facade v2
 
             Rect zone = _worldFades[_worldFades.Count - 1].Zone;
@@ -317,8 +318,10 @@ namespace CrimsonCampus
             if (!_worldV2Active) return;
             _fx?.SetPlayerLight(_playerPos + new Vector2(0f, 0.7f), 5.2f, _isDead ? 0.35f : 0.62f);
 
+            SyncDecorLife();
             SyncWorldV2AltarLights();
             SyncWorldV2GroundGlows();
+            UpdatePowerLights();
 
             float step = Mathf.Min(0.1f, dt) * WorldFadeSpeed;
             for (int i = 0; i < _worldFades.Count; i++)

@@ -50,8 +50,9 @@ namespace CrimsonCampus
         private const int PauseItemWardrobe = 1;
         private const int PauseItemMaps = 2;   // visible apres la victoire seulement
         private const int PauseItemOptions = 3;
-        private const int PauseItemQuit = 4;
-        private const int PauseMainItemCount = 5;
+        private const int PauseItemTrailer = 4;
+        private const int PauseItemQuit = 5;
+        private const int PauseMainItemCount = 6;
 
         // Onglets de la page Options
         private const int PauseTabAudio = 0;
@@ -458,7 +459,7 @@ namespace CrimsonCampus
 
         private bool IsPauseMainItemSelectable(int idx)
         {
-            return idx != PauseItemMaps || IsMapSwitcherAvailable();
+            return idx == PauseItemTrailer ? CanUseTrailerMode() : idx != PauseItemMaps || IsMapSwitcherAvailable();
         }
 
         private void OpenPauseOptionsPage()
@@ -770,6 +771,9 @@ namespace CrimsonCampus
                     break;
                 case PauseItemOptions:
                     OpenPauseOptionsPage();
+                    break;
+                case PauseItemTrailer:
+                    if (CanUseTrailerMode()) ToggleTrailerFromPause();
                     break;
                 case PauseItemQuit:
                     TriggerSaveAndReturnToMenuConfirm();

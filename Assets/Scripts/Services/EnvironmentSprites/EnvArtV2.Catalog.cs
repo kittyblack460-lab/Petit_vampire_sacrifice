@@ -187,7 +187,7 @@ namespace CrimsonCampus
             Decor("cercueil_ouvert", 112, 1, 0.80f, 2f, 0.6f),
 
             // I. Vie et effets animes
-            Decor("corbeau", 60, 10),            // 0-3 pose, 4-9 envol
+            Decor("corbeau", 60, 16),            // 0-5 pose, 6-8 envol, 9-14 vol, 15 atterrissage
             new Asset { Name = "chat_noir", Cell = 60, Frames = 8, Fps = 5f, ShadowW = 0.8f, ShadowL = 0.4f },
             new Asset { Name = "papillon_nuit", Cell = 60, Frames = 4, Fps = 8f, View = ArtView.Ground },
             new Asset { Name = "feu_follet", Cell = 60, Frames = 8, Fps = 8f, View = ArtView.Ground },
@@ -205,7 +205,12 @@ namespace CrimsonCampus
             Soft("ombre_ronde", 128),
             Soft("ombre_longue", 256, 1, new Vector2(0.875f, 0.875f)), // pied a 32 px du haut et de la droite
             Soft("reflet_eau", 112, 4),
+            Soft("lune_sang", 640),
+            Soft("lune_sang_reflet", 112, 6),    // etangs
+            Soft("lune_sang_flaque", 60, 6),     // flaques et fontaines
+            Ground("chauve_souris", 60, 8),
             Soft("petale", 60, 6),
+            Soft("feuille", 24, 36),             // 6 images par sorte : petale, feuille, erable, saule, pin, plume
             Soft("braise", 60, 4),
             Soft("luciole", 60, 4),
             Soft("poussiere", 60, 6),

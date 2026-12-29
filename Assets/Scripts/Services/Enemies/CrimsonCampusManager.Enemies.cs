@@ -209,6 +209,7 @@ namespace CrimsonCampus
 
         private void UpdateThreatsAndEnemies(float dt, float varehimDt = -1f)
         {
+            if (AreThreatsHeldByRebirth()) return;
             if (IsMorganaEnemyIceActive())
             {
                 UpdateMorganaEnemyIce(varehimDt >= 0f ? varehimDt : dt);

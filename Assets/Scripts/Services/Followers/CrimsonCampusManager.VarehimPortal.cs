@@ -300,6 +300,7 @@ namespace CrimsonCampus
             Color finalCol = Color.Lerp(emergeTint, e.Sr.color, Mathf.Clamp01((t - 0.18f) / 0.36f));
             finalCol.a = alpha;
             e.Sr.color = finalCol;
+            RefineVarehimArrival(e);
 
             // Smoothly reveal Varehim's ground threat ring & aura once the rift opens
             float ringAlpha = Mathf.Clamp01((t - 0.20f) / 0.28f);

@@ -172,20 +172,21 @@ namespace CrimsonCampus
             int cx = m.Cx;
             bool slim = m.Body == GirlBodyType.Slim;
 
-            int heartLX = slim ? cx - 6 : cx - 7;
-            int heartRX = slim ? cx + 1 : cx + 2;
+            int heartLX = cx - 8;
+            int heartRX = cx + 1;
             int eyeLX = slim ? cx - 5 : cx - 6;
             int eyeRX = slim ? cx + 2 : cx + 3;
 
             if (isFollowing)
             {
-                // Crisp 5x4 glowing heart eyes directly inside face!
+                // Grands coeurs a la place des yeux, par-dessus les lunettes
                 Color heartEye = PixelDraw.Hex("#ff2a6d");
-                PixelDraw.DrawHeart5x4(tex, heartLX, hy + 2, heartEye, Color.white);
-                PixelDraw.DrawHeart5x4(tex, heartRX, hy + 2, heartEye, Color.white);
+                Color heartShade = PixelDraw.Hex("#c81e5a");
+                PixelDraw.DrawHeart7x6(tex, heartLX, hy + 1, heartEye, heartShade, CharmHeartEyes.Glint);
+                PixelDraw.DrawHeart7x6(tex, heartRX, hy + 1, heartEye, heartShade, CharmHeartEyes.Glint);
                 // Rosy blush cheeks
                 PixelDraw.FillRect(tex, heartLX, hy + 1, 2, 1, pal.BlushColor);
-                PixelDraw.FillRect(tex, heartRX + 3, hy + 1, 2, 1, pal.BlushColor);
+                PixelDraw.FillRect(tex, heartRX + 5, hy + 1, 2, 1, pal.BlushColor);
                 // Happy charmed smile
                 PixelDraw.FillRect(tex, cx - 2, hy, 4, 1, pal.LipColor);
                 PixelDraw.SetPx(tex, cx - 1, hy - 1, PixelDraw.Tint(pal.LipColor, Color.white, 0.3f));
@@ -238,15 +239,15 @@ namespace CrimsonCampus
             bool hasGlasses = (archId == "study" && style == 0)
                 || archId == "geek"
                 || (archId == "hipster" && (style == 0 || style == 2));
-            if (hasGlasses)
+            if (hasGlasses && !isFollowing)
             {
                 Color frameCol = archId == "hipster"
                     ? PixelDraw.Hex("#78350f")
                     : (archId == "geek"
                         ? (style == 1 ? PixelDraw.Hex("#6d28d9") : (style == 2 ? PixelDraw.Hex("#92400e") : PixelDraw.Hex("#0f172a")))
                         : PixelDraw.Hex("#1e293b"));
-                int gLX = heartLX - 1;
-                int gRX = heartRX - 1;
+                int gLX = eyeLX - 2;
+                int gRX = eyeRX - 2;
                 PixelDraw.DrawRectOutline(tex, gLX, hy + 1, 7, 6, frameCol);
                 PixelDraw.DrawRectOutline(tex, gRX, hy + 1, 7, 6, frameCol);
                 PixelDraw.FillRect(tex, gLX + 7, hy + 4, gRX - (gLX + 7), 1, frameCol);

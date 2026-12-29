@@ -311,7 +311,6 @@ namespace CrimsonCampus
             GirlArchetype[] types = GameCatalog.GirlTypes;
             if (types == null || types.Length == 0 || u >= 0.62f) return;
 
-            Texture2D heartTex = PixelSpriteFactory.GetUiIcon("heart");
             float girlW = 23f;
             float girlH = 25f;
 
@@ -356,15 +355,6 @@ namespace CrimsonCampus
                         GUI.DrawTexture(
                             new Rect(pos.x - girlW * 0.5f, pos.y - girlH * 0.68f + bob, girlW, girlH),
                             sp.texture, ScaleMode.ScaleToFit);
-                    }
-
-                    if (heartTex != null && (i == 0 || i == 2 || i == 4))
-                    {
-                        float hBob = Mathf.Sin(t * 6.5f + i * 1.8f) * 1.7f;
-                        GUI.color = new Color(1f, 0.84f, 0.92f, 0.88f * edgeFade * alpha);
-                        GUI.DrawTexture(
-                            new Rect(pos.x - 4f, pos.y - girlH * 0.68f - 7f + hBob, 8f, 8f),
-                            heartTex, ScaleMode.ScaleToFit);
                     }
                 }
                 else

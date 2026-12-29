@@ -149,8 +149,8 @@ namespace CrimsonCampus
             int eyeX = m.SideHeadX + m.SideHeadW - 4;
             if (isFollowing)
             {
-                PixelDraw.DrawHeart5x4(tex, eyeX - 2, headY + 2, PixelDraw.Hex("#ff2a6d"), Color.white);
-                PixelDraw.FillRect(tex, eyeX - 2, headY + 1, 2, 1, pal.BlushColor);
+                PixelDraw.DrawHeart7x6(tex, eyeX - 3, headY + 1, PixelDraw.Hex("#ff2a6d"), PixelDraw.Hex("#c81e5a"), CharmHeartEyes.Glint);
+                PixelDraw.FillRect(tex, eyeX - 3, headY + 1, 2, 1, pal.BlushColor);
                 PixelDraw.FillRect(tex, eyeX + 1, headY, 2, 1, pal.LipColor);
             }
             else

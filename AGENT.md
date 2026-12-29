@@ -46,7 +46,7 @@
 - **Pouvoirs actifs & Super-Pouvoirs** :
   - Verrouillés au départ (`CrimsonCampusManager.Player.cs`) : **Baiser de Charme** (`90 Sang`) et **Dash Chauve-Souris** (`160 Sang`), chacun doté d'une évolution (*Onde Hypnotique+*, *Double Dash*) ; le charme passif par aura reste actif dès le début.
   - **3 Super-Pouvoirs `[X]`** : *Invisibilité*, *Temps Ralenti*, *Gel Glacial*.
-- **Armoire du Château** : 7 catégories, 47 cosmétiques déblocables + 3 presets.
+- **Armoire du Château** : 8 catégories, 47 cosmétiques déblocables, 4 réveils après l'Ascension (offerts) + 3 presets.
 - **Contenu & équilibrage** : 10 archétypes d'étudiantes + cliques, 14 reliques méta, 8 types d'ennemis avec télégraphes et équilibrages meute/Varehim, Mode God, tutoriel interactif en 10 étapes (`CrimsonTutorial.cs`).
 
 ## Systèmes transverses & outils

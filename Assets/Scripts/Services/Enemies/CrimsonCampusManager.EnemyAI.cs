@@ -277,6 +277,7 @@ namespace CrimsonCampus
                     e.Go.transform.position = new Vector3(e.Pos.x + wobble, e.Pos.y, 0f);
                     e.Sr.sortingOrder = (isVarehim && IsAnySuperPowerActive()) ? 5598 : Mathf.RoundToInt(-e.Pos.y * 100f);
                     e.Sr.color = new Color(0.76f, 0.66f, 1f, 0.92f);
+                    ApplyEnemyStunPose(e, eDt);
                     if (e.AuraSr != null)
                     {
                         e.AuraSr.transform.Rotate(0f, 0f, eDt * 45f);
@@ -699,8 +700,8 @@ namespace CrimsonCampus
                         ? PixelSpriteFactory.GetWerewolfLungeSprite(frame, e.VisualPowerTier)
                         : PixelSpriteFactory.GetWerewolfSprite(frame, false, e.VisualPowerTier);
 
-                ApplyEnemyDesign(e, hunterAiming || exorcistCasting || houndSprinting || wolfLunging || (isWolf && e.TelegraphTimer > 0f));
-                e.Sr.flipX = moveDir.x < -0.1f;
+                ApplyEnemyDesign(e, hunterAiming || exorcistCasting || houndSprinting || wolfLunging || (isWolf && e.TelegraphTimer > 0f), eDt);
+                e.Sr.flipX = EnemyFacesLeft(e, moveDir.x < -0.1f);
 
                 if (e.AuraSr != null)
                 {
@@ -745,6 +746,7 @@ namespace CrimsonCampus
                 {
                     float pulse = (isAlpha || isElite ? 1.40f : 1.25f) + Mathf.Sin(Time.time * 8f) * 0.15f;
                     e.AlertRingSr.transform.localScale = Vector3.one * pulse;
+                    UpdateEnemyRing(e, eDt);
                 }
                 TickEnemySpotlightRig(e, eDt, false, lightningReveal);
                 if (isVarehim && e.HasVarehimPortal && e.AliveTime <= VarehimSpawnRampSec + 0.06f)
@@ -785,6 +787,7 @@ namespace CrimsonCampus
             }
 
             UpdateProjectiles(dt);
+            UpdateProjectileMuzzles(IsFreezeSuperActive() ? 0f : dt);
             UpdateEnemyAttackHazards(dt);
         }
     }

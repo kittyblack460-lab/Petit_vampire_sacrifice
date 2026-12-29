@@ -138,7 +138,7 @@ namespace CrimsonCampus
             hGo.transform.localPosition = new Vector3(0f, 1.75f, 0f);
             SpriteRenderer hsr = hGo.AddComponent<SpriteRenderer>();
             hsr.sprite = PixelSpriteFactory.GetPixelHeartSprite(GameCatalog.Hex("#fb7185"));
-            hsr.enabled = following;
+            hsr.enabled = false; // coeurs uniquement dans les yeux
 
             GameObject bgGo = new GameObject("CharmBg");
             bgGo.transform.SetParent(go.transform);
@@ -198,7 +198,7 @@ namespace CrimsonCampus
                     float effectiveCharmSpeed = g.IsTeddyBearGirl ? Mathf.Min(1f, charmSpeed) : charmSpeed;
                     g.CharmProgress += (effectiveCharmDt / effectiveCharmTime) * effectiveCharmSpeed;
                     if (UnityEngine.Random.value < effectiveCharmDt * 5f)
-                        SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, g.IsTeddyBearGirl ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#fda4af"), ParticleKind.Heart, 0.6f);
+                        SpawnParticle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.35f, 0.35f), 0.9f), new Vector2(0f, 1.4f), 0.55f, g.IsTeddyBearGirl ? GameCatalog.Hex("#c026d3") : GameCatalog.Hex("#fda4af"), ParticleKind.Spark, 0.6f);
                     if (UnityEngine.Random.value < effectiveCharmDt * 7f)
                         _fx?.SpawnCharmSparkle(g.Pos + new Vector2(UnityEngine.Random.Range(-0.4f, 0.4f), UnityEngine.Random.Range(0.4f, 1.3f)));
 

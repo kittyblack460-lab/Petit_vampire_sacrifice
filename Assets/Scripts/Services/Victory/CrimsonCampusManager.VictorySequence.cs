@@ -286,7 +286,7 @@ namespace CrimsonCampus
                     _victoryMilestone1Fired = true;
                     _audio?.Play("mystery_chime");
                     SpawnBurst(_playerPos + new Vector2(-1.4f, 0.5f), 18, GameCatalog.Hex("#ff2955"));
-                    SpawnParticle(_playerPos + new Vector2(-1.3f, 0.9f), Vector2.up * 0.7f, 1.3f, GameCatalog.Hex("#ff4d7d"), ParticleKind.Heart, 0.75f);
+                    SpawnParticle(_playerPos + new Vector2(-1.3f, 0.9f), Vector2.up * 0.7f, 1.3f, GameCatalog.Hex("#ff4d7d"), ParticleKind.Spark, 0.75f);
                 }
             }
             else if (_activeVictoryEnding == VictoryEndingKind.AlleysBlackRoses)

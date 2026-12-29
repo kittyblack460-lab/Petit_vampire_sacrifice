@@ -9,7 +9,7 @@ namespace CrimsonCampus
     /// </summary>
     public partial class CrimsonCampusManager
     {
-        private const int WardrobeTabCount = 5;
+        private const int WardrobeTabCount = 6;
         private const int WardrobeDashTab = 4;
         private const float WardrobeFlapFps = 14f;
 

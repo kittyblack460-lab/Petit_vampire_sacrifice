@@ -75,7 +75,7 @@ namespace CrimsonCampus
 
         private float GetPauseMainPageHeight()
         {
-            int count = IsMapSwitcherAvailable() ? PauseMainItemCount : PauseMainItemCount - 1;
+            int count = PauseMainItemCount - (IsMapSwitcherAvailable() ? 0 : 1) - (CanUseTrailerMode() ? 0 : 1);
             return PauseMainButtonsTop + count * (PauseMainButtonH + PauseMainButtonGap) + 38f;
         }
 
@@ -112,6 +112,7 @@ namespace CrimsonCampus
             }
 
             DrawPauseMainItem(r, ref y, "pm_options", T("OPTIONS"), PauseItemOptions);
+            if (CanUseTrailerMode()) DrawPauseMainItem(r, ref y, "pm_trailer", TrailerPauseLabel(_trailerOn), PauseItemTrailer);
             DrawPauseMainItem(r, ref y, "pm_quit",
                 CrimsonLoc.Pick("SAUVEGARDER & QUITTER", "SAVE & QUIT", "GUARDAR Y SALIR"), PauseItemQuit);
         }

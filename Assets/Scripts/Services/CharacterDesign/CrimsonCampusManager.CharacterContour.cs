@@ -56,14 +56,14 @@ namespace CrimsonCampus
         private void WarmupVampireContour()
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
-            int key = VampireLookArt.Look * 10000 + CharacterContour.Style * 100 + CharacterContour.Paper;
+            int key = GetActiveWardrobeRebirthIndex() * 100000 + VampireLookArt.Look * 10000 + CharacterContour.Style * 100 + CharacterContour.Paper;
             if (key != _contourWarmupKey)
             {
                 _contourWarmupKey = key;
                 _contourWarmupIndex = 0;
             }
             if (_contourWarmupIndex < 0) return;
-            Sprite next = VampireAnimArt.Available ? VampireAnimArt.GetForWarmup(_contourWarmupIndex) : null;
+            Sprite next = VampireAnimArt.Available ? VampireAnimArt.GetForWarmup(_contourWarmupIndex, VampireRebirthArt.Find(WardrobeCatalog.ResolveRebirth(_state).Id).Clip) : null;
             if (next == null)
             {
                 _contourWarmupIndex = -1;

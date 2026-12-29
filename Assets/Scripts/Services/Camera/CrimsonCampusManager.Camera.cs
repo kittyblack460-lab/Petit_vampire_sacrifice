@@ -64,6 +64,7 @@ namespace CrimsonCampus
             if (_baseCamOrthoSize <= 0.1f)
                 _baseCamOrthoSize = _cam.orthographicSize;
 
+            if (UpdateTrailerCamera(dt)) return;
             float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
             float targetDrawer = _drawerOpen ? 1f : 0f;
             _drawerCamBlend = Mathf.Lerp(_drawerCamBlend, targetDrawer, Mathf.Min(1f, udt * 9.5f));
@@ -243,12 +244,19 @@ namespace CrimsonCampus
                 }
             }
 
+            if (map.LampRadius > 0f && map.Lamps != null)
+            {
+                for (int i = 0; i < map.Lamps.Length; i++)
+                    if (Vector2.Distance(pt, map.Lamps[i]) < map.LampRadius + pad * 0.45f)
+                        return true;
+            }
+
             if (map.Props != null)
             {
                 for (int i = 0; i < map.Props.Length; i++)
                 {
                     CampusSceneryData.PropPlacement p = map.Props[i];
-                    if (p != null && p.BlocksMovement && Vector2.Distance(pt, p.Pos) < p.CollisionRadius + pad * 0.45f)
+                    if (p != null && p.BlocksMovement && Vector2.Distance(pt, p.Pos + p.CollisionOffset) < p.CollisionRadius + pad * 0.45f)
                         return true;
                 }
             }
