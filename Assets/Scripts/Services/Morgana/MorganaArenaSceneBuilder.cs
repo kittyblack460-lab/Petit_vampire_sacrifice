@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CrimsonCampus
@@ -13,7 +14,7 @@ namespace CrimsonCampus
         private const int PillarCount = 8;
         private const int EmberCount = 12;
         private const int CageShardCount = 6;
-        private const float PillarBaseScale = 1.55f;
+        private const float PillarBaseScale = 1f;
         private const float CageShatterDuration = 0.65f;
 
         private struct EmberMote
@@ -38,7 +39,7 @@ namespace CrimsonCampus
 
         private GameObject _root;
 
-        // Dual counter-rotating floor mandalas + outer perimeter glow rim
+        // Dual counter-rotating floor mandalas
         private Transform _outerMandalaTr;
         private SpriteRenderer _outerMandalaSr;
         private float _outerMandalaBaseScale = 1f;
@@ -47,9 +48,6 @@ namespace CrimsonCampus
         private SpriteRenderer _innerMandalaSr;
         private float _innerMandalaBaseScale = 1f;
 
-        private Transform _outerRimTr;
-        private SpriteRenderer _outerRimSr;
-
         // 8 octagonal gothic obelisks + ground halos
         private readonly Transform[] _pillarTrs = new Transform[PillarCount];
         private readonly SpriteRenderer[] _pillarSrs = new SpriteRenderer[PillarCount];
@@ -57,12 +55,9 @@ namespace CrimsonCampus
         private readonly SpriteRenderer[] _pillarHaloSrs = new SpriteRenderer[PillarCount];
         private readonly Vector2[] _pillarPositions = new Vector2[PillarCount];
 
-        // 8 barrier arc segments (outer beam + bright inner filament)
+        // 8 barrier arc segments
         private readonly Transform[] _barrierOuterTrs = new Transform[PillarCount];
         private readonly SpriteRenderer[] _barrierOuterSrs = new SpriteRenderer[PillarCount];
-        private readonly Transform[] _barrierCoreTrs = new Transform[PillarCount];
-        private readonly SpriteRenderer[] _barrierCoreSrs = new SpriteRenderer[PillarCount];
-        private readonly float[] _barrierLengths = new float[PillarCount];
 
         // Altar Eclipse Cage + shatter animation state
         private Transform _altarCageTr;
@@ -74,6 +69,23 @@ namespace CrimsonCampus
         private float _cageShatterTimer;
         private Vector2 _cageShatterOrigin;
         private readonly CageShard[] _cageShards = new CageShard[CageShardCount];
+
+        // Lampadaires et braseros de la carte, pris par la flamme violette pendant le duel
+        private sealed class EclipseLight
+        {
+            public SpriteRenderer Original;
+            public SpriteRenderer Flame;
+            public SpriteRenderer Glow;
+            public Sprite GlowSprite;
+            public string Art;
+            public float Delay;
+            public bool Lit;
+        }
+
+        private readonly List<EclipseLight> _lights = new List<EclipseLight>();
+        private string _pillarArt = "obelisque_violet";
+        private string _pillarFallArt = "obelisque_chute";
+        private float _collapse01;
 
         // 12 pooled floating eclipse embers (zero per-frame allocations)
         private readonly EmberMote[] _embers = new EmberMote[EmberCount];
@@ -95,7 +107,9 @@ namespace CrimsonCampus
             BuildObeliskPillarsAndBarriers(altarPos, arenaRadius, themeKey, primary, secondary, accent);
             BuildAltarEclipseCage(altarPos, themeKey, primary, accent);
             BuildAmbientEmbers(altarPos, arenaRadius);
+            BuildEclipseLights(altarPos, arenaRadius);
 
+            _collapse01 = 0f;
             _cageWasVisible = false;
             _cageLockInTimer = 0f;
             _cageShatterActive = false;
@@ -126,6 +140,7 @@ namespace CrimsonCampus
             UpdateFloorMandalas(dt, animT, duelPhase, introActive, introT, primary, secondary);
             UpdateObelisksAndBarriers(dt, animT, duelPhase, introActive, introT, playerPos, altarPos, arenaRadius, primary, secondary, accent);
             UpdateAltarEclipseCage(dt, animT, duelPhase, introActive, introT, altarSealed, altarPos, primary, secondary, accent);
+            UpdateEclipseLights(animT, introActive, introT);
             UpdateAmbientEmbers(animT, duelPhase, introActive, introT, altarPos, arenaRadius, primary, secondary, accent, decorativeFxEnabled);
         }
 
@@ -154,8 +169,12 @@ namespace CrimsonCampus
             }
         }
 
+        /// <summary>Morgana est vaincue : les cristaux eclatent, les runes et la barriere s'eteignent.</summary>
+        public void Collapse(float progress) => _collapse01 = progress;
+
         public void Destroy()
         {
+            RestoreMapLights();
             if (_root != null)
                 Object.Destroy(_root);
 
@@ -164,8 +183,6 @@ namespace CrimsonCampus
             _outerMandalaSr = null;
             _innerMandalaTr = null;
             _innerMandalaSr = null;
-            _outerRimTr = null;
-            _outerRimSr = null;
             _altarCageTr = null;
             _altarCageSr = null;
             _cageShatterActive = false;
@@ -179,8 +196,6 @@ namespace CrimsonCampus
                 _pillarHaloSrs[i] = null;
                 _barrierOuterTrs[i] = null;
                 _barrierOuterSrs[i] = null;
-                _barrierCoreTrs[i] = null;
-                _barrierCoreSrs[i] = null;
             }
 
             for (int i = 0; i < EmberCount; i++)
@@ -203,7 +218,7 @@ namespace CrimsonCampus
             Color primary,
             Color secondary)
         {
-            Sprite mandalaSp = MorganaAnchorSprites.GetArenaMandalaSprite(themeKey, primary, secondary);
+            Sprite mandalaSp = MorganaFxArt.Get("mandala");
             float spriteWidth = (mandalaSp != null && mandalaSp.bounds.size.x > 0.05f)
                 ? mandalaSp.bounds.size.x
                 : 1f;
@@ -231,22 +246,6 @@ namespace CrimsonCampus
             _innerMandalaSr.sprite = mandalaSp;
             _innerMandalaSr.color = new Color(secondary.r, secondary.g, secondary.b, 0.28f);
             _innerMandalaSr.sortingOrder = -9962;
-
-            // Outer rim halo ring hugging the arena boundary
-            GameObject rimGo = new GameObject("EclipseArenaRimRing");
-            rimGo.transform.SetParent(_root.transform, false);
-            rimGo.transform.position = new Vector3(altarPos.x, altarPos.y, 0f);
-            rimGo.transform.localScale = Vector3.one * ((arenaRadius + 0.35f) / 0.96f);
-            _outerRimTr = rimGo.transform;
-            _outerRimSr = rimGo.AddComponent<SpriteRenderer>();
-            _outerRimSr.sprite = PixelSpriteFactory.GetRingSprite(
-                "morgana_sanctum_rim_" + themeKey,
-                128,
-                new Color(primary.r, primary.g, primary.b, 0.025f),
-                primary,
-                2.8f);
-            _outerRimSr.color = new Color(primary.r, primary.g, primary.b, 0.45f);
-            _outerRimSr.sortingOrder = -9963;
         }
 
         private void BuildObeliskPillarsAndBarriers(
@@ -257,19 +256,11 @@ namespace CrimsonCampus
             Color secondary,
             Color accent)
         {
-            Sprite pillarSp = MorganaAnchorSprites.GetArenaPillarSprite(themeKey, primary, accent);
-            Sprite haloSp = PixelSpriteFactory.GetRingSprite(
-                "morgana_obelisk_halo_" + themeKey,
-                32,
-                new Color(primary.r, primary.g, primary.b, 0.26f),
-                accent,
-                2.2f);
-            Sprite rectSp = PixelSpriteFactory.GetSolidRectSprite(
-                "morgana_barrier_arc_rect",
-                8,
-                8,
-                Color.white,
-                8f);
+            string suffix = MorganaFxArt.ThemeSuffix(themeKey);
+            _pillarArt = "obelisque" + suffix;
+            _pillarFallArt = suffix == "_violet" ? "obelisque_chute" : "obelisque_chute" + suffix;
+            Sprite pillarSp = MorganaFxArt.Get(_pillarArt);
+            Sprite haloSp = MorganaFxArt.Get("obelisque_halo");
 
             const float angleOffset = Mathf.PI * 0.125f;
             for (int i = 0; i < PillarCount; i++)
@@ -280,8 +271,7 @@ namespace CrimsonCampus
 
                 GameObject haloGo = new GameObject("EclipseObeliskHalo_" + i);
                 haloGo.transform.SetParent(_root.transform, false);
-                haloGo.transform.position = new Vector3(p.x, p.y - 0.18f, 0f);
-                haloGo.transform.localScale = new Vector3(1.65f, 1.05f, 1f);
+                haloGo.transform.position = new Vector3(p.x, p.y, 0f);
                 SpriteRenderer haloSr = haloGo.AddComponent<SpriteRenderer>();
                 haloSr.sprite = haloSp;
                 haloSr.color = new Color(primary.r, primary.g, primary.b, 0.55f);
@@ -311,37 +301,25 @@ namespace CrimsonCampus
                 float deg = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
                 Vector3 mid = new Vector3((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, 0f);
                 Quaternion rot = Quaternion.Euler(0f, 0f, deg);
-                _barrierLengths[i] = len;
 
                 GameObject outerSeg = new GameObject("EclipseBarrierOuter_" + i);
                 outerSeg.transform.SetParent(_root.transform, false);
                 outerSeg.transform.position = mid;
                 outerSeg.transform.rotation = rot;
-                outerSeg.transform.localScale = new Vector3(len, 0.28f, 1f);
                 SpriteRenderer outerSr = outerSeg.AddComponent<SpriteRenderer>();
-                outerSr.sprite = rectSp;
+                outerSr.sprite = MorganaFxArt.Get("barriere");
+                outerSr.drawMode = SpriteDrawMode.Tiled;
+                outerSr.size = new Vector2(len, 48f / MorganaFxArt.Ppu);
                 outerSr.color = new Color(primary.r, primary.g, primary.b, 0.42f);
                 outerSr.sortingOrder = -9958;
                 _barrierOuterTrs[i] = outerSeg.transform;
                 _barrierOuterSrs[i] = outerSr;
-
-                GameObject coreSeg = new GameObject("EclipseBarrierCore_" + i);
-                coreSeg.transform.SetParent(_root.transform, false);
-                coreSeg.transform.position = mid;
-                coreSeg.transform.rotation = rot;
-                coreSeg.transform.localScale = new Vector3(len, 0.10f, 1f);
-                SpriteRenderer coreSr = coreSeg.AddComponent<SpriteRenderer>();
-                coreSr.sprite = rectSp;
-                coreSr.color = new Color(secondary.r, secondary.g, secondary.b, 0.55f);
-                coreSr.sortingOrder = -9957;
-                _barrierCoreTrs[i] = coreSeg.transform;
-                _barrierCoreSrs[i] = coreSr;
             }
         }
 
         private void BuildAltarEclipseCage(Vector2 altarPos, string themeKey, Color primary, Color accent)
         {
-            Sprite cageSp = MorganaAnchorSprites.GetAltarEclipseCageSprite(themeKey, primary, accent);
+            Sprite cageSp = MorganaFxArt.Get("autel_scelle");
             float cageWidth = (cageSp != null && cageSp.bounds.size.x > 0.05f)
                 ? cageSp.bounds.size.x
                 : 1f;
@@ -358,7 +336,6 @@ namespace CrimsonCampus
             _altarCageSr.sortingOrder = -9939;
             cageGo.SetActive(false);
 
-            Sprite beadSp = MorganaAnchorSprites.GetAnchorBeadSprite();
             for (int i = 0; i < CageShardCount; i++)
             {
                 float ang = i * (Mathf.PI * 2f / CageShardCount) + 0.35f;
@@ -366,7 +343,7 @@ namespace CrimsonCampus
                 shardGo.transform.SetParent(_root.transform, false);
                 shardGo.transform.position = new Vector3(altarPos.x, altarPos.y + 0.25f, 0f);
                 SpriteRenderer sr = shardGo.AddComponent<SpriteRenderer>();
-                sr.sprite = beadSp;
+                sr.sprite = MorganaFxArt.Get("eclats", i);
                 sr.sortingOrder = 5460;
                 sr.enabled = false;
                 _cageShards[i] = new CageShard
@@ -381,7 +358,7 @@ namespace CrimsonCampus
 
         private void BuildAmbientEmbers(Vector2 altarPos, float arenaRadius)
         {
-            Sprite emberSp = MorganaAnchorSprites.GetAnchorBeadSprite();
+            Sprite emberSp = MorganaFxArt.Get("braise");
             for (int i = 0; i < EmberCount; i++)
             {
                 float ang = (i * Mathf.PI * 2f / EmberCount) + 0.2f;
@@ -406,9 +383,76 @@ namespace CrimsonCampus
                     Phase = i * 0.73f,
                     CyclePeriod = 2.8f + (i % 4) * 0.55f,
                     RiseHeight = 2.6f + (i % 3) * 0.85f,
-                    BaseScale = 0.26f + (i % 3) * 0.08f
+                    BaseScale = 0.80f + (i % 3) * 0.20f
                 };
             }
+        }
+
+        // ------------------------------------------------ LAMPADAIRES ET BRASEROS
+
+        private void BuildEclipseLights(Vector2 altarPos, float arenaRadius)
+        {
+            SpriteRenderer[] all = Object.FindObjectsOfType<SpriteRenderer>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                SpriteRenderer src = all[i];
+                bool lamp = src.name.StartsWith("Lamp_");
+                if (!src.enabled || (!lamp && !src.name.StartsWith("Prop_brazier_"))) continue;
+                Vector2 pos = src.transform.position;
+                float dist = Vector2.Distance(pos, altarPos);
+                if (dist > arenaRadius + 14f) continue;
+
+                GameObject go = new GameObject("EclipseLight");
+                go.transform.SetParent(_root.transform, false);
+                go.transform.position = src.transform.position;
+                SpriteRenderer flame = go.AddComponent<SpriteRenderer>();
+                flame.sortingOrder = src.sortingOrder;
+                flame.enabled = false;
+                Transform glow = src.transform.Find(lamp ? "LampGlow" : "PropGlow");
+                _lights.Add(new EclipseLight
+                {
+                    Original = src,
+                    Flame = flame,
+                    Glow = glow != null ? glow.GetComponent<SpriteRenderer>() : null,
+                    Art = lamp ? "lampadaire_eclipse" : "brasero_eclipse",
+                    Delay = Mathf.Clamp01(dist / (arenaRadius + 14f)) * 0.22f
+                });
+            }
+        }
+
+        // La flamme violette gagne les lampes une a une, de l'Autel vers le bord
+        private void UpdateEclipseLights(float animT, bool introActive, float introT)
+        {
+            for (int i = 0; i < _lights.Count; i++)
+            {
+                EclipseLight l = _lights[i];
+                if (l.Original == null || l.Flame == null) continue;
+                if (!l.Lit)
+                {
+                    if (introActive && introT < 0.05f + l.Delay) continue;
+                    l.Lit = true;
+                    l.Original.enabled = false;
+                    l.Flame.enabled = true;
+                    if (l.Glow != null)
+                    {
+                        l.GlowSprite = l.Glow.sprite;
+                        l.Glow.sprite = VfxSpriteAtlas.GetSoftGlowSprite("morgana_eclipse_flame", new Color(0.62f, 0.30f, 1f, 0.60f), 64);
+                    }
+                }
+                l.Flame.sprite = MorganaFxArt.Loop(l.Art, animT + i * 0.31f, 9f);
+            }
+        }
+
+        private void RestoreMapLights()
+        {
+            for (int i = 0; i < _lights.Count; i++)
+            {
+                EclipseLight l = _lights[i];
+                if (!l.Lit) continue;
+                if (l.Original != null) l.Original.enabled = true;
+                if (l.Glow != null) l.Glow.sprite = l.GlowSprite;
+            }
+            _lights.Clear();
         }
 
         private void UpdateFloorMandalas(
@@ -428,7 +472,7 @@ namespace CrimsonCampus
                 _outerMandalaTr.Rotate(0f, 0f, dt * 4.2f * speedMul);
                 float breathe = 1f + 0.015f * Mathf.Sin(animT * 1.9f);
                 _outerMandalaTr.localScale = Vector3.one * (_outerMandalaBaseScale * Mathf.Lerp(0.75f, 1f, introReveal) * breathe);
-                Color outerCol = duelPhase >= 3 ? Color.Lerp(primary, secondary, 0.50f) : primary;
+                Color outerCol = primary;
                 float outerAlpha = (0.14f + 0.04f * Mathf.Sin(animT * 2.0f)) * introReveal;
                 _outerMandalaSr.color = new Color(outerCol.r, outerCol.g, outerCol.b, outerAlpha);
             }
@@ -438,17 +482,9 @@ namespace CrimsonCampus
                 _innerMandalaTr.Rotate(0f, 0f, -dt * 7.6f * speedMul);
                 float breathe = 1f + 0.022f * Mathf.Sin(animT * 2.7f + 1.1f);
                 _innerMandalaTr.localScale = Vector3.one * (_innerMandalaBaseScale * Mathf.Lerp(0.60f, 1f, introReveal) * breathe);
-                Color innerCol = duelPhase >= 3 ? secondary : Color.Lerp(primary, secondary, 0.35f);
+                Color innerCol = Color.Lerp(primary, Color.white, duelPhase >= 3 ? 0.40f : 0.20f);
                 float innerAlpha = (0.12f + 0.04f * Mathf.Sin(animT * 2.4f + 0.8f)) * introReveal;
                 _innerMandalaSr.color = new Color(innerCol.r, innerCol.g, innerCol.b, innerAlpha);
-            }
-
-            if (_outerRimTr != null && _outerRimSr != null)
-            {
-                _outerRimTr.Rotate(0f, 0f, dt * (duelPhase >= 3 ? 8.5f : 4.5f));
-                Color rimCol = duelPhase >= 3 ? Color.Lerp(primary, secondary, 0.6f) : primary;
-                float rimAlpha = (0.20f + 0.06f * Mathf.Sin(animT * 2.6f)) * introReveal;
-                _outerRimSr.color = new Color(rimCol.r, rimCol.g, rimCol.b, rimAlpha);
             }
         }
 
@@ -467,9 +503,8 @@ namespace CrimsonCampus
         {
             float playerDistFromAltar = Vector2.Distance(playerPos, altarPos);
             bool playerNearRim = !introActive && playerDistFromAltar > (arenaRadius - 4.2f);
-            Color phaseBarrierCol = duelPhase >= 3
-                ? Color.Lerp(primary, secondary, 0.72f)
-                : (duelPhase == 2 ? Color.Lerp(primary, secondary, 0.35f) : primary);
+            // Le rouge est reserve au danger : l'arene s'eclaircit au lieu de rougir
+            Color phaseBarrierCol = Color.Lerp(primary, Color.white, duelPhase >= 3 ? 0.35f : (duelPhase == 2 ? 0.18f : 0f));
 
             for (int i = 0; i < PillarCount; i++)
             {
@@ -488,8 +523,12 @@ namespace CrimsonCampus
                 {
                     float sc = introActive
                         ? Mathf.Lerp(0.32f, PillarBaseScale, EaseOutCubic(ignite)) * (1f + popBoost)
-                        : PillarBaseScale * (1f + 0.028f * pulse);
+                        : PillarBaseScale;
                     _pillarTrs[i].localScale = Vector3.one * sc;
+                    // A la defaite, chaque obelisque s'effondre un peu apres le precedent
+                    _pillarSrs[i].sprite = _collapse01 > 0f
+                        ? MorganaFxArt.Once(_pillarFallArt, Mathf.Clamp01(_collapse01 * 1.6f - i * 0.075f))
+                        : MorganaFxArt.Loop(_pillarArt, animT + i * 0.23f, 8f);
 
                     Color tint = Color.white;
                     if (introActive && ignite > 0f && ignite < 1f)
@@ -503,10 +542,10 @@ namespace CrimsonCampus
 
                 if (_pillarHaloTrs[i] != null && _pillarHaloSrs[i] != null)
                 {
-                    float hScale = (1.52f + 0.26f * pulse + popBoost * 1.2f) * Mathf.Lerp(0.3f, 1f, ignite);
-                    _pillarHaloTrs[i].localScale = new Vector3(hScale, hScale * 0.64f, 1f);
+                    float hScale = (1f + 0.05f * pulse + popBoost * 0.8f) * Mathf.Lerp(0.3f, 1f, ignite);
+                    _pillarHaloTrs[i].localScale = new Vector3(hScale, hScale, 1f);
                     Color hc = Color.Lerp(phaseBarrierCol, accent, popBoost * 2.2f + (duelPhase >= 3 ? 0.25f * pulse : 0f));
-                    _pillarHaloSrs[i].color = new Color(hc.r, hc.g, hc.b, (0.38f + 0.32f * pulse) * ignite);
+                    _pillarHaloSrs[i].color = new Color(hc.r, hc.g, hc.b, (0.55f + 0.30f * pulse) * ignite * (1f - _collapse01));
                 }
 
                 // Barrier arc segment i -> (i + 1) % 8
@@ -529,20 +568,13 @@ namespace CrimsonCampus
                 float wave = 0.5f + 0.5f * Mathf.Sin(animT * 5.2f + i * 0.9f);
                 if (_barrierOuterTrs[i] != null && _barrierOuterSrs[i] != null)
                 {
-                    float outerW = (0.22f + 0.09f * wave + 0.30f * proxBoost) * segReveal;
-                    _barrierOuterTrs[i].localScale = new Vector3(_barrierLengths[i], Mathf.Max(0.02f, outerW), 1f);
+                    // Plus haute et plus vive quand le joueur s'en approche
+                    float outerW = (0.85f + 0.10f * wave + 0.55f * proxBoost) * segReveal * (1f - _collapse01);
+                    _barrierOuterSrs[i].sprite = MorganaFxArt.Loop("barriere", animT, 10f + 8f * proxBoost);
+                    _barrierOuterTrs[i].localScale = new Vector3(1f, Mathf.Max(0.02f, outerW), 1f);
                     Color oc = Color.Lerp(phaseBarrierCol, accent, proxBoost * 0.65f);
-                    float oa = (0.32f + 0.20f * wave + 0.42f * proxBoost) * segReveal;
+                    float oa = (0.55f + 0.15f * wave + 0.35f * proxBoost) * segReveal;
                     _barrierOuterSrs[i].color = new Color(oc.r, oc.g, oc.b, Mathf.Clamp01(oa));
-                }
-
-                if (_barrierCoreTrs[i] != null && _barrierCoreSrs[i] != null)
-                {
-                    float coreW = (0.08f + 0.04f * wave + 0.14f * proxBoost) * segReveal;
-                    _barrierCoreTrs[i].localScale = new Vector3(_barrierLengths[i], Mathf.Max(0.01f, coreW), 1f);
-                    Color cc = Color.Lerp(accent, Color.white, proxBoost * 0.72f);
-                    float ca = (0.44f + 0.24f * wave + 0.32f * proxBoost) * segReveal;
-                    _barrierCoreSrs[i].color = new Color(cc.r, cc.g, cc.b, Mathf.Clamp01(ca));
                 }
             }
         }
@@ -570,7 +602,7 @@ namespace CrimsonCampus
 
                 _altarCageTr.gameObject.SetActive(true);
                 _altarCageTr.position = new Vector3(_cageShatterOrigin.x, _cageShatterOrigin.y + 0.18f + ease * 0.45f, 0f);
-                _altarCageTr.Rotate(0f, 0f, dt * 260f);
+                _altarCageTr.Rotate(0f, 0f, dt * 80f);
                 _altarCageTr.localScale = Vector3.one * (_altarCageBaseScale * Mathf.Lerp(1.0f, 2.35f, ease));
 
                 Color flash = Color.Lerp(Color.white, accent, p);
@@ -620,16 +652,13 @@ namespace CrimsonCampus
             _altarCageTr.gameObject.SetActive(true);
             float hover = Mathf.Sin(animT * 3.8f) * 0.12f;
             _altarCageTr.position = new Vector3(altarPos.x, altarPos.y + 0.18f + hover, 0f);
-            _altarCageTr.Rotate(0f, 0f, -dt * (duelPhase >= 3 ? 34f : 22f));
+            _altarCageTr.rotation = Quaternion.identity;
+            _altarCageSr.sprite = MorganaFxArt.Loop("autel_scelle", animT, duelPhase >= 3 ? 8f : 6f);
             float pulse = 1f + 0.035f * Mathf.Sin(animT * 5.8f);
             _altarCageTr.localScale = Vector3.one * (_altarCageBaseScale * lockScale * pulse);
 
-            Color cageTint = Color.Lerp(
-                Color.Lerp(primary, accent, 0.45f),
-                duelPhase >= 3 ? secondary : accent,
-                0.28f + 0.22f * Mathf.Sin(animT * 4.5f));
             float cageAlpha = Mathf.Clamp01((0.76f + 0.20f * Mathf.Sin(animT * 6.2f)) * Mathf.Lerp(0.35f, 1f, lockP));
-            _altarCageSr.color = new Color(cageTint.r, cageTint.g, cageTint.b, cageAlpha);
+            _altarCageSr.color = new Color(1f, 1f, 1f, cageAlpha);
         }
 
         private void UpdateAmbientEmbers(
@@ -672,10 +701,10 @@ namespace CrimsonCampus
 
                 Color col;
                 if (i % 3 == 0) col = accent;
-                else if (duelPhase >= 3 && i % 2 == 0) col = secondary;
                 else col = primary;
 
-                m.Sr.color = new Color(col.r, col.g, col.b, env * 0.78f * introGate);
+                m.Sr.sprite = MorganaFxArt.Loop("braise", animT + m.Phase, 9f);
+                m.Sr.color = new Color(col.r, col.g, col.b, env * 0.90f * introGate);
             }
         }
 

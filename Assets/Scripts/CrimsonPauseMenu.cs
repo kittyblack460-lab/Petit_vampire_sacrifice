@@ -60,7 +60,8 @@ namespace CrimsonCampus
         private const int PauseTabGame = 3;
         private const int PauseTabControls = 4;
         private const int PauseTabGuide = 5;
-        private const int PauseOptionsTabCount = 6;
+        private const int PauseTabDesign = 6;
+        private const int PauseOptionsTabCount = 7;
 
         private bool _paused;
         private PausePage _pausePage = PausePage.Main;
@@ -450,6 +451,7 @@ namespace CrimsonCampus
                 case PauseTabGuide:
                     if (!CanReplayFromPauseOptions()) return 1;
                     return CanReplayVictoryInPause() ? 3 : 2;
+                case PauseTabDesign: return DesignTabItemCount;
                 default: return 4;
             }
         }
@@ -477,7 +479,8 @@ namespace CrimsonCampus
             _pauseHdrCalibrationOpen = false;
             _pauseOptionsTab = tab;
             // Commandes : focus sur Retour, pour ne pas relancer le tutoriel en testant une touche
-            _pauseFocusIdx = tab == PauseTabControls ? GetPausePageItemCount() - 1 : 0;
+            _pauseFocusIdx = tab == PauseTabControls ? GetPausePageItemCount() - 1
+                : (tab == PauseTabDesign ? CharacterDesignArt.Mode : 0);
             if (tab == PauseTabControls) GamepadVectorDiagram.ResetAnimationState();
         }
 
@@ -571,7 +574,12 @@ namespace CrimsonCampus
                 else _pausePadRepeatV = 0f;
             }
 
-            if (navV != 0 && itemCount > 0)
+            if (navV != 0 && IsPauseDesignTabOpen())
+            {
+                MovePauseDesignFocus(navV);
+                _pauseMouseHoverLocked = true;
+            }
+            else if (navV != 0 && itemCount > 0)
             {
                 int tries = 0;
                 do
@@ -634,7 +642,9 @@ namespace CrimsonCampus
                 _pauseMouseHoverLocked = true;
                 if (_pausePage == PausePage.Options)
                 {
-                    if (_pauseOptionsTab == PauseTabControls || _pauseOptionsTab == PauseTabGuide)
+                    if (_pauseOptionsTab == PauseTabDesign)
+                        StepPauseDesignItem(navH);
+                    else if (_pauseOptionsTab == PauseTabControls || _pauseOptionsTab == PauseTabGuide)
                         _pauseFocusIdx = (_pauseFocusIdx + navH + itemCount) % itemCount;
                     else if (_pauseOptionsTab == 0 && _pauseFocusIdx >= 6)
                         _pauseFocusIdx = _pauseFocusIdx == 6 ? 7 : 6;
@@ -805,6 +815,10 @@ namespace CrimsonCampus
                 {
                     if (_pauseFocusIdx == GetPausePageItemCount() - 1) ClosePauseOptionsPage();
                     else ReplayTutorialFromPause();
+                }
+                else if (_pauseOptionsTab == PauseTabDesign)
+                {
+                    ActivatePauseDesignItem(_pauseFocusIdx);
                 }
                 else if (_pauseOptionsTab == PauseTabGuide)
                 {

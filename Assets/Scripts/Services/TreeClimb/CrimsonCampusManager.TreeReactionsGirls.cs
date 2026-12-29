@@ -113,7 +113,7 @@ namespace CrimsonCampus
             int order = Mathf.RoundToInt(-g.Pos.y * 100f);
             g.Sr.sortingOrder = order;
             if (g.Type != null)
-                g.Sr.sprite = PixelSpriteFactory.GetGirlSprite(g.Type, false, g.Dir, g.Frame, g.Variant);
+                RefreshGirlSprite(g, false, true);
             g.Sr.color = Color.Lerp(Color.white, new Color(1f, 0.80f, 0.84f, 1f), 0.52f + 0.32f * Mathf.Sin(Time.time * 18f + g.Seed));
 
             bool showBar = g.CharmProgress > 0.01f;

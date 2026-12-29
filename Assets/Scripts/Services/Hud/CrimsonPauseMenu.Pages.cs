@@ -213,7 +213,7 @@ namespace CrimsonCampus
             { "blood",        "Les 3 Monnaies",  "Sang (Boutique) | Charme (etudiantes) | Roses (Reliques perm.)" },
             { "altar",        "Autel Cramoisi",  "Sacrifice +50% Sang | Ascension volontaire = garde Reliques & Roses" },
             { "eternal_moon", "Objectif 10T",    "Remplis le curseur jusqu'a 10T Sang ! Mourir efface tout (Ascension avant !)" },
-            { "hunter",       "Inquisition",     "Chasseur, Limier et Exorciste arrivent quand ta meute grossit" },
+            { "hunter",       "Inquisition",     "Chasseur et Exorciste arrivent quand ta meute grossit" },
             { "wolf",         "Loup-Garou",      "Attire si tu gardes trop de Sang | Enrage pendant la Lune de Sang" },
             { "moon",         "Lune de Sang",    "Jauge pleine = x2 Sang et Vitesse pendant 18s" },
             { "pact",         "Pactes de Sang",  "Defis optionnels (+25% a +100% Roses) dans Eternel > Pactes" }
@@ -297,7 +297,8 @@ namespace CrimsonCampus
                 "HDR",
                 T("LANGUE & JEU"),
                 T("COMMANDES"),
-                CrimsonLoc.Pick6("GUIDE", "GUIDE", "GUIA", "ANLEITUNG", "GUIDA", "GUIA")
+                CrimsonLoc.Pick6("GUIDE", "GUIDE", "GUIA", "ANLEITUNG", "GUIDA", "GUIA"),
+                CrimsonLoc.Pick6("DESIGN", "DESIGN", "DISENO", "DESIGN", "DESIGN", "DESIGN")
             };
             float tabW = (r.width - padX * 2f - gap * (labels.Length - 1)) / labels.Length;
 
@@ -332,6 +333,8 @@ namespace CrimsonCampus
                 DrawPauseControlsTab(r);
             else if (_pauseOptionsTab == PauseTabGuide)
                 DrawPauseQuickGuideTab(r);
+            else if (_pauseOptionsTab == PauseTabDesign)
+                DrawPauseOptionsDesignTab(r);
             else
                 DrawPauseOptionsLanguageGameTab(r);
         }

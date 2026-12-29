@@ -187,6 +187,18 @@ namespace CrimsonCampus
                     break;
             }
 
+            // Duel de Morgana : une bruine claire suffit, meme sous la Lune de Sang (le rouge annonce les attaques)
+            if (frame.MorganaDuelActive)
+            {
+                rainDensity = Mathf.Min(rainDensity, 0.20f);
+                puddleRippleRate = Mathf.Min(puddleRippleRate, 0.4f);
+                heavyRain = false;
+                isBloodRain = false;
+                rainTint = CalmRainTint;
+                rippleTint = NormalRippleTint;
+                screenVeilColor = NormalVeilColor;
+            }
+
             rainDensity = Mathf.Clamp01(rainDensity);
 
             return new WeatherStateTarget(

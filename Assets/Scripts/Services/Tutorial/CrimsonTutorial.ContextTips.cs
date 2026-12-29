@@ -103,7 +103,7 @@ namespace CrimsonCampus
                 _contextTipPrevBloodMoonActive = bloodMoonNow;
                 _contextTipInit = true;
             }
-            else if (bloodMoonNow && !_contextTipPrevBloodMoonActive)
+            else if (bloodMoonNow && !_contextTipPrevBloodMoonActive && !IsMorganaDuelActive())
             {
                 TryTriggerContextTip(TutorialContextTipKind.BloodMoon, ContextTipBitBloodMoon);
             }

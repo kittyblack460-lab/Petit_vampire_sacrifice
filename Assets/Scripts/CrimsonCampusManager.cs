@@ -264,6 +264,7 @@ namespace CrimsonCampus
         {
             if (_isQuitting) return;
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
+            LateUpdateCharacterContour();
             LateUpdateSlowMoTargets();
         }
 
@@ -297,7 +298,7 @@ namespace CrimsonCampus
             return new AtmosphereFrameState(
                 _currentNightPhase,
                 IsInquisitionRaidActive(),
-                _state != null && _state.moonTimeLeft > 0f,
+                _state != null && _state.moonTimeLeft > 0f && !IsMorganaDuelActive(),
                 _state != null && _state.eternalNightAchieved,
                 bloodProg,
                 morganaProx,
@@ -752,7 +753,7 @@ namespace CrimsonCampus
             // 1. Vignette atmospherique, Lune de Sang, Sceaux Lunaires, Nuit Eternelle, Pre-Aube, Eclipse Morgana & dangers (pixels natifs)
             GetMorganaEclipseOverlayInfo(out int morganaEclipsePhase, out float morganaEclipseIntensity, out Color morganaEclipseTint);
             _fx?.DrawScreenOverlay(
-                _state.moonTimeLeft > 0f,
+                _state.moonTimeLeft > 0f && !IsMorganaDuelActive(), // en duel, un ecran rouge cacherait les attaques
                 _crimsonFlashAlpha,
                 _state.lunarSealsBroken,
                 _state.eternalNightAchieved,
@@ -804,10 +805,14 @@ namespace CrimsonCampus
                     DrawTreeClimbHud();
                     DrawMinimalTopLeftStats();
                     DrawBloodGoalCursorBar();
-                    DrawFirstSelfSacrificeIndicator();
-                    DrawMissionHudTracker();
-                    DrawRankUpBanner();
-                    DrawFirstAscensionReadyBanner();
+                    // En duel, le haut de l'ecran est reserve a la barre de Morgana et au but du moment
+                    if (!IsMorganaDuelActive())
+                    {
+                        DrawFirstSelfSacrificeIndicator();
+                        DrawMissionHudTracker();
+                        DrawRankUpBanner();
+                        DrawFirstAscensionReadyBanner();
+                    }
                     DrawMinimalTopRightTools();
                 }
                 if (_bossActive) DrawBossHealthBar();

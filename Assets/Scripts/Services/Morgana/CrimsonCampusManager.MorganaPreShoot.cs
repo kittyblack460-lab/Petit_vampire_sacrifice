@@ -7,8 +7,8 @@ namespace CrimsonCampus
         // =====================================================================
         // ANIMATION DE PRE-SHOOT (TELEGRAPHIE D'ANTICIPATION) DE MORGANA
         // - Pose dediee PreShootWindup (frames 0..3 synchronisees sur la charge)
-        // - Anneau qui se contracte autour de Morgana + orbe de charge lumineux
-        // - Lignes de visee verrouillees (eventail d'orbes / tempete de lances)
+        // - Lueur rouge qui grossit au bout du baton
+        // - Zones au sol : MorganaTelegraphs.cs
         // =====================================================================
         private enum MorganaPreShootKind
         {
@@ -20,22 +20,15 @@ namespace CrimsonCampus
             Shockwave = 5
         }
 
-        private const int MorganaPreShootMaxLines = 8;
-
         private MorganaPreShootKind _morganaPreShootKind = MorganaPreShootKind.None;
         private float _morganaPreShootElapsed;
         private float _morganaPreShootDuration = 0.68f;
         private float _morganaPreShootAimAngle;
-        private float _morganaPreShootSpreadDeg = 62f;
         private float _morganaPreShootGlobalGap;
         private float _morganaPreShootSparkCd;
 
-        private GameObject _morganaPreShootRingGo;
-        private SpriteRenderer _morganaPreShootRingSr;
         private GameObject _morganaPreShootCoreGo;
         private SpriteRenderer _morganaPreShootCoreSr;
-        private GameObject[] _morganaPreShootLineGos;
-        private SpriteRenderer[] _morganaPreShootLineSrs;
 
         private bool IsMorganaPreShooting()
         {
@@ -59,7 +52,6 @@ namespace CrimsonCampus
             _morganaPreShootElapsed = 0f;
             _morganaPreShootDuration = 0.68f;
             _morganaPreShootAimAngle = 0f;
-            _morganaPreShootSpreadDeg = 62f;
             _morganaPreShootGlobalGap = 0f;
             _morganaPreShootSparkCd = 0f;
             HideMorganaPreShootVisuals();
@@ -88,12 +80,16 @@ namespace CrimsonCampus
                     : (_morganaLastKnownPlayerPos + Vector2.up * 0.35f);
                 Vector2 toTarget = aimTarget - origin;
                 _morganaPreShootAimAngle = toTarget.sqrMagnitude > 0.01f ? Mathf.Atan2(toTarget.y, toTarget.x) : -Mathf.PI * 0.5f;
-                _morganaPreShootSpreadDeg = _morganaDuelPhase >= 3 ? 104f : (_morganaDuelPhase == 2 ? 76f : 60f);
+                BeginMorganaOrbAim();
             }
             else if (kind == MorganaPreShootKind.LanceStorm)
             {
                 _morganaLanceWaveAngleOffset = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
                 _morganaPreShootAimAngle = _morganaLanceWaveAngleOffset;
+            }
+            else if (kind == MorganaPreShootKind.Shockwave)
+            {
+                _morganaPreShootAimAngle = PickMorganaShockwaveGapAngle(_morganaPos);
             }
             else
             {
@@ -120,17 +116,8 @@ namespace CrimsonCampus
             _morganaPreShootElapsed += bossDt;
             float prog = GetMorganaPreShootProgress01();
 
-            // Suivi doux de la visee sur les premiers 45%, puis verrouillage net pour que le joueur puisse esquiver
-            if (_morganaPreShootKind == MorganaPreShootKind.OrbFan && prog < 0.45f && !IsPlayerInvisible())
-            {
-                Vector2 origin = _morganaPos + Vector2.up * 0.68f;
-                Vector2 toPlayer = (_morganaLastKnownPlayerPos + Vector2.up * 0.35f) - origin;
-                if (toPlayer.sqrMagnitude > 0.04f)
-                {
-                    float targetAng = Mathf.Atan2(toPlayer.y, toPlayer.x);
-                    _morganaPreShootAimAngle = Mathf.LerpAngle(_morganaPreShootAimAngle * Mathf.Rad2Deg, targetAng * Mathf.Rad2Deg, Mathf.Min(1f, bossDt * 6.5f)) * Mathf.Deg2Rad;
-                }
-            }
+            if (_morganaPreShootKind == MorganaPreShootKind.OrbFan)
+                UpdateMorganaOrbAim(bossDt, prog);
 
             // Pre-shoot visual kept calm and minimal (no bright spark storm around Morgana)
             UpdateMorganaPreShootVisuals(prog);
@@ -138,23 +125,22 @@ namespace CrimsonCampus
             if (_morganaPreShootElapsed >= _morganaPreShootDuration)
             {
                 MorganaPreShootKind firedKind = _morganaPreShootKind;
-                float lockedAng = _morganaPreShootAimAngle;
                 _morganaPreShootKind = MorganaPreShootKind.None;
                 _morganaPreShootElapsed = 0f;
                 HideMorganaPreShootVisuals();
-                ExecuteMorganaPreShootRelease(firedKind, lockedAng, ngScale);
+                ExecuteMorganaPreShootRelease(firedKind);
                 _morganaPreShootGlobalGap = (_morganaDuelPhase >= 3 ? 0.42f : 0.52f) * ngScale;
             }
 
             return true;
         }
 
-        private void ExecuteMorganaPreShootRelease(MorganaPreShootKind kind, float lockedAngle, float ngScale)
+        private void ExecuteMorganaPreShootRelease(MorganaPreShootKind kind)
         {
             switch (kind)
             {
                 case MorganaPreShootKind.OrbFan:
-                    FireMorganaOrbFan(lockedAngle);
+                    FireMorganaOrbFan();
                     break;
                 case MorganaPreShootKind.CurseWave:
                 {
@@ -169,199 +155,47 @@ namespace CrimsonCampus
                     break;
                 case MorganaPreShootKind.LanceStorm:
                     FireMorganaLanceWave(_morganaLanceWaveAngleOffset);
-                    _morganaLanceSecondWaveLeft = 0.68f * ngScale;
+                    _morganaLanceSecondWaveLeft = MorganaLanceSecondWaveSec;
                     break;
                 case MorganaPreShootKind.Shockwave:
                     _morganaCastPoseTimer = 0.52f;
-                    SpawnMorganaShockwave(_morganaPos, _morganaIsNgPlusDuel ? 9.4f : 8.2f);
+                    SpawnMorganaShockwave(_morganaPos, _morganaIsNgPlusDuel ? 9.0f : 8.2f, _morganaPreShootAimAngle, false);
                     break;
             }
         }
 
         private void EnsureMorganaPreShootVisuals()
         {
-            if (_morganaPreShootRingGo == null)
-            {
-                _morganaPreShootRingGo = new GameObject("MorganaPreShootRing");
-                _morganaPreShootRingSr = _morganaPreShootRingGo.AddComponent<SpriteRenderer>();
-                _morganaPreShootRingSr.sprite = PixelSpriteFactory.GetRingSprite(
-                    "morgana_preshoot_ring",
-                    64,
-                    new Color(1f, 0.25f, 0.42f, 0.14f),
-                    GameCatalog.Hex("#fde047"),
-                    4.2f);
-                _morganaPreShootRingSr.sortingOrder = 5460;
-            }
-
-            if (_morganaPreShootCoreGo == null)
-            {
-                _morganaPreShootCoreGo = new GameObject("MorganaPreShootCore");
-                _morganaPreShootCoreSr = _morganaPreShootCoreGo.AddComponent<SpriteRenderer>();
-                _morganaPreShootCoreSr.sprite = PixelSpriteFactory.GetRingSprite(
-                    "morgana_preshoot_core",
-                    32,
-                    new Color(1f, 0.94f, 0.65f, 0.85f),
-                    Color.white,
-                    3.2f);
-                _morganaPreShootCoreSr.sortingOrder = 5495;
-            }
-
-            if (_morganaPreShootLineGos == null || _morganaPreShootLineGos.Length != MorganaPreShootMaxLines)
-            {
-                _morganaPreShootLineGos = new GameObject[MorganaPreShootMaxLines];
-                _morganaPreShootLineSrs = new SpriteRenderer[MorganaPreShootMaxLines];
-            }
-
-            Sprite rectSp = PixelSpriteFactory.GetSolidRectSprite("morgana_preshoot_line_rect", 8, 8, Color.white, 8f);
-            for (int i = 0; i < MorganaPreShootMaxLines; i++)
-            {
-                if (_morganaPreShootLineGos[i] == null)
-                {
-                    GameObject go = new GameObject("MorganaPreShootLine_" + i);
-                    SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-                    sr.sprite = rectSp;
-                    sr.sortingOrder = 5425;
-                    go.SetActive(false);
-                    _morganaPreShootLineGos[i] = go;
-                    _morganaPreShootLineSrs[i] = sr;
-                }
-            }
+            if (_morganaPreShootCoreGo != null) return;
+            _morganaPreShootCoreGo = new GameObject("MorganaPreShootCore");
+            _morganaPreShootCoreSr = _morganaPreShootCoreGo.AddComponent<SpriteRenderer>();
+            _morganaPreShootCoreSr.sortingOrder = 5495;
         }
 
         private void UpdateMorganaPreShootVisuals(float prog)
         {
-            if (_morganaPreShootRingGo == null || _morganaPreShootCoreGo == null) return;
-
-            // Subtle calm antique-gold staff anticipation (no large flashing ring or white glare)
-            Color chargeCol = MorganaSoftGold;
-
-            float hover = Mathf.Sin(_morganaAnimT * 3.8f) * 0.20f + 0.22f * EaseOutCubic(prog);
-            Vector2 center = _morganaPos + Vector2.up * (0.78f + hover);
-            float pulse = 0.5f + 0.5f * Mathf.Sin(prog * Mathf.PI * 3f);
-
-            // 1. Suppress large distracting contracting ring over Morgana
-            _morganaPreShootRingGo.SetActive(false);
-
-            // 2. Small, gentle antique-gold glint on Morgana's staff tip
-            bool facingLeft = _playerPos.x < _morganaPos.x;
-            float sideOff = facingLeft ? -0.58f : 0.58f;
-            Vector2 orbPos = new Vector2(_morganaPos.x + sideOff, _morganaPos.y + 1.48f + hover);
+            UpdateMorganaChargeOrbs(prog);
+            if (_morganaPreShootCoreGo == null) return;
             _morganaPreShootCoreGo.SetActive(true);
-            _morganaPreShootCoreGo.transform.position = new Vector3(orbPos.x, orbPos.y, 0f);
-            float coreScale = Mathf.Lerp(0.14f, 0.42f, prog);
-            _morganaPreShootCoreGo.transform.localScale = Vector3.one * coreScale;
-            if (_morganaPreShootCoreSr != null)
-                _morganaPreShootCoreSr.color = new Color(chargeCol.r, chargeCol.g, chargeCol.b, 0.22f + 0.26f * prog);
-
-            // 3. Directional aim preview lines (OrbFan cone / LanceStorm radial spokes)
-            if (_morganaPreShootLineGos == null) return;
-            for (int i = 0; i < _morganaPreShootLineGos.Length; i++)
-            {
-                if (_morganaPreShootLineGos[i] != null)
-                    _morganaPreShootLineGos[i].SetActive(false);
-            }
-
-            if (_morganaPreShootKind == MorganaPreShootKind.OrbFan && !IsPlayerInvisible())
-            {
-                float halfRad = (_morganaPreShootSpreadDeg * 0.5f) * Mathf.Deg2Rad;
-                float[] angles = { _morganaPreShootAimAngle - halfRad, _morganaPreShootAimAngle, _morganaPreShootAimAngle + halfRad };
-                bool locked = prog >= 0.45f;
-                float lineLen = Mathf.Lerp(3.5f, 7.5f, EaseOutCubic(prog));
-                float lineW = locked ? 0.07f : 0.05f;
-                float lineAlpha = (locked ? 0.18f : 0.12f) * Mathf.Lerp(0.45f, 1.0f, prog);
-                Color lineCol = chargeCol;
-
-                for (int i = 0; i < angles.Length && i < _morganaPreShootLineGos.Length; i++)
-                {
-                    float a = angles[i];
-                    Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                    Vector2 mid = center + dir * (lineLen * 0.5f);
-                    GameObject go = _morganaPreShootLineGos[i];
-                    SpriteRenderer sr = _morganaPreShootLineSrs[i];
-                    go.SetActive(true);
-                    go.transform.position = new Vector3(mid.x, mid.y, 0f);
-                    go.transform.rotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
-                    go.transform.localScale = new Vector3(lineLen, i == 1 ? lineW * 1.25f : lineW, 1f);
-                    sr.color = new Color(lineCol.r, lineCol.g, lineCol.b, i == 1 ? lineAlpha : lineAlpha * 0.72f);
-                }
-            }
-            else if (_morganaPreShootKind == MorganaPreShootKind.LanceStorm)
-            {
-                int spokeCount = Mathf.Min(MorganaPreShootMaxLines, _morganaIsNgPlusDuel ? 8 : 8);
-                float lineLen = Mathf.Lerp(2.4f, 5.8f, EaseOutCubic(prog));
-                float lineW = 0.06f;
-                float lineAlpha = 0.16f * prog;
-                Color lineCol = chargeCol;
-
-                for (int i = 0; i < spokeCount; i++)
-                {
-                    float a = _morganaLanceWaveAngleOffset + i * (Mathf.PI * 2f / spokeCount);
-                    Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                    Vector2 mid = center + dir * (lineLen * 0.5f);
-                    GameObject go = _morganaPreShootLineGos[i];
-                    SpriteRenderer sr = _morganaPreShootLineSrs[i];
-                    go.SetActive(true);
-                    go.transform.position = new Vector3(mid.x, mid.y, 0f);
-                    go.transform.rotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
-                    go.transform.localScale = new Vector3(lineLen, lineW, 1f);
-                    sr.color = new Color(lineCol.r, lineCol.g, lineCol.b, lineAlpha);
-                }
-            }
-            else if (_morganaPreShootKind == MorganaPreShootKind.CurseWave || _morganaPreShootKind == MorganaPreShootKind.EclipseBeams)
-            {
-                float lineLen = Mathf.Lerp(1.4f, 3.2f, prog);
-                float lineW = 0.05f;
-                float lineAlpha = 0.14f * prog;
-                Color lineCol = chargeCol;
-                for (int i = 0; i < 4; i++)
-                {
-                    float a = _morganaAnimT * 2.2f + i * (Mathf.PI * 0.5f);
-                    Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                    Vector2 mid = center + dir * (lineLen * 0.5f);
-                    GameObject go = _morganaPreShootLineGos[i];
-                    SpriteRenderer sr = _morganaPreShootLineSrs[i];
-                    go.SetActive(true);
-                    go.transform.position = new Vector3(mid.x, mid.y, 0f);
-                    go.transform.rotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
-                    go.transform.localScale = new Vector3(lineLen, lineW, 1f);
-                    sr.color = new Color(lineCol.r, lineCol.g, lineCol.b, lineAlpha);
-                }
-            }
+            _morganaPreShootCoreSr.sprite = MorganaFxArt.Once("charge", prog); // filets rouges aspires vers le baton
+            Vector2 tip = GetMorganaStaffTip();
+            _morganaPreShootCoreGo.transform.position = new Vector3(tip.x, tip.y, 0f);
+            _morganaPreShootCoreGo.transform.localScale = Vector3.one * (MorganaUsesBossArt ? 0.95f : 0.70f);
+            _morganaPreShootCoreSr.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.55f, 1f, prog));
         }
 
         private void HideMorganaPreShootVisuals()
         {
-            if (_morganaPreShootRingGo != null) _morganaPreShootRingGo.SetActive(false);
+            HideMorganaChargeOrbs();
             if (_morganaPreShootCoreGo != null) _morganaPreShootCoreGo.SetActive(false);
-            if (_morganaPreShootLineGos != null)
-            {
-                for (int i = 0; i < _morganaPreShootLineGos.Length; i++)
-                {
-                    if (_morganaPreShootLineGos[i] != null)
-                        _morganaPreShootLineGos[i].SetActive(false);
-                }
-            }
         }
 
         private void DestroyMorganaPreShootVisuals()
         {
-            if (_morganaPreShootRingGo != null) Destroy(_morganaPreShootRingGo);
+            DestroyMorganaChargeOrbs();
             if (_morganaPreShootCoreGo != null) Destroy(_morganaPreShootCoreGo);
-            _morganaPreShootRingGo = null;
-            _morganaPreShootRingSr = null;
             _morganaPreShootCoreGo = null;
             _morganaPreShootCoreSr = null;
-            if (_morganaPreShootLineGos != null)
-            {
-                for (int i = 0; i < _morganaPreShootLineGos.Length; i++)
-                {
-                    if (_morganaPreShootLineGos[i] != null)
-                        Destroy(_morganaPreShootLineGos[i]);
-                    _morganaPreShootLineGos[i] = null;
-                    if (_morganaPreShootLineSrs != null)
-                        _morganaPreShootLineSrs[i] = null;
-                }
-            }
             _morganaPreShootKind = MorganaPreShootKind.None;
             _morganaPreShootElapsed = 0f;
             _morganaPreShootGlobalGap = 0f;

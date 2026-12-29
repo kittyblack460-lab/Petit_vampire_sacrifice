@@ -446,12 +446,8 @@ namespace CrimsonCampus
                 _auraPowerVisual01 = Mathf.MoveTowards(_auraPowerVisual01, targetPower01, dt * 1.8f);
 
             _auraSr.sprite = VfxSpriteAtlas.GetCharmAuraSprite(_auraPowerVisual01);
-            float rotSpeed = Mathf.Lerp(16f, 28f, _auraPowerVisual01);
-            _auraSr.transform.Rotate(0f, 0f, dt * rotSpeed);
 
-            float auraR = GetCharmAuraRadius();
-            float pulse = Mathf.Sin(Time.time * 4f) * 0.12f;
-            float r = auraR + pulse;
+            float r = GetCharmAuraRadius();
             Vector3 ps = _playerGo.transform.localScale;
             float invX = Mathf.Abs(ps.x) > 0.01f ? 1f / ps.x : 1f;
             float invY = Mathf.Abs(ps.y) > 0.01f ? 1f / ps.y : 1f;
@@ -514,14 +510,12 @@ namespace CrimsonCampus
             }
             if (IsMorganaDuelActive())
             {
-                // Keep the Morgana boss arena calm and eye-friendly: soften the player's charm aura ring
+                // Le cercle rose du guide montre la portee du charme (MorganaObjective.cs) : l'aura reste en fond
                 Color dc = _auraSr.color;
-                dc.r = Mathf.Lerp(dc.r, 0.85f, 0.45f);
-                dc.g = Mathf.Lerp(dc.g, 0.18f, 0.45f);
-                dc.b = Mathf.Lerp(dc.b, 0.30f, 0.45f);
-                dc.a *= 0.16f;
+                dc.a *= _morganaObjective == MorganaObjectiveKind.Charm || _morganaObjective == MorganaObjectiveKind.Stunned ? 0.70f : 0.22f;
                 _auraSr.color = dc;
             }
+            StepCharmAuraRing(dt);
             UpdateBloodShieldVisual(dt);
         }
 
@@ -599,21 +593,24 @@ namespace CrimsonCampus
             VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
             bool hasGoldenGothic = appearance.OutfitId == "golden_gothic";
             bool showKingCrown = hasKingRegalia && appearance.ShowCrown;
-            _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
-                _state.upgrades.Contains("hair"),
-                _state.upgrades.Contains("eyes"),
-                _state.upgrades.Contains("fangs"),
-                _state.upgrades.Contains("cape"),
-                _state.upgrades.Contains("rose"),
-                _state.upgrades.Contains("wings"),
-                _playerDir,
-                frame,
-                isIdle,
-                showKingCrown,
-                hasKingRegalia,
-                hasGoldenGothic,
-                appearance
-            );
+            if (!TryApplyPlayerDesign(isIdle))
+            {
+                _playerSr.sprite = PixelSpriteFactory.GetVampireSprite(
+                    _state.upgrades.Contains("hair"),
+                    _state.upgrades.Contains("eyes"),
+                    _state.upgrades.Contains("fangs"),
+                    _state.upgrades.Contains("cape"),
+                    _state.upgrades.Contains("rose"),
+                    _state.upgrades.Contains("wings"),
+                    _playerDir,
+                    frame,
+                    isIdle,
+                    showKingCrown,
+                    hasKingRegalia,
+                    hasGoldenGothic,
+                    appearance
+                );
+            }
             // Apparition etheree clair de lune/opale en Invisibilite, ou affaibli apres fuite dans un arbre
             if (invisible)
                 _playerSr.color = GetEtherealInvisPlayerTint();

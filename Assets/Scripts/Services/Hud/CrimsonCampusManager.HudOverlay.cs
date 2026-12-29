@@ -77,7 +77,8 @@ namespace CrimsonCampus
 
         private void DrawWorldLabels()
         {
-            if (IsVictorySequenceActive() || _showVictoryOverlay || _morganaMode == MorganaMode.DuelDefeat) return;
+            // Duel de Morgana : le bandeau du but et la balise d'or remplacent cette etiquette
+            if (IsVictorySequenceActive() || _showVictoryOverlay || IsMorganaDuelActive()) return;
 
             int girls = GetTotalGirls();
             float distAltar = Vector2.Distance(_playerPos, WorldConfig.AltarPos);
@@ -85,9 +86,8 @@ namespace CrimsonCampus
             bool bossReady = IsCurrentSealReadyForBoss();
             bool firstSelfSacReady = IsFirstSelfSacrificeReady();
             bool altarBlocked = IsAltarBlockedByVarehim();
-            bool morganaAltarBlocked = IsAltarBlockedByMorgana();
 
-            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || altarBlocked || morganaAltarBlocked || IsMorganaDuelActive() || distAltar < 10f)
+            if (girls > 0 || atAltar || bossReady || firstSelfSacReady || altarBlocked || distAltar < 10f)
             {
                 Vector3 altarScreen = _cam.WorldToScreenPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                 if (altarScreen.z > 0)
@@ -105,51 +105,6 @@ namespace CrimsonCampus
                             $"ERWACHTER VAREHIM: ALTAR GESPERRT ({secs}s)",
                             $"VAREHIM RISVEGLIATO: ALTARE BLOCCATO ({secs}s)",
                             $"VAREHIM DESPERTO: ALTAR BLOQUEADO ({secs}s)");
-                    }
-                    else if (IsMorganaDuelActive())
-                    {
-                        int anchors = CountActiveMorganaAnchors();
-                        if (_morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition)
-                        {
-                            txt = CrimsonLoc.Pick("AUTEL SCELLE - MORGANA INVULNERABLE", "ALTAR SEALED - MORGANA INVULNERABLE", "ALTAR SELLADO - MORGANA INVULNERABLE");
-                        }
-                        else if (anchors > 0 || _morganaAltarSealed)
-                        {
-                            txt = CrimsonLoc.Pick6(
-                                $"AUTEL SCELLE : BRISE {anchors} ANCRE(S) !",
-                                $"ALTAR SEALED: BREAK {anchors} ANCHOR(S)!",
-                                $"ALTAR SELLADO: ROMPE {anchors} ANCLA(S)!",
-                                $"ALTAR VERSIEGELT: BRICH {anchors} ANKER!",
-                                $"ALTARE SIGILLATO: SPEZZA {anchors} ANCORA(E)!",
-                                $"ALTAR SELADO: QUEBRE {anchors} ANCORA(S)!");
-                            highlightGold = true;
-                        }
-                        else
-                        {
-                            int eff = GetMorganaEffectiveRitualFollowers();
-                            int minNeed = GetMorganaMinRitualFollowers();
-                            if (eff >= minNeed)
-                            {
-                                txt = CrimsonLoc.Pick6(
-                                    $"FRAPPE MORGANA ! [{GetActionHint("sacrifice")}] ({eff} FIDELES)",
-                                    $"STRIKE MORGANA! [{GetActionHint("sacrifice")}] ({eff} FOLLOWERS)",
-                                    $"GOLPEA A MORGANA! [{GetActionHint("sacrifice")}] ({eff} FIELES)",
-                                    $"TRIFF MORGANA! [{GetActionHint("sacrifice")}] ({eff} ANHANGERINNEN)",
-                                    $"COLPISCI MORGANA! [{GetActionHint("sacrifice")}] ({eff} FEDELI)",
-                                    $"GOLPEIE MORGANA! [{GetActionHint("sacrifice")}] ({eff} FIEIS)");
-                                highlightGold = true;
-                            }
-                            else
-                            {
-                                txt = CrimsonLoc.Pick6(
-                                    $"AUTEL LIBERE : CORTEGE {eff} / {minNeed}",
-                                    $"ALTAR OPEN: COVEN {eff} / {minNeed}",
-                                    $"ALTAR LIBRE: SEQUITO {eff} / {minNeed}",
-                                    $"ALTAR OFFEN: GEFOLGE {eff} / {minNeed}",
-                                    $"ALTARE LIBERO: CORTEO {eff} / {minNeed}",
-                                    $"ALTAR LIVRE: CORTEJO {eff} / {minNeed}");
-                            }
-                        }
                     }
                     else if (atAltar && girls > 0)
                     {

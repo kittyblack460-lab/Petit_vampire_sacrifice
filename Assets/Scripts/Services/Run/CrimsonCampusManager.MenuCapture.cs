@@ -29,6 +29,42 @@ namespace CrimsonCampus
                 return;
             }
 
+            string morganaDir = GetCliArgValue("-captureMorgana");
+            if (!string.IsNullOrEmpty(morganaDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunMorganaCapture(morganaDir));
+                return;
+            }
+
+            string designDir = GetCliArgValue("-captureDesigns");
+            if (!string.IsNullOrEmpty(designDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunCharacterDesignCapture(designDir));
+                return;
+            }
+
+            string contourDir = GetCliArgValue("-captureContours");
+            if (!string.IsNullOrEmpty(contourDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunCharacterContourCapture(contourDir));
+                return;
+            }
+
+            string vampireDir = GetCliArgValue("-captureVampires");
+            if (!string.IsNullOrEmpty(vampireDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunVampireLookCapture(vampireDir));
+                return;
+            }
+
             string clarityDir = GetCliArgValue("-captureProgressClarity");
             if (!string.IsNullOrEmpty(clarityDir))
             {

@@ -14,9 +14,10 @@ namespace CrimsonCampus
 
         // =====================================================================
         // DUEL FINAL DE RITUEL CONTRE MORGANA (A 100% / 10T SANG)
-        // - Carte Principale : 6 Sceaux (3 Phases strictes, ~1 min) -> Roi Vampire
-        // - Cartes New Game+ : 12 Sceaux (3 Phases strictes, ~2 min) -> Victoire Extra
-        // - Etats : DuelIntro (10.0s) -> DuelActive -> PhaseTransition (2.2s/2.5s) -> DuelDefeat (2.8s)
+        // - Carte Principale : 5 cristaux (actes 1 / 2 / 2) -> Roi Vampire
+        // - Cartes New Game+ : 9 cristaux (actes 2 / 3 / 4) -> Victoire Extra
+        // - Regles et equite : MorganaRules.cs
+        // - Etats : DuelIntro (10.0s) -> DuelActive -> PhaseTransition (3.0s/3.4s) -> DuelDefeat (4.0s, MorganaStrikeFx.cs)
         // =====================================================================
         private void TryStartMorganaFinalDuel()
         {
@@ -35,7 +36,7 @@ namespace CrimsonCampus
             // Parametrage dynamique Normal vs New Game+
             _morganaIsNgPlusDuel = IsNgPlusMapActive();
             _morganaThemeScenario = GetActiveNgPlusScenario();
-            _morganaShieldMaxSeals = _morganaIsNgPlusDuel ? MorganaDefaultNgPlusSeals : MorganaDefaultNormalSeals;
+            _morganaShieldMaxSeals = GetMorganaTotalCrystals();
             _morganaShieldSeals = _morganaShieldMaxSeals;
             _morganaPrevSealsForGhost = _morganaShieldMaxSeals;
             _morganaSealDamageGhostTimer = 0f;
@@ -46,6 +47,8 @@ namespace CrimsonCampus
             _morganaTransitionBurstDone = false;
             _morganaHitFlashTimer = 0f;
             _morganaStunTimer = 0f;
+            _morganaStrikeStunLeft = 0f;
+            _morganaKnockVel = Vector2.zero;
             _morganaCounterStacks = 0;
             _morganaFreezeElapsed = 0f;
             _morganaFreezeBroken = false;
@@ -155,7 +158,7 @@ namespace CrimsonCampus
                         _audio?.PlayAt("ice_shatter", _morganaPos);
                         TriggerShake(0.24f, 0.24f);
                         SpawnFloatLabel(
-                            _morganaPos + Vector2.up * 2.4f,
+                            _morganaPos + Vector2.up * GetMorganaHeadHeight(),
                             CrimsonLoc.Pick("GLACE BRISEE !", "ICE SHATTERED!", "HIELO ROTO!"),
                             GameCatalog.Hex("#bae6fd"));
                     }
@@ -184,6 +187,7 @@ namespace CrimsonCampus
                 _morganaLastKnownPlayerPos = _playerPos;
 
             UpdateMorganaArenaAndAnchors(worldDt, realDt);
+            UpdateMorganaKnockback(realDt);
 
             if (_morganaMode == MorganaMode.DuelIntro)
             {
@@ -198,17 +202,22 @@ namespace CrimsonCampus
                 float dur = Mathf.Max(0.2f, _morganaTransitionDuration);
                 float t = Mathf.Clamp01(_morganaModeElapsed / dur);
                 Vector2 altarHoverPos = WorldConfig.AltarPos + new Vector2(0f, 5.6f);
-                _morganaPos = Vector2.Lerp(_morganaPos, altarHoverPos, Mathf.Min(1f, realDt * 4.5f));
-                float lift = Mathf.Sin(t * Mathf.PI) * 1.65f;
+                bool hurt = _morganaModeElapsed < MorganaTransHurtSec;
+                if (!hurt) _morganaPos = Vector2.Lerp(_morganaPos, altarHoverPos, Mathf.Min(1f, realDt * 5.5f));
+                float rise = Mathf.Clamp01((_morganaModeElapsed - MorganaTransHurtSec) / Mathf.Max(0.1f, dur - MorganaTransHurtSec));
+                float lift = Mathf.Sin(rise * Mathf.PI) * (_morganaTargetPhase >= 3 ? 2.6f : 1.8f);
                 _morganaCastPoseTimer = 0.25f;
 
-                if (!_morganaTransitionBurstDone && t >= 0.45f)
+                if (!_morganaTransitionBurstDone && t >= 0.5f)
                 {
                     _morganaTransitionBurstDone = true;
                     _morganaDuelPhase = _morganaTargetPhase;
                     _audio?.Play("wolf_boss_shockwave");
-                    TriggerShake(0.14f, 0.12f);
-                    SpawnMorganaShockwave(_morganaPos, _morganaDuelPhase >= 3 ? 10.2f : 9.2f);
+                    TriggerShake(0.34f, 0.30f);
+                    SpawnMorganaGoldenGleam(_morganaPos + Vector2.up * GetMorganaChestHeight(), 10f, 0.9f, 0.6f);
+                    PlayMorganaFx("eclipse_onde", _morganaPos + Vector2.up * 0.3f, 3.2f, 0.75f, -9927);
+                    SpawnBurst(_morganaPos + Vector2.up * GetMorganaChestHeight(), 24, MorganaSignatureViolet);
+                    SpawnMorganaShockwave(_morganaPos, _morganaDuelPhase >= 3 ? 10.2f : 9.2f, 0f, true);
                 }
 
                 UpdateMorganaDuelVisuals(realDt, 1f, lift);
@@ -230,107 +239,7 @@ namespace CrimsonCampus
 
             if (_morganaMode == MorganaMode.DuelDefeat)
             {
-                const float defeatDur = 2.45f;
-                _morganaModeElapsed += realDt;
-                float elapsed = _morganaModeElapsed;
-                float dtScale = elapsed < 0.28f ? 0.08f : 1.0f;
-
-                if (elapsed < 0.28f)
-                {
-                    // Acte 1 (0.00s -> 0.28s) : Hit-Stop & gel d'impact avec vibration cristalline
-                    float act1T = Mathf.Clamp01(elapsed / 0.28f);
-                    Vector2 shatterJitter = new Vector2(
-                        Mathf.Sin(elapsed * 165f),
-                        Mathf.Cos(elapsed * 142f)) * (0.14f * (1f - act1T * 0.25f));
-                    UpdateMorganaDuelVisuals(realDt * dtScale, 1f, 0.12f * act1T, shatterJitter);
-
-                    if (_morganaAntagSr != null)
-                    {
-                        float flash = 0.5f + 0.5f * Mathf.Sin(elapsed * 24f);
-                        Color hitCol = Color.Lerp(Color.white, MorganaSoftGold, 0.35f + 0.35f * flash);
-                        _morganaAntagSr.color = new Color(hitCol.r, hitCol.g, hitCol.b, 1f);
-                    }
-                }
-                else if (elapsed < 2.00f)
-                {
-                    // Acte 2 (0.28s -> 2.00s) : Eclatement & dissipation spiralee or-violet
-                    float act2T = Mathf.Clamp01((elapsed - 0.28f) / 1.72f);
-                    float lift = EaseOutCubic(act2T) * 2.95f;
-                    float fade = Mathf.Lerp(1f, 0.24f, act2T * act2T);
-                    Vector2 jitter = UnityEngine.Random.insideUnitCircle * (0.16f * (1f - act2T * 0.65f));
-                    UpdateMorganaDuelVisuals(realDt * dtScale, fade, lift, jitter);
-
-                    // Dissipation propre de l'Eclipse vers 0
-                    float eclipseCeiling = 0.35f * (1f - act2T);
-                    _morganaEclipseBlend = Mathf.Min(
-                        Mathf.MoveTowards(_morganaEclipseBlend, 0f, realDt * 0.9f),
-                        eclipseCeiling);
-
-                    // Contraction & effacement du portail et de l'aura obscure
-                    float collapse = Mathf.Clamp01(1f - act2T * 1.15f);
-                    if (_morganaPortalGo != null && _morganaPortalSr != null)
-                    {
-                        _morganaPortalGo.transform.localScale *= collapse;
-                        Color pc = _morganaPortalSr.color;
-                        _morganaPortalSr.color = new Color(pc.r, pc.g, pc.b, pc.a * collapse);
-                    }
-                    if (_morganaAntagAuraGo != null && _morganaAntagAuraSr != null)
-                    {
-                        _morganaAntagAuraGo.transform.localScale *= collapse;
-                        Color ac = _morganaAntagAuraSr.color;
-                        _morganaAntagAuraSr.color = new Color(ac.r, ac.g, ac.b, ac.a * collapse);
-                    }
-
-                    // Quelques etincelles dorees discretes autour de Morgana en elevation
-                    if (UnityEngine.Random.value < realDt * 4f)
-                    {
-                        float spiralAng = elapsed * 6.5f;
-                        float spiralRad = Mathf.Lerp(0.45f, 1.35f, act2T);
-                        Vector2 spiralPos = _morganaPos
-                            + Vector2.up * (0.75f + lift * 0.85f)
-                            + new Vector2(Mathf.Cos(spiralAng) * spiralRad, Mathf.Sin(spiralAng) * spiralRad * 0.62f);
-                        SpawnBurst(spiralPos, 1, MorganaSoftGold);
-                    }
-                }
-                else
-                {
-                    // Acte 3 (2.00s -> 2.45s) : Respiration limpide & implosion lumineuse
-                    float act3T = Mathf.Clamp01((elapsed - 2.00f) / (defeatDur - 2.00f));
-                    float fade = Mathf.Lerp(0.24f, 0f, act3T);
-                    float lift = 2.95f + act3T * 0.55f;
-                    UpdateMorganaDuelVisuals(realDt, fade, lift, Vector2.zero);
-
-                    _morganaEclipseBlend = Mathf.MoveTowards(_morganaEclipseBlend, 0f, realDt * 1.4f);
-                    if (_morganaAntagGo != null && _morganaAntagSr != null)
-                    {
-                        float pinch = Mathf.Max(0.05f, 1f - act3T * 0.85f);
-                        _morganaAntagGo.transform.localScale *= pinch;
-                        Color impCol = Color.Lerp(GameCatalog.Hex("#fef08a"), GameCatalog.Hex("#e2e8f0"), act3T);
-                        _morganaAntagSr.color = new Color(impCol.r, impCol.g, impCol.b, fade);
-                    }
-                    if (_morganaPortalSr != null)
-                        _morganaPortalSr.color = new Color(1f, 1f, 1f, 0f);
-                    if (_morganaAntagAuraSr != null)
-                        _morganaAntagAuraSr.color = new Color(1f, 1f, 1f, 0f);
-                }
-
-                UpdateMorganaShockwaves(realDt * dtScale);
-
-                if (_morganaModeElapsed >= defeatDur)
-                {
-                    bool wasNgPlus = _morganaIsNgPlusDuel;
-                    Vector2 finalePos = _morganaPos + Vector2.up * 2.4f;
-                    SpawnMorganaGoldenGleam(finalePos, 5.8f, 0.78f, 0.45f);
-                    _morganaEclipseBlend = 0f;
-                    DestroyMorganaVisuals();
-                    ClearMorganaDuelHazards();
-                    _morganaMode = MorganaMode.Inactive;
-                    if (_state != null) _state.morganaFinalDuelPending = false;
-                    if (wasNgPlus)
-                        TriggerExtraMapSpellBreakVictory();
-                    else
-                        TriggerEternalNightVictory();
-                }
+                UpdateMorganaDefeat(realDt);
                 return;
             }
 
@@ -338,24 +247,27 @@ namespace CrimsonCampus
             float bossDt = ComputeMorganaBossDt(worldDt, realDt);
             if (_morganaStunTimer > 0f)
                 _morganaStunTimer = Mathf.Max(0f, _morganaStunTimer - realDt);
+            if (_morganaStrikeStunLeft > 0f)
+                _morganaStrikeStunLeft = Mathf.Max(0f, _morganaStrikeStunLeft - realDt);
 
-            bool canAct = bossDt > 0.00001f && _morganaStunTimer <= 0f;
+            bool heldByRitual = IsMorganaHeldByRitual();
+            if (heldByRitual) HoldMorganaDuringRitual();
+            bool canAct = bossDt > 0.00001f && _morganaStunTimer <= 0f && !heldByRitual;
             if (!canAct && IsMorganaPreShooting())
                 CancelMorganaPreShoot();
-            if (canAct && _morganaTeleportTelegraphLeft <= 0f)
+            if (canAct && _morganaTeleportTelegraphLeft <= 0f && !IsMorganaRooted())
             {
                 float orbitSpeed = _morganaDuelPhase >= 3 ? 0.52f : (_morganaDuelPhase == 2 ? 0.40f : 0.30f);
                 if (_morganaIsNgPlusDuel) orbitSpeed *= 1.10f;
-                if (IsMorganaPreShooting()) orbitSpeed *= 0.22f;
                 _morganaOrbitAngle += bossDt * orbitSpeed;
 
                 float orbitRx = _morganaDuelPhase >= 3 ? 8.2f : 7.0f;
-                float orbitRy = _morganaDuelPhase >= 3 ? 6.6f : 5.6f;
+                float orbitRy = _morganaDuelPhase >= 3 ? 5.8f : 5.2f;
                 Vector2 desired = WorldConfig.AltarPos + new Vector2(
                     Mathf.Cos(_morganaOrbitAngle) * orbitRx,
                     Mathf.Sin(_morganaOrbitAngle) * orbitRy);
                 if (!IsPointBlocked(desired.x, desired.y, 0.85f))
-                    _morganaPos = Vector2.Lerp(_morganaPos, desired, Mathf.Min(1f, bossDt * (IsMorganaPreShooting() ? 2.2f : 3.8f)));
+                    _morganaPos = Vector2.Lerp(_morganaPos, desired, Mathf.Min(1f, bossDt * 3.8f));
             }
 
             UpdateMorganaDuelVisuals(realDt, 1f, 0f);
@@ -390,14 +302,13 @@ namespace CrimsonCampus
             }
 
             float hover = Mathf.Sin(_morganaAnimT * 3.8f) * 0.20f + extraLift + preLift;
-            Vector2 drawPos = _morganaPos + extraOffset + preTremor;
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
+            Vector2 drawPos = _morganaPos + extraOffset + preTremor + _morganaRecoil;
             bool frozenNow = IsFreezeSuperActive() && !_morganaFreezeBroken;
 
             if (_morganaAntagGo != null && _morganaAntagSr != null)
             {
                 _morganaAntagGo.transform.position = new Vector3(drawPos.x, drawPos.y + hover, 0f);
-                float baseScale = _morganaDuelPhase >= 3 ? 1.50f : (_morganaDuelPhase == 2 ? 1.38f : 1.30f);
+                float baseScale = GetMorganaBaseScale();
                 float hitScale = _morganaHitFlashTimer > 0f ? (1f + 0.16f * Mathf.Sin(_morganaHitFlashTimer * 40f)) : 1f;
                 float uniformS = baseScale * hitScale * Mathf.Lerp(0.45f, 1f, alpha);
                 if (preShooting)
@@ -418,9 +329,8 @@ namespace CrimsonCampus
                     _morganaAntagGo.transform.localScale = Vector3.one * uniformS;
                 }
 
-                MorganaAnimPose pose = GetCurrentMorganaAnimPose();
-                int frameToDraw = pose == MorganaAnimPose.PreShootWindup ? GetMorganaPreShootAnimFrame() : _morganaAnimFrame;
-                _morganaAntagSr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, frameToDraw, _morganaDuelPhase >= 3);
+                Sprite duelSprite = GetMorganaDuelSprite();
+                if (duelSprite != null) _morganaAntagSr.sprite = duelSprite;
                 _morganaAntagSr.flipX = _playerPos.x < _morganaPos.x;
                 _morganaAntagSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 12;
 
@@ -432,10 +342,10 @@ namespace CrimsonCampus
                 else if (_morganaStunTimer > 0f)
                     tint = Color.Lerp(Color.white, MorganaSoftGold, 0.20f);
                 else if (preShooting)
-                    tint = Color.Lerp(Color.white, MorganaSoftGold, 0.12f * preProg);
+                    tint = Color.Lerp(Color.white, MorganaDangerRed, 0.18f * preProg);
                 else
                     tint = Color.white;
-                _morganaAntagSr.color = new Color(tint.r, tint.g, tint.b, alpha);
+                _morganaAntagSr.color = new Color(tint.r, tint.g, tint.b, alpha * UpdateMorganaOcclusionFade(dt));
             }
 
             if (_morganaPortalGo != null && _morganaPortalSr != null)
@@ -444,20 +354,23 @@ namespace CrimsonCampus
                     ? Mathf.Max(alpha, Mathf.Clamp01(_morganaModeElapsed / 0.85f))
                     : alpha;
                 _morganaPortalGo.transform.position = new Vector3(drawPos.x, drawPos.y - 0.18f, 0f);
-                _morganaPortalGo.transform.Rotate(0f, 0f, dt * 32f);
-                float ps = (1.45f + 0.05f * Mathf.Sin(_morganaAnimT * 2.6f)) * portalVis;
+                _morganaPortalSr.transform.Rotate(0f, 0f, dt * 32f);
+                float bodyK = MorganaUsesBossArt ? 1.5f : 1f;
+                float ps = (1.45f + 0.05f * Mathf.Sin(_morganaAnimT * 2.6f)) * portalVis * bodyK;
                 _morganaPortalGo.transform.localScale = new Vector3(ps, ps * 0.54f, 1f);
-                _morganaPortalSr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, 0.14f * portalVis);
+                _morganaPortalSr.color = new Color(1f, 1f, 1f, 0.80f * portalVis);
             }
 
             if (_morganaAntagAuraGo != null && _morganaAntagAuraSr != null)
             {
-                _morganaAntagAuraGo.transform.position = new Vector3(drawPos.x, drawPos.y + 0.50f + hover * 0.4f, 0f);
-                float baseAura = 1.75f;
-                float shieldScale = (_morganaShieldSeals > 0 ? baseAura : 1.05f) + 0.06f * Mathf.Sin(_morganaAnimT * 2.8f);
+                _morganaAntagAuraGo.transform.position = new Vector3(drawPos.x, drawPos.y + (MorganaUsesBossArt ? 2.3f : 1.1f) + hover, 0f);
+                float baseAura = MorganaUsesBossArt ? 1.25f : 0.75f;
+                float shieldScale = (_morganaShieldSeals > 0 ? baseAura : baseAura * 0.7f) + 0.03f * Mathf.Sin(_morganaAnimT * 2.8f);
+                _morganaAntagAuraSr.sprite = MorganaFxArt.Loop("aura", _morganaAnimT, 9f);
+                _morganaAntagAuraSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 10;
                 _morganaAntagAuraGo.transform.localScale = Vector3.one * (shieldScale * alpha);
-                Color aCol = frozenNow ? GameCatalog.Hex("#38bdf8") : MorganaSoftGold;
-                _morganaAntagAuraSr.color = new Color(aCol.r, aCol.g, aCol.b, (_morganaShieldSeals > 0 ? 0.08f : 0.04f) * alpha);
+                Color aCol = frozenNow ? GameCatalog.Hex("#bae6fd") : Color.white;
+                _morganaAntagAuraSr.color = new Color(aCol.r, aCol.g, aCol.b, (_morganaShieldSeals > 0 ? 0.75f : 0.35f) * alpha * _morganaOcclusionFade);
             }
 
             // Cristaux du Bouclier Lunaire en orbite autour de Morgana
@@ -466,6 +379,9 @@ namespace CrimsonCampus
                 ? Mathf.Clamp(Mathf.CeilToInt(_morganaIntroCrystalsLit01 * _morganaShieldMaxSeals), 0, _morganaShieldSeals)
                 : _morganaShieldSeals;
             int intactCount = isIntro ? Mathf.Max(1, _morganaShieldMaxSeals) : Mathf.Max(1, _morganaShieldSeals);
+            string crystalArt = GetMorganaCrystalArt();
+            float orbitK = MorganaUsesBossArt ? 1.45f : 1f;
+            float orbitY = MorganaUsesBossArt ? 2.15f : 0.78f;
             for (int i = 0; i < _morganaCrystalGos.Count; i++)
             {
                 GameObject cGo = _morganaCrystalGos[i];
@@ -477,21 +393,19 @@ namespace CrimsonCampus
                 if (!intact) continue;
 
                 float baseAng = _morganaAnimT * (1.75f + _morganaDuelPhase * 0.45f) + i * (Mathf.PI * 2f / intactCount);
-                float rx = (_morganaDuelPhase >= 3 ? 2.05f : 1.75f) * (preShooting ? Mathf.Lerp(1f, 0.78f, preProg) : 1f);
-                float ry = (_morganaDuelPhase >= 3 ? 1.32f : 1.14f) * (preShooting ? Mathf.Lerp(1f, 0.78f, preProg) : 1f);
+                float rx = orbitK * (_morganaDuelPhase >= 3 ? 2.05f : 1.75f) * (preShooting ? Mathf.Lerp(1f, 0.78f, preProg) : 1f);
+                float ry = orbitK * (_morganaDuelPhase >= 3 ? 1.32f : 1.14f) * (preShooting ? Mathf.Lerp(1f, 0.78f, preProg) : 1f);
                 Vector3 cPos = new Vector3(
                     drawPos.x + Mathf.Cos(baseAng) * rx,
-                    drawPos.y + 0.78f + hover + Mathf.Sin(baseAng) * ry,
+                    drawPos.y + orbitY + hover + Mathf.Sin(baseAng) * ry,
                     0f);
                 cGo.transform.position = cPos;
-                float baseCs = _morganaIsNgPlusDuel ? 0.58f : 0.70f;
-                float pulse = baseCs + 0.08f * Mathf.Sin(_morganaAnimT * 7f + i * 1.2f);
+                float baseCs = (_morganaIsNgPlusDuel ? 0.80f : 1f) * (MorganaUsesBossArt ? 1f : 0.8f);
+                float pulse = baseCs + 0.04f * Mathf.Sin(_morganaAnimT * 7f + i * 1.2f);
                 float cAlpha = isIntro ? Mathf.Max(alpha, 0.92f) : alpha;
                 cGo.transform.localScale = Vector3.one * (pulse * cAlpha);
-                Color cCol = preShooting
-                    ? Color.Lerp(_morganaDuelPhase >= 3 ? secondary : primary, accent, 0.45f + 0.50f * preProg)
-                    : (_morganaDuelPhase >= 3 ? secondary : primary);
-                cSr.color = new Color(cCol.r, cCol.g, cCol.b, cAlpha);
+                cSr.sprite = MorganaFxArt.Loop(crystalArt, _morganaAnimT + i * 0.17f, 10f);
+                cSr.color = new Color(1f, 1f, 1f, cAlpha);
                 cSr.sortingOrder = Mathf.RoundToInt(-cPos.y * 100f) + 18;
             }
         }
@@ -512,7 +426,7 @@ namespace CrimsonCampus
             if (!atAltar || effectiveCount < minReq)
             {
                 SpawnFloatLabel(
-                    _morganaPos + Vector2.up * 2.4f,
+                    _morganaPos + Vector2.up * GetMorganaHeadHeight(),
                     CrimsonLoc.Pick6($"CORTEGE TROP FAIBLE ({effectiveCount}/{minReq})", $"COVEN TOO SMALL ({effectiveCount}/{minReq})", $"SEQUITO MUY PEQUENO ({effectiveCount}/{minReq})", $"GEFOLGE ZU KLEIN ({effectiveCount}/{minReq})", $"CORTEO TROPPO DEBOLE ({effectiveCount}/{minReq})", $"CORTEJO MUITO PEQUENO ({effectiveCount}/{minReq})"),
                     GameCatalog.Hex("#fb7185"));
                 return;
@@ -523,51 +437,31 @@ namespace CrimsonCampus
 
             int rawBreak = effectiveCount >= critReq ? 2 : 1;
 
-            // Verrous de Phase stricts : jamais de phase sautee (4 & 2 en Normal ; 8 & 4 en NG+)
-            int p1Floor = (_morganaShieldMaxSeals * 2) / 3;
-            int p2Floor = _morganaShieldMaxSeals / 3;
-            int phaseFloor = _morganaDuelPhase == 1 ? p1Floor : (_morganaDuelPhase == 2 ? p2Floor : 0);
+            // Un acte n'est jamais saute : la frappe s'arrete au dernier cristal de l'acte
+            int phaseFloor = GetMorganaActFloor(_morganaDuelPhase);
 
             int beforeSeals = _morganaShieldSeals;
             _morganaShieldSeals = Math.Max(phaseFloor, _morganaShieldSeals - rawBreak);
             int actualBroken = Math.Max(1, beforeSeals - _morganaShieldSeals);
-            bool cappedByPhaseLock = (beforeSeals - rawBreak) < phaseFloor;
 
             _morganaPrevSealsForGhost = beforeSeals;
             _morganaSealDamageGhostTimer = 0.90f;
             _morganaLastBrokenSealIndex = _morganaShieldSeals;
 
             _morganaHitFlashTimer = 0.45f;
-            CancelMorganaPreShoot();
-            _morganaOrbCooldown = Mathf.Max(_morganaOrbCooldown, 1.95f);
+            ClearMorganaDuelHazards();
 
-            // Un seul destello dore fin qui s'etend depuis Morgana (zero rayon vif superpose)
-            Vector2 strikeTarget = _morganaPos + Vector2.up * 0.85f;
-            bool willEndOrTransition = _morganaShieldSeals <= 0
-                || (_morganaDuelPhase == 1 && _morganaShieldSeals <= p1Floor)
-                || (_morganaDuelPhase == 2 && _morganaShieldSeals <= p2Floor);
-            if (!willEndOrTransition)
-                SpawnMorganaGoldenGleam(strikeTarget, 6.6f, 0.80f, 0.48f);
-            TriggerShake(0.14f, 0.12f);
+            StartMorganaStrikeFx(actualBroken, _morganaShieldSeals <= 0);
             _audio?.Play("boss_hit");
-
-            // Nettoie les orbes proches pour offrir une respiration apres la frappe
-            for (int i = _morganaOrbs.Count - 1; i >= 0; i--)
-            {
-                if (_morganaOrbs[i]?.Go != null) Destroy(_morganaOrbs[i].Go);
-                _morganaOrbs.RemoveAt(i);
-            }
 
             string hitLabel;
             if (actualBroken >= 2)
-                hitLabel = CrimsonLoc.Pick("RITUEL CRITIQUE ! -2 SCEAUX", "CRITICAL RITUAL! -2 SEALS", "RITUAL CRITICO! -2 SELLOS");
-            else if (cappedByPhaseLock)
-                hitLabel = CrimsonLoc.Pick("PALIER DE PHASE ATTEINT !", "PHASE THRESHOLD REACHED!", "UMBRAL DE FASE ALCANZADO!");
+                hitLabel = CrimsonLoc.Pick6("COUP DOUBLE ! -2 CRISTAUX", "DOUBLE STRIKE! -2 CRYSTALS", "GOLPE DOBLE! -2 CRISTALES", "DOPPELSCHLAG! -2 KRISTALLE", "COLPO DOPPIO! -2 CRISTALLI", "GOLPE DUPLO! -2 CRISTAIS");
             else if (usedCounterBonus)
-                hitLabel = CrimsonLoc.Pick("FRAPPE CONTRE-ECLIPSE ! -1 SCEAU", "COUNTER-ECLIPSE STRIKE! -1 SEAL", "GOLPE CONTRA-ECLIPSE! -1 SELLO");
+                hitLabel = CrimsonLoc.Pick6("CONTRE-ECLIPSE ! -1 CRISTAL", "COUNTER-ECLIPSE! -1 CRYSTAL", "CONTRA-ECLIPSE! -1 CRISTAL", "KONTER-FINSTERNIS! -1 KRISTALL", "CONTRO-ECLISSI! -1 CRISTALLO", "CONTRA-ECLIPSE! -1 CRISTAL");
             else
-                hitLabel = CrimsonLoc.Pick("BOUCLIER FISSURE ! -1 SCEAU", "SHIELD CRACKED! -1 SEAL", "ESCUDO AGRIETADO! -1 SELLO");
-            SpawnFloatLabel(_morganaPos + Vector2.up * 2.65f, hitLabel, GameCatalog.Hex("#fde047"));
+                hitLabel = CrimsonLoc.Pick6("CRISTAL BRISE !", "CRYSTAL SHATTERED!", "CRISTAL ROTO!", "KRISTALL ZERBROCHEN!", "CRISTALLO SPEZZATO!", "CRISTAL QUEBRADO!");
+            SpawnFloatLabel(_morganaPos + Vector2.up * (GetMorganaHeadHeight() + 0.2f), hitLabel, GameCatalog.Hex("#fde047"));
 
             if (_morganaShieldSeals <= 0)
             {
@@ -575,19 +469,14 @@ namespace CrimsonCampus
                 return;
             }
 
-            if (_morganaDuelPhase == 1 && _morganaShieldSeals <= p1Floor)
+            if (_morganaShieldSeals <= phaseFloor)
             {
-                StartMorganaPhaseTransition(2);
-                return;
-            }
-            if (_morganaDuelPhase == 2 && _morganaShieldSeals <= p2Floor)
-            {
-                StartMorganaPhaseTransition(3);
+                StartMorganaPhaseTransition(_morganaDuelPhase + 1);
                 return;
             }
 
-            // Re-scelle l'Autel apres chaque frappe reussie !
-            SpawnMorganaEclipseAnchorsForPhase(_morganaDuelPhase);
+            // Fenetre sure pour charmer le prochain cortege. Les orbes ne reviennent qu'a l'acte suivant.
+            BeginMorganaStrikeStun();
         }
 
         private void StartMorganaPhaseTransition(int nextPhase)
@@ -598,6 +487,7 @@ namespace CrimsonCampus
             _morganaTransitionDuration = _morganaTargetPhase >= 3 ? MorganaPhase3TransSec : MorganaPhase2TransSec;
             _morganaTransitionBurstDone = false;
             _morganaStunTimer = 0f;
+            _morganaStrikeStunLeft = 0f;
             _morganaAltarSealed = true;
             _altarTimer = 0f;
             if (_altarChargeSr != null) _altarChargeSr.enabled = false;
@@ -632,7 +522,6 @@ namespace CrimsonCampus
 
         private void StartMorganaDefeatSequence()
         {
-            const float defeatDur = 2.45f;
             _morganaMode = MorganaMode.DuelDefeat;
             _morganaModeElapsed = 0f;
             _morganaAltarSealed = false;
@@ -646,12 +535,6 @@ namespace CrimsonCampus
             _audio?.Play("boss_defeat");
             _audio?.Play("victory_eclipse_shatter");
             _morganaEclipseBlend = Mathf.Min(_morganaEclipseBlend, 0.18f);
-            TriggerShake(0.18f, 0.14f);
-
-            // Un seul destello dore fin qui s'etend depuis Morgana (purement visuel, sans degats)
-            Vector2 shatterCenter = _morganaPos + Vector2.up * 0.85f;
-            SpawnMorganaGoldenGleam(shatterCenter, 8.2f, 1.10f, 0.50f);
-
             string victorySub = _morganaIsNgPlusDuel
                 ? CrimsonLoc.Pick6(
                     "SORTILEGE BRISE ! RECOMPENSE DEBLOQUEE !",
@@ -677,7 +560,7 @@ namespace CrimsonCampus
                     "MORGANA SCONFITTA!",
                     "MORGANA DERROTADA!"),
                 victorySub,
-                defeatDur,
+                MorganaDefeatSec,
                 3);
         }
     }

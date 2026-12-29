@@ -54,7 +54,8 @@ namespace CrimsonCampus
         {
             if (_morganaMode == MorganaMode.DuelDefeat)
                 return MorganaAnimPose.DefeatDissolve;
-            if (_morganaHitFlashTimer > 0.15f || _morganaStunTimer > 0f)
+            if (_morganaHitFlashTimer > 0.15f || _morganaStunTimer > 0f
+                || (_morganaMode == MorganaMode.PhaseTransition && _morganaModeElapsed < MorganaTransHurtSec))
                 return MorganaAnimPose.HitStagger;
             if (_morganaMode == MorganaMode.DuelIntro)
             {
@@ -219,12 +220,12 @@ namespace CrimsonCampus
                     "Osi profanare il mio Chiostro e sfidare le mie Acque Sacre?",
                     "Ousas profanar o meu Claustro e desafiar as minhas Aguas Sagradas?");
                 _morganaIntroQuoteLine2 = CrimsonLoc.Pick6(
-                    "Douze Sceaux Lunaires s'abattent sur toi ! Le Cloitre noiera ton ambition !",
-                    "Twelve Lunar Seals descend upon you! The Cloister shall drown your ambition!",
-                    "Doce Sellos Lunares caen sobre ti! El Claustro ahogara tu ambicion!",
-                    "Zwoelf Mondsiegel stuerzen auf dich herab! Das Kloster wird deinen Ehrgeiz ertraenken!",
-                    "Dodici Sigilli Lunari calano su di te! Il Chiostro anneghera la tua ambizione!",
-                    "Doze Selos Lunares caem sobre ti! O Claustro afogara a tua ambicao!");
+                    "Mes Cristaux Lunaires s'abattent sur toi ! Le Cloitre noiera ton ambition !",
+                    "My Lunar Crystals descend upon you! The Cloister shall drown your ambition!",
+                    "Mis Cristales Lunares caen sobre ti! El Claustro ahogara tu ambicion!",
+                    "Meine Mondkristalle stuerzen auf dich herab! Das Kloster wird deinen Ehrgeiz ertraenken!",
+                    "I miei Cristalli Lunari calano su di te! Il Chiostro anneghera la tua ambizione!",
+                    "Os meus Cristais Lunares caem sobre ti! O Claustro afogara a tua ambicao!");
                 _morganaIntroSubtitle = CrimsonLoc.Pick6(
                     "MORGANA SCELLE LE CLOITRE  |  GARDIENNE DES FONTAINES",
                     "MORGANA SEALS THE CLOISTER  |  WARDEN OF THE FOUNTAINS",
@@ -245,12 +246,12 @@ namespace CrimsonCampus
                     "Benvenuto nel mio labirinto d'acciaio e spine, preda presuntuosa!",
                     "Bem-vindo ao meu labirinto de aco e espinhos, presa presuncosa!");
                 _morganaIntroQuoteLine2 = CrimsonLoc.Pick6(
-                    "Ces Ruelles sont ma cage - mes douze Sceaux t'y cloueront jusqu'a l'aube !",
-                    "These Alleys are my cage - my twelve Seals will pin you here until dawn!",
-                    "Estos Callejones son mi jaula - mis doce Sellos te clavaran aqui hasta el alba!",
-                    "Diese Gassen sind mein Kaefig - meine zwoelf Siegel nageln dich bis zum Morgengrauen fest!",
-                    "Questi Vicoli sono la mia gabbia - i miei dodici Sigilli ti inchioderanno qui fino all'alba!",
-                    "Estes Becos sao a minha jaula - os meus doze Selos vao prender-te aqui ate a alvorada!");
+                    "Ces Ruelles sont ma cage - mes Cristaux t'y cloueront jusqu'a l'aube !",
+                    "These Alleys are my cage - my Crystals will pin you here until dawn!",
+                    "Estos Callejones son mi jaula - mis Cristales te clavaran aqui hasta el alba!",
+                    "Diese Gassen sind mein Kaefig - meine Kristalle nageln dich bis zum Morgengrauen fest!",
+                    "Questi Vicoli sono la mia gabbia - i miei Cristalli ti inchioderanno qui fino all'alba!",
+                    "Estes Becos sao a minha jaula - os meus Cristais vao prender-te aqui ate a alvorada!");
                 _morganaIntroSubtitle = CrimsonLoc.Pick6(
                     "MORGANA REFERME LES RUELLES  |  MAITRESSE DES RONCES",
                     "MORGANA CLOSES THE ALLEYS  |  MISTRESS OF THORNS",
@@ -270,12 +271,12 @@ namespace CrimsonCampus
                 "Un ultimo valzer sotto il fuoco dell'Alba, usurpatore della Luna?",
                 "Uma ultima valsa sob o fogo da Alvorada, usurpador da Lua?");
             _morganaIntroQuoteLine2 = CrimsonLoc.Pick6(
-                "Je suis l'Avatar du Jour Rouge ! Mes douze Sceaux reduiront ton regne en cendres !",
-                "I am the Avatar of the Red Day! My twelve Seals will burn your reign to ashes!",
-                "Soy el Avatar del Dia Rojo! Mis doce Sellos reduciran tu reino a cenizas!",
-                "Ich bin der Avatar des Roten Tages! Meine zwoelf Siegel verbrennen dein Reich zu Asche!",
-                "Sono l'Avatar del Giorno Rosso! I miei dodici Sigilli ridurranno il tuo regno in cenere!",
-                "Eu sou o Avatar do Dia Vermelho! Os meus doze Selos reduzirao o teu reino a cinzas!");
+                "Je suis l'Avatar du Jour Rouge ! Mes Cristaux reduiront ton regne en cendres !",
+                "I am the Avatar of the Red Day! My Crystals will burn your reign to ashes!",
+                "Soy el Avatar del Dia Rojo! Mis Cristales reduciran tu reino a cenizas!",
+                "Ich bin der Avatar des Roten Tages! Meine Kristalle verbrennen dein Reich zu Asche!",
+                "Sono l'Avatar del Giorno Rosso! I miei Cristalli ridurranno il tuo regno in cenere!",
+                "Eu sou o Avatar do Dia Vermelho! Os meus Cristais reduzirao o teu reino a cinzas!");
             _morganaIntroSubtitle = CrimsonLoc.Pick6(
                 "MORGANA EMBRASE LA SALLE DE BAL  |  AVATAR DE L'AUBE",
                 "MORGANA IGNITES THE BALLROOM  |  AVATAR OF DAWN",
@@ -325,21 +326,13 @@ namespace CrimsonCampus
                         "ENDBOSS",
                         "BOSS FINALE",
                         "CHEFE FINAL");
-                string sub = _morganaIsNgPlusDuel
-                    ? CrimsonLoc.Pick6(
-                        "12 SCEAUX LUNAIRES  |  L'ECLIPSE S'ABAT",
-                        "12 LUNAR SEALS  |  THE ECLIPSE FALLS",
-                        "12 SELLOS LUNARES  |  CAE EL ECLIPSE",
-                        "12 MONDSIEGEL  |  DIE FINSTERNIS SENKT SICH",
-                        "12 SIGILLI LUNARI  |  CALA L'ECLISSI",
-                        "12 SELOS LUNARES  |  O ECLIPSE CAI")
-                    : CrimsonLoc.Pick6(
-                        "6 SCEAUX LUNAIRES  |  L'ECLIPSE S'ABAT",
-                        "6 LUNAR SEALS  |  THE ECLIPSE FALLS",
-                        "6 SELLOS LUNARES  |  CAE EL ECLIPSE",
-                        "6 MONDSIEGEL  |  DIE FINSTERNIS SENKT SICH",
-                        "6 SIGILLI LUNARI  |  CALA L'ECLISSI",
-                        "6 SELOS LUNARES  |  O ECLIPSE CAI");
+                string sub = CrimsonLoc.Pick6(
+                    "BRISE SES CRISTAUX LUNAIRES",
+                    "SHATTER HER LUNAR CRYSTALS",
+                    "ROMPE SUS CRISTALES LUNARES",
+                    "ZERBRICH IHRE MONDKRISTALLE",
+                    "SPEZZA I SUOI CRISTALLI LUNARI",
+                    "QUEBRA OS SEUS CRISTAIS LUNARES");
                 ShowMorganaBanner(kicker, GetMorganaBossTitle(), sub, 2.7f, 1);
             }
 
@@ -479,6 +472,8 @@ namespace CrimsonCampus
                 _playerMoving = false;
                 _dashTimer = 0f;
                 _dashInvulnTimer = 0f;
+                _morganaOrbCooldown = Mathf.Max(_morganaOrbCooldown, MorganaFirstAttackDelaySec);
+                _morganaCurseCooldown = Mathf.Max(_morganaCurseCooldown, MorganaFirstAttackDelaySec + 3f);
 
                 if (!_morganaIntroAnchorsRevealed)
                 {
@@ -509,7 +504,7 @@ namespace CrimsonCampus
         {
             float tSec = _morganaModeElapsed;
             Vector2 altar = WorldConfig.AltarPos;
-            Vector2 bossFrame = Vector2.Lerp(altar, _morganaPos, 0.68f);
+            Vector2 bossFrame = Vector2.Lerp(altar, _morganaPos, 0.68f) + Vector2.up * (MorganaUsesBossArt ? 1.7f : 0f);
             if (tSec >= 7.5f && tSec < 8.6f)
             {
                 float sealShift = Mathf.Sin(Mathf.Clamp01((tSec - 7.5f) / 1.1f) * Mathf.PI);

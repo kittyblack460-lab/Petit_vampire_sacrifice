@@ -39,25 +39,29 @@ namespace CrimsonCampus
                 if (o.Sr != null) o.Sr.color = o.BaseColor;
 
                 o.LifeLeft -= dt;
-                o.Pos += o.Vel * dt;
+                o.Age += dt;
+                // Une orbe demarre lentement : on la voit partir avant qu'elle file
+                float launch = o.IsLance ? 1f : Mathf.Lerp(0.25f, 1f, Mathf.SmoothStep(0f, 1f, o.Age / MorganaOrbLaunchEaseSec));
+                o.Pos += o.Vel * (dt * launch);
 
                 if (o.LifeLeft <= 0f || Vector2.Distance(o.Pos, WorldConfig.AltarPos) > MorganaArenaRadius + 1.8f || IsPointBlocked(o.Pos.x, o.Pos.y, 0.22f))
                 {
+                    if (!o.IsLance) AddMorganaOrbImpact(o.Pos, 1f);
                     Destroy(o.Go);
                     _morganaOrbs.RemoveAt(i);
                     continue;
                 }
 
                 o.Go.transform.position = new Vector3(o.Pos.x, o.Pos.y, 0f);
+                SetMorganaOrbFrame(o);
                 if (!o.IsLance)
                 {
-                    o.Go.transform.Rotate(0f, 0f, dt * 360f);
+                    o.Go.transform.localScale = Vector3.one * Mathf.Lerp(MorganaOrbChargeScale, 1f, o.Age / MorganaOrbLaunchEaseSec);
                 }
                 else if (allowDecorative && _morganaLanceTrailCd <= 0f && lanceTrailSpawnsThisTick < 2)
                 {
                     Vector2 tailOffset = o.Vel.sqrMagnitude > 0.01f ? (-o.Vel.normalized * 0.28f) : Vector2.zero;
-                    Color sparkCol = (i & 1) == 0 ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#fb7185");
-                    SpawnBurst(o.Pos + tailOffset, 1, sparkCol);
+                    SpawnBurst(o.Pos + tailOffset, 1, MorganaDangerRed);
                     lanceTrailSpawnsThisTick++;
                 }
 
@@ -74,57 +78,34 @@ namespace CrimsonCampus
                 }
             }
 
+            if (!frozen) UpdateMorganaOrbImpacts(dt);
             if (lanceTrailSpawnsThisTick > 0)
                 _morganaLanceTrailCd = 0.045f;
         }
 
         private void UpdateMorganaCurseCircles(float dt)
         {
-            bool frozen = IsFreezeSuperActive();
-            Vector2 playerCenter = _playerPos + Vector2.up * 0.25f;
+            if (IsFreezeSuperActive()) return;
 
             for (int i = _morganaCurseCircles.Count - 1; i >= 0; i--)
             {
                 MorganaCurseCircle c = _morganaCurseCircles[i];
-                if (c == null || c.Go == null)
-                {
-                    _morganaCurseCircles.RemoveAt(i);
-                    continue;
-                }
-
-                if (frozen) continue;
-
                 c.Elapsed += dt;
-                float total = c.WarningDuration + c.ActiveDuration;
-
-                if (c.Elapsed < c.WarningDuration)
-                {
-                    float wt = Mathf.Clamp01(c.Elapsed / c.WarningDuration);
-                    if (c.InnerGo != null)
-                        c.InnerGo.transform.localScale = Vector3.one * ((c.Radius / 0.96f) * Mathf.Lerp(0.10f, 1.0f, wt));
-                    if (c.Sr != null)
-                    {
-                        float blink = 0.65f + 0.35f * Mathf.Sin(wt * 28f);
-                        c.Sr.color = new Color(1f, 1f, 1f, blink);
-                    }
-                }
-                else
+                if (c.Elapsed >= c.WarningDuration)
                 {
                     if (!c.Detonated)
                     {
                         c.Detonated = true;
-                        SpawnBurst(c.Pos + Vector2.up * 0.25f, c.IsComet ? 8 : 6, MorganaSoftGold);
+                        SpawnBurst(c.Pos + Vector2.up * 0.25f, c.IsComet ? 14 : 8, MorganaDangerRed);
+                        SpawnBurst(c.Pos + Vector2.up * 0.25f, 5, MorganaDangerEdge);
                         if (c.IsComet && CrimsonVfxSettings.ScreenShakeEnabled)
-                            TriggerShake(0.12f, 0.12f);
+                            TriggerShake(0.14f, 0.16f);
                         _audio?.PlayAt("morgana_curse_boom", c.Pos);
                     }
 
-                    float at = Mathf.Clamp01((c.Elapsed - c.WarningDuration) / Mathf.Max(0.05f, c.ActiveDuration));
-                    if (c.Sr != null) c.Sr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, (1f - at) * 0.62f);
-                    if (c.InnerSr != null) c.InnerSr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, (1f - at) * 0.45f);
-
+                    // Les pieds du joueur comptent : c'est ce que montre le disque au sol
                     float checkR = _dashInvulnTimer > 0f ? (c.Radius + 0.25f) : c.Radius;
-                    if (!c.HitPlayer && Vector2.Distance(playerCenter, c.Pos) <= checkR)
+                    if (!c.HitPlayer && Vector2.Distance(_playerPos, c.Pos) <= checkR)
                     {
                         c.HitPlayer = true;
                         if (HandleMorganaPlayerHit(c.Pos, true, c.IsComet ? "morgana_comet" : "morgana_curse"))
@@ -132,10 +113,9 @@ namespace CrimsonCampus
                     }
                 }
 
-                if (c.Elapsed >= total)
+                if (c.Elapsed >= c.WarningDuration + c.ActiveDuration)
                 {
-                    if (c.Go != null) Destroy(c.Go);
-                    if (c.InnerGo != null) Destroy(c.InnerGo);
+                    PlayMorganaFx("explosion", c.Pos, c.Radius / MorganaZoneArtRadius, 0.28f, -9927, 4);
                     _morganaCurseCircles.RemoveAt(i);
                 }
             }
@@ -143,15 +123,13 @@ namespace CrimsonCampus
 
         private void UpdateMorganaEclipseBeams(float worldDt, float bossDt)
         {
-            bool frozen = IsFreezeSuperActive() && !_morganaFreezeBroken;
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
+            if (IsFreezeSuperActive() && !_morganaFreezeBroken) return;
+
             Vector2 origin = _morganaPos + Vector2.up * 0.55f;
             Vector2 playerCenter = _playerPos + Vector2.up * 0.35f;
-
-            if (_morganaBeamSparkCd > 0f)
-                _morganaBeamSparkCd = Mathf.Max(0f, _morganaBeamSparkCd - worldDt);
-            if (_morganaBeamActivateFxCd > 0f)
-                _morganaBeamActivateFxCd = Mathf.Max(0f, _morganaBeamActivateFxCd - worldDt);
+            float dt = bossDt > 0f ? bossDt : worldDt;
+            _morganaBeamSparkCd = Mathf.Max(0f, _morganaBeamSparkCd - worldDt);
+            _morganaBeamActivateFxCd = Mathf.Max(0f, _morganaBeamActivateFxCd - worldDt);
 
             bool anyActiveBeam = false;
             bool activatedThisTick = false;
@@ -159,72 +137,19 @@ namespace CrimsonCampus
             for (int i = _morganaEclipseBeams.Count - 1; i >= 0; i--)
             {
                 MorganaEclipseBeam b = _morganaEclipseBeams[i];
-                if (b == null || b.Go == null)
-                {
-                    _morganaEclipseBeams.RemoveAt(i);
-                    continue;
-                }
-
                 bool wasActive = b.Elapsed >= b.WarnDuration;
-                if (!frozen)
-                {
-                    b.Elapsed += bossDt > 0f ? bossDt : worldDt;
-                    if (b.HitCooldown > 0f) b.HitCooldown = Mathf.Max(0f, b.HitCooldown - worldDt);
-                }
+                b.Elapsed += dt;
+                b.HitCooldown = Mathf.Max(0f, b.HitCooldown - worldDt);
 
                 bool active = b.Elapsed >= b.WarnDuration;
-                if (!wasActive && active)
-                    activatedThisTick = true;
                 if (active)
+                {
                     anyActiveBeam = true;
-
-                float total = b.WarnDuration + b.ActiveDuration;
-                if (active && !frozen)
-                    b.BaseAngle += b.AngularSpeed * (bossDt > 0f ? bossDt : worldDt);
-
-                Vector2 dir = new Vector2(Mathf.Cos(b.BaseAngle), Mathf.Sin(b.BaseAngle));
-                Vector2 end = origin + dir * b.Length;
-                Vector2 mid = (origin + end) * 0.5f;
-                float deg = b.BaseAngle * Mathf.Rad2Deg;
-
-                float visualW;
-                float alpha;
-                if (!active)
-                {
-                    float wt = Mathf.Clamp01(b.Elapsed / Mathf.Max(0.05f, b.WarnDuration));
-                    visualW = Mathf.Lerp(0.10f, 0.28f, wt);
-                    alpha = 0.32f + 0.38f * Mathf.Abs(Mathf.Sin(wt * 22f));
-                }
-                else
-                {
-                    float at = Mathf.Clamp01((b.Elapsed - b.WarnDuration) / Mathf.Max(0.05f, b.ActiveDuration));
-                    float fadeOut = at > 0.85f ? (1f - (at - 0.85f) / 0.15f) : 1f;
-                    float activateFlare = at < 0.08f ? Mathf.Lerp(1.38f, 1.0f, at / 0.08f) : 1.0f;
-                    visualW = b.Width * activateFlare * (0.92f + 0.08f * Mathf.Sin(_morganaAnimT * 18f)) * fadeOut;
-                    alpha = 0.56f * fadeOut;
-                }
-
-                b.Go.transform.position = new Vector3(mid.x, mid.y, 0f);
-                b.Go.transform.rotation = Quaternion.Euler(0f, 0f, deg);
-                b.Go.transform.localScale = new Vector3(b.Length, Mathf.Max(0.04f, visualW), 1f);
-                if (b.Sr != null)
-                {
-                    b.Sr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, alpha * 0.72f);
-                }
-
-                if (b.CoreGo != null && b.CoreSr != null)
-                {
-                    b.CoreGo.transform.position = new Vector3(mid.x, mid.y, 0f);
-                    b.CoreGo.transform.rotation = Quaternion.Euler(0f, 0f, deg);
-                    b.CoreGo.transform.localScale = new Vector3(b.Length, Mathf.Max(0.02f, visualW * 0.36f), 1f);
-                    b.CoreSr.color = new Color(MorganaSoftGold.r, MorganaSoftGold.g, MorganaSoftGold.b, active ? alpha : alpha * 0.55f);
-                }
-
-                if (active && b.HitCooldown <= 0f && !frozen)
-                {
-                    float distToSeg = DistancePointToSegment(playerCenter, origin, end);
+                    activatedThisTick |= !wasActive;
+                    b.BaseAngle += b.AngularSpeed * dt;
+                    Vector2 end = origin + new Vector2(Mathf.Cos(b.BaseAngle), Mathf.Sin(b.BaseAngle)) * b.Length;
                     float hitR = _dashInvulnTimer > 0f ? (b.Width * 0.65f + 0.35f) : (b.Width * 0.56f);
-                    if (distToSeg <= hitR)
+                    if (b.HitCooldown <= 0f && DistancePointToSegment(playerCenter, origin, end) <= hitR)
                     {
                         b.HitCooldown = 0.55f;
                         if (HandleMorganaPlayerHit(playerCenter, true, "morgana_beam"))
@@ -232,33 +157,40 @@ namespace CrimsonCampus
                     }
                 }
 
-                if (b.Elapsed >= total)
-                {
-                    if (b.Go != null) Destroy(b.Go);
-                    if (b.CoreGo != null) Destroy(b.CoreGo);
+                if (b.Elapsed >= b.WarnDuration + b.ActiveDuration)
                     _morganaEclipseBeams.RemoveAt(i);
-                }
             }
 
-            // Flash d'activation dore doux au foyer des rayons
             if (activatedThisTick && _morganaBeamActivateFxCd <= 0f)
             {
                 _morganaBeamActivateFxCd = 0.35f;
-                SpawnBurst(origin, 6, MorganaSoftGold);
+                SpawnBurst(origin, 12, MorganaDangerRed);
+                _audio?.PlayAt("boss_solarius_pillar", _morganaPos);
                 if (CrimsonVfxSettings.ScreenShakeEnabled)
-                    TriggerShake(0.10f, 0.10f);
+                    TriggerShake(0.16f, 0.14f);
             }
-            else if (anyActiveBeam && !frozen && CrimsonVfxSettings.DecorativeFxEnabled && _morganaBeamSparkCd <= 0f)
+            else if (anyActiveBeam && CrimsonVfxSettings.DecorativeFxEnabled && _morganaBeamSparkCd <= 0f)
             {
                 _morganaBeamSparkCd = 0.11f;
-                SpawnBurst(origin, 2, accent);
+                SpawnBurst(origin, 2, MorganaDangerRed);
             }
+        }
+
+        private void GetMorganaMirageShots(out int shots, out float spreadDeg)
+        {
+            shots = _morganaIsNgPlusDuel ? 3 : 2;
+            spreadDeg = _morganaIsNgPlusDuel ? 44f : 26f;
+        }
+
+        private static float GetMorganaMirageShotAngle(MorganaMirage m, int k, int shots, float spreadDeg)
+        {
+            float frac = shots > 1 ? ((float)k / (shots - 1) - 0.5f) : 0f;
+            return m.AimAngle + frac * spreadDeg * Mathf.Deg2Rad;
         }
 
         private void UpdateMorganaMirages(float bossDt, float worldDt)
         {
-            GetMorganaThemeColors(out Color primary, out _, out Color accent);
-            Color spectralTint = Color.Lerp(primary, GameCatalog.Hex("#38bdf8"), 0.44f);
+            Color spectralTint = Color.Lerp(MorganaSignatureViolet, GameCatalog.Hex("#38bdf8"), 0.44f);
             bool phase3Awakened = _morganaDuelPhase >= 3;
 
             for (int i = _morganaMirages.Count - 1; i >= 0; i--)
@@ -276,43 +208,49 @@ namespace CrimsonCampus
                 m.Go.transform.position = new Vector3(m.Pos.x, m.Pos.y + hover, 0f);
                 if (m.Sr != null)
                 {
-                    bool preShootMirage = m.FireCooldown <= 0.68f;
-                    float preProg = preShootMirage ? Mathf.Clamp01(1f - (m.FireCooldown / 0.68f)) : 0f;
+                    bool preShootMirage = m.Aimed;
+                    float preProg = preShootMirage ? Mathf.Clamp01(1f - (m.FireCooldown / MorganaMinWarnSec)) : 0f;
                     MorganaAnimPose pose = preShootMirage ? MorganaAnimPose.PreShootWindup : MorganaAnimPose.IdleHover;
                     int frame = preShootMirage ? Mathf.Clamp(Mathf.FloorToInt(preProg * 4f), 0, 3) : _morganaAnimFrame;
                     m.Sr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, frame, phase3Awakened);
                     m.Sr.flipX = _playerPos.x < m.Pos.x;
                     float shimmer = 0.64f + 0.14f * Mathf.Sin(_morganaAnimT * 9.0f + m.Index * 2.4f);
                     Color tint = preShootMirage
-                        ? Color.Lerp(spectralTint, GameCatalog.Hex("#fef08a"), 0.35f + 0.50f * preProg)
+                        ? Color.Lerp(spectralTint, MorganaDangerRed, 0.20f + 0.45f * preProg)
                         : spectralTint;
                     m.Sr.color = new Color(tint.r, tint.g, tint.b, (preShootMirage ? Mathf.Lerp(shimmer, 0.96f, preProg) : shimmer) * fade);
-                    m.Go.transform.localScale = Vector3.one * (1.15f * (preShootMirage ? (1f + 0.12f * preProg) : 1f));
+                    m.Go.transform.localScale = Vector3.one * ((MorganaUsesBossArt ? 0.95f : 1.15f) * (preShootMirage ? (1f + 0.12f * preProg) : 1f));
                 }
                 if (m.AuraGo != null && m.AuraSr != null)
                 {
-                    m.AuraGo.transform.position = new Vector3(m.Pos.x, m.Pos.y + 0.35f + hover * 0.5f, 0f);
-                    m.AuraGo.transform.Rotate(0f, 0f, worldDt * 82f);
-                    m.AuraSr.color = new Color(spectralTint.r, spectralTint.g, spectralTint.b, 0.52f * fade);
+                    m.AuraGo.transform.position = new Vector3(m.Pos.x, m.Pos.y + 1.6f + hover * 0.5f, 0f);
+                    m.AuraSr.sprite = MorganaFxArt.Loop("mirage_aura", _morganaAnimT + m.Index * 0.3f, 9f);
+                    m.AuraSr.color = new Color(1f, 1f, 1f, 0.85f * fade);
                 }
 
                 if (bossDt > 0f)
                 {
                     m.FireCooldown -= bossDt;
+                    if (!m.Aimed && _morganaPreShootKind == MorganaPreShootKind.OrbFan)
+                        m.FireCooldown = Mathf.Max(m.FireCooldown, MorganaMinWarnSec + 0.9f);
+                    if (!m.Aimed && m.FireCooldown <= MorganaMinWarnSec)
+                    {
+                        // Visee verrouillee des le debut de l'annonce : quitter le couloir suffit
+                        Vector2 aimTarget = (IsPlayerInvisible() ? WorldConfig.AltarPos : _playerPos) + Vector2.up * 0.35f;
+                        Vector2 to = aimTarget - (m.Pos + Vector2.up * 0.6f);
+                        m.AimAngle = Mathf.Atan2(to.y, to.x);
+                        m.Aimed = true;
+                    }
                     if (m.FireCooldown <= 0f)
                     {
                         Vector2 origin = m.Pos + Vector2.up * 0.6f;
-                        Vector2 target = IsPlayerInvisible() ? WorldConfig.AltarPos : _playerPos;
-                        Vector2 dir = (target - origin).sqrMagnitude > 0.01f ? (target - origin).normalized : Vector2.down;
-                        float baseAng = Mathf.Atan2(dir.y, dir.x);
-                        int shots = _morganaIsNgPlusDuel ? 3 : 2;
-                        float spread = _morganaIsNgPlusDuel ? 28f : 18f;
+                        GetMorganaMirageShots(out int shots, out float spread);
                         for (int k = 0; k < shots; k++)
                         {
-                            float frac = shots > 1 ? ((float)k / (shots - 1) - 0.5f) : 0f;
-                            float ang = baseAng + frac * spread * Mathf.Deg2Rad;
-                            SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), _morganaIsNgPlusDuel ? 8.2f : 7.4f, false);
+                            float ang = GetMorganaMirageShotAngle(m, k, shots, spread);
+                            SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), _morganaIsNgPlusDuel ? 7.8f : 7.0f, false);
                         }
+                        m.Aimed = false;
                         if (CrimsonVfxSettings.DecorativeFxEnabled)
                             SpawnBurst(origin, 4, spectralTint);
                         _audio?.PlayAt("morgana_orb_cast", m.Pos);
@@ -332,47 +270,32 @@ namespace CrimsonCampus
 
         private void UpdateMorganaShockwaves(float dt)
         {
-            bool frozen = IsFreezeSuperActive();
-            Vector2 playerCenter = _playerPos + Vector2.up * 0.25f;
+            if (IsFreezeSuperActive()) return;
 
             for (int i = _morganaShockwaves.Count - 1; i >= 0; i--)
             {
                 MorganaShockwave w = _morganaShockwaves[i];
-                if (w == null || w.Go == null)
-                {
-                    _morganaShockwaves.RemoveAt(i);
-                    continue;
-                }
+                w.CurrentRadius += w.Speed * dt;
 
-                if (!frozen)
-                    w.CurrentRadius += w.Speed * dt;
-
-                float prog = Mathf.Clamp01(w.CurrentRadius / Mathf.Max(1f, w.MaxRadius));
-                w.Go.transform.localScale = Vector3.one * (w.CurrentRadius / 0.96f);
-                if (w.Sr != null)
+                Vector2 rel = _playerPos - w.Center;
+                float band = _dashInvulnTimer > 0f ? 1.05f : 0.68f;
+                if (!w.HitPlayer && Mathf.Abs(rel.magnitude - w.CurrentRadius) <= band)
                 {
-                    Color c = w.Sr.color;
-                    c.a = Mathf.Clamp01((1f - prog * prog) * 0.46f);
-                    w.Sr.color = c;
-                }
-
-                if (!w.HitPlayer && !frozen)
-                {
-                    float dist = Vector2.Distance(playerCenter, w.Center);
-                    float band = _dashInvulnTimer > 0f ? 1.05f : 0.68f;
-                    if (Mathf.Abs(dist - w.CurrentRadius) <= band)
+                    if (w.Harmless)
                     {
                         w.HitPlayer = true;
-                        if (HandleMorganaPlayerHit(playerCenter, true, "morgana_shockwave"))
+                        PushPlayerFromMorganaWave(w.Center);
+                    }
+                    else if (!IsInMorganaShockwaveGap(rel, w.GapAngle))
+                    {
+                        w.HitPlayer = true;
+                        if (HandleMorganaPlayerHit(_playerPos + Vector2.up * 0.25f, true, "morgana_shockwave"))
                             return;
                     }
                 }
 
                 if (w.CurrentRadius >= w.MaxRadius)
-                {
-                    Destroy(w.Go);
                     _morganaShockwaves.RemoveAt(i);
-                }
             }
         }
 
@@ -389,6 +312,12 @@ namespace CrimsonCampus
             if (IsGodModeActive())
             {
                 HandleMorganaGodModeImpact(hitPos, isHeavyAttack);
+                return false;
+            }
+
+            if (_morganaCaptureImmune)
+            {
+                NoteMorganaCaptureHit(deathKey);
                 return false;
             }
 

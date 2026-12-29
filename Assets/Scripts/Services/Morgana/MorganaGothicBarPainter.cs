@@ -29,6 +29,11 @@ namespace CrimsonCampus
             return _anchorEdgeIconTex;
         }
 
+        internal static Texture2D VelvetTile { get { EnsureAssets(); return _velvetTile; } }
+        internal static Texture2D CrackTex { get { EnsureAssets(); return _shatteredCrackTex; } }
+        internal static Texture2D SoftGlow { get { EnsureAssets(); return _softGlowTex; } }
+        internal static Texture2D EclipseFrame(int frame) { EnsureAssets(); return _eclipseFrames[frame % ConduitFrames]; }
+
         private static void EnsureAssets()
         {
             if (_initialized) return;
@@ -328,108 +333,7 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // PUBLIC DRAW 1: GOTHIC VIOLET BOSS BAR
-        // =====================================================================
-
-        private static float _smoothLife01 = 1f;
-        private static float _trailLife01 = 1f;
-        private static float _lastBarDrawTime = -1f;
-
-        internal static void DrawGothicVioletBossBar(
-            Rect panelR, Texture2D whiteTex, string bossTitle, string phaseBadge, string sealsCountText,
-            string objectiveText, Color objectiveColor, int sealsLeft, int maxSeals, int prevSealsGhost,
-            float ghostTimer, int duelPhase, float hitFlash, bool isInvuln, bool isDefeated,
-            Color primary, Color secondary, Color accent, GUIStyle titleStyle, GUIStyle badgeStyle,
-            GUIStyle counterStyle, GUIStyle actRomanStyle, GUIStyle objStyle)
-        {
-            if (whiteTex == null) return;
-            EnsureAssets();
-
-            float t = Time.unscaledTime;
-            float dt = _lastBarDrawTime >= 0f ? Mathf.Clamp(t - _lastBarDrawTime, 0f, 0.08f) : 0.016f;
-            _lastBarDrawTime = t;
-
-            int safeMax = Mathf.Max(1, maxSeals);
-            float targetLife01 = isDefeated ? 0f : Mathf.Clamp01(sealsLeft / (float)safeMax);
-            if (targetLife01 > _smoothLife01 + 0.01f)
-            {
-                // Fresh duel start / reset
-                _smoothLife01 = targetLife01;
-                _trailLife01 = targetLife01;
-            }
-            else
-            {
-                _smoothLife01 = Mathf.MoveTowards(_smoothLife01, targetLife01, dt * 1.45f);
-                float trailSpeed = hitFlash > 0.15f ? 0.18f : 0.55f;
-                _trailLife01 = Mathf.MoveTowards(_trailLife01, targetLife01, dt * trailSpeed);
-            }
-
-            Color prev = GUI.color;
-            float baseAlpha = prev.a;
-            Color antiqueGold = GameCatalog.Hex("#d4af63");
-            Color softGold = GameCatalog.Hex("#e6be5c");
-            Color crimsonFill = GameCatalog.Hex("#c81e3a");
-            Color crimsonTop = GameCatalog.Hex("#e85d75");
-            Color nameIvory = GameCatalog.Hex("#f6ebd4");
-
-            // 1. Floating gothic boss name only ("Morgana") — zero heavy black box
-            string cleanName = string.IsNullOrEmpty(bossTitle) ? "Morgana" : bossTitle;
-            Rect nameR = new Rect(panelR.x, panelR.y, panelR.width, 15f);
-            DrawShadowedText(nameR, cleanName, titleStyle, nameIvory, baseAlpha);
-
-            // 2. Slender boxless continuous health bar with antique-gold filigree tips
-            float sidePad = 12f;
-            float barX = panelR.x + sidePad;
-            float barW = Mathf.Max(90f, panelR.width - sidePad * 2f);
-            float barY = panelR.y + 17f;
-            float barH = 7f;
-            Rect barR = new Rect(barX, barY, barW, barH);
-
-            // Subtle dark drop shadow beneath bar for crisp readability over any courtyard tile
-            GUI.color = new Color(0.02f, 0.005f, 0.04f, 0.58f * baseAlpha);
-            GUI.DrawTexture(new Rect(barR.x - 1f, barR.y + 1f, barR.width + 2f, barR.height + 1f), whiteTex);
-
-            // Translucent dark track
-            GUI.color = new Color(0.06f, 0.02f, 0.10f, 0.78f * baseAlpha);
-            GUI.DrawTexture(barR, whiteTex);
-
-            Rect innerR = new Rect(barR.x + 1f, barR.y + 1f, Mathf.Max(0f, barR.width - 2f), Mathf.Max(1f, barR.height - 2f));
-
-            // Trailing warm gold damage drain (shows life dropping smoothly)
-            if (_trailLife01 > _smoothLife01 + 0.002f)
-            {
-                float trailW = innerR.width * _trailLife01;
-                GUI.color = new Color(softGold.r, softGold.g, softGold.b, 0.62f * baseAlpha);
-                GUI.DrawTexture(new Rect(innerR.x, innerR.y, trailW, innerR.height), whiteTex);
-            }
-
-            // Smooth continuous crimson life fill
-            if (_smoothLife01 > 0.001f)
-            {
-                float fillW = innerR.width * _smoothLife01;
-                Color fillCol = hitFlash > 0f ? Color.Lerp(crimsonFill, softGold, 0.30f) : crimsonFill;
-                GUI.color = new Color(fillCol.r, fillCol.g, fillCol.b, 0.94f * baseAlpha);
-                GUI.DrawTexture(new Rect(innerR.x, innerR.y, fillW, innerR.height), whiteTex);
-
-                // Delicate top sheen line
-                GUI.color = new Color(crimsonTop.r, crimsonTop.g, crimsonTop.b, 0.55f * baseAlpha);
-                GUI.DrawTexture(new Rect(innerR.x, innerR.y, fillW, 1.5f), whiteTex);
-            }
-
-            // Hair-thin antique-gold outer border + delicate diamond tips on both ends
-            Color rimCol = hitFlash > 0f ? Color.Lerp(antiqueGold, softGold, 0.55f) : antiqueGold;
-            GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.86f * baseAlpha);
-            DrawRectBorder(barR, 1f, whiteTex);
-
-            float tipY = barR.y + barR.height * 0.5f;
-            DrawDiamondPip(barR.x - 2f, tipY, 3.2f, whiteTex, rimCol, nameIvory, baseAlpha);
-            DrawDiamondPip(barR.xMax + 2f, tipY, 3.2f, whiteTex, rimCol, nameIvory, baseAlpha);
-
-            GUI.color = prev;
-        }
-
-        // =====================================================================
-        // PUBLIC DRAW 2: GOTHIC VIOLET DIALOGUE & 10s INTRO PUNCHLINE BOX
+        // PUBLIC DRAW 1: GOTHIC VIOLET DIALOGUE & 10s INTRO PUNCHLINE BOX
         // =====================================================================
 
         internal static void DrawGothicVioletDialogueBox(
@@ -547,7 +451,7 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // PUBLIC DRAW 3: CINEMATIC LETTERBOX BARS (10s INTRO)
+        // PUBLIC DRAW 2: CINEMATIC LETTERBOX BARS (10s INTRO)
         // =====================================================================
 
         internal static void DrawIntroLetterbox(float uiW, float uiH, float blend01, Texture2D whiteTex, Color primary, Color accent)

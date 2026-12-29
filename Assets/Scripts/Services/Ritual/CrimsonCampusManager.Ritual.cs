@@ -177,7 +177,7 @@ namespace CrimsonCampus
                 Vector2 pos = g.CenterPos + new Vector2(Mathf.Cos(curAngle) * curRadius, Mathf.Sin(curAngle) * curRadius);
                 g.Go.transform.position = new Vector3(pos.x, pos.y + liftY, 0f);
                 g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, spiralT * spiralT);
-                bool calmDuel = IsMorganaDuelActive();
+                bool calmDuel = IsMorganaDuelActive() && !IsMorganaStrikeShow();
                 g.Sr.color = calmDuel
                     ? Color.Lerp(GameCatalog.Hex("#b91c3a"), GameCatalog.Hex("#e11d48"), t)
                     : Color.Lerp(GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#fde047"), t);
@@ -226,7 +226,7 @@ namespace CrimsonCampus
                     ? Mathf.Lerp(0.4f, 4.4f, Mathf.Sqrt(preT))
                     : Mathf.Lerp(4.4f, 5.5f, postT);
                 fx.Go.transform.localScale = Vector3.one * (sigilRadius / 4f);
-                bool calmDuelSigil = IsMorganaDuelActive();
+                bool calmDuelSigil = IsMorganaDuelActive() && !IsMorganaStrikeShow();
                 if (calmDuelSigil)
                 {
                     fx.Sr.enabled = false;
@@ -345,10 +345,10 @@ namespace CrimsonCampus
                     TriggerSacrificeCameraZoomPunch(impact.CameraZoomFactor, impact.CameraZoomDuration);
                     TriggerSacrificeHitstop(impact.HitstopDuration, impact.HitstopTimeScale);
                     TriggerHapticSacrifice(fx.SacrificedCount);
-                    bool inMorganaDuel = IsMorganaDuelActive();
+                    bool inMorganaDuel = IsMorganaDuelActive() && !IsMorganaStrikeShow();
                     if (!inMorganaDuel)
                         _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, impact.FlashAlpha);
-                    _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar, inMorganaDuel);
+                    _fx?.SpawnSacrificeClimax(fx.CenterPos, fx.SacrificedCount, fx.AtAltar, IsMorganaDuelActive()); // en duel, la colonne de sang fait le spectacle
                     if (!inMorganaDuel)
                     {
                         Vector2 bitePos = new Vector2(fx.Go.transform.position.x, fx.Go.transform.position.y + 1.1f);

@@ -24,19 +24,10 @@ namespace CrimsonCampus
             StartDeathFallSequence(killerPos);
 
             _deathTitle = "GAME OVER";
-            if (deathSource == "morgana_orb")
+            string morganaReason = GetMorganaDeathReason(deathSource);
+            if (morganaReason != null)
             {
-                _deathReason = CrimsonLoc.Pick(
-                    "Un orbe lunaire de Morgana vous a pulverise ! Esquivez ses salves au Bat Dash et sacrifiez a l'Autel !",
-                    "Morgana's lunar orb shattered you! Bat Dash through her volleys and sacrifice at the Altar!",
-                    "Un orbe lunar de Morgana te destruyo! Esquiva sus rafagas con Bat Dash y sacrifica en el Altar!");
-            }
-            else if (deathSource == "morgana_curse")
-            {
-                _deathReason = CrimsonLoc.Pick(
-                    "Un cercle maudit de Morgana vous a consume ! Sortez du cercle ou traversez au Bat Dash !",
-                    "Morgana's curse circle consumed you! Step out of the warning ring or Bat Dash across!",
-                    "Un circulo maldito de Morgana te consumio! Sal del aviso o cruza con Bat Dash!");
+                _deathReason = morganaReason;
             }
             else if (deathSource == "holy_fountain")
             {
@@ -143,6 +134,9 @@ namespace CrimsonCampus
                     "A Werewolf drawn by your blood devoured you. Spend your blood or trigger an Ascension!",
                     "Un Hombre Lobo atraido por tu sangre te devoro. Gasta tu sangre o inicia una Ascension!");
 
+            // Duel de Morgana atteint : la mort ne coute que le duel (MorganaRetry.cs)
+            if (TryKeepRunForMorganaRetry()) return;
+
             int potential = CrimsonBalance.CalcRunPrestigePoints(_state, false, false);
             int bankedRoses = Math.Max(0, _state.roses);
             int ownedRelicLevels = CrimsonBalance.CalcTotalMetaLevelsBought(_state);
@@ -176,6 +170,11 @@ namespace CrimsonCampus
 
         private void RestartAfterDeath(bool openEternalGrimoire = false)
         {
+            if (_deathRetriesMorganaDuel)
+            {
+                RestartMorganaDuelAfterDeath();
+                return;
+            }
             _isDead = false;
             ResetRunKeepMeta();
             SaveGame(false);
@@ -284,6 +283,7 @@ namespace CrimsonCampus
             _altarGroundMemory?.Clear();
             _altarEvolution?.ResetForRun(0f, false);
             _isDead = false;
+            _deathRetriesMorganaDuel = false;
             _deathSalvagedRoses = 0;
             _deathLostRoses = 0;
             _deathLostRelics = 0;

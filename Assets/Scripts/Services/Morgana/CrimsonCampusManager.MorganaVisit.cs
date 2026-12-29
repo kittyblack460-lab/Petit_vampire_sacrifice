@@ -281,7 +281,7 @@ namespace CrimsonCampus
             {
                 _morganaAntagGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y + hoverY, 0f);
                 _morganaAntagGo.transform.localScale = Vector3.one * (1.28f * Mathf.Lerp(0.40f, 1f, vis));
-                _morganaAntagSr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, _morganaAnimFrame, stage2);
+                _morganaAntagSr.sprite = MorganaDuelSpriteAtlas.GetVisitSprite(pose, _morganaAnimFrame, stage2);
                 _morganaAntagSr.flipX = _playerPos.x < _morganaPos.x;
                 _morganaAntagSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 6;
                 Color baseTint = stage2 ? GameCatalog.Hex("#ffe4f0") : Color.white;
@@ -291,20 +291,22 @@ namespace CrimsonCampus
             if (_morganaPortalGo != null && _morganaPortalSr != null)
             {
                 _morganaPortalGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y - 0.12f, 0f);
-                _morganaPortalGo.transform.Rotate(0f, 0f, dt * 85f);
+                _morganaPortalSr.transform.Rotate(0f, 0f, dt * 85f);
                 float ps = (1.35f + 0.14f * Mathf.Sin(_morganaAnimT * 5f)) * vis;
                 _morganaPortalGo.transform.localScale = new Vector3(ps, ps * 0.62f, 1f);
-                Color pCol = stage2 ? GameCatalog.Hex("#fb7185") : GameCatalog.Hex("#c084fc");
+                Color pCol = stage2 ? GameCatalog.Hex("#fda4af") : Color.white;
                 _morganaPortalSr.color = new Color(pCol.r, pCol.g, pCol.b, 0.85f * vis);
             }
 
             if (_morganaAntagAuraGo != null && _morganaAntagAuraSr != null)
             {
-                _morganaAntagAuraGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y + 0.35f + hoverY * 0.5f, 0f);
-                float auraS = (1.85f + 0.25f * Mathf.Sin(_morganaAnimT * 6f)) * vis;
+                _morganaAntagAuraGo.transform.position = new Vector3(_morganaPos.x, _morganaPos.y + 1.1f + hoverY * 0.5f, 0f);
+                float auraS = (0.80f + 0.06f * Mathf.Sin(_morganaAnimT * 6f)) * vis;
+                _morganaAntagAuraSr.sprite = MorganaFxArt.Loop("aura", _morganaAnimT, 9f);
+                _morganaAntagAuraSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 4;
                 _morganaAntagAuraGo.transform.localScale = Vector3.one * auraS;
-                Color aCol = stage2 ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#a855f7");
-                _morganaAntagAuraSr.color = new Color(aCol.r, aCol.g, aCol.b, 0.45f * vis);
+                Color aCol = stage2 ? GameCatalog.Hex("#fda4af") : Color.white;
+                _morganaAntagAuraSr.color = new Color(aCol.r, aCol.g, aCol.b, 0.75f * vis);
             }
 
             if (_morganaModeElapsed >= MorganaVisitTotalSec)

@@ -13,6 +13,23 @@ Ce fichier liste chaque version officielle du jeu pour pouvoir facilement reveni
 - **Menu Pause simplifié** : 4 boutons (Reprendre, Armoire, Options, Sauvegarder & Quitter vers le titre), Cartes en plus après la victoire ; Commandes et Guide deviennent des onglets d'Options ; sauvegarde à l'ouverture ; « Recommencer la run » retiré (une carte gagnée se rejoue depuis Cartes).
 - **Progression plus claire** : barre « Cette run » avec record, Roses et numéro d'Ascension ; résumé perdu / gardé avant l'Ascension ; « sacrifier » réservé aux filles et « ascension » au joueur ; Lune de Sang nommée ; règles précisées dans le tutoriel et 3 avis uniques ensuite.
 - **Langues & exports** : traduction complète en 6 langues et exports Linux (SteamOS), Windows (Proton) et Windows 8 portable.
+- **Trois designs de personnages (essai)** : onglet *Design* dans Options pour passer de l'original a *Actuel*, *Ameliore* ou *Seduisant* (vampire, etudiantes, etudiantes charmees, Morgana, loup-garou, pretre, cercle de sacrifice) ; choix garde d'une partie a l'autre.
+- **Contours et papiers (essai)** : dans le meme onglet, 10 contours lisses au choix (fin, sans trait, reactif, plume, bande dessinee, or, lune, aura, autocollant, sang) et 7 papiers (crayon, aquarelle, cahier, fusain, parchemin, decoupage, sans feuille) ; compatibles avec tous les designs.
+- **Choix du vampire (essai)** : toujours dans l'onglet *Design*, 7 vampires au choix en plus de celui du design : 3 variations de l'*Ameliore*, 3 *Elances* et le *Cousin au parapluie*.
+- **Duel de Morgana repensé (essai)** :
+  - une seule chose à faire à la fois, toujours écrite à l'écran : briser les orbes (début d'acte seulement), charmer, frapper à l'Autel, profiter de Morgana étourdie ; carte d'explication en 3 images avant le combat ;
+  - 5 cristaux (1 / 2 / 2) au lieu de 6, et 9 (2 / 3 / 4) au lieu de 12 en New Game+ ; grande barre de vie en 3 actes, dans le même cadre de pierre que le reste de l'écran (médaillon de Morgana, velours violet, cristaux animés qui se fissurent), flèches vers l'Autel et Morgana ;
+  - rouge = danger, or = but, rose = charme, sur toutes les cartes ; chaque attaque dessine au sol la zone exacte qui tue, plus d'une seconde avant ; l'onde de choc laisse deux ouvertures et le changement d'acte ne tue plus ;
+  - nouvelle Morgana de boss, plus grande, avec ses poses (attaque, blessée, éveillée, défaite) pour le design *Ameliore* ; colonne de sang, rayon, cristal qui explose et vraie scène de fin ;
+  - un message de mort par attaque, qui explique comment l'éviter. Une touche reste mortelle ;
+  - orbes refaites : Morgana vise, se verrouille avec un éclat blanc, puis tire ; un couloir par orbe et un passage sûr visible entre deux, départ ralenti, traînées et impacts ; anneau de compte à rebours pour chaque attaque ;
+  - tous les effets du combat redessinés dans un même style : obélisques à runes et cristal de lune qui s'effondrent à la victoire, barrière de ronces, sceau de l'éclipse au sol, lampadaires et braseros en flamme violette pendant le duel (la lumière normale revient ensuite), orbes, lances, comètes, rayons, onde, orbes d'or, chaînes et couronne de l'Autel, aura, portail et téléportation de Morgana. Les zones mortelles gardent leur taille ;
+  - vrai un contre un : Varehim ne peut plus surgir pendant le duel, et les annonces (missions, rang, Ascension) ne couvrent plus l'écran ;
+  - mourir pendant le duel fait recommencer le duel, pas la partie : Sang, pouvoirs, Roses et reliques sont gardés, Morgana retrouve tous ses cristaux et son entrée est raccourcie.
+- **Vampire animé en 3D (essai)** : le vampire *Ameliore 3* se tourne maintenant de face, de dos et de côté (arrêt, marche, course) ; nouvelle mort dramatique, ascension devant la lune et résurrection dans un geyser de sang, bras écartés. Un appui pendant la chute mène directement au GAME OVER. Les autres vampires gardent leurs anciennes scènes.
+- **Aura de Charme refaite dans Blender (essai)** : anneau de ronces et de roses à la portée exacte du charme ; il s'orne avec le niveau sans devenir plus lumineux, et une rose s'ouvre quand une étudiante est charmée.
+- **Chien de meute retiré** : il n'apparaît plus, les loups-garous prennent sa place, et le guide du menu Pause ne le cite plus.
+- **Apparence par défaut** : design *Ameliore*, vampire *Ameliore 3* et contour *Lune* ; les choix deja enregistres sont conserves.
 
 ## v1.0.0 — 2026-11-29 (Version complète actuelle)
 - Architecture complète Unity 2D pixel art procédural + ressources gothiques (`Assets/Resources/GothicArt`).

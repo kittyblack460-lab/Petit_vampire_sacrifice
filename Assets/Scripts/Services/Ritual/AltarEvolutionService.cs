@@ -58,6 +58,7 @@ namespace CrimsonCampus
         private Sprite _coldStoneSprite, _warmStoneSprite, _fissuresSprite, _eclipseHaloSprite, _eclipseInnerSprite, _candleGlowSprite;
         private float _altarScale = 1f, _animTime, _eclipseAngle, _eclipseInnerAngle, _transitionFlash, _emberTimer, _duelBlend;
         private int _emberStep;
+        private bool _designShown;
 
         public int CurrentTier { get; private set; }
 
@@ -87,6 +88,7 @@ namespace CrimsonCampus
 
             ApplyTierVisibility();
             ApplyVisualFrame(clampedProgress, morganaDuelActive);
+            ApplyCharacterDesign();
         }
 
         public bool Tick(float dt, float bloodGoalProgress01, bool morganaDuelActive, CampusAtmosphereController fx, out int newTier)
@@ -132,6 +134,7 @@ namespace CrimsonCampus
             }
 
             ApplyVisualFrame(progress, morganaDuelActive);
+            ApplyCharacterDesign();
 
             if (CurrentTier >= 2 && fx != null && safeDt > 0f)
                 TickFissureEmbers(safeDt, progress, morganaDuelActive, fx);
@@ -295,6 +298,23 @@ namespace CrimsonCampus
             if (_fissuresSr != null) _fissuresSr.enabled = CurrentTier >= 2 && _fissuresSprite != null;
             if (_eclipseHaloSr != null) _eclipseHaloSr.enabled = CurrentTier >= 3 && _eclipseHaloSprite != null;
             if (_eclipseInnerSr != null) _eclipseInnerSr.enabled = CurrentTier >= 3 && _eclipseInnerSprite != null;
+        }
+
+        // Design de test : cercle anime a la place de la pierre, bougies deja dessinees dedans
+        private void ApplyCharacterDesign()
+        {
+            Sprite circle = CharacterDesignArt.GetCircle(CharacterDesignArt.Mode, Mathf.FloorToInt(_animTime / 0.12f));
+            if (circle != null && _altarBaseSr != null)
+            {
+                _altarBaseSr.sprite = circle;
+                if (_candlesRoot != null) _candlesRoot.SetActive(false);
+                _designShown = true;
+            }
+            else if (_designShown)
+            {
+                _designShown = false;
+                ApplyTierVisibility();
+            }
         }
 
         private void ApplyVisualFrame(float progress01, bool morganaDuelActive)

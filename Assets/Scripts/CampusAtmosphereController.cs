@@ -94,6 +94,11 @@ namespace CrimsonCampus
             _ambient.RegisterLampPoint(pos);
         }
 
+        public void SetBraziersCold(bool cold)
+        {
+            if (_ambient != null) _ambient.BraziersCold = cold;
+        }
+
         public void RegisterBrazierPoint(Vector2 pos)
         {
             _ctx.Host = transform;

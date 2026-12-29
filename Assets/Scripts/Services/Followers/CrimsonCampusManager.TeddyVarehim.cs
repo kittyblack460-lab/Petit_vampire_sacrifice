@@ -528,7 +528,8 @@ namespace CrimsonCampus
 
         private void TriggerVarehimFromTeddyGirl(Vector2 girlPos)
         {
-            if (!_teddyVarehimTestEnabled || _bossActive || _isDead) return;
+            // Duel de Morgana : un contre un, Varehim n'a pas le droit d'y entrer
+            if (!_teddyVarehimTestEnabled || _bossActive || _isDead || IsMorganaDuelActive()) return;
 
             bool sanctuaryActive = IsAltarSanctuaryActive();
             const float spawnDistMult = 1.25f; // +25% plus loin du joueur

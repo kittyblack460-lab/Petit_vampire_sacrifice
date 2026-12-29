@@ -7,7 +7,7 @@ namespace CrimsonCampus
         // =====================================================================
         // HUD GOTHIQUE VIOLET DE MORGANA (100% RESPONSIVE UiW / UiH, ZERO EMOJI)
         // - Letterbox cinematique & Boite de Punchline d'intro 10s
-        // - Barre gothique violette 6 ou 12 Sceaux en 3 Actes (III | II | I)
+        // - Barre d'un cristal par case en 3 actes + bandeau du but (MorganaObjective.cs)
         // - Dialogue de combat sans chevauchement avec portrait anime
         // - Etiquettes monde (Morgana + Orbes d'Eclipse) & marqueurs minimap
         // =====================================================================
@@ -19,9 +19,6 @@ namespace CrimsonCampus
         private GUIStyle _morganaHintStyle;
         private GUIStyle _morganaBossTitleStyle;
         private GUIStyle _morganaPhaseBadgeStyle;
-        private GUIStyle _morganaSealCounterStyle;
-        private GUIStyle _morganaActRomanStyle;
-        private GUIStyle _morganaAnchorSubStyle;
         private GUIStyle _morganaBannerKickerStyle;
         private GUIStyle _morganaBannerTitleStyle;
         private GUIStyle _morganaBannerSubStyle;
@@ -75,7 +72,7 @@ namespace CrimsonCampus
 
             _morganaBossTitleStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 12,
+                fontSize = 16,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
                 clipping = TextClipping.Clip
@@ -83,28 +80,7 @@ namespace CrimsonCampus
 
             _morganaPhaseBadgeStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 9,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = false
-            };
-
-            _morganaSealCounterStyle = new GUIStyle(_boldStyle)
-            {
-                fontSize = 10,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = false
-            };
-
-            _morganaActRomanStyle = new GUIStyle(_boldStyle)
-            {
-                fontSize = 9,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = false
-            };
-
-            _morganaAnchorSubStyle = new GUIStyle(_smallStyle)
-            {
-                fontSize = 9,
+                fontSize = 12,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false
             };
@@ -162,9 +138,6 @@ namespace CrimsonCampus
             if (IsMorganaVisibleInWorld() && !isCampusVisit && !(_morganaMode == MorganaMode.DuelIntro && _morganaModeElapsed < 1.35f))
                 DrawMorganaWorldTag();
 
-            if (IsMorganaDuelActive())
-                DrawMorganaAnchorWorldTags();
-
             if (IsMorganaIntroLocked())
             {
                 if (_morganaIntroDialogueAlpha > 0.01f)
@@ -181,6 +154,8 @@ namespace CrimsonCampus
 
             if (_morganaBannerTimer > 0.01f && !string.IsNullOrEmpty(_morganaBannerTitle))
                 DrawMorganaCinematicTitleCard();
+
+            DrawMorganaHowToCard();
         }
 
         private void DrawMorganaIntroDialogueBox()
@@ -202,7 +177,7 @@ namespace CrimsonCampus
                 _whiteTex,
                 portraitTex,
                 GetMorganaBossTitle(),
-                _morganaIntroSubtitle,
+                (_morganaIntroSubtitle ?? "").Split('|')[0].Trim(),
                 _morganaIntroQuoteLine1,
                 _morganaIntroQuoteLine2,
                 _morganaIntroDialogueReveal01,
@@ -219,8 +194,8 @@ namespace CrimsonCampus
 
         private void DrawMorganaWorldTag()
         {
-            if (_cam == null || _morganaMode == MorganaMode.DuelDefeat) return;
-            Vector2 uiPt = WorldToUiPoint(new Vector3(_morganaPos.x, _morganaPos.y + 2.50f, 0f));
+            if (_cam == null || _morganaMode == MorganaMode.DuelDefeat || _morganaMode == MorganaMode.PhaseTransition) return;
+            Vector2 uiPt = WorldToUiPoint(new Vector3(_morganaPos.x, _morganaPos.y + GetMorganaHeadHeight() + 0.55f, 0f));
             if (uiPt.x < -90f || uiPt.x > UiW + 90f || uiPt.y < -40f || uiPt.y > UiH + 40f) return;
 
             bool invuln = _morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition;
@@ -245,6 +220,8 @@ namespace CrimsonCampus
             float w = Mathf.Max(138f, MeasureMorganaCardText(tag, _morganaBannerSubStyle) + 24f);
             float h = 20f;
             Rect r = new Rect(uiPt.x - w * 0.5f, uiPt.y - h * 0.5f, w, h);
+            // La barre et le bandeau du but occupent le haut : jamais d'etiquette dessous
+            if (_morganaMode != MorganaMode.DuelIntro && r.y < MorganaHudTopPad) return;
 
             Color prev = GUI.color;
             GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
@@ -259,93 +236,6 @@ namespace CrimsonCampus
 
             GUI.color = stunned ? accent : GameCatalog.Hex("#f5d0fe");
             GUI.Label(r, tag, _morganaBannerSubStyle);
-            GUI.color = prev;
-        }
-
-        private void DrawMorganaAnchorWorldTags()
-        {
-            if (_cam == null || _morganaMode != MorganaMode.DuelActive) return;
-            GetMorganaThemeColors(out Color primary, out _, out Color accent);
-            Color prev = GUI.color;
-            Color gold = GameCatalog.Hex("#fde047");
-            float t = Time.unscaledTime;
-
-            string orbTitle = CrimsonLoc.Pick6(
-                "ORBE D'ECLIPSE",
-                "ECLIPSE ORB",
-                "ORBE DE ECLIPSE",
-                "FINSTERNIS-ORB",
-                "SFERA ECLISSI",
-                "ORBE DO ECLIPSE");
-            string breakHint = CrimsonLoc.Pick6(
-                "BRISE-LE !",
-                "BREAK IT!",
-                "ROMPELO!",
-                "BRICH ES!",
-                "SPEZZALO!",
-                "QUEBRE-O!");
-            string nearHint = CrimsonLoc.Pick6(
-                "DASH / 0.55s",
-                "DASH / 0.55s",
-                "DASH / 0.55s",
-                "DASH / 0.55s",
-                "SCATTO / 0.55s",
-                "DASH / 0.55s");
-
-            for (int i = 0; i < _morganaAnchors.Count; i++)
-            {
-                MorganaEclipseAnchor a = _morganaAnchors[i];
-                if (a == null || !a.Active) continue;
-
-                Vector2 uiPt = WorldToUiPoint(new Vector3(a.Pos.x, a.Pos.y + 1.75f, 0f));
-                if (uiPt.x < -80f || uiPt.x > UiW + 80f || uiPt.y < -36f || uiPt.y > UiH + 36f) continue;
-
-                float prog = Mathf.Clamp01(a.CaptureTimer / MorganaAnchorStandDuration);
-                float dist = Vector2.Distance(a.Pos, _playerPos);
-                float pulse = 0.5f + 0.5f * Mathf.Sin(t * 6f + a.PulsePhase);
-
-                float w = 96f;
-                float h = 24f;
-                Rect r = new Rect(uiPt.x - w * 0.5f, uiPt.y - h * 0.5f, w, h);
-
-                // Outer golden-violet halo
-                Color rimCol = Color.Lerp(gold, primary, 0.25f * (1f - pulse));
-                GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.20f + 0.14f * pulse);
-                GUI.DrawTexture(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), _whiteTex);
-
-                // Dark obsidian-violet pill body
-                GUI.color = new Color(0.08f, 0.02f, 0.15f, 0.90f);
-                GUI.DrawTexture(r, _whiteTex);
-
-                // Live golden capture progress fill bar along bottom
-                if (prog > 0.02f)
-                {
-                    Rect progBg = new Rect(r.x + 2f, r.yMax - 6f, r.width - 4f, 4f);
-                    GUI.color = new Color(0.18f, 0.07f, 0.28f, 0.95f);
-                    GUI.DrawTexture(progBg, _whiteTex);
-                    GUI.color = Color.Lerp(gold, Color.white, 0.25f * pulse);
-                    GUI.DrawTexture(new Rect(progBg.x, progBg.y, progBg.width * prog, progBg.height), _whiteTex);
-                }
-
-                // Crisp gothic gold-violet frame
-                GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.92f);
-                GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1.4f), _whiteTex);
-                GUI.DrawTexture(new Rect(r.x, r.yMax - 1.4f, r.width, 1.4f), _whiteTex);
-                GUI.DrawTexture(new Rect(r.x, r.y, 1.4f, r.height), _whiteTex);
-                GUI.DrawTexture(new Rect(r.xMax - 1.4f, r.y, 1.4f, r.height), _whiteTex);
-
-                // Line 1: ORBE D'ECLIPSE
-                GUI.color = Color.Lerp(gold, GameCatalog.Hex("#fdf4ff"), 0.35f);
-                GUI.Label(new Rect(r.x + 2f, r.y + 1f, r.width - 4f, 12f), orbTitle, _morganaHintStyle);
-
-                // Line 2: Micro action hint or live capture percentage
-                string subTxt = prog > 0.02f
-                    ? $"{Mathf.RoundToInt(prog * 100f)}%"
-                    : (dist > 8.5f ? breakHint : nearHint);
-                GUI.color = prog > 0.02f ? Color.white : Color.Lerp(accent, GameCatalog.Hex("#e9d5ff"), 0.55f);
-                GUI.Label(new Rect(r.x + 2f, r.y + 11f, r.width - 4f, 11f), subTxt, _morganaAnchorSubStyle);
-            }
-
             GUI.color = prev;
         }
 
@@ -498,8 +388,8 @@ namespace CrimsonCampus
             float maxRight = Mathf.Lerp(toolsLeft, drawerLeft, drawerEase) - 12f;
             float availW = Mathf.Max(220f, maxRight - minX);
 
-            float w = Mathf.Min(256f, availW);
-            float h = 28f;
+            float w = Mathf.Min(560f, availW);
+            float h = MorganaDuelBarPainter.Height;
             float x = cx - w * 0.5f;
             if (minX + w <= maxRight)
                 x = Mathf.Clamp(x, minX, maxRight - w);
@@ -508,150 +398,31 @@ namespace CrimsonCampus
             float y = 14f + slideOffsetY;
             Rect panelR = new Rect(x, y, w, h);
 
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-
             bool isDefeated = _morganaMode == MorganaMode.DuelDefeat;
-            bool isInvuln = _morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition;
-            string phaseBadge;
-            if (isDefeated)
-            {
-                phaseBadge = CrimsonLoc.Pick6(
-                    "VAINCUE !", "DEFEATED!", "DERROTADA!", "BESIEGT!", "SCONFITTA!", "DERROTADA!");
-            }
-            else if (isInvuln)
-            {
-                phaseBadge = CrimsonLoc.Pick6(
-                    "INVULNERABLE", "INVULNERABLE", "INVULNERABLE", "UNVERWUNDBAR", "INVULNERABILE", "INVULNERAVEL");
-            }
-            else if (_morganaDuelPhase >= 3)
-            {
-                phaseBadge = CrimsonLoc.Pick6(
-                    "ACTE III", "ACT III", "ACTO III", "AKT III", "ATTO III", "ATO III");
-            }
-            else if (_morganaDuelPhase == 2)
-            {
-                phaseBadge = CrimsonLoc.Pick6(
-                    "ACTE II", "ACT II", "ACTO II", "AKT II", "ATTO II", "ATO II");
-            }
-            else
-            {
-                phaseBadge = CrimsonLoc.Pick6(
-                    "ACTE I", "ACT I", "ACTO I", "AKT I", "ATTO I", "ATO I");
-            }
-
-            int maxSeals = Mathf.Max(3, _morganaShieldMaxSeals);
-            int shownSeals = isDefeated ? 0 : Mathf.Clamp(_morganaShieldSeals, 0, maxSeals);
-            string sealsCountText = $"{shownSeals} / {maxSeals}";
-
-            string objective;
-            Color objColor;
-            BuildMorganaDuelObjective(out objective, out objColor);
+            string actLabel = isDefeated
+                ? CrimsonLoc.Pick6("VAINCUE !", "DEFEATED!", "DERROTADA!", "BESIEGT!", "SCONFITTA!", "DERROTADA!")
+                : GetMorganaPhaseName(_morganaDuelPhase);
 
             Color prev = GUI.color;
             GUI.color = new Color(prev.r, prev.g, prev.b, prev.a * introAlpha);
-
-            MorganaGothicBarPainter.DrawGothicVioletBossBar(
+            MorganaDuelBarPainter.Draw(
                 panelR,
                 _whiteTex,
-                "Morgana",
-                phaseBadge,
-                sealsCountText,
-                objective,
-                objColor,
-                shownSeals,
-                maxSeals,
+                _panelStyle,
+                GetMorganaFaceIcon(),
+                "MORGANA",
+                actLabel,
+                _morganaIsNgPlusDuel ? MorganaActCrystalsNgPlus : MorganaActCrystalsNormal,
+                isDefeated ? 0 : _morganaShieldSeals,
                 _morganaPrevSealsForGhost,
-                _morganaSealDamageGhostTimer,
+                Mathf.Clamp01(_morganaSealDamageGhostTimer / 0.90f),
                 _morganaDuelPhase,
-                _morganaHitFlashTimer,
-                isInvuln,
-                isDefeated,
-                primary,
-                secondary,
-                accent,
+                _morganaMode == MorganaMode.PhaseTransition,
                 _morganaBossTitleStyle,
-                _morganaPhaseBadgeStyle,
-                _morganaSealCounterStyle,
-                _morganaActRomanStyle,
-                _morganaHintStyle);
-
+                _morganaPhaseBadgeStyle);
             GUI.color = prev;
-        }
 
-        private void BuildMorganaDuelObjective(out string objective, out Color objColor)
-        {
-            int activeAnchors = CountActiveMorganaAnchors();
-            int haveGirls = GetTotalGirls();
-            int effectiveGirls = GetMorganaEffectiveRitualFollowers();
-            int minReq = GetMorganaMinRitualFollowers();
-            int critReq = GetMorganaCritRitualFollowers();
-
-            if (_morganaMode == MorganaMode.DuelDefeat)
-            {
-                objective = CrimsonLoc.Pick6(
-                    "ECLIPSE BRISEE ! VICTOIRE !",
-                    "ECLIPSE SHATTERED! VICTORY!",
-                    "ECLIPSE ROTO! VICTORIA!",
-                    "FINSTERNIS ZERBROCHEN! SIEG!",
-                    "ECLISSI SPEZZATA! VITTORIA!",
-                    "ECLIPSE QUEBRADO! VITORIA!");
-                objColor = GameCatalog.Hex("#fde047");
-            }
-            else if (_morganaMode == MorganaMode.DuelIntro || _morganaMode == MorganaMode.PhaseTransition)
-            {
-                objective = CrimsonLoc.Pick6(
-                    "INVULNERABLE - ESQUIVE L'ONDE !",
-                    "INVULNERABLE - DODGE THE WAVE!",
-                    "INVULNERABLE - ESQUIVA LA ONDA!",
-                    "UNVERWUNDBAR - WEICHE AUS!",
-                    "INVULNERABILE - SCHIVA L'ONDA!",
-                    "INVULNERAVEL - DESVIE DA ONDA!");
-                objColor = GameCatalog.Hex("#e9d5ff");
-            }
-            else if (activeAnchors > 0 || IsAltarSealedByMorganaAnchors())
-            {
-                objective = CrimsonLoc.Pick6(
-                    $"AUTEL SCELLE : BRISE {activeAnchors} ORBE(S) (Dash / 0.55s)",
-                    $"ALTAR SEALED: BREAK {activeAnchors} ORB(S) (Dash / 0.55s)",
-                    $"ALTAR SELLADO: ROMPE {activeAnchors} ORBE(S) (Dash / 0.55s)",
-                    $"ALTAR VERSIEGELT: {activeAnchors} ORB(S) (Dash / 0.55s)",
-                    $"ALTARE SIGILLATO: {activeAnchors} SFERE (Scatto / 0.55s)",
-                    $"ALTAR SELADO: {activeAnchors} ORBE(S) (Dash / 0.55s)");
-                objColor = GameCatalog.Hex("#fde047");
-            }
-            else if (effectiveGirls < minReq)
-            {
-                string bonusTxt = _morganaCounterStacks > 0 ? $" (+{_morganaCounterStacks * 4})" : "";
-                objective = CrimsonLoc.Pick6(
-                    $"AUTEL OUVERT : {haveGirls}{bonusTxt}/{minReq} FIDELES (Crit {critReq}+)",
-                    $"ALTAR OPEN: {haveGirls}{bonusTxt}/{minReq} FOLLOWERS (Crit {critReq}+)",
-                    $"ALTAR LIBRE: {haveGirls}{bonusTxt}/{minReq} FIELES (Crit {critReq}+)",
-                    $"ALTAR OFFEN: {haveGirls}{bonusTxt}/{minReq} ANHAENGER (Krit {critReq}+)",
-                    $"ALTARE LIBERO: {haveGirls}{bonusTxt}/{minReq} FEDELI (Crit {critReq}+)",
-                    $"ALTAR ABERTO: {haveGirls}{bonusTxt}/{minReq} FIEIS (Crit {critReq}+)");
-                objColor = GameCatalog.Hex("#f9a8d4");
-            }
-            else
-            {
-                string sacKey = GetActionHint("sacrifice");
-                bool critReady = effectiveGirls >= critReq;
-                objective = critReady
-                    ? CrimsonLoc.Pick6(
-                        $"CRITIQUE (-2) ! SACRIFIE [{sacKey}] ({effectiveGirls})",
-                        $"CRITICAL (-2)! SACRIFICE [{sacKey}] ({effectiveGirls})",
-                        $"CRITICO (-2)! SACRIFICA [{sacKey}] ({effectiveGirls})",
-                        $"KRIT (-2)! OPFERE [{sacKey}] ({effectiveGirls})",
-                        $"CRITICO (-2)! SACRIFICA [{sacKey}] ({effectiveGirls})",
-                        $"CRITICO (-2)! SACRIFIQUE [{sacKey}] ({effectiveGirls})")
-                    : CrimsonLoc.Pick6(
-                        $"FRAPPE PRETE ! AUTEL [{sacKey}] ({effectiveGirls}/{minReq})",
-                        $"STRIKE READY! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})",
-                        $"GOLPE LISTO! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})",
-                        $"SCHLAG BEREIT! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})",
-                        $"COLPO PRONTO! ALTARE [{sacKey}] ({effectiveGirls}/{minReq})",
-                        $"GOLPE PRONTO! ALTAR [{sacKey}] ({effectiveGirls}/{minReq})");
-                objColor = GameCatalog.Hex("#86efac");
-            }
+            DrawMorganaObjectiveBanner(panelR.center.x, panelR.yMax + 7f, Mathf.Max(availW, w));
         }
 
         private void DrawMorganaMinimapMarker(float ix, float iy, float ih, float sx, float sy, float alphaMult)
