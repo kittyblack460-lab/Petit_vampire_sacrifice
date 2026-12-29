@@ -16,7 +16,7 @@ namespace CrimsonCampus
             public GameObject Go;
             public SpriteRenderer Sr;
             public SpriteRenderer HeartIndicatorSr;
-            public float HeartIndicatorFrom; // le coeur permanent attend la fin de ceux du charme
+            public float FadeAlpha; // 1 = pleine, moins quand elle recouvre le vampire ou un ennemi
             public bool DesignLeft;
             public WalkCycle Walk; // marche v2
             public SpriteRenderer TeddyIndicatorSr;

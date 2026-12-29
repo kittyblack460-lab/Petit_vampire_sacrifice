@@ -144,6 +144,7 @@ namespace CrimsonCampus
             //    Sans debuff d'affaiblissement/drain de sang (perdre la meute est le compromis juste)
             int scatteredCount = 0;
             int labelsSpawned = 0;
+            RevealHiddenPack();
             int totalFollowers = _followers.Count;
 
             for (int i = 0; i < totalFollowers; i++)

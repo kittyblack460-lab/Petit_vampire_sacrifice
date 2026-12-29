@@ -196,7 +196,7 @@ namespace CrimsonCampus
 
                 Vector2 pos = g.CenterPos + new Vector2(Mathf.Cos(curAngle) * curRadius, Mathf.Sin(curAngle) * curRadius);
                 g.Go.transform.position = new Vector3(pos.x, pos.y + liftY, 0f);
-                g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, spiralT * spiralT);
+                g.Go.transform.localScale = Vector3.one * (GirlScale * Mathf.Lerp(1f, 0.25f, spiralT * spiralT));
                 bool calmDuel = IsMorganaDuelActive() && !IsMorganaStrikeShow();
                 g.Sr.color = calmDuel
                     ? Color.Lerp(GameCatalog.Hex("#b91c3a"), GameCatalog.Hex("#e11d48"), t)

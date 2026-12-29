@@ -45,6 +45,7 @@ case "$MODE" in
   morgana_demo) METHOD="CrimsonCI.RecordMorganaDemo"; Q="" ;;
   dash_demo) METHOD="CrimsonCI.RecordBatDashDemo"; Q="" ;;
   varehim_portal_demo) METHOD="CrimsonCI.RecordVarehimPortalDemo"; Q="" ;;
+  crowd_demo) METHOD="CrimsonCI.RecordCrowdDemo"; Q="" ;;
   polish_capture) METHOD="CrimsonCI.CapturePolish"; Q="" ;;
   bloodrain_capture) METHOD="CrimsonCI.CaptureBloodRain"; Q="" ;;
   mapv2_capture) METHOD="CrimsonCI.CaptureMapV2"; Q="" ;;
