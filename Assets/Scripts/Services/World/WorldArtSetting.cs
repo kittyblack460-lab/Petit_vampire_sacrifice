@@ -6,7 +6,7 @@ namespace CrimsonCampus
     internal static class WorldArtSetting
     {
         internal const int ModeCount = 2;
-        private const int DefaultMode = 0; // Original tant que les images de la v2 ne sont pas toutes la
+        private const int DefaultMode = 1; // la v2 par defaut ; l'originale reste au choix dans Options > Design
         private const string PrefKey = "cc_map_art";
         private static int _mode = -1;
 

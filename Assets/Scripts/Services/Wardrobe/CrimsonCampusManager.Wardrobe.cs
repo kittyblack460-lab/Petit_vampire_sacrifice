@@ -32,7 +32,6 @@ namespace CrimsonCampus
         private float _wardrobeAutoUnlockNextCheck;
         private int _wardrobeToastedUnlockCount = -1;
         private WardrobeStageAnimator _wardrobeStageAnim;
-        private WardrobeStageCastleFx _wardrobeCastleFx;
 
         // Temporary try-on overrides (previewing locked items without equipping/saving them)
         private string _wardrobePreviewOutfitId;
@@ -95,10 +94,9 @@ namespace CrimsonCampus
             _wardrobePresetFeedbackTimer = 0f;
             _wardrobePresetFeedbackText = null;
             if (_wardrobeStageAnim == null) _wardrobeStageAnim = new WardrobeStageAnimator();
-            _wardrobeStageAnim.Initialize();
             _wardrobeStageAnim.TriggerEquipBurst();
-            if (_wardrobeCastleFx == null) _wardrobeCastleFx = new WardrobeStageCastleFx();
-            _wardrobeCastleFx.Initialize();
+            RefreshWardrobeAuraLight();
+            _wardrobeStageAnim.Room.Open();
             _wardrobePadRepeatV = 0.18f;
             _wardrobePadRepeatH = 0.18f;
             _wardrobeHoverLocked = false;
@@ -256,9 +254,8 @@ namespace CrimsonCampus
 
             float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
             if (_wardrobeStageAnim == null) _wardrobeStageAnim = new WardrobeStageAnimator();
+            RefreshWardrobeAuraLight();
             _wardrobeStageAnim.Update(udt);
-            if (_wardrobeCastleFx == null) _wardrobeCastleFx = new WardrobeStageCastleFx();
-            _wardrobeCastleFx.Update(udt);
             if (_wardrobeEquipFlash > 0f)
                 _wardrobeEquipFlash = Mathf.Max(0f, _wardrobeEquipFlash - udt * 1.9f);
             if (_wardrobePresetFeedbackTimer > 0f)
@@ -386,103 +383,39 @@ namespace CrimsonCampus
             DrawWardrobeOptionsPanel(panelR);
         }
 
+        // La couleur d'aura essayee ou portee eclaire vraiment la piece
+        private void RefreshWardrobeAuraLight()
+        {
+            GetEffectivePreviewAuraColors(out Color primary, out _);
+            _wardrobeStageAnim.Room.SetAura(primary);
+        }
+
         private void DrawWardrobeCastleStage(Rect stageR)
         {
-            if (_wardrobeStageAnim == null)
-            {
-                _wardrobeStageAnim = new WardrobeStageAnimator();
-                _wardrobeStageAnim.Initialize();
-            }
-            if (_wardrobeCastleFx == null)
-            {
-                _wardrobeCastleFx = new WardrobeStageCastleFx();
-                _wardrobeCastleFx.Initialize();
-            }
+            if (_wardrobeStageAnim == null) _wardrobeStageAnim = new WardrobeStageAnimator();
 
             GUI.BeginGroup(stageR);
             float w = stageR.width;
             float h = stageR.height;
             float t = Time.unscaledTime;
 
-            // 1. Tiled pixel-art gothic castle brick wall + stone flagstone floor
-            Texture2D brickTex = WardrobeCastleBackdrop.GetBrickWallTile();
-            float tileScale = 1.65f;
-            Rect uv = new Rect(0f, 0f, w / (brickTex.width * tileScale), h / (brickTex.height * tileScale));
-            GUI.color = new Color(0.86f, 0.80f, 0.92f, 1f);
-            GUI.DrawTextureWithTexCoords(new Rect(0f, 0f, w, h), brickTex, uv);
+            // 1. Salle du chateau modelisee en 3D : couvre toute la scene, calee sur le sol
+            float roomScale = Mathf.Max(w / WardrobeRoomArt.Width, h / WardrobeRoomArt.Height);
+            Rect roomR = new Rect((w - WardrobeRoomArt.Width * roomScale) * 0.5f, h - WardrobeRoomArt.Height * roomScale,
+                WardrobeRoomArt.Width * roomScale, WardrobeRoomArt.Height * roomScale);
+            GUI.color = new Color(0.05f, 0.03f, 0.10f, 1f);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), _whiteTex);
+            _wardrobeStageAnim.Room.Draw(roomR);
 
-            float floorH = Mathf.Clamp(h * 0.25f, 95f, 150f);
-            float floorY = h - floorH;
-            Texture2D floorTex = WardrobeCastleBackdrop.GetFloorTile();
-            Rect floorUv = new Rect(0f, 0f, w / (floorTex.width * 2.1f), floorH / (floorTex.height * 2.1f));
-            GUI.color = new Color(0.82f, 0.78f, 0.92f, 1f);
-            GUI.DrawTextureWithTexCoords(new Rect(0f, floorY, w, floorH), floorTex, floorUv);
-            GUI.color = new Color(0.05f, 0.02f, 0.08f, 0.85f);
-            GUI.DrawTexture(new Rect(0f, floorY - 3f, w, 6f), _whiteTex);
+            // 2. Aura, vampire sur le piedestal, puis quelques petales devant lui
+            float vampFeetY = roomR.y + WardrobeRoomRenderer.FeetY * roomScale;
+            float vampCx = roomR.x + WardrobeRoomRenderer.FeetX * roomScale;
+            GetEffectivePreviewAuraColors(out Color auraPrimary, out _);
+            _wardrobeStageAnim.DrawPedestalAuraAndEquipFx(vampCx, vampFeetY, _wardrobeEquipFlash, auraPrimary, _whiteTex);
+            DrawVampireOnPedestal(vampCx, vampFeetY, t);
+            _wardrobeStageAnim.Room.DrawFrontPetals(roomR);
 
-            // Precompute gothic window & flanking wall torch geometry
-            Texture2D winRef = WardrobeCastleBackdrop.GetGothicWindowSky();
-            float winH = Mathf.Clamp(h * 0.40f, 140f, 218f);
-            float winW = winH * ((float)winRef.width / winRef.height);
-            Rect winR = new Rect((w - winW) * 0.5f, 36f, winW, winH);
-
-            Texture2D torchRef = WardrobeCastleBackdrop.GetWallTorch(0);
-            float torchW = 36f;
-            float torchH = torchW * ((float)torchRef.height / torchRef.width);
-            float torchY = Mathf.Clamp(h * 0.27f, 96f, 168f);
-            float leftTorchX = Mathf.Max(22f, winR.x - torchW - 22f);
-            float rightTorchX = Mathf.Min(w - 22f - torchW, winR.xMax + 22f);
-            Rect leftTorchR = new Rect(leftTorchX, torchY, torchW, torchH);
-            Rect rightTorchR = new Rect(rightTorchX, torchY, torchW, torchH);
-            Vector2 leftFlamePos = new Vector2(leftTorchX + torchW * 0.5f, torchY + torchH * 0.36f);
-            Vector2 rightFlamePos = new Vector2(rightTorchX + torchW * 0.5f, torchY + torchH * 0.36f);
-
-            // 2. Warm flickering torchlight cast on stone brick walls & flagstones
-            _wardrobeStageAnim.DrawWallAndFloorFirelight(w, h, floorY, leftFlamePos, rightFlamePos);
-
-            // 3. Layered animated gothic arched window
-            _wardrobeStageAnim.DrawAnimatedGothicWindow(winR, _whiteTex);
-
-            // 4. Castle chamber back furnishings (royal carpet, velvet curtains, bookshelf, ancestral mirror, cobweb)
-            _wardrobeCastleFx.DrawCastleArchitectureBack(w, h, floorY, winR, _whiteTex);
-
-            // 5. Volumetric moonlight shafts & drifting dust motes
-            _wardrobeStageAnim.DrawMoonlightShaftsAndDust(winR, floorY, w, h, _whiteTex);
-
-            // 6. Animated wall torches & rising glowing embers
-            _wardrobeStageAnim.DrawAnimatedTorchesAndEmbers(leftTorchR, rightTorchR, leftFlamePos, rightFlamePos, _whiteTex);
-
-            // 7. Bats swooping through the gothic window across the chamber
-            _wardrobeStageAnim.DrawWindowCrossingBats(winR, w, h);
-
-            // 8. Ogival stone vault, fluted columns & swaying wrought-iron chandelier
-            _wardrobeCastleFx.DrawChandelierAndVault(w, h, _whiteTex);
-
-            // 9. Back creeping mist & twin standing floor candelabras
-            Texture2D pedTex = WardrobeCastleBackdrop.GetCastlePedestal();
-            float pedW = Mathf.Clamp(w * 0.56f, 170f, 244f);
-            float pedH = pedW * ((float)pedTex.height / pedTex.width);
-            float pedX = (w - pedW) * 0.5f;
-            float pedY = floorY - pedH * 0.28f;
-            _wardrobeCastleFx.DrawFloorCandelabrasAndMist(w, h, floorY, pedX, pedW, _whiteTex, foregroundPass: false);
-
-            // 10. Carved Gothic stone pedestal
-            GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(pedX, pedY, pedW, pedH), pedTex);
-
-            // 11. Custom-tinted vampire aura, floating crimson rose petals & equip sparkle burst
-            float vampFeetY = pedY + pedH * 0.24f;
-            GetEffectivePreviewAuraColors(out Color auraPrimary, out Color auraSecondary);
-            _wardrobeCastleFx.DrawPetalsAndCustomAura(w * 0.5f, vampFeetY, w, h, auraPrimary, auraSecondary, _whiteTex);
-            _wardrobeStageAnim.DrawPedestalAuraAndEquipFx(w * 0.5f, vampFeetY, pedW, _wardrobeEquipFlash, _whiteTex);
-
-            // 12. Vampire on pedestal
-            DrawVampireOnPedestal(w * 0.5f, vampFeetY, t);
-
-            // 13. Subtle foreground mist veil gliding across pedestal foot
-            _wardrobeCastleFx.DrawFloorCandelabrasAndMist(w, h, floorY, pedX, pedW, _whiteTex, foregroundPass: true);
-
-            // 14. Stage UI overlays: Title, Preset feedback, Locked Preview + Reset, Controls, Stats
+            // 3. Stage UI overlays: Title, Preset feedback, Locked Preview + Reset, Controls, Stats
             GUI.color = new Color(0.05f, 0.02f, 0.08f, 0.80f);
             GUI.DrawTexture(new Rect(10f, 8f, w - 20f, 26f), _whiteTex);
             GUI.color = GameCatalog.Hex("#f2cc72");
@@ -655,8 +588,9 @@ namespace CrimsonCampus
             float bobFloat = isIdle ? Mathf.Sin(t * 2.8f) * 1.5f : 0f;
             Rect vampR = new Rect(cx - drawW * 0.5f, feetY - drawH * 0.90f + bobFloat, drawW, drawH);
 
-            GUI.color = Color.white;
+            GUI.color = _wardrobeStageAnim != null ? _wardrobeStageAnim.Room.ActorTint : Color.white;
             GUI.DrawTexture(vampR, sp.texture, ScaleMode.ScaleToFit, true);
+            GUI.color = Color.white;
         }
 
         private static string GetWardrobeDirLabel(int dir)
