@@ -46,6 +46,9 @@ namespace CrimsonCampus
         public string NameFr;
         public string NameEn;
         public string NameEs;
+        public string NameDe; // facultatifs : sans eux, CrimsonLoc.Pick
+        public string NameIt;
+        public string NamePt;
     }
 
     /// <summary>
@@ -140,6 +143,10 @@ namespace CrimsonCampus
         {
             return CrimsonLoc.Pick(NgPlusFeatureFr, NgPlusFeatureEn, NgPlusFeatureEs);
         }
+
+        /// <summary>Carte v2 : images Blender, couche de lumiere et composition de <see cref="WorldV2Layout"/>. Null = carte dessinee par le code.</summary>
+        public WorldV2Layout V2;
+        public bool IsArtV2 => V2 != null;
 
         public bool IsNgPlus => NgPlusScenario != NgPlusScenarioKind.VarehimAltar;
     }

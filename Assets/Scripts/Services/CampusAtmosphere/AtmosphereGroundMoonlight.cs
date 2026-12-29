@@ -51,6 +51,9 @@ namespace CrimsonCampus
         private bool _isVisible = true;
         private float _elapsed;
         private float _raidDampBlend;
+        /// <summary>Vrai quand les rayons de la map v2 remplacent ces taches.</summary>
+        public bool Suppressed { get; set; }
+
         private Color _currentTint = MoonSilverBlue;
         private bool _tintSeeded;
 
@@ -81,7 +84,7 @@ namespace CrimsonCampus
                 EnsureRootAndPool(null);
             }
 
-            bool shouldShow = CrimsonVfxSettings.DecorativeFxEnabled
+            bool shouldShow = !Suppressed && CrimsonVfxSettings.DecorativeFxEnabled
                 && CrimsonVfxSettings.VfxLevel > CrimsonVfxSettings.LevelLow;
 
             if (!shouldShow)

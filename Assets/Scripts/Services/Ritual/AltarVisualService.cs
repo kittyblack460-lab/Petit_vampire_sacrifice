@@ -49,9 +49,37 @@ namespace CrimsonCampus
             bool canAscend = CrimsonBalance.CalcRunPrestigePoints(state, true, false) >= 1;
             if (!force && canAscend == showing) return;
             showing = canAscend;
-            ringSr.sprite = canAscend
-                ? PixelSpriteFactory.GetAltarAscensionSprite()
-                : PixelSpriteFactory.GetAltarSprite();
+            ringSr.sprite = GetSealSprite(canAscend);
+        }
+
+        /// <summary>Sceau de l'autel au repos, ou celui qui annonce l'Ascension.</summary>
+        public static Sprite GetSealSprite(bool ascensionReady)
+        {
+            return ascensionReady
+                ? EnvArtV2.Fit("autel_sceau", 1, PixelSpriteFactory.GetAltarAscensionSprite())
+                : EnvArtV2.Fit("autel_sceau", 0, PixelSpriteFactory.GetAltarSprite());
+        }
+
+        /// <summary>Sceau au sol pendant un sacrifice : 8 unites de diametre.</summary>
+        public static Sprite GetRitualSealSprite()
+        {
+            return EnvArtV2.Fit("autel_sceau", 1, EnvironmentSpriteAtlas.GetAltarSigilSprite(true));
+        }
+
+        public static Sprite GetRitualBeamSprite()
+        {
+            return EnvArtV2.Fit("rayon_rituel", 0, VfxSpriteAtlas.GetLightBeamSprite());
+        }
+
+        /// <summary>
+        /// Anneau de couleur (charge, ondes du sacrifice). L'image v2 est blanche : tint rend la couleur
+        /// deja peinte dans l'anneau actuel.
+        /// </summary>
+        public static Sprite GetWaveSprite(Sprite painted, Color color, out Color tint)
+        {
+            Sprite wave = EnvArtV2.Fit("onde_sacrifice", 0, painted);
+            tint = wave != painted ? color : Color.white;
+            return wave;
         }
 
         /// <summary>

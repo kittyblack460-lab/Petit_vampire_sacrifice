@@ -115,6 +115,8 @@ namespace CrimsonCampus
         // Visites avant le duel : petite taille, elle ne se revele qu'au combat final
         internal static Sprite GetVisitSprite(MorganaAnimPose pose, int frame, bool phase3Awakened = false)
         {
+            Sprite v2 = CharacterArtV2.GetMorgana(pose, frame);
+            if (v2 != null) return v2;
             Sprite design = CharacterDesignArt.GetMorgana(CharacterDesignArt.Mode, frame * 2);
             return design != null ? design : GetOriginalSprite(pose, frame, phase3Awakened);
         }

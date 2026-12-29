@@ -11,6 +11,20 @@ namespace CrimsonCampus.Editor
     /// </summary>
     public class GothicAssetImporter : AssetPostprocessor
     {
+        private static readonly string[] V2Repeat = { "tile_", "bord_", "grille_", "haie" };
+        private static readonly string[] V2Soft = { "halo_", "lueur_fenetre", "rayon_lune", "brume", "ombre_", "reflet_eau",
+            "autel_aura", "onde_sacrifice", "vortex_eclipse", "nappe_sang", "rayon_rituel", "fumee_",
+            "flaque_lune", "onde_flaque" };
+        // Affichees environ trois fois plus petites que leur case : lissees, avec versions reduites
+        private static readonly string[] V2Tiny = { "goutte_sang", "rune_volante", "trainee_etincelle", "braise", "etincelle" };
+
+        private static bool StartsWithAny(string file, string[] prefixes)
+        {
+            for (int i = 0; i < prefixes.Length; i++)
+                if (file.StartsWith(prefixes[i], System.StringComparison.Ordinal)) return true;
+            return false;
+        }
+
         private void OnPreprocessAsset()
         {
             if (string.IsNullOrEmpty(assetPath) || !assetPath.Contains("Resources/GothicArt/Fonts/"))
@@ -82,11 +96,24 @@ namespace CrimsonCampus.Editor
             bool isVampLayer = assetPath.Contains("/Characters/vamp_")
                 || assetPath.Contains("/Characters/Designs/")
                 || assetPath.Contains("/FX/Powers/aura_")
+                || assetPath.Contains("/Characters/V2/")
                 || assetPath.Contains("landing_title_crest");
 
             imp.wrapMode = isTile ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             imp.filterMode = isSmoothFx ? FilterMode.Bilinear : FilterMode.Point;
             imp.isReadable = isVampLayer;
+
+            // Map v2 : Repeat pour ce qui se repete, lisse pour les images douces, pixels nets pour le reste
+            if (assetPath.Contains("Resources/GothicArt/World/V2/"))
+            {
+                string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+                imp.wrapMode = StartsWithAny(file, V2Repeat) ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                bool tiny = StartsWithAny(file, V2Tiny);
+                imp.filterMode = tiny || StartsWithAny(file, V2Soft) ? FilterMode.Bilinear : FilterMode.Point;
+                imp.mipmapEnabled = tiny;
+                if (file.EndsWith("_vent", System.StringComparison.Ordinal)) imp.sRGBTexture = false; // des forces, pas des couleurs
+                imp.isReadable = file.EndsWith("_lumiere", System.StringComparison.Ordinal); // EnvArtV2 y lit la place des flammes
+            }
         }
     }
 }

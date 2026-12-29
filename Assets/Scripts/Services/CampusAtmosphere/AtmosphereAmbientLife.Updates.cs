@@ -8,6 +8,7 @@ namespace CrimsonCampus
         private static readonly Color FireflyNormalTint = new Color(1f, 0.98f, 0.90f, 1f);
         private static readonly Color FireflyMoonTint = new Color(0.992f, 0.643f, 0.686f, 1f);
         private static readonly Color MistNightViolet = new Color(0.357f, 0.227f, 0.510f, 1f);
+        private static readonly Color MistNightSilver = new Color(0.520f, 0.500f, 0.840f, 1f);
         private static readonly Color MistMoonCrimson = new Color(0.745f, 0.071f, 0.235f, 1f);
         private static readonly Color PetalMoonTint = new Color(0.957f, 0.247f, 0.369f, 1f);
         private static readonly Color EmberHotCore = new Color(1f, 0.984f, 0.922f, 1f);
@@ -63,6 +64,13 @@ namespace CrimsonCampus
 
                 float alpha = Mathf.Clamp01(Mathf.Lerp(0.24f, 0.98f, twinkle) * highBoost);
                 float scale = ff.BaseScale * Mathf.Lerp(0.68f, 1.20f, twinkle);
+                if (_fireflyV2 != null)
+                {
+                    // Le halo grandit dans l'image elle-meme : la taille ne bouge presque plus
+                    int pulse = twinkle < 0.30f ? 0 : (twinkle < 0.62f ? 1 : 2);
+                    ff.Sr.sprite = _fireflyV2[Mathf.Min(pulse, _fireflyV2.Length - 1)];
+                    scale = ff.BaseScale * 0.92f;
+                }
                 ff.Sr.transform.localScale = Vector3.one * scale;
                 ff.Sr.color = new Color(moodTint.r, moodTint.g, moodTint.b, alpha);
             }
@@ -74,10 +82,16 @@ namespace CrimsonCampus
             const float wrapHalfH = 15f;
 
             int vfxLvl = CrimsonVfxSettings.VfxLevel;
-            Color mistColor = Color.Lerp(MistNightViolet, MistMoonCrimson, _ctx.BloodMoonBlend * 0.80f);
+            Color mistColor = Color.Lerp(_mistV2 != null ? MistNightSilver : MistNightViolet, MistMoonCrimson, _ctx.BloodMoonBlend * 0.80f);
             float time = _ctx.Time;
             float speedBoost = 1f + _ctx.BloodMoonBlend * 0.38f;
             float alphaMult = vfxLvl >= CrimsonVfxSettings.LevelHigh ? 1.18f : (vfxLvl == CrimsonVfxSettings.LevelLow ? 0.65f : 1f);
+            float flatten = 1f;
+            if (_mistV2 != null)
+            {
+                alphaMult *= 1.45f;
+                flatten = 0.86f;
+            }
 
             for (int i = _mistWisps.Count - 1; i >= 0; i--)
             {
@@ -108,7 +122,7 @@ namespace CrimsonCampus
 
                 float breathX = 1f + Mathf.Sin(time * 0.42f + m.Phase) * 0.08f;
                 float breathY = 1f + Mathf.Cos(time * 0.36f + m.Phase * 1.3f) * 0.06f;
-                m.Sr.transform.localScale = new Vector3(m.BaseScale.x * breathX, m.BaseScale.y * breathY, 1f);
+                m.Sr.transform.localScale = new Vector3(m.BaseScale.x * breathX, m.BaseScale.y * breathY * flatten, 1f);
 
                 // Smoothly fade near wrap boundaries to prevent any pop
                 float edgeX = 1f - Mathf.Clamp01((Mathf.Abs(m.Pos.x - cameraPos.x) - (wrapHalfW - 5.5f)) / 5.5f);
@@ -141,7 +155,7 @@ namespace CrimsonCampus
                     if (_sakuraPetals.Count >= maxPetals) continue;
                     if ((ep.Pos - cameraPos).sqrMagnitude > 28f * 28f) continue;
 
-                    Sprite sp = VfxSpriteAtlas.GetSakuraPetalSprite(Random.Range(0, 3));
+                    Sprite sp = _petalV2 != null ? _petalV2[0] : VfxSpriteAtlas.GetSakuraPetalSprite(Random.Range(0, 3));
                     SpriteRenderer sr = _ctx.AcquireAmbientRenderer("SakuraPetal", sp, 4200);
                     Vector2 spawnPos = ep.Pos + new Vector2(Random.Range(-1.35f, 1.35f), Random.Range(0.95f, 2.35f));
                     sr.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
@@ -151,6 +165,7 @@ namespace CrimsonCampus
                     p.Sr = sr;
                     p.Pos = spawnPos;
                     p.Vel = new Vector2(Random.Range(0.45f, 1.20f), Random.Range(-0.88f, -0.42f));
+                    if (_petalV2 != null) p.Vel.x *= CampusWind.Direction * 0.7f;
                     p.Life = life;
                     p.MaxLife = life;
                     p.Phase = Random.Range(0f, Mathf.PI * 2f);
@@ -179,7 +194,8 @@ namespace CrimsonCampus
 
                 float age = p.MaxLife - p.Life;
                 float t = age / p.MaxLife;
-                float breeze = Mathf.Sin(time * p.SwayFreq + p.Phase) * p.SwayAmp + campusGust * 0.45f;
+                float breeze = Mathf.Sin(time * p.SwayFreq + p.Phase) * p.SwayAmp
+                    + (_petalV2 != null ? CampusWind.Direction * CampusWind.GustAt(p.Pos) * 1.3f : campusGust * 0.45f); // map v2 : la rafale qui plie l'arbre emporte ses petales
 
                 p.Pos.x += (p.Vel.x * (1f + _ctx.BloodMoonBlend * 0.32f) + breeze) * dt;
                 p.Pos.y += (p.Vel.y + Mathf.Cos(time * p.SwayFreq * 0.72f + p.Phase) * 0.28f) * dt;
@@ -190,7 +206,17 @@ namespace CrimsonCampus
 
                 // 3D-like pixel petal flutter tumble on X scale
                 float flutter = 0.28f + 0.72f * Mathf.Abs(Mathf.Cos(age * p.TumbleSpeed + p.Phase));
-                tr.localScale = new Vector3(p.BaseScale * flutter, p.BaseScale, 1f);
+                if (_petalV2 != null)
+                {
+                    // 6 images d'un petale qui se retourne, au lieu d'un petale aplati
+                    int frame = (int)Mathf.Repeat(age * p.TumbleSpeed * 1.3f + p.Phase, _petalV2.Length) % _petalV2.Length;
+                    p.Sr.sprite = _petalV2[frame];
+                    tr.localScale = new Vector3(p.BaseScale * 1.15f, p.BaseScale * 1.15f, 1f);
+                }
+                else
+                {
+                    tr.localScale = new Vector3(p.BaseScale * flutter, p.BaseScale, 1f);
+                }
 
                 float fadeIn = Mathf.Clamp01(t / 0.14f);
                 float fadeOut = Mathf.Clamp01((1f - t) / 0.26f);
@@ -225,7 +251,7 @@ namespace CrimsonCampus
                     if ((ep.Pos - cameraPos).sqrMagnitude > 26f * 26f) continue;
 
                     int order = Mathf.RoundToInt(-ep.Pos.y * 100f) + 90;
-                    SpriteRenderer sr = _ctx.AcquireAmbientRenderer("BrazierEmber", VfxSpriteAtlas.GetEmberSprite(), order);
+                    SpriteRenderer sr = _ctx.AcquireAmbientRenderer("BrazierEmber", EnvArtV2.Fit("braise", i, VfxSpriteAtlas.GetEmberSprite()), order);
                     Vector2 spawnPos = ep.Pos + new Vector2(Random.Range(-0.24f, 0.24f), Random.Range(0.24f, 0.56f));
                     sr.transform.position = new Vector3(spawnPos.x, spawnPos.y, 0f);
 

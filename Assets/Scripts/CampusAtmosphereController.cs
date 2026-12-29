@@ -18,6 +18,10 @@ namespace CrimsonCampus
         private readonly AtmosphereScreenOverlay _overlay;
         private readonly AtmosphereWeatherService _weather;
         private readonly AtmosphereGroundMoonlight _groundMoonlight;
+        private readonly CampusLightLayer _lightLayer;
+        private readonly AtmosphereMoonRays _moonRays;
+        private readonly AtmosphereWildlife _wildlife;
+        private Camera _viewCam;
 
         public System.Action OnLightningTriggered
         {
@@ -37,6 +41,9 @@ namespace CrimsonCampus
             _overlay = new AtmosphereScreenOverlay(_ctx);
             _weather = new AtmosphereWeatherService();
             _groundMoonlight = new AtmosphereGroundMoonlight();
+            _lightLayer = new CampusLightLayer();
+            _moonRays = new AtmosphereMoonRays();
+            _wildlife = new AtmosphereWildlife();
         }
 
         private void Awake()
@@ -71,6 +78,60 @@ namespace CrimsonCampus
             _ambient.ClearWorldBoundEmitters();
             _weather.PrepareWorldRebuild();
             _groundMoonlight.PrepareWorldRebuild();
+            _lightLayer.PrepareWorldRebuild();
+            _wildlife.PrepareWorldRebuild();
+        }
+
+        /// <summary>
+        /// Active toute l'ambiance de la map v2 : lumiere, ombres portees, rayons de lune, nouvelle pluie, petite vie.
+        /// Inactif par defaut. A appeler avant de declarer lampes et flaques, apres EnvArtV2.WorldActive.
+        /// </summary>
+        public void SetLightLayerEnabled(bool enabled)
+        {
+            _lightLayer.SetEnabled(enabled);
+            CampusGroundShadows.SyncVisibility(enabled);
+            _moonRays.SetEnabled(false, transform); // rayons de lune coupes a la demande de la creatrice
+            _groundMoonlight.Suppressed = enabled;  // et pas de taches de lune au sol non plus
+            _weather.SetWorldV2(enabled, transform);
+            _ambient.SetWorldV2(enabled);
+            _wildlife.SetEnabled(enabled, transform);
+        }
+
+        /// <summary>Demi-taille de la vue en unites, pour ne dessiner que ce qui se voit.</summary>
+        private Vector2 GetViewHalf()
+        {
+            if (_viewCam == null) _viewCam = Camera.main;
+            return _viewCam != null && _viewCam.orthographic
+                ? new Vector2(_viewCam.orthographicSize * _viewCam.aspect, _viewCam.orthographicSize)
+                : new Vector2(17.5f, 9.8f);
+        }
+
+        /// <summary>
+        /// Vrai si lumieres et halos s'affichent vraiment (couche active, shaders prets, effets Normal ou Eleve).
+        /// Se lit a chaque image : les shaders ne sont charges qu'au premier Tick apres l'activation.
+        /// </summary>
+        public bool LightLayerVisible => _lightLayer.Visible;
+
+        /// <summary>
+        /// Ajoute une lampe du monde. pos = la flamme ; halo = force du halo dans l'air, 0 = lumiere au sol seule.
+        /// Renvoie son indice pour SetWorldLight, valable jusqu'a PrepareWorldRebuild(), ou -1 si refusee.
+        /// </summary>
+        public int RegisterWorldLight(Vector2 pos, float radius, Color color, float intensity = 1f, float flicker = 0.1f, float aspectY = 0.75f, float halo = 1f)
+        {
+            return _lightLayer.RegisterLight(pos, radius, color, intensity, flicker, aspectY, halo);
+        }
+
+        /// <summary>Change couleur et intensite d'une lampe. Indice invalide ignore ; intensite 0 = eteinte, halo compris.</summary>
+        public void SetWorldLight(int id, Color color, float intensity)
+        {
+            _lightLayer.SetLight(id, color, intensity);
+        }
+
+        /// <summary>Aura du joueur, a rappeler a chaque image. Rayon ou intensite a 0 : aucune aura.</summary>
+        public void SetPlayerLight(Vector2 pos, float radius, float intensity)
+        {
+            _lightLayer.SetPlayerLight(pos, radius, intensity);
+            _wildlife.SetPlayer(pos);
         }
 
         public void RegisterSwayObject(Transform t, float strength = 2.4f, float speed = 1.5f)
@@ -83,15 +144,16 @@ namespace CrimsonCampus
             _props.RegisterFlickerLight(sr, baseAlpha, baseScale, speed, amp);
         }
 
-        public void RegisterAnimatedSprite(SpriteRenderer sr, Sprite[] frames, float fps = 5f)
+        public void RegisterAnimatedSprite(SpriteRenderer sr, Sprite[] frames, float fps = 5f, SpriteRenderer lightSr = null, Sprite[] lightFrames = null)
         {
-            _props.RegisterAnimatedSprite(sr, frames, fps);
+            _props.RegisterAnimatedSprite(sr, frames, fps, lightSr, lightFrames);
         }
 
         public void RegisterLampPoint(Vector2 pos)
         {
             _ctx.Host = transform;
             _ambient.RegisterLampPoint(pos);
+            _wildlife.RegisterLamp(pos);
         }
 
         public void SetBraziersCold(bool cold)
@@ -115,6 +177,7 @@ namespace CrimsonCampus
         {
             _ctx.Host = transform;
             _weather.RegisterPuddleAnchor(anchor);
+            _wildlife.RegisterPuddle(in anchor);
         }
 
         public void TriggerRaidStartLightning()
@@ -151,6 +214,7 @@ namespace CrimsonCampus
             bool moonVisual = frame.BloodMoonActive || frame.EternalNightActive;
             _ctx.BloodMoonBlend = Mathf.MoveTowards(_ctx.BloodMoonBlend, moonVisual ? 1f : 0f, dt * 1.4f);
 
+            CampusWind.Tick(dt, _ctx.WeatherRainDensity, _ctx.BloodMoonBlend);
             _props.UpdateSwayObjects();
             _props.UpdateFlickerLights();
             _props.UpdateAnimatedSprites(dt);
@@ -165,8 +229,14 @@ namespace CrimsonCampus
             _transient.UpdateSoulWisps(dt);
             _transient.UpdateCueFx(dt);
 
-            _weather.Tick(dt, cameraPos, in frame);
+            Vector2 viewHalf = GetViewHalf();
+            _weather.Tick(dt, cameraPos, viewHalf, in frame);
             _groundMoonlight.Tick(dt, cameraPos, in frame);
+            _lightLayer.ClearFreeLights();
+            _moonRays.Tick(dt, cameraPos, viewHalf, in frame, _weather.CurrentRainDensity, _weather.BloodRainBlend, _lightLayer);
+            _wildlife.Tick(dt, cameraPos, viewHalf, _ctx.BloodMoonBlend, _weather.CurrentRainDensity, _lightLayer);
+            _lightLayer.Tick(dt, in frame, _weather.LightningFlash01, transform);
+            CampusGroundShadows.SyncVisibility(_lightLayer.Enabled);
             _ctx.CataclysmDarkenTimer = Mathf.Max(0f, _ctx.CataclysmDarkenTimer - dt);
 
             _ctx.WeatherRainDensity = _weather.CurrentRainDensity;
@@ -445,6 +515,11 @@ namespace CrimsonCampus
         private void OnDestroy()
         {
             _overlay.Dispose();
+            _lightLayer.Dispose();
+            _moonRays.Dispose();
+            _weather.Dispose();
+            _wildlife.Dispose();
+            CampusGroundShadows.SyncVisibility(false);
         }
     }
 }

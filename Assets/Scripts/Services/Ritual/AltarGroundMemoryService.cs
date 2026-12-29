@@ -336,10 +336,10 @@ namespace CrimsonCampus
             _nodes[index].FadeTimer = instantFade ? FadeDuration : 0f;
             _nodes[index].FadeDone = instantFade;
 
-            Sprite outerSp = EnvAltarEvolutionSprites.GetSatelliteNodeOuterSprite(targetTier);
-            Sprite innerSp = EnvAltarEvolutionSprites.GetSatelliteNodeInnerSprite(targetTier);
-            Sprite leySp = EnvAltarEvolutionSprites.GetLeyLineSegmentSprite();
-            Sprite pulseSp = EnvAltarEvolutionSprites.GetLeyEnergyPulseSprite();
+            Sprite outerSp = EnvArtV2.Fit("autel_noeud", targetTier, EnvAltarEvolutionSprites.GetSatelliteNodeOuterSprite(targetTier));
+            Sprite innerSp = EnvArtV2.Fit("autel_noeud_int", targetTier, EnvAltarEvolutionSprites.GetSatelliteNodeInnerSprite(targetTier));
+            Sprite leySp = EnvArtV2.Fit("autel_ligne", 0, EnvAltarEvolutionSprites.GetLeyLineSegmentSprite());
+            Sprite pulseSp = EnvArtV2.Fit("autel_impulsion", 0, EnvAltarEvolutionSprites.GetLeyEnergyPulseSprite());
 
             float baseScale = BaseScaleByTier[targetTier];
             float initScale = instantFade ? baseScale : baseScale * 0.78f;
@@ -445,7 +445,7 @@ namespace CrimsonCampus
             SpriteRenderer sr = EnsurePetalRenderer(slotIdx);
             if (sr == null) return;
 
-            Sprite sp = EnvAltarEvolutionSprites.GetGroundMemorySprite(0, slotIdx % 3);
+            Sprite sp = EnvArtV2.Fit("autel_petale_noir", slotIdx % 3, EnvAltarEvolutionSprites.GetGroundMemorySprite(0, slotIdx % 3));
             if (sp == null) return;
 
             sr.gameObject.SetActive(true);

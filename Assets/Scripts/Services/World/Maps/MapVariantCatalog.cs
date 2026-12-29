@@ -23,6 +23,8 @@ namespace CrimsonCampus
                         BallroomMapVariant.Get()
                     };
                 }
+                // Carte principale : version choisie dans Options, onglet Design
+                _all[0] = WorldArtSetting.IsV2 ? ClassicMapVariantV2.Get() : ClassicMapVariant.Get();
                 return _all;
             }
         }

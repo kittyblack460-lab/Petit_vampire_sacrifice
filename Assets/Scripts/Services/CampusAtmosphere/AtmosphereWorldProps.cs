@@ -59,13 +59,15 @@ namespace CrimsonCampus
             });
         }
 
-        public void RegisterAnimatedSprite(SpriteRenderer sr, Sprite[] frames, float fps = 5f)
+        public void RegisterAnimatedSprite(SpriteRenderer sr, Sprite[] frames, float fps = 5f, SpriteRenderer lightSr = null, Sprite[] lightFrames = null)
         {
             if (sr == null || frames == null || frames.Length == 0) return;
             _animSprites.Add(new AnimSpriteEntry
             {
                 Sr = sr,
                 Frames = frames,
+                LightSr = lightSr,
+                LightFrames = lightFrames,
                 Fps = Mathf.Max(0.25f, fps),
                 Timer = Random.Range(0f, frames.Length)
             });
@@ -129,6 +131,7 @@ namespace CrimsonCampus
                 a.Timer += dt * a.Fps;
                 int idx = Mathf.FloorToInt(a.Timer) % a.Frames.Length;
                 if (idx < 0) idx += a.Frames.Length;
+                if (a.LightSr != null && a.LightFrames != null) a.LightSr.sprite = a.LightFrames[idx % a.LightFrames.Length];
                 Sprite frame = a.Frames[idx];
                 if (frame != null && a.Sr.sprite != frame)
                     a.Sr.sprite = frame;

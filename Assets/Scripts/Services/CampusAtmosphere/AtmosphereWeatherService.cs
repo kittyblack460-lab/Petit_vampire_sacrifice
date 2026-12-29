@@ -78,6 +78,8 @@ namespace CrimsonCampus
         private Color _currentRainTint = new Color(0.90f, 0.95f, 1.00f, 0.84f);
         private Color _currentRippleTint = new Color(0.86f, 0.94f, 1.00f, 0.76f);
 
+        private AtmosphereRainV2 _rainV2;
+
         public Action OnLightningTriggered;
 
         public float CurrentRainDensity { get; private set; }
@@ -106,6 +108,7 @@ namespace CrimsonCampus
             LightningFlash01 = 0f;
             LightningReveal01 = 0f;
 
+            _rainV2?.Clear();
             for (int i = 0; i < MaxRainDrops; i++)
                 if (_rainDrops[i].Active) DeactivateRainDrop(ref _rainDrops[i]);
 
@@ -128,6 +131,21 @@ namespace CrimsonCampus
 
         public void RegisterPuddleAnchor(PuddleAnchor anchor) => _puddles.Add(anchor);
 
+        /// <summary>Map v2 : gouttes, impacts et ondes passent par AtmosphereRainV2. Meteo et eclairs ne changent pas.</summary>
+        public void SetWorldV2(bool enabled, Transform host)
+        {
+            if (_rainV2 == null)
+            {
+                if (!enabled) return;
+                _rainV2 = new AtmosphereRainV2(this);
+            }
+            _rainV2.SetEnabled(enabled, host);
+        }
+
+        private bool UsesRainV2 => _rainV2 != null && _rainV2.Active;
+
+        public void Dispose() => _rainV2?.Dispose();
+
         public void TriggerRaidStartLightning()
         {
             if (_hasCameraPos && _weatherRoot != null) StartLightningStrike(_lastCameraPos, 3.2f, 5.4f);
@@ -143,6 +161,11 @@ namespace CrimsonCampus
             if (count <= 0 || CrimsonVfxSettings.VfxLevel <= CrimsonVfxSettings.LevelOff) return;
             if (_weatherRoot == null && _host != null) EnsureContainers(null);
             if (_rainRoot == null) return;
+            if (UsesRainV2)
+            {
+                _rainV2.SpawnShower(center, Mathf.Clamp(Mathf.RoundToInt(count * CrimsonVfxSettings.ParticleScale), 1, 96), radius, _currentRainAngleDeg);
+                return;
+            }
 
             float pScale = Mathf.Max(0.45f, CrimsonVfxSettings.ParticleScale);
             int spawnCount = Mathf.Clamp(Mathf.Max(Mathf.Min(count, 8), Mathf.RoundToInt(count * pScale)), 1, MaxRainDrops);
@@ -169,7 +192,7 @@ namespace CrimsonCampus
             }
         }
 
-        public void Tick(float dt, Vector2 cameraPos, in AtmosphereFrameState frame)
+        public void Tick(float dt, Vector2 cameraPos, Vector2 viewHalf, in AtmosphereFrameState frame)
         {
             float safeDt = dt <= 0f ? 0f : Mathf.Min(dt, 0.1f);
             _lastCameraPos = cameraPos;
@@ -179,6 +202,8 @@ namespace CrimsonCampus
             WeatherStateTarget target = WeatherProfiles.Evaluate(in frame);
             UpdateWeatherState(safeDt, in target);
             UpdateRainDrops(safeDt, cameraPos, in target);
+            if (UsesRainV2)
+                _rainV2.Tick(safeDt, cameraPos, viewHalf, CurrentRainDensity, _currentRainSpeed, _currentRainAngleDeg, BloodRainBlend > 0.35f, _currentRainTint, _currentRippleTint);
             UpdateGroundSplashes(safeDt);
             UpdatePuddleRipples(safeDt, cameraPos);
             UpdateLightning(safeDt, cameraPos, in target);
@@ -240,7 +265,7 @@ namespace CrimsonCampus
             bool vfxOff = CrimsonVfxSettings.VfxLevel <= CrimsonVfxSettings.LevelOff;
             bool useBlood = BloodRainBlend > 0.35f;
             int densityCap = useBlood ? MaxBloodRainDrops : MaxRainDrops;
-            int desiredDrops = (vfxOff || CurrentRainDensity <= 0.005f) ? 0
+            int desiredDrops = (vfxOff || UsesRainV2 || CurrentRainDensity <= 0.005f) ? 0
                 : Mathf.Clamp(Mathf.RoundToInt(densityCap * CurrentRainDensity * CrimsonVfxSettings.ParticleScale), 0, MaxRainDrops);
 
             bool useHeavy = target.HeavyRain || CurrentRainDensity >= 0.58f;
@@ -394,7 +419,7 @@ namespace CrimsonCampus
                 SpawnGroundSplash(impactPos, isBlood);
         }
 
-        private bool TryFindContainingPuddle(Vector2 pos, out bool isLargeWater)
+        internal bool TryFindContainingPuddle(Vector2 pos, out bool isLargeWater)
         {
             int count = _puddles.Count;
             for (int i = 0; i < count; i++)
@@ -510,6 +535,11 @@ namespace CrimsonCampus
         private void SpawnRippleAt(Vector2 pos, bool isBlood, bool isLargeWater = false)
         {
             if (_rippleRoot == null) return;
+            if (UsesRainV2)
+            {
+                _rainV2.SpawnRipple(pos, isLargeWater);
+                return;
+            }
             int slot = -1, oldestIdx = 0;
             float oldestAge = -1f;
             for (int i = 0; i < MaxPuddleRipples; i++)

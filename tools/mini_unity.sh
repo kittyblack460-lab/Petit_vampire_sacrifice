@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Usage: tools/mini_unity.sh [compile|test|build|build_linux|build_windows|build_win8_portable]
+# Demo sur la map v2 : tools/mini_unity.sh morgana_demo v2
 # MacBook = source, Mac mini = execution. Unity tourne sur une copie jetable.
 # Config hors Git : ~/.config/crimsoncampus/config.json
 #   { "user":"maxime", "host":"Macmini-de-Maxime.local", "hostKeyAlias":"192.168.1.20",
 #     "fastHost":"10.77.0.2", "t7":"/Volumes/T7", "unity":"/Applications/Unity/Hub/Editor/<ver>/Unity.app/Contents/MacOS/Unity" }
 set -euo pipefail
 MODE="${1:-compile}"
+EXTRA=""; [ "${2:-}" = "v2" ] && EXTRA="-mapV2"   # demos sur la map v2
 CFG="$HOME/.config/crimsoncampus/config.json"
 [ -f "$CFG" ] || { echo "Config manquante: $CFG"; exit 2; }
 j() { /usr/bin/plutil -extract "$1" raw -o - "$CFG"; }
@@ -44,6 +46,8 @@ case "$MODE" in
   dash_demo) METHOD="CrimsonCI.RecordBatDashDemo"; Q="" ;;
   varehim_portal_demo) METHOD="CrimsonCI.RecordVarehimPortalDemo"; Q="" ;;
   bloodrain_capture) METHOD="CrimsonCI.CaptureBloodRain"; Q="" ;;
+  mapv2_capture) METHOD="CrimsonCI.CaptureMapV2"; Q="" ;;
+  mapv2_wind) METHOD="CrimsonCI.CaptureMapV2Wind"; Q="" ;;
   monsters_export) METHOD="CrimsonCI.ExportMonsterSprites"; Q="-quit" ;;
   audit_capture) METHOD="CrimsonCI.ExportTop20Audit"; Q="-quit" ;;
   wardrobe_preview) METHOD="CrimsonCI.ExportWardrobePreview"; Q="-quit" ;;
@@ -66,7 +70,7 @@ case "$MODE" in
   *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows|build_win8_portable)"; exit 5 ;;
 esac
 set +e
-$SSH "'$UNITY' -batchmode $Q -projectPath '$COPY' -executeMethod $METHOD -logFile '$OUT/unity.log' -buildOutput '$OUT'"
+$SSH "'$UNITY' -batchmode $Q -projectPath '$COPY' -executeMethod $METHOD -logFile '$OUT/unity.log' -buildOutput '$OUT' $EXTRA"
 RC=$?
 set -e
 

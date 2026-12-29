@@ -25,6 +25,39 @@ namespace CrimsonCampus
             _ctx = ctx;
         }
 
+        // ----- Map v2 : memes elements, images Blender. Hors de la v2, rien ne change. -----
+        private const float LampFlameV2 = 2.15f;
+        private Sprite[] _fireflyV2, _petalV2, _mistV2;
+        private bool _worldV2;
+
+        public void SetWorldV2(bool enabled)
+        {
+            if (enabled == _worldV2) return;
+            _worldV2 = enabled;
+            _fireflyV2 = enabled ? EnvArtV2.GetFrames("luciole") : null;
+            _petalV2 = enabled ? EnvArtV2.GetFrames("petale") : null;
+            _mistV2 = enabled ? EnvArtV2.GetFrames("brume") : null;
+
+            for (int i = 0; i < _mistWisps.Count; i++)
+            {
+                MistWisp m = _mistWisps[i];
+                if (m.Sr == null) continue;
+                m.Sr.sprite = _mistV2 != null ? _mistV2[i % _mistV2.Length] : VfxSpriteAtlas.GetMistWispSprite();
+                m.Sr.flipX = _mistV2 != null && i % 8 >= 4;
+                // Brume rasante : deux nappes sur trois passent sous la couche de lumiere, les lampes les eclairent
+                m.Sr.sortingOrder = _mistV2 != null && i % 3 != 0 ? 4235 : MistOrder(m.DepthFactor);
+            }
+            for (int i = 0; i < _fireflies.Count; i++)
+            {
+                if (_fireflies[i].Sr != null)
+                    _fireflies[i].Sr.sprite = _fireflyV2 != null ? _fireflyV2[0] : VfxSpriteAtlas.GetFireflySprite();
+            }
+            // Petales en vol : l'image change, il faut repartir d'une pluie de petales neuve
+            for (int i = 0; i < _sakuraPetals.Count; i++) _sakuraPetals[i].Life = 0f;
+        }
+
+        private static int MistOrder(float depth) => depth > 1.05f ? 4540 : 4480;
+
         public void ClearWorldBoundEmitters()
         {
             for (int i = _fireflies.Count - 1; i >= 0; i--)
@@ -55,12 +88,12 @@ namespace CrimsonCampus
         public void RegisterLampPoint(Vector2 pos)
         {
             _ctx.EnsureContainers();
-            Vector2 lanternCenter = pos + new Vector2(0f, 1.55f);
+            Vector2 lanternCenter = pos + new Vector2(0f, _worldV2 ? LampFlameV2 : 1.55f);
             int order = Mathf.RoundToInt(-pos.y * 100f) + 80;
 
             for (int i = 0; i < 2; i++)
             {
-                SpriteRenderer sr = _ctx.CreateAmbientRenderer("LampFirefly", VfxSpriteAtlas.GetFireflySprite(), order);
+                SpriteRenderer sr = _ctx.CreateAmbientRenderer("LampFirefly", _fireflyV2 != null ? _fireflyV2[0] : VfxSpriteAtlas.GetFireflySprite(), order);
                 CrimsonHdrMaterials.ApplyGlow(sr);
                 float dir = i == 0 ? 1f : -1f;
                 LampFirefly ff = new LampFirefly
@@ -110,8 +143,9 @@ namespace CrimsonCampus
             for (int i = 0; i < MaxMistWisps; i++)
             {
                 float depth = Mathf.Lerp(0.65f, 1.35f, i / (float)Mathf.Max(1, MaxMistWisps - 1));
-                int order = depth > 1.05f ? 4540 : 4480;
+                int order = MistOrder(depth);
                 SpriteRenderer sr = _ctx.CreateAmbientRenderer("MistWisp", mistSprite, order);
+                sr.color = Color.clear; // sinon brume blanche tant que l'ambiance n'a pas tourne
                 Vector2 pos = new Vector2(
                     Mathf.Clamp(origin.x + Random.Range(-22f, 22f), 3f, WorldConfig.WorldW - 3f),
                     Mathf.Clamp(origin.y + Random.Range(-14f, 14f), 3f, WorldConfig.WorldH - 3f)

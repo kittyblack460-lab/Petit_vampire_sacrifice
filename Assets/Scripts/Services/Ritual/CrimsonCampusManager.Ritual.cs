@@ -77,7 +77,7 @@ namespace CrimsonCampus
                 beamGo.transform.position = new Vector3(f.Pos.x, f.Pos.y, 0f);
                 beamGo.transform.localScale = new Vector3(0.75f, 0.1f, 1f);
                 SpriteRenderer beamSr = beamGo.AddComponent<SpriteRenderer>();
-                beamSr.sprite = VfxSpriteAtlas.GetLightBeamSprite();
+                beamSr.sprite = AltarVisualService.GetRitualBeamSprite();
                 beamSr.sortingOrder = 5000;
 
                 float ghostDur = cascadeEnabled
@@ -106,21 +106,19 @@ namespace CrimsonCampus
             GameObject sigilGo = new GameObject("RitualSigil");
             sigilGo.transform.position = new Vector3(center.x, center.y, 0f);
             SpriteRenderer sigilSr = sigilGo.AddComponent<SpriteRenderer>();
-            sigilSr.sprite = EnvironmentSpriteAtlas.GetAltarSigilSprite(true);
+            sigilSr.sprite = AltarVisualService.GetRitualSealSprite();
             sigilSr.sortingOrder = -9950;
             sigilGo.transform.localScale = Vector3.one * 0.1f; // 144px / 18ppu = 8u diam (radius 4u) -> 0.1 = 0.4u radius
 
             GameObject w1Go = new GameObject("SacWave1");
             w1Go.transform.position = new Vector3(center.x, center.y, 0f);
             SpriteRenderer w1Sr = w1Go.AddComponent<SpriteRenderer>();
-            w1Sr.sprite = PixelSpriteFactory.GetRingSprite("sac_wave_red", 64, Color.clear, GameCatalog.Hex("#e11d48"), 4f);
             w1Sr.sortingOrder = 5100;
             w1Sr.enabled = false;
 
             GameObject w2Go = new GameObject("SacWave2");
             w2Go.transform.position = new Vector3(center.x, center.y, 0f);
             SpriteRenderer w2Sr = w2Go.AddComponent<SpriteRenderer>();
-            w2Sr.sprite = PixelSpriteFactory.GetRingSprite("sac_wave_gold", 64, Color.clear, GameCatalog.Hex("#fde047"), 3f);
             w2Sr.sortingOrder = 5101;
             w2Sr.enabled = false;
 
@@ -128,7 +126,7 @@ namespace CrimsonCampus
             float climaxTime = (cascadeEnabled && cascadePlan != null) ? cascadePlan.ClimaxTimeSec : 0.78f;
             float totalSigilDuration = climaxTime + 0.57f;
 
-            _ritualFx.Add(new RitualSigilFx
+            RitualSigilFx ritual = new RitualSigilFx
             {
                 Go = sigilGo,
                 Sr = sigilSr,
@@ -152,11 +150,33 @@ namespace CrimsonCampus
                 CascadePlan = cascadePlan,
                 CascadeNextAudioIdx = 0,
                 CascadeNextVisualIdx = 0
-            });
+            };
+            ApplyRitualWaveSprites(ritual);
+            _ritualFx.Add(ritual);
 
             if (!cascadeEnabled)
                 _audio.Play("sacrifice_start");
             TriggerHapticSacrificeStart();
+        }
+
+        private static void ApplyRitualWaveSprites(RitualSigilFx fx)
+        {
+            Color red = GameCatalog.Hex("#e11d48");
+            Color gold = GameCatalog.Hex("#fde047");
+            fx.Wave1Sr.sprite = AltarVisualService.GetWaveSprite(PixelSpriteFactory.GetRingSprite("sac_wave_red", 64, Color.clear, red, 4f), red, out fx.Wave1Tint);
+            fx.Wave2Sr.sprite = AltarVisualService.GetWaveSprite(PixelSpriteFactory.GetRingSprite("sac_wave_gold", 64, Color.clear, gold, 3f), gold, out fx.Wave2Tint);
+        }
+
+        // Changement de decor pendant un sacrifice : les effets en cours prennent les images de la nouvelle map
+        private void RefreshRitualSprites()
+        {
+            for (int i = 0; i < _ritualFx.Count; i++)
+            {
+                _ritualFx[i].Sr.sprite = AltarVisualService.GetRitualSealSprite();
+                ApplyRitualWaveSprites(_ritualFx[i]);
+            }
+            for (int i = 0; i < _sacrificeGhosts.Count; i++)
+                _sacrificeGhosts[i].BeamSr.sprite = AltarVisualService.GetRitualBeamSprite();
         }
 
         private void UpdateSacrificeAnimations(float dt)
@@ -435,9 +455,9 @@ namespace CrimsonCampus
                         float w1Max = fx.Wave1MaxRadius > 0.1f ? fx.Wave1MaxRadius : 9.5f;
                         float w2Max = fx.Wave2MaxRadius > 0.1f ? fx.Wave2MaxRadius : 6.8f;
                         fx.Wave1Go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, w1Max, wt);
-                        fx.Wave1Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                        fx.Wave1Sr.color = new Color(fx.Wave1Tint.r, fx.Wave1Tint.g, fx.Wave1Tint.b, 1f - wt);
                         fx.Wave2Go.transform.localScale = Vector3.one * Mathf.Lerp(0.3f, w2Max, wt);
-                        fx.Wave2Sr.color = new Color(1f, 1f, 1f, 1f - wt);
+                        fx.Wave2Sr.color = new Color(fx.Wave2Tint.r, fx.Wave2Tint.g, fx.Wave2Tint.b, 1f - wt);
                     }
                 }
 

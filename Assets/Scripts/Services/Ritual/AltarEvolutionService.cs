@@ -11,6 +11,7 @@ namespace CrimsonCampus
     {
         private const int CandleCount = 8;
         private const int CandleFrameCount = 3;
+        private const int CandleFrameCountV2 = 4;
         private const float CandleRadiusBase = 2.95f;
         private const float CandleFps = 6.5f;
         private const float EclipseOuterDegPerSec = -10f;
@@ -46,7 +47,7 @@ namespace CrimsonCampus
         private static readonly Color EclipseInnerRoseGold = new Color(1.00f, 0.90f, 0.76f, 1.00f);
         private static readonly Color EclipsePurple = new Color(0.86f, 0.54f, 1.00f, 1.00f);
 
-        private readonly Sprite[] _candleFrames = new Sprite[CandleFrameCount];
+        private readonly Sprite[] _candleFrames = new Sprite[CandleFrameCountV2];
         private readonly SpriteRenderer[] _candleRenderers = new SpriteRenderer[CandleCount];
         private readonly SpriteRenderer[] _candleGlowRenderers = new SpriteRenderer[CandleCount];
         private readonly float[] _candlePhases = new float[CandleCount];
@@ -59,6 +60,9 @@ namespace CrimsonCampus
         private float _altarScale = 1f, _animTime, _eclipseAngle, _eclipseInnerAngle, _transitionFlash, _emberTimer, _duelBlend;
         private int _emberStep;
         private bool _designShown;
+        private int _candleFrameTotal = CandleFrameCount;
+        // Halos blancs de la map v2 : la couleur peinte dans les halos actuels passe dans la teinte
+        private Color _altarGlowBase = Color.white, _candleGlowBase = Color.white;
 
         public int CurrentTier { get; private set; }
 
@@ -68,6 +72,7 @@ namespace CrimsonCampus
             _altarRoot = altarRoot;
             _altarBaseSr = altarBaseSr;
             _altarGlowSr = altarGlowSr;
+            _altarGlowBase = altarGlowSr != null ? altarGlowSr.color : Color.white;
             _altarScale = Mathf.Max(0.25f, altarScale);
 
             CacheSprites();
@@ -186,15 +191,18 @@ namespace CrimsonCampus
 
         private void CacheSprites()
         {
-            _coldStoneSprite = EnvAltarEvolutionSprites.GetAltarColdStoneBaseSprite();
-            _warmStoneSprite = EnvironmentSpriteAtlas.GetAltarBaseSprite();
-            _fissuresSprite = EnvAltarEvolutionSprites.GetAltarFissuresOverlaySprite();
-            _eclipseHaloSprite = EnvAltarEvolutionSprites.GetAltarEclipseHaloSprite();
-            _eclipseInnerSprite = EnvAltarEvolutionSprites.GetAltarInnerCrownSprite();
-            _candleGlowSprite = VfxSpriteAtlas.GetSoftGlowSprite("altar_candle_glow", CandleGlowSpriteColor, 64);
+            _coldStoneSprite = EnvArtV2.Fit("autel_socle", 0, EnvAltarEvolutionSprites.GetAltarColdStoneBaseSprite());
+            _warmStoneSprite = EnvArtV2.Fit("autel_socle", 1, EnvironmentSpriteAtlas.GetAltarBaseSprite());
+            _fissuresSprite = EnvArtV2.Fit("autel_fissures", 0, EnvAltarEvolutionSprites.GetAltarFissuresOverlaySprite());
+            _eclipseHaloSprite = EnvArtV2.Fit("autel_couronne", 0, EnvAltarEvolutionSprites.GetAltarEclipseHaloSprite());
+            _eclipseInnerSprite = EnvArtV2.Fit("autel_couronne_int", 0, EnvAltarEvolutionSprites.GetAltarInnerCrownSprite());
+            Sprite paintedGlow = VfxSpriteAtlas.GetSoftGlowSprite("altar_candle_glow", CandleGlowSpriteColor, 64);
+            _candleGlowSprite = EnvArtV2.Fit("halo_rond", 0, paintedGlow);
+            _candleGlowBase = _candleGlowSprite != paintedGlow ? CandleGlowSpriteColor : Color.white;
 
-            for (int i = 0; i < CandleFrameCount; i++)
-                _candleFrames[i] = EnvAltarEvolutionSprites.GetAltarCandleSprite(i);
+            _candleFrameTotal = EnvArtV2.WorldActive && EnvArtV2.Has("autel_bougie") ? CandleFrameCountV2 : CandleFrameCount;
+            for (int i = 0; i < _candleFrameTotal; i++)
+                _candleFrames[i] = EnvArtV2.Fit("autel_bougie", i, EnvAltarEvolutionSprites.GetAltarCandleSprite(i % CandleFrameCount));
         }
 
         private void CleanupChildren()
@@ -237,7 +245,7 @@ namespace CrimsonCampus
                 candleGo.transform.localPosition = new Vector3(px, py, 0f);
                 candleGo.transform.localScale = Vector3.one * _altarScale;
                 SpriteRenderer candleSr = candleGo.AddComponent<SpriteRenderer>();
-                candleSr.sprite = _candleFrames[i % CandleFrameCount];
+                candleSr.sprite = _candleFrames[i % _candleFrameTotal];
                 candleSr.sortingOrder = SortingOrderCandles;
 
                 GameObject glowGo = new GameObject("AltarCandleGlow_" + i);
@@ -252,7 +260,7 @@ namespace CrimsonCampus
                 _candleRenderers[i] = candleSr;
                 _candleGlowRenderers[i] = glowSr;
                 _candlePhases[i] = i * 0.41f;
-                _candleLastFrame[i] = i % CandleFrameCount;
+                _candleLastFrame[i] = i % _candleFrameTotal;
             }
 
             GameObject fissuresGo = new GameObject("AltarFissures");
@@ -300,10 +308,16 @@ namespace CrimsonCampus
             if (_eclipseInnerSr != null) _eclipseInnerSr.enabled = CurrentTier >= 3 && _eclipseInnerSprite != null;
         }
 
+        /// <summary>Map v2 avec son socle Blender : il s'affiche avec tous les designs, bougies comprises.</summary>
+        public static bool UsesV2Base => EnvArtV2.WorldActive && EnvArtV2.Has("autel_socle");
+
+        /// <summary>Halos au sol des bougies, que la couche de lumiere v2 peut remplacer.</summary>
+        internal SpriteRenderer[] CandleGlows => _candleGlowRenderers;
+
         // Design de test : cercle anime a la place de la pierre, bougies deja dessinees dedans
         private void ApplyCharacterDesign()
         {
-            Sprite circle = CharacterDesignArt.GetCircle(CharacterDesignArt.Mode, Mathf.FloorToInt(_animTime / 0.12f));
+            Sprite circle = UsesV2Base ? null : CharacterDesignArt.GetCircle(CharacterDesignArt.Mode, Mathf.FloorToInt(_animTime / 0.12f));
             if (circle != null && _altarBaseSr != null)
             {
                 _altarBaseSr.sprite = circle;
@@ -361,7 +375,7 @@ namespace CrimsonCampus
                 tint = Color.Lerp(tint, FlashIvory, flash * 0.65f);
                 tint.a = Mathf.Clamp01(Mathf.Max(tint.a, 0.85f + flash * 0.15f));
             }
-            _altarGlowSr.color = tint;
+            _altarGlowSr.color = tint * _altarGlowBase;
         }
 
         private void UpdateCandles(float flash)
@@ -374,8 +388,8 @@ namespace CrimsonCampus
                 SpriteRenderer candleSr = _candleRenderers[i];
                 if (candleSr != null)
                 {
-                    int frameIdx = Mathf.FloorToInt(_animTime * CandleFps + _candlePhases[i] * CandleFrameCount) % CandleFrameCount;
-                    if (frameIdx < 0) frameIdx += CandleFrameCount;
+                    int frameIdx = Mathf.FloorToInt(_animTime * CandleFps + _candlePhases[i] * _candleFrameTotal) % _candleFrameTotal;
+                    if (frameIdx < 0) frameIdx += _candleFrameTotal;
                     if (frameIdx != _candleLastFrame[i])
                     {
                         _candleLastFrame[i] = frameIdx;
@@ -395,7 +409,7 @@ namespace CrimsonCampus
                     if (flash > 0.005f) col = Color.Lerp(col, FlashIvory, flash * 0.50f);
 
                     col.a = Mathf.Clamp01((0.52f + CurrentTier * 0.07f) + flicker * 0.11f + flash * 0.25f);
-                    glowSr.color = col;
+                    glowSr.color = col * _candleGlowBase;
 
                     float scale = baseGlowScale * (1f + flicker * 0.08f + flash * 0.16f);
                     glowSr.transform.localScale = new Vector3(scale, scale, 1f);

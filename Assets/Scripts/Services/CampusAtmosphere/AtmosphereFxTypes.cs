@@ -30,6 +30,8 @@ namespace CrimsonCampus
     {
         public SpriteRenderer Sr;
         public Sprite[] Frames;
+        public SpriteRenderer LightSr; // calque lumineux joue sur la meme image, ou null
+        public Sprite[] LightFrames;
         public float Fps;
         public float Timer;
     }

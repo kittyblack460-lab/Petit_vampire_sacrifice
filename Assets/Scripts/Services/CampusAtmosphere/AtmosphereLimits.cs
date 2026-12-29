@@ -17,5 +17,16 @@ namespace CrimsonCampus
         public const int MaxRainDrops = 96;
         public const int MaxGroundSplashes = 56;
         public const int MaxPuddleRipples = 28;
+
+        // Map v2 : un seul appel de dessin par ligne, quel que soit le nombre
+        public const int MaxRainDropsV2 = 560;
+        public const int MaxSplashesV2 = 120;
+        public const int MaxBloodStains = 64;
+        public const int MaxRipplesV2 = 40;
+        public const int MaxMoonRays = 22;       // fixes et derivants
+        public const int DriftingMoonRays = 5;
+        public const int MoonDustPerRay = 6;
+        public const int MaxMoths = 16;
+        public const int MaxWaterGlints = 24;
     }
 }

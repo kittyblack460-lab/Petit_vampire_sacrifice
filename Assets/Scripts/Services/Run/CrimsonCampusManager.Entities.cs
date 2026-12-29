@@ -17,6 +17,7 @@ namespace CrimsonCampus
             public SpriteRenderer Sr;
             public SpriteRenderer HeartIndicatorSr;
             public bool DesignLeft;
+            public WalkCycle Walk; // marche v2
             public SpriteRenderer TeddyIndicatorSr;
             public SpriteRenderer BarBgSr;
             public SpriteRenderer BarFillSr;
@@ -64,6 +65,8 @@ namespace CrimsonCampus
             public SpriteRenderer Wave1Sr;
             public GameObject Wave2Go;
             public SpriteRenderer Wave2Sr;
+            public Color Wave1Tint;
+            public Color Wave2Tint;
             public Vector2 CenterPos;
             public float Elapsed;
             public float Duration;
@@ -139,6 +142,7 @@ namespace CrimsonCampus
             public float StuckTimer;
             public float NavForceTimer;
             public int VisualPowerTier;
+            public WalkCycle Walk; // marche v2
             public int PatternCycle;
             public int ActivePatternId;
             public int PendingBurstShots;
