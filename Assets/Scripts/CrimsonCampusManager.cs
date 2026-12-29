@@ -539,6 +539,12 @@ namespace CrimsonCampus
                 return;
             }
 
+            if (IsMorganaIceHoldActive())
+            {
+                UpdateMorganaIceHold(dt);
+                return;
+            }
+
             TickWardrobeUnlockNotification();
 
             if (!_state.eternalNightAchieved)
@@ -638,6 +644,7 @@ namespace CrimsonCampus
                 UpdateCampusMerchants(worldDt);
             }
             UpdateMorganaAntagonist(worldDt, dt);
+            if (_morganaIceVeil > 0f) UpdateMorganaIceAmbience(dt);
             if (!morganaIntroLocked)
             {
                 UpdateEternalMoon(dt);
@@ -789,8 +796,9 @@ namespace CrimsonCampus
                 return;
             }
 
+            DrawMorganaIceVeil();
             bool wasEnabled = GUI.enabled;
-            if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal || _isDead) GUI.enabled = false;
+            if (IsMorganaIceHoldActive() || _paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal || _isDead) GUI.enabled = false;
             Color prevHudTint = GUI.color;
             float oledHudBright = CrimsonDisplayProfile.EffectiveHudBrightnessScale;
             if (oledHudBright < 0.995f)
@@ -868,7 +876,7 @@ namespace CrimsonCampus
             if (!_isDead && !morganaIntroCinematic && !_showVictoryOverlay)
             {
                 bool prevPillEnabled = GUI.enabled;
-                if (_paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal) GUI.enabled = false;
+                if (IsMorganaIceHoldActive() || _paused || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal) GUI.enabled = false;
                 DrawSurvivalTimerPill();
                 DrawMapQuickSwitcherPill();
                 DrawNgPlusVarehimCountdownPill();

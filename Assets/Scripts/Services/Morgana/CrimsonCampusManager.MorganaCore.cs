@@ -398,6 +398,7 @@ namespace CrimsonCampus
 
         private void ResetMorganaAntagonistState()
         {
+            ResetMorganaIceState();
             DestroyMorganaVisuals();
             ClearMorganaDuelHazards();
             _morganaMode = MorganaMode.Inactive;
@@ -651,6 +652,8 @@ namespace CrimsonCampus
                     TickPendingMorganaOpeningVisit(uiDt);
                     if (_morganaMode == MorganaMode.Inactive)
                         TickPendingMorganaPostAscensionVisit(uiDt);
+                    if (_morganaMode == MorganaMode.Inactive)
+                        TickMorganaAmbushVisit(uiDt);
                     break;
                 case MorganaMode.CampusTaunt:
                     UpdateMorganaCampusVisit(uiDt);

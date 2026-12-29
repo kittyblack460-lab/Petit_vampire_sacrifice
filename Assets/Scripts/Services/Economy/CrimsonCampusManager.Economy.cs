@@ -258,7 +258,7 @@ namespace CrimsonCampus
             int gain = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, atAltar, false), GetTutorialGuaranteedAscensionRoses());
             if (gain < 1) return;
 
-            RecordMorganaTauntMilestoneProgress(CrimsonBalance.CalcBloodGoalProgress01(Math.Max(_state.runBlood, _state.bestRunBlood)));
+            RecordMorganaTauntMilestoneProgress(CrimsonBalance.CalcBloodGoalProgress01(_state.runBlood));
 
             _state.roses += gain;
             _state.lifetimeRoses += gain;

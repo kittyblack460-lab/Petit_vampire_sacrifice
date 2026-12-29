@@ -74,6 +74,15 @@ namespace CrimsonCampus
                 return;
             }
 
+            string iceDir = GetCliArgValue("-captureMorganaIce");
+            if (!string.IsNullOrEmpty(iceDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunMorganaIceCapture(iceDir));
+                return;
+            }
+
             string outDir = GetCliArgValue("-captureMenuComparison");
             if (string.IsNullOrEmpty(outDir)) return;
 

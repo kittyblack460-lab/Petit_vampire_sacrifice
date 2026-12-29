@@ -65,7 +65,7 @@ namespace CrimsonCampus
 
         private void OpenGrimoireTab(int tab, int subTab = 0)
         {
-            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || IsMorganaOpeningVisitBlocking() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
+            if (IsAscensionAnimActive() || IsMorganaIntroLocked() || IsMorganaOpeningVisitBlocking() || IsMorganaIceHoldActive() || _isDead || _showVictoryOverlay || IsVictorySequenceActive())
                 return;
             if (IsPlayerClimbingOrDropping())
             {
