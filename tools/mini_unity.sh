@@ -36,6 +36,7 @@ case "$MODE" in
   ascension_demo) METHOD="CrimsonCI.RecordAscensionDemo"; Q="" ;;
   superpowers_demo) METHOD="CrimsonCI.RecordSuperPowersDemo"; Q="" ;;
   landing_demo) METHOD="CrimsonCI.RecordLandingDemo"; Q="" ;;
+  splash_demo) METHOD="CrimsonCI.RecordSplashDemo"; Q="-quit" ;;
   spider_demo) METHOD="CrimsonCI.RecordSpiderDemo"; Q="-quit" ;;
   aura_showcase) METHOD="CrimsonCI.RecordAuraShowcase"; Q="" ;;
   gameover_demo) METHOD="CrimsonCI.RecordGameOverDemo"; Q="" ;;
