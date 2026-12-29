@@ -254,15 +254,21 @@ namespace CrimsonCampus
             _state.savedHunterHeat = Mathf.Clamp(_hunterHeat, 0f, 100f);
         }
 
+        private void MarkDeadRunForSave()
+        {
+            // Mort en plein duel de Morgana : la run reste vivante, CONTINUER ramene au duel
+            _state.runInProgressAlive = _deathRetriesMorganaDuel;
+            _state.hasSavedPlayerPos = false;
+            if (!_deathRetriesMorganaDuel) _state.savedHunterHeat = 0f;
+        }
+
         private void SaveGame(bool toast)
         {
             if (_state == null || _menuCaptureActive) return;
 
             if (_isDead)
             {
-                _state.runInProgressAlive = false;
-                _state.hasSavedPlayerPos = false;
-                _state.savedHunterHeat = 0f;
+                MarkDeadRunForSave();
             }
             else if (CanSaveCurrentAliveRun() &&
                      (_state.runInProgressAlive || _state.runSurvivalTimeSec >= 0.5f || _state.runBlood > 0.0 || GetTotalGirls() > 0))

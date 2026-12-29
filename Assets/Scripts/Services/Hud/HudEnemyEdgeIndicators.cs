@@ -63,15 +63,19 @@ namespace CrimsonCampus
 
             float dangerDist = float.MaxValue;
             bool showDrawerAlert = _drawerOpen && _drawerAnimT > 0.4f && HasCloseCombatDanger(out dangerDist);
+            bool showMorganaDuel = IsMorganaDuelActive() && !IsMorganaIntroLocked();
             bool showMorganaAnchors = _morganaMode == MorganaMode.DuelActive && CountActiveMorganaAnchors() > 0;
-            if (_enemies.Count == 0 && !_bossActive && !showDrawerAlert && !showMorganaAnchors)
+            if (_enemies.Count == 0 && !_bossActive && !showDrawerAlert && !showMorganaDuel)
                 return;
 
             float drawerEase = EaseOutCubic(_drawerAnimT);
             Rect hudSafe = GetHudSafeRect();
             float drawerLeftX = hudSafe.xMax - (GetDrawerWidth() + 10f) * drawerEase;
             float visibleRight = _drawerAnimT > 0.005f ? drawerLeftX : hudSafe.xMax;
-            Rect safeBounds = new Rect(hudSafe.xMin + 16f, 16f, Mathf.Max(120f, visibleRight - hudSafe.xMin - 32f), Mathf.Max(120f, UiH - 32f));
+            // Pendant le duel, les fleches du haut passent sous la barre de Morgana et le bandeau du but
+            float topPad = showMorganaDuel ? MorganaHudTopPad + 30f : 16f;
+            _goalArrowCenters.Clear();
+            Rect safeBounds = new Rect(hudSafe.xMin + 16f, topPad, Mathf.Max(120f, visibleRight - hudSafe.xMin - 32f), Mathf.Max(120f, UiH - topPad - 16f));
 
             Vector2 playerUi = WorldToUiPoint(_playerPos);
             Vector2 origin = new Vector2(
@@ -104,9 +108,10 @@ namespace CrimsonCampus
                 {
                     MorganaEclipseAnchor a = _morganaAnchors[i];
                     if (a == null || !a.Active) continue;
-                    DrawAnchorEdgeIndicator(a.Pos, origin, safeBounds, a.PulsePhase);
+                    DrawGoalEdgeIndicator(a.Pos, origin, safeBounds, a.PulsePhase, MorganaGoalGold, MorganaGothicBarPainter.GetEclipseAnchorIcon());
                 }
             }
+            if (showMorganaDuel) DrawMorganaEdgeIndicators(origin, safeBounds);
 
             if (showDrawerAlert)
             {
@@ -208,11 +213,15 @@ namespace CrimsonCampus
             DrawDirectionalChevron(center, norm, accent);
         }
 
-        private void DrawAnchorEdgeIndicator(
+        private readonly System.Collections.Generic.List<Vector2> _goalArrowCenters = new System.Collections.Generic.List<Vector2>();
+
+        private void DrawGoalEdgeIndicator(
             Vector2 worldPos,
             Vector2 origin,
             Rect safeBounds,
-            float pulsePhase)
+            float pulsePhase,
+            Color main,
+            Texture2D icon)
         {
             Vector2 uiPt = WorldToUiPoint(worldPos);
             bool outside = uiPt.x < safeBounds.xMin || uiPt.x > safeBounds.xMax ||
@@ -234,49 +243,44 @@ namespace CrimsonCampus
             Vector2 edgePt = origin + dir * Mathf.Clamp01(tMin);
             Vector2 norm = dir.normalized;
             Vector2 center = edgePt - norm * 2f;
+            // Deux reperes dans la meme direction se rangent cote a cote
+            bool sideEdge = edgePt.x <= safeBounds.xMin + 1f || edgePt.x >= safeBounds.xMax - 1f;
+            for (int i = 0; i < _goalArrowCenters.Count; i++)
+            {
+                Vector2 gap = center - _goalArrowCenters[i];
+                if (Mathf.Abs(gap.x) >= 46f || Mathf.Abs(gap.y) >= 46f) continue;
+                if (sideEdge) center.y = _goalArrowCenters[i].y + (gap.y < 0f ? -48f : 48f);
+                else center.x = _goalArrowCenters[i].x + (gap.x < 0f ? -48f : 48f);
+            }
+            _goalArrowCenters.Add(center);
 
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.8f + pulsePhase);
-            Color gold = GameCatalog.Hex("#fde047");
-            Color amethyst = GameCatalog.Hex("#a855f7");
-            Color accent = Color.Lerp(gold, amethyst, 0.28f * (1f - pulse));
-
-            const float size = 28f;
+            const float size = 34f;
             Rect box = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
 
-            // Halo dore-amethyste haute visibilite pour reperer l'Orbe d'Eclipse meme hors ecran
-            float pad = 3.5f + pulse * 3.5f;
-            GUI.color = new Color(amethyst.r, amethyst.g, amethyst.b, 0.24f + 0.26f * pulse);
+            // Halo pulsant, fond sombre, cadre de la couleur du repere
+            float pad = 3f + pulse * 4f;
+            GUI.color = new Color(main.r, main.g, main.b, 0.22f + 0.26f * pulse);
             GUI.DrawTexture(new Rect(box.x - pad, box.y - pad, box.width + pad * 2f, box.height + pad * 2f), _whiteTex);
-            GUI.color = new Color(gold.r, gold.g, gold.b, 0.45f + 0.35f * pulse);
-            GUI.DrawTexture(new Rect(box.x - 1.5f, box.y - 1.5f, box.width + 3f, box.height + 3f), _whiteTex);
-
-            // Fond obsidienne-violet royal
-            GUI.color = new Color(0.08f, 0.02f, 0.15f, 0.96f);
+            GUI.color = new Color(0.06f, 0.02f, 0.10f, 0.97f);
             GUI.DrawTexture(box, _whiteTex);
-
-            // Double bordure or + amethyste
-            GUI.color = new Color(gold.r, gold.g, gold.b, 0.96f);
-            GUI.DrawTexture(new Rect(box.x, box.y, box.width, 1.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(box.x, box.yMax - 1.5f, box.width, 1.5f), _whiteTex);
-            GUI.DrawTexture(new Rect(box.x, box.y, 1.5f, box.height), _whiteTex);
-            GUI.DrawTexture(new Rect(box.xMax - 1.5f, box.y, 1.5f, box.height), _whiteTex);
-
-            Rect inner = new Rect(box.x + 2f, box.y + 2f, box.width - 4f, box.height - 4f);
-            GUI.color = new Color(amethyst.r, amethyst.g, amethyst.b, 0.92f);
-            GUI.DrawTexture(new Rect(inner.x, inner.y, inner.width, 1f), _whiteTex);
-            GUI.DrawTexture(new Rect(inner.x, inner.yMax - 1f, inner.width, 1f), _whiteTex);
-            GUI.DrawTexture(new Rect(inner.x, inner.y, 1f, inner.height), _whiteTex);
-            GUI.DrawTexture(new Rect(inner.xMax - 1f, inner.y, 1f, inner.height), _whiteTex);
-
-            Texture2D orbIcon = MorganaGothicBarPainter.GetEclipseAnchorIcon();
-            if (orbIcon == null) orbIcon = PixelSpriteFactory.GetUiIcon("moon");
-            if (orbIcon != null)
+            GUI.color = main;
+            DrawMorganaFrame(box, 2f);
+            if (icon != null)
             {
                 GUI.color = Color.white;
-                GUI.DrawTexture(new Rect(box.x + 6f, box.y + 6f, 16f, 16f), orbIcon);
+                GUI.DrawTexture(new Rect(box.x + 6f, box.y + 6f, 22f, 22f), icon);
             }
 
-            DrawDirectionalChevron(center, norm, accent);
+            // Grande pointe pleine vers la cible
+            Vector2 perp = new Vector2(-norm.y, norm.x);
+            GUI.color = main;
+            for (int k = 0; k < 7; k++)
+            {
+                float half = 9f - k * 1.4f;
+                Vector2 row = center + norm * (size * 0.62f + k * 1.7f);
+                for (float q = -half; q <= half; q += 2f) DrawChevronDot(row + perp * q, 2.6f);
+            }
         }
 
         private void DrawDirectionalChevron(Vector2 center, Vector2 norm, Color accent)

@@ -76,6 +76,44 @@ namespace CrimsonCampus
 
         internal static Sprite GetMorgana(int mode, int frame) => Get(mode, "morgana", 0, frame, false, MorganaPpu[mode]);
 
+        internal static bool HasMorganaBoss => Mode == 2;
+
+        private const float MorganaBossPpu = 21f;
+        private const int MorganaDefeatRow = 4; // se disperse en particules : pas de lisere
+        private static readonly Color32 MorganaRim = new Color32(233, 213, 255, 255);
+        private static readonly Dictionary<int, Sprite> MorganaBossCache = new Dictionary<int, Sprite>();
+
+        // Poses de boss, avec un lisere clair d'un pixel pour la detacher du sol violet
+        internal static Sprite GetMorganaBoss(int row, int frame)
+        {
+            int key = row * FrameCount + (((frame % FrameCount) + FrameCount) % FrameCount);
+            if (MorganaBossCache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+            Sprite sp = Get(2, "morgana_boss", row, frame, false, MorganaBossPpu);
+            if (sp == null) return null;
+            if (row != MorganaDefeatRow) AddRim(sp.texture, MorganaRim);
+            MorganaBossCache[key] = sp;
+            return sp;
+        }
+
+        private static void AddRim(Texture2D tex, Color32 rim)
+        {
+            int w = tex.width, h = tex.height;
+            Color32[] src = tex.GetPixels32();
+            Color32[] dst = (Color32[])src.Clone();
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    if (src[y * w + x].a > 200) continue; // l'ombre au sol est translucide
+                    if ((x > 0 && src[y * w + x - 1].a > 200) || (x < w - 1 && src[y * w + x + 1].a > 200)
+                        || (y > 0 && src[(y - 1) * w + x].a > 200) || (y < h - 1 && src[(y + 1) * w + x].a > 200))
+                        dst[y * w + x] = rim;
+                }
+            }
+            tex.SetPixels32(dst);
+            tex.Apply();
+        }
+
         internal static Sprite GetCircle(int mode, int frame) => Get(mode, "cercle", 0, frame, false, CirclePpu[mode], true);
 
         private static Sprite Get(int mode, string subject, int row, int frame, bool left, float ppu, bool centered = false)

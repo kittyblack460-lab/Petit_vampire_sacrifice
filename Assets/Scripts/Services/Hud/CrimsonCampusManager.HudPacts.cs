@@ -210,6 +210,9 @@ namespace CrimsonCampus
             if (_deathInputGraceTimer > 0f)
             {
                 _deathInputGraceTimer = Mathf.Max(0f, _deathInputGraceTimer - udt);
+                if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Return)
+                    || Input.GetKeyDown(KeyCode.Space) || PadDown(PadButton.A) || PadDown(PadButton.Start))
+                    SkipDeathFall();
                 return;
             }
             if (_deathPadRepeatH > 0f)

@@ -10,7 +10,8 @@ namespace CrimsonCampus
         // - Duel pur 1v1 sans sbires externes (loup-garou/chasseur bannis)
         // - Phase I   : Teleports telegraphies, eventails rapides, cercles maudits
         // - Phase II  : Rayons Rotatifs (2-4), 2 Mirages spectraux, Vol d'Ames
-        // - Phase III : Tempete de Lances (10/14 x2 decales 15 deg), Cometes (3/5), Ondes
+        // - Phase III : Tempete de Lances (8/12 x2 decales 15 deg), Cometes (3/5), Ondes
+        // - Une attaque n'est lancee que si CanAddMorganaDanger l'accepte (MorganaRules.cs)
         // =====================================================================
         private void UpdateMorganaDuelPatterns(float bossDt, float worldDt, float realDt)
         {
@@ -18,7 +19,7 @@ namespace CrimsonCampus
             float ngScale = _morganaIsNgPlusDuel ? 0.88f : 1.0f;
 
             // 0. Teleports telegraphies (toutes phases, sauf en plein pre-shoot)
-            if (!IsMorganaPreShooting())
+            if (!IsMorganaRooted())
                 UpdateMorganaTeleportPattern(bossDt, ngScale);
 
             // 0b. Phase III : 2e vague decalee de la Tempete de Lances & rafale de Cometes deja engagees
@@ -67,44 +68,44 @@ namespace CrimsonCampus
                 return;
 
             // Priorite aux attaques majeures de phase, une par une avec animation de pre-shoot lisible
-            if (_morganaDuelPhase >= 3 && _morganaLanceStormCooldown <= 0f && _morganaLanceSecondWaveLeft <= 0f)
+            if (_morganaDuelPhase >= 3 && _morganaLanceStormCooldown <= 0f && _morganaLanceSecondWaveLeft <= 0f && CanAddMorganaDanger(MorganaDanger.Lances))
             {
                 _morganaLanceStormCooldown = 6.8f * ngScale;
-                BeginMorganaPreShoot(MorganaPreShootKind.LanceStorm, (_morganaIsNgPlusDuel ? 0.66f : 0.78f));
+                BeginMorganaPreShoot(MorganaPreShootKind.LanceStorm, 1.30f);
                 return;
             }
 
-            if (_morganaDuelPhase >= 3 && _morganaShockwaveCooldown <= 0f)
+            if (_morganaDuelPhase >= 3 && _morganaShockwaveCooldown <= 0f && CanAddMorganaDanger(MorganaDanger.Shockwave))
             {
                 _morganaShockwaveCooldown = 9.6f * ngScale;
-                BeginMorganaPreShoot(MorganaPreShootKind.Shockwave, (_morganaIsNgPlusDuel ? 0.64f : 0.74f));
+                BeginMorganaPreShoot(MorganaPreShootKind.Shockwave, 1.30f);
                 return;
             }
 
-            if (_morganaDuelPhase >= 2 && _morganaBeamCooldown <= 0f && _morganaEclipseBeams.Count == 0)
+            if (_morganaDuelPhase >= 2 && _morganaBeamCooldown <= 0f && _morganaEclipseBeams.Count == 0 && CanAddMorganaDanger(MorganaDanger.Beams))
             {
                 _morganaBeamCooldown = (_morganaDuelPhase >= 3 ? 7.6f : 8.5f) * ngScale;
                 BeginMorganaPreShoot(MorganaPreShootKind.EclipseBeams, 0.65f);
                 return;
             }
 
-            if (_morganaOrbCooldown <= 0f)
+            if (_morganaOrbCooldown <= 0f && !IsMorganaOrbVolleyBusy() && CanAddMorganaDanger(MorganaDanger.Orbs))
             {
                 float baseCd = _morganaDuelPhase >= 3 ? 2.70f : (_morganaDuelPhase == 2 ? 3.05f : 3.30f);
                 _morganaOrbCooldown = baseCd * ngScale;
-                BeginMorganaPreShoot(MorganaPreShootKind.OrbFan, (_morganaIsNgPlusDuel ? 0.60f : 0.70f));
+                BeginMorganaPreShoot(MorganaPreShootKind.OrbFan, GetMorganaOrbWarnSec());
                 return;
             }
 
-            if (_morganaCurseCooldown <= 0f)
+            if (_morganaCurseCooldown <= 0f && CanAddMorganaDanger(MorganaDanger.Curse))
             {
                 float baseCd = _morganaDuelPhase >= 3 ? 5.20f : (_morganaDuelPhase == 2 ? 5.75f : 6.20f);
                 _morganaCurseCooldown = baseCd * ngScale;
-                BeginMorganaPreShoot(MorganaPreShootKind.CurseWave, 0.60f);
+                BeginMorganaPreShoot(MorganaPreShootKind.CurseWave, 0.45f);
                 return;
             }
 
-            if (_morganaDuelPhase >= 3 && _morganaCometCooldown <= 0f && _morganaCometBurstRemaining <= 0)
+            if (_morganaDuelPhase >= 3 && _morganaCometCooldown <= 0f && _morganaCometBurstRemaining <= 0 && CanAddMorganaDanger(MorganaDanger.Comets))
             {
                 _morganaCometBurstRemaining = _morganaIsNgPlusDuel ? 5 : 3;
                 _morganaCometBurstTimer = 0.15f;
@@ -113,7 +114,7 @@ namespace CrimsonCampus
                 return;
             }
 
-            if (_morganaDuelPhase >= 2 && _morganaMirageCooldown <= 0f && _morganaMirages.Count == 0)
+            if (_morganaDuelPhase >= 2 && _morganaMirageCooldown <= 0f && _morganaMirages.Count == 0 && CanAddMorganaDanger(MorganaDanger.Orbs))
             {
                 SpawnMorganaMiragePair();
                 _morganaMirageCooldown = (_morganaDuelPhase >= 3 ? 14.0f : 15.5f) * ngScale;
@@ -138,13 +139,9 @@ namespace CrimsonCampus
                 {
                     _morganaTeleportMarkerGo.transform.Rotate(0f, 0f, bossDt * 210f);
                     float prog = 1f - Mathf.Clamp01(_morganaTeleportTelegraphLeft / 0.95f);
-                    float sc = Mathf.Lerp(1.85f, 0.78f, prog);
+                    float sc = Mathf.Lerp(1.40f, 0.85f, prog);
                     _morganaTeleportMarkerGo.transform.localScale = Vector3.one * sc;
-                    GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-                    Color c = Color.Lerp(primary, accent, prog);
-                    if (_morganaDuelPhase >= 3)
-                        c = Color.Lerp(c, secondary, 0.35f * prog);
-                    _morganaTeleportMarkerSr.color = new Color(c.r, c.g, c.b, 0.58f + 0.42f * prog);
+                    _morganaTeleportMarkerSr.color = new Color(1f, 1f, 1f, 0.58f + 0.42f * prog);
                 }
 
                 if (_morganaTeleportTelegraphLeft <= 0f)
@@ -156,8 +153,6 @@ namespace CrimsonCampus
                         _morganaTeleportMarkerSr = null;
                     }
 
-                    GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-
                     // Image remanente (afterimage) + eclat arcanique au depart
                     Vector2 departurePos = _morganaPos;
                     Sprite depSprite = (_morganaAntagSr != null && _morganaAntagSr.sprite != null)
@@ -167,7 +162,7 @@ namespace CrimsonCampus
                     Vector3 depWorldPos = _morganaAntagGo != null
                         ? _morganaAntagGo.transform.position
                         : new Vector3(departurePos.x, departurePos.y, 0f);
-                    Color afterimageTint = Color.Lerp(primary, GameCatalog.Hex("#c084fc"), 0.35f);
+                    Color afterimageTint = Color.Lerp(MorganaSignatureViolet, GameCatalog.Hex("#c084fc"), 0.35f);
                     _fx?.SpawnAfterimage(
                         depSprite,
                         depWorldPos,
@@ -176,14 +171,14 @@ namespace CrimsonCampus
                         0.42f,
                         Mathf.RoundToInt(-departurePos.y * 100f) + 5);
 
-                    SpawnBurst(departurePos + Vector2.up * 0.65f, 6, MorganaSoftGold);
+                    PlayMorganaFx("teleport", departurePos + Vector2.up * 2.55f, 1.15f, 0.48f, 5441);
 
                     // Deplacement instantane + discret eclat dore a l'arrivee
                     _morganaPos = _morganaTeleportTarget;
                     Vector2 rel = _morganaPos - WorldConfig.AltarPos;
                     _morganaOrbitAngle = Mathf.Atan2(rel.y, rel.x);
 
-                    SpawnBurst(_morganaPos + Vector2.up * 0.65f, 8, MorganaSoftGold);
+                    PlayMorganaFx("teleport", _morganaPos + Vector2.up * 2.55f, 1.15f, 0.55f, 5441);
                     _audio?.PlayAt("boss_seraphina_teleport", _morganaPos);
                     _morganaCastPoseTimer = 0.45f;
                 }
@@ -199,7 +194,7 @@ namespace CrimsonCampus
                 for (int tries = 0; tries < 20; tries++)
                 {
                     float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                    float rad = UnityEngine.Random.Range(7.2f, 12.6f);
+                    float rad = UnityEngine.Random.Range(MorganaTeleportMinRadius, MorganaTeleportMaxRadius);
                     Vector2 cand = altar + new Vector2(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad);
                     if (Vector2.Distance(cand, _morganaPos) < 6.5f) continue;
                     if (Vector2.Distance(cand, _playerPos) < 4.5f) continue;
@@ -214,71 +209,18 @@ namespace CrimsonCampus
                 _morganaTeleportMarkerGo = new GameObject("MorganaTeleportSigil");
                 _morganaTeleportMarkerGo.transform.position = new Vector3(chosen.x, chosen.y, 0f);
                 _morganaTeleportMarkerSr = _morganaTeleportMarkerGo.AddComponent<SpriteRenderer>();
-                GetMorganaThemeColors(out Color primary, out _, out Color accent);
-                _morganaTeleportMarkerSr.sprite = PixelSpriteFactory.GetRingSprite(
-                    "morgana_tp_sigil_" + _morganaThemeScenario,
-                    48,
-                    new Color(primary.r, primary.g, primary.b, 0.28f),
-                    accent,
-                    3.6f);
+                _morganaTeleportMarkerSr.sprite = MorganaFxArt.Get("teleport_marque");
                 _morganaTeleportMarkerSr.sortingOrder = -9934;
                 if (CrimsonVfxSettings.DecorativeFxEnabled)
-                    SpawnBurst(chosen + Vector2.up * 0.2f, 6, primary);
+                    SpawnBurst(chosen + Vector2.up * 0.2f, 6, MorganaSignatureViolet);
             }
-        }
-
-        private void FireMorganaOrbFan(float? lockedAngleRad = null)
-        {
-            _morganaCastPoseTimer = 0.42f;
-            Vector2 origin = _morganaPos + Vector2.up * 0.68f;
-            bool playerInvis = IsPlayerInvisible();
-
-            int orbCount = _morganaDuelPhase >= 3 ? 7 : (_morganaDuelPhase == 2 ? 5 : 5);
-            if (_morganaIsNgPlusDuel) orbCount += 2;
-            float orbSpeed = _morganaDuelPhase >= 3 ? 8.8f : (_morganaDuelPhase == 2 ? 8.2f : 7.6f);
-            if (_morganaIsNgPlusDuel) orbSpeed += 0.5f;
-
-            if (playerInvis)
-            {
-                // Invisibilite : Morgana perd la visee directe -> tir radial aveugle !
-                float baseAng = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                for (int i = 0; i < orbCount; i++)
-                {
-                    float ang = baseAng + i * (Mathf.PI * 2f / orbCount);
-                    SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), orbSpeed * 0.92f, false);
-                }
-            }
-            else
-            {
-                float baseAng;
-                if (lockedAngleRad.HasValue)
-                {
-                    baseAng = lockedAngleRad.Value;
-                }
-                else
-                {
-                    Vector2 aimTarget = _morganaLastKnownPlayerPos + Vector2.up * 0.35f + _playerVelocity * 0.10f;
-                    Vector2 toTarget = aimTarget - origin;
-                    baseAng = toTarget.sqrMagnitude > 0.01f ? Mathf.Atan2(toTarget.y, toTarget.x) : 0f;
-                }
-                float spreadDeg = _morganaDuelPhase >= 3 ? 104f : (_morganaDuelPhase == 2 ? 76f : 60f);
-
-                for (int i = 0; i < orbCount; i++)
-                {
-                    float frac = orbCount > 1 ? ((float)i / (orbCount - 1) - 0.5f) : 0f;
-                    float ang = baseAng + frac * spreadDeg * Mathf.Deg2Rad;
-                    SpawnMorganaOrb(origin, new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)), orbSpeed, false);
-                }
-            }
-
-            _audio?.PlayAt("morgana_orb_cast", _morganaPos);
         }
 
         private void FireMorganaLanceWave(float angleOffsetRad)
         {
             _morganaCastPoseTimer = 0.45f;
             Vector2 origin = _morganaPos + Vector2.up * 0.72f;
-            int lanceCount = _morganaIsNgPlusDuel ? 12 : 8;
+            int lanceCount = GetMorganaLanceCount();
             const float lanceSpeed = 9.2f;
 
             for (int i = 0; i < lanceCount; i++)
@@ -288,7 +230,7 @@ namespace CrimsonCampus
             }
 
             _audio?.PlayAt("boss_dawn_lances", _morganaPos);
-            SpawnBurst(origin, 6, MorganaSoftGold);
+            SpawnBurst(origin, 10, MorganaDangerRed);
         }
 
         private void SpawnMorganaOrb(Vector2 origin, Vector2 dir, float speed, bool isLance)
@@ -297,29 +239,19 @@ namespace CrimsonCampus
             GameObject go = new GameObject(isLance ? "MorganaEclipseLance" : "MorganaLunarOrb");
             go.transform.position = new Vector3(origin.x, origin.y, 0f);
 
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-            string themeKey = _morganaThemeScenario + (_morganaDuelPhase >= 3 ? "_p3" : "_p1");
+            // Rouge fixe a coeur clair sur toutes les cartes : ce qui est rouge tue
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-
             if (isLance)
             {
-                float deg = Mathf.Atan2(norm.y, norm.x) * Mathf.Rad2Deg;
-                go.transform.rotation = Quaternion.Euler(0f, 0f, deg);
-                go.transform.localScale = Vector3.one * 1.05f;
-                Color lanceCore = Color.Lerp(secondary, GameCatalog.Hex("#ff2a55"), 0.55f);
-                Color lanceRim = Color.Lerp(accent, GameCatalog.Hex("#fda4af"), 0.35f);
-                sr.sprite = MorganaAnchorSprites.GetHostileLanceSprite(themeKey, lanceCore, lanceRim);
-                sr.color = Color.white;
+                go.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(norm.y, norm.x) * Mathf.Rad2Deg);
+                sr.sprite = MorganaFxArt.Get("lance");
             }
             else
             {
-                go.transform.localScale = Vector3.one * 0.78f;
-                // Orbe hostile cramoisi-magenta a pointes : 100% distinct des Ancres dorees-cyan
-                Color hostileCore = Color.Lerp(GameCatalog.Hex("#ef1d42"), secondary, 0.45f);
-                Color hostileRim = Color.Lerp(GameCatalog.Hex("#ec4899"), primary, _morganaDuelPhase >= 3 ? 0.25f : 0.45f);
-                sr.sprite = MorganaAnchorSprites.GetHostileOrbSprite(themeKey, hostileCore, hostileRim);
-                sr.color = Color.white;
+                go.transform.localScale = Vector3.one * MorganaOrbChargeScale;
+                sr.sprite = MorganaFxArt.Get("orbe");
             }
+            sr.color = Color.white;
             sr.sortingOrder = 5435;
 
             _morganaOrbs.Add(new MorganaOrb
@@ -329,7 +261,7 @@ namespace CrimsonCampus
                 Pos = origin,
                 Vel = norm * speed,
                 LifeLeft = isLance ? 3.6f : 4.0f,
-                HitRadius = isLance ? 0.50f : 0.55f,
+                HitRadius = isLance ? 0.50f : MorganaOrbHitRadius,
                 IsLance = isLance,
                 BaseColor = sr.color
             });
@@ -337,26 +269,6 @@ namespace CrimsonCampus
 
         private void SpawnMorganaCurseWave(int count)
         {
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-            Color dangerCrimson = GameCatalog.Hex("#ef1d42");
-            Color rimCol = _morganaDuelPhase >= 3
-                ? Color.Lerp(secondary, dangerCrimson, 0.55f)
-                : Color.Lerp(primary, dangerCrimson, 0.42f);
-            Color innerFill = Color.Lerp(rimCol, GameCatalog.Hex("#fb7185"), 0.40f);
-            string ringKey = "morgana_curse_v2_" + _morganaThemeScenario + "_" + (_morganaDuelPhase >= 3 ? "p3" : "p1");
-            Sprite outerSp = PixelSpriteFactory.GetRingSprite(
-                ringKey,
-                64,
-                new Color(rimCol.r, rimCol.g, rimCol.b, 0.22f),
-                Color.Lerp(rimCol, accent, 0.25f),
-                4.2f);
-            Sprite innerSp = PixelSpriteFactory.GetRingSprite(
-                ringKey + "_in",
-                48,
-                new Color(innerFill.r, innerFill.g, innerFill.b, 0.46f),
-                accent,
-                2.8f);
-
             Vector2 targetCenter = IsPlayerInvisible() ? _morganaLastKnownPlayerPos : _playerPos;
 
             for (int i = 0; i < count; i++)
@@ -384,34 +296,16 @@ namespace CrimsonCampus
                 }
                 if (IsPointBlocked(pos.x, pos.y, 0.55f)) continue;
 
-                CreateMorganaCurseCircleEntity(pos, outerSp, innerSp, 1.45f, 0.36f, 2.15f, false);
+                CreateMorganaCurseCircleEntity(pos, 1.45f, 0.36f, 2.15f, false);
             }
 
             if (CrimsonVfxSettings.DecorativeFxEnabled)
-                SpawnBurst(_morganaPos + Vector2.up * 0.72f, 8, rimCol);
+                SpawnBurst(_morganaPos + Vector2.up * 0.72f, 8, MorganaDangerRed);
             _audio?.PlayAt("morgana_curse_warn", _morganaPos);
         }
 
         private void SpawnMorganaTrackingComet()
         {
-            GetMorganaThemeColors(out _, out Color secondary, out Color accent);
-            Color cometCrimson = GameCatalog.Hex("#ff2a55");
-            Color cometGold = GameCatalog.Hex("#fef08a");
-            Color cometCore = Color.Lerp(secondary, GameCatalog.Hex("#fb923c"), 0.45f);
-
-            Sprite outerSp = PixelSpriteFactory.GetRingSprite(
-                "morgana_comet_outer_v2",
-                64,
-                new Color(cometCrimson.r, cometCrimson.g, cometCrimson.b, 0.28f),
-                cometGold,
-                4.4f);
-            Sprite innerSp = PixelSpriteFactory.GetRingSprite(
-                "morgana_comet_inner_v2",
-                48,
-                new Color(cometCore.r, cometCore.g, cometCore.b, 0.56f),
-                cometGold,
-                3.0f);
-
             Vector2 baseTarget = IsPlayerInvisible()
                 ? (WorldConfig.AltarPos + UnityEngine.Random.insideUnitCircle * 11.0f)
                 : (_playerPos + _playerVelocity * 0.34f + UnityEngine.Random.insideUnitCircle * 0.85f);
@@ -419,43 +313,19 @@ namespace CrimsonCampus
             if (Vector2.Distance(baseTarget, WorldConfig.AltarPos) > MorganaArenaRadius - 1.5f)
                 baseTarget = WorldConfig.AltarPos + (baseTarget - WorldConfig.AltarPos).normalized * (MorganaArenaRadius - 1.8f);
 
-            CreateMorganaCurseCircleEntity(baseTarget, outerSp, innerSp, 1.25f, 0.38f, 2.35f, true);
-            if (CrimsonVfxSettings.DecorativeFxEnabled)
-                SpawnBurst(baseTarget + Vector2.up * 0.25f, 6, accent);
+            CreateMorganaCurseCircleEntity(baseTarget, 1.40f, 0.38f, 2.35f, true);
             _audio?.PlayAt("boss_solarius_pillar", baseTarget);
         }
 
-        private void CreateMorganaCurseCircleEntity(
-            Vector2 pos, Sprite outerSp, Sprite innerSp,
-            float warnDur, float activeDur, float radius, bool isComet)
+        // Dessin : MorganaTelegraphs.cs
+        private void CreateMorganaCurseCircleEntity(Vector2 pos, float warnDur, float activeDur, float radius, bool isComet)
         {
-            GameObject go = new GameObject(isComet ? "MorganaCursedComet" : "MorganaCurseCircle");
-            go.transform.position = new Vector3(pos.x, pos.y, 0f);
-            go.transform.localScale = Vector3.one * (radius / 0.96f);
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = outerSp;
-            sr.sortingOrder = -9938;
-
-            GameObject innerGo = new GameObject(isComet ? "MorganaCometInner" : "MorganaCurseInner");
-            innerGo.transform.position = new Vector3(pos.x, pos.y, 0f);
-            innerGo.transform.localScale = Vector3.one * 0.12f;
-            SpriteRenderer innerSr = innerGo.AddComponent<SpriteRenderer>();
-            innerSr.sprite = innerSp;
-            innerSr.sortingOrder = -9937;
-
             _morganaCurseCircles.Add(new MorganaCurseCircle
             {
-                Go = go,
-                Sr = sr,
-                InnerGo = innerGo,
-                InnerSr = innerSr,
                 Pos = pos,
-                Elapsed = 0f,
                 WarningDuration = warnDur,
                 ActiveDuration = activeDur,
                 Radius = radius,
-                Detonated = false,
-                HitPlayer = false,
                 IsComet = isComet
             });
         }
@@ -473,32 +343,12 @@ namespace CrimsonCampus
             float baseOff = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             float beamLen = MorganaArenaRadius * 1.02f;
 
-            GetMorganaThemeColors(out Color primary, out Color secondary, out Color accent);
-            Color beamTint = _morganaDuelPhase >= 3 ? secondary : primary;
-            Sprite rectSp = PixelSpriteFactory.GetSolidRectSprite("morgana_eclipse_beam_rect", 8, 8, Color.white, 8f);
-
             for (int i = 0; i < count; i++)
             {
                 float ang = baseOff + i * (Mathf.PI * 2f / count);
 
-                GameObject go = new GameObject("MorganaEclipseBeam_" + i);
-                SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-                sr.sprite = rectSp;
-                sr.color = new Color(beamTint.r, beamTint.g, beamTint.b, 0.38f);
-                sr.sortingOrder = 5420;
-
-                GameObject coreGo = new GameObject("MorganaEclipseBeamCore_" + i);
-                SpriteRenderer coreSr = coreGo.AddComponent<SpriteRenderer>();
-                coreSr.sprite = rectSp;
-                coreSr.color = new Color(accent.r, accent.g, accent.b, 0.52f);
-                coreSr.sortingOrder = 5421;
-
                 _morganaEclipseBeams.Add(new MorganaEclipseBeam
                 {
-                    Go = go,
-                    Sr = sr,
-                    CoreGo = coreGo,
-                    CoreSr = coreSr,
                     BaseAngle = ang,
                     AngularSpeed = angSpeed,
                     Length = beamLen,
@@ -510,23 +360,11 @@ namespace CrimsonCampus
                 });
             }
 
-            // Eclat dore doux au foyer des rayons autour de Morgana
             Vector2 flareOrigin = _morganaPos + Vector2.up * 0.55f;
-            SpawnBurst(flareOrigin, 8, MorganaSoftGold);
-            SpawnMorganaGoldenGleam(_morganaPos, 6.4f, 0.66f, 0.52f);
+            SpawnBurst(flareOrigin, 10, MorganaDangerRed);
 
             _morganaCastPoseTimer = 0.70f;
             _audio?.PlayAt("morgana_curse_warn", _morganaPos);
-            SpawnFloatLabel(
-                _morganaPos + Vector2.up * 2.35f,
-                CrimsonLoc.Pick6(
-                    "RAYONS D'ECLIPSE !",
-                    "ECLIPSE BEAMS!",
-                    "RAYOS DE ECLIPSE!",
-                    "FINSTERNISSTRAHLEN!",
-                    "RAGGI D'ECLISSI!",
-                    "RAIOS DE ECLIPSE!"),
-                beamTint);
         }
 
         private void SpawnMorganaMiragePair()
@@ -538,19 +376,13 @@ namespace CrimsonCampus
             }
             _morganaMirages.Clear();
 
-            GetMorganaThemeColors(out Color primary, out _, out Color accent);
+            GetMorganaThemeColors(out Color primary, out _, out _);
             Color spectralTint = Color.Lerp(primary, GameCatalog.Hex("#38bdf8"), 0.42f);
-            Sprite auraSp = PixelSpriteFactory.GetRingSprite(
-                "morgana_mirage_aura_" + _morganaThemeScenario,
-                48,
-                new Color(spectralTint.r, spectralTint.g, spectralTint.b, 0.22f),
-                accent,
-                2.8f);
 
             for (int i = 0; i < 2; i++)
             {
                 float sideAng = _morganaOrbitAngle + (i == 0 ? 2.09f : -2.09f);
-                Vector2 pos = WorldConfig.AltarPos + new Vector2(Mathf.Cos(sideAng) * 10.5f, Mathf.Sin(sideAng) * 8.6f);
+                Vector2 pos = WorldConfig.AltarPos + new Vector2(Mathf.Cos(sideAng) * 9.4f, Mathf.Sin(sideAng) * 7.8f);
                 if (IsPointBlocked(pos.x, pos.y, 0.75f))
                     pos = WorldConfig.AltarPos + new Vector2(Mathf.Cos(sideAng) * 7.2f, Mathf.Sin(sideAng) * 6.2f);
 
@@ -564,10 +396,10 @@ namespace CrimsonCampus
 
                 GameObject auraGo = new GameObject("MorganaMirageAura_" + i);
                 auraGo.transform.position = new Vector3(pos.x, pos.y + 0.35f, 0f);
-                auraGo.transform.localScale = Vector3.one * 1.65f;
+                auraGo.transform.localScale = Vector3.one * 1.35f;
                 SpriteRenderer auraSr = auraGo.AddComponent<SpriteRenderer>();
-                auraSr.sprite = auraSp;
-                auraSr.sortingOrder = -9941;
+                auraSr.sprite = MorganaFxArt.Get("mirage_aura");
+                auraSr.sortingOrder = sr.sortingOrder - 1;
 
                 _morganaMirages.Add(new MorganaMirage
                 {
@@ -577,7 +409,7 @@ namespace CrimsonCampus
                     AuraSr = auraSr,
                     Pos = pos,
                     LifeLeft = 9.5f,
-                    FireCooldown = 1.85f + i * 0.70f,
+                    FireCooldown = 2.60f + i * 1.10f,
                     Index = i
                 });
 
@@ -622,28 +454,20 @@ namespace CrimsonCampus
                         "SEELENRAUB!",
                         "FURTO D'ANIME!",
                         "ROUBO DE ALMAS!"),
-                    MorganaSoftGold);
+                    MorganaSignatureViolet);
             }
         }
 
-        private void SpawnMorganaShockwave(Vector2 center, float speed)
+        private void SpawnMorganaShockwave(Vector2 center, float speed, float gapAngle, bool harmless)
         {
-            GameObject go = new GameObject("MorganaEclipseShockwave");
-            go.transform.position = new Vector3(center.x, center.y, 0f);
-            go.transform.localScale = Vector3.one * 0.8f;
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = VfxSpriteAtlas.GetDelicateSingleRingSprite("morgana_gold_shockwave_thin", MorganaSoftGold, 96);
-            sr.color = new Color(1f, 1f, 1f, 0.48f);
-            sr.sortingOrder = 5430;
-
             _morganaShockwaves.Add(new MorganaShockwave
             {
-                Go = go,
-                Sr = sr,
                 Center = center,
                 CurrentRadius = 0.8f,
                 MaxRadius = MorganaArenaRadius * 0.92f,
                 Speed = speed,
+                GapAngle = gapAngle,
+                Harmless = harmless,
                 HitPlayer = false
             });
             _audio?.PlayAt("wolf_boss_shockwave", center);

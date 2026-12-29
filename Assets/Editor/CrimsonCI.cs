@@ -390,7 +390,7 @@ public static partial class CrimsonCI
         const int width = 640;
         const int height = 400;
         const float fps = 18f;
-        const int totalFrames = 104; // 5.78s at 18fps
+        const int totalFrames = 262; // 14.5s : ascension, resurrection, puis marches du vampire dans les 4 directions
         RenderTexture rt = null;
         Texture2D tex = null;
 

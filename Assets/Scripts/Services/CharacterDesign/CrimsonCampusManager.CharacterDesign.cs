@@ -31,13 +31,25 @@ namespace CrimsonCampus
             _audio?.Play("mystery_chime");
         }
 
-        // Les designs n'existent que de profil : de face ou de dos, on garde le dernier cote regarde
+        private const float VampireWalkSpeed = 3.5f; // en dessous (joystick a peine pousse, affaibli) : marche au lieu de course
+
+        // Le vampire 3D se tourne dans les quatre directions. Les autres designs n'existent que de profil : ils gardent le dernier cote regarde
         private bool TryApplyPlayerDesign(bool isIdle)
         {
             if (_playerDir == 2) _designPlayerLeft = true;
             else if (_playerDir == 3) _designPlayerLeft = false;
 
             int look = VampireLookArt.Look;
+            if (look == VampireAnimArt.Look)
+            {
+                bool slow = _playerVelocity.sqrMagnitude < VampireWalkSpeed * VampireWalkSpeed && !IsPlayerClimbingOrDropping();
+                Sprite anim = VampireAnimArt.GetMove(_playerDir, isIdle, slow, _playerWalkTimer, Time.time);
+                if (anim != null)
+                {
+                    _playerSr.sprite = anim;
+                    return true;
+                }
+            }
             Sprite sp = look > 0
                 ? VampireLookArt.Get(look, _designPlayerLeft, Mathf.FloorToInt(_playerWalkTimer), isIdle, isIdle && look == VampireLookArt.Cousin && IsPlayerCharming(), Time.time)
                 : null;

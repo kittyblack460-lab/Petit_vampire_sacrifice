@@ -144,12 +144,13 @@ namespace CrimsonCampus
             GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 34f, statsBox.width - 16f, 24f), line1, _centerBoldStyle);
 
             // Rappel de perte totale & conseil d'Ascension volontaire
-            string lostLine = BuildDeathLossLine();
-            GUI.color = new Color(1f, 0.42f, 0.52f, pe);
+            bool retryDuel = _deathRetriesMorganaDuel;
+            string lostLine = retryDuel ? GetMorganaRetryKeptLine() : BuildDeathLossLine();
+            GUI.color = retryDuel ? new Color(0.99f, 0.88f, 0.42f, pe) : new Color(1f, 0.42f, 0.52f, pe);
             GUI.Label(new Rect(r.x + 20f, r.y + 124f, r.width - 40f, 22f), lostLine, _centerBoldStyle);
 
             GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.92f * pe);
-            string hintLine = CrimsonLoc.Pick(
+            string hintLine = retryDuel ? GetMorganaRetryHintLine() : CrimsonLoc.Pick(
                 "Fais une Ascension volontaire avant de mourir pour tout garder !",
                 "Trigger a voluntary Ascension before dying to keep your Roses & Relics!",
                 "Haz una Ascension voluntaria antes de morir para conservarlo todo!");
@@ -174,8 +175,8 @@ namespace CrimsonCampus
             Rect quitR = new Rect(btnR.xMax + btnGap, r.yMax - 54f, quitW, 40f);
             bool canRestart = _deathInputGraceTimer <= 0f;
             string restartLbl = _usingGamepad
-                ? $"[{CrimsonGamepadLabels.Confirm()}] " + CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA")
-                : T("NOUVELLE RUN [R]");
+                ? $"[{CrimsonGamepadLabels.Confirm()}] " + (retryDuel ? GetMorganaRetryButtonLabel() : CrimsonLoc.Pick("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA"))
+                : (retryDuel ? GetMorganaRetryButtonLabel() + " [R]" : T("NOUVELLE RUN [R]"));
             if (DrawBloodyButton("death_restart", btnR, restartLbl, _btnRedStyle, canRestart))
                 RestartAfterDeath(false);
             if (_usingGamepad && canRestart)

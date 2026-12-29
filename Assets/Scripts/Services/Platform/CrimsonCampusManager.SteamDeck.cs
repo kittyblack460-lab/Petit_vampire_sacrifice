@@ -60,7 +60,7 @@ namespace CrimsonCampus
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (hasFocus) return;
+            if (hasFocus || _menuCaptureActive) return; // plusieurs captures peuvent tourner cote a cote
             HandleExternalSuspendOrOverlay();
         }
 

@@ -31,7 +31,9 @@ namespace CrimsonCampus
             _contourWasActive = active;
             if (!active || ContourLast.Count > 400) ContourLast.Clear();
 
-            ApplyContour(_playerSr, true, GetContourMood());
+            bool scene = (_isDead && _deathArt) || (_ascArt && IsAscensionAnimActive());
+            ApplyContour(_playerSr, true, GetContourMood(), !scene);
+            WarmupVampireContour();
             for (int i = 0; i < _roamingGirls.Count; i++) ApplyContour(_roamingGirls[i]?.Sr);
             for (int i = 0; i < _followers.Count; i++) ApplyContour(_followers[i]?.Sr);
             for (int i = 0; i < _enemies.Count; i++) ApplyContour(_enemies[i]?.Sr);
@@ -41,13 +43,47 @@ namespace CrimsonCampus
             for (int i = 0; i < _morganaMirages.Count; i++) ApplyContour(_morganaMirages[i]?.Sr);
         }
 
-        private static void ApplyContour(SpriteRenderer sr, bool isVampire = false, int mood = 0)
+        private int _contourWarmupIndex;
+        private int _contourWarmupKey = -1;
+
+        // Dessine d'avance le contour des images du vampire, une par une : sans cela, une scene s'affiche d'abord sans contour
+        private void WarmupVampireContour()
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            int key = VampireLookArt.Look * 10000 + CharacterContour.Style * 100 + CharacterContour.Paper;
+            if (key != _contourWarmupKey)
+            {
+                _contourWarmupKey = key;
+                _contourWarmupIndex = 0;
+            }
+            if (_contourWarmupIndex < 0) return;
+            Sprite next = VampireAnimArt.Available ? VampireAnimArt.GetForWarmup(_contourWarmupIndex) : null;
+            if (next == null)
+            {
+                _contourWarmupIndex = -1;
+                return;
+            }
+            CharacterContour.Resolve(next, true, 0, out bool pending);
+            if (!pending) _contourWarmupIndex++;
+#endif
+        }
+
+        // Scenes : chaque image compte, on prepare les suivantes et on ne garde jamais une ancienne pose
+        private void PrepareVampireScene(VampireAnimArt.Clip clip, int frame)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            int mood = GetContourMood();
+            for (int i = frame + 1; i <= frame + 3 && i < clip.Count; i++) CharacterContour.Resolve(VampireAnimArt.Get(clip, i), true, mood);
+#endif
+        }
+
+        private static void ApplyContour(SpriteRenderer sr, bool isVampire = false, int mood = 0, bool hold = true)
         {
             if (sr == null || sr.sprite == null) return;
             Sprite next = CharacterContour.Resolve(sr.sprite, isVampire, mood, out bool pending);
             if (pending)
             {
-                if (ContourLast.TryGetValue(sr, out ContourMemory last) && last.Sprite != null && Time.unscaledTime - last.Time < ContourHoldTime)
+                if (hold && ContourLast.TryGetValue(sr, out ContourMemory last) && last.Sprite != null && Time.unscaledTime - last.Time < ContourHoldTime)
                 {
                     sr.sprite = last.Sprite;
                     _contourHeldCount++;

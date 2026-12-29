@@ -75,6 +75,26 @@ namespace CrimsonCampus
             }
         }
 
+        private float _ascDemoWalk;
+
+        // Apres la renaissance : arret, puis course a droite, en bas, a gauche, en haut, et marche lente vers le bas
+        private void AdvanceAscensionDemoWalk(float dt)
+        {
+            if (!_ascDemoRestoredLook || IsAscensionAnimActive() || _playerGo == null) return;
+            _ascDemoWalk += dt;
+            int step = Mathf.FloorToInt(_ascDemoWalk / 0.75f);
+            if (step < 1 || step > 5) return;
+            _playerDir = new[] { 3, 0, 2, 1, 0 }[step - 1];
+            Vector2 dir = new[] { Vector2.down, Vector2.up, Vector2.left, Vector2.right }[_playerDir];
+            _playerVelocity = dir * (step == 5 ? 2f : 3.6f);
+            _playerPos += _playerVelocity * dt;
+            _playerWalkTimer += dt * 9.5f;
+            _playerMoving = true;
+            _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
+            RefreshPlayerSprite();
+            _playerMoving = false;
+        }
+
         public void AdvanceAscensionDemo(float dt, float simElapsed)
         {
             if (!_ascDemoInit) return;
@@ -99,6 +119,7 @@ namespace CrimsonCampus
             UpdateTimers(dt);
             UpdateAscensionAnimation(dt);
             UpdatePlayerMovement(dt);
+            AdvanceAscensionDemoWalk(dt);
             UpdateRoamingGirls(dt);
             UpdateParticlesAndLabels(dt);
 
@@ -124,6 +145,7 @@ namespace CrimsonCampus
                 }
                 _fx?.Tick(dt, new Vector2(_cam.transform.position.x, _cam.transform.position.y), false);
             }
+            LateUpdateCharacterContour(); // la capture suit aussitot : sans cela, le film montrerait les images sans contour
         }
     }
 }

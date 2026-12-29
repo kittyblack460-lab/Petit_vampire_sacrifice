@@ -200,10 +200,13 @@ namespace CrimsonCampus
             }
         }
 
+        /// <summary>Duel de Morgana : les braseros brulent en violet, sans etincelles orange.</summary>
+        internal bool BraziersCold;
+
         internal void UpdateBrazierEmbers(float dt, Vector2 cameraPos)
         {
             int vfxLvl = CrimsonVfxSettings.VfxLevel;
-            int maxEmbers = vfxLvl <= CrimsonVfxSettings.LevelOff ? 0
+            int maxEmbers = vfxLvl <= CrimsonVfxSettings.LevelOff || BraziersCold ? 0
                 : (vfxLvl == CrimsonVfxSettings.LevelLow ? Mathf.Max(4, MaxBrazierEmbers / 2) : MaxBrazierEmbers);
             float time = _ctx.Time;
 

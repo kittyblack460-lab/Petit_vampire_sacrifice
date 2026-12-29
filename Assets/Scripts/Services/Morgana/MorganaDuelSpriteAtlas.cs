@@ -22,6 +22,9 @@ namespace CrimsonCampus
     /// </summary>
     internal static class MorganaDuelSpriteAtlas
     {
+        // Planche de boss (5 poses et plus) : design Ameliore uniquement
+        internal static bool HasBossArt => CharacterDesignArt.HasMorganaBoss;
+
         private const int CanvasW = 36;
         private const int CanvasH = 44;
         private const float SpritePpu = 16f;
@@ -74,6 +77,43 @@ namespace CrimsonCampus
         }
 
         public static Sprite GetSprite(MorganaAnimPose pose, int frame, bool phase3Awakened = false)
+        {
+            if (HasBossArt)
+            {
+                Sprite boss = pose == MorganaAnimPose.PreShootWindup ? GetBossSprite(phase3Awakened ? 5 : 1, frame & 3)
+                    : pose == MorganaAnimPose.SpellCast ? GetBossSprite(phase3Awakened ? 5 : 1, 4 + (frame & 3))
+                    : GetBossSprite(phase3Awakened ? 3 : 0, frame * 2);
+                if (boss != null) return boss;
+            }
+            return GetVisitSprite(pose, frame, phase3Awakened);
+        }
+
+        internal static Sprite GetBossSprite(int row, int frame) => CharacterDesignArt.GetMorganaBoss(row, frame);
+
+        // Gros plan du visage pour le HUD, un par rangee de poses. Centre du visage en pixels depuis le haut a gauche.
+        private static readonly Vector2Int[] BossFaceCenters =
+        {
+            new Vector2Int(55, 40), new Vector2Int(47, 46), new Vector2Int(48, 42), new Vector2Int(53, 41), new Vector2Int(60, 55), new Vector2Int(51, 43)
+        };
+        private static readonly Texture2D[] BossFaceCache = new Texture2D[6];
+
+        internal static Texture2D GetBossFace(int row)
+        {
+            if (BossFaceCache[row] != null) return BossFaceCache[row];
+            Sprite sp = GetBossSprite(row, row == 0 || row == 3 ? 0 : 2);
+            if (sp == null) return null;
+            const int size = 40;
+            Texture2D src = sp.texture;
+            int x = Mathf.Clamp(BossFaceCenters[row].x - size / 2, 0, src.width - size);
+            int y = Mathf.Clamp(src.height - BossFaceCenters[row].y - size / 2, 0, src.height - size);
+            Texture2D face = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            face.SetPixels(src.GetPixels(x, y, size, size));
+            face.Apply(false, false);
+            return BossFaceCache[row] = face;
+        }
+
+        // Visites avant le duel : petite taille, elle ne se revele qu'au combat final
+        internal static Sprite GetVisitSprite(MorganaAnimPose pose, int frame, bool phase3Awakened = false)
         {
             Sprite design = CharacterDesignArt.GetMorgana(CharacterDesignArt.Mode, frame * 2);
             return design != null ? design : GetOriginalSprite(pose, frame, phase3Awakened);

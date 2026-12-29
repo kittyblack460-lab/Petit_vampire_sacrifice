@@ -16,6 +16,7 @@ namespace CrimsonCampus
             NotifyTutorialCharmed();
             NotifyMissionEvent(MissionEventType.GirlCharmed, 1.0);
             NotifyGirlCharmedForTreeWeakness(g);
+            BloomCharmAura(g.Pos);
 
             if (!IsMorganaDuelActive())
             {

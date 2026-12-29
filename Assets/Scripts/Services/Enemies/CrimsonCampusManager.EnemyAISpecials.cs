@@ -653,6 +653,7 @@ namespace CrimsonCampus
 
         private void SpawnEnemyAt(EnemyKind kind, Vector2 spawnPos, float lifeOverride, bool isRaidUnit, bool silentToast)
         {
+            if (kind == EnemyKind.PackHound) kind = EnemyKind.Werewolf; // chien de meute retire du jeu
             bool isHunter = kind == EnemyKind.Hunter || kind == EnemyKind.HunterElite;
             bool isElite = kind == EnemyKind.HunterElite;
             bool isWolfBoss = kind == EnemyKind.WerewolfBoss;

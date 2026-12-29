@@ -410,7 +410,7 @@ namespace CrimsonCampus
             if (_solarBeamFxCooldown > 0f)
                 _solarBeamFxCooldown = Mathf.Max(0f, _solarBeamFxCooldown - dt);
 
-            bool disableAll = IsPeacefulEternalNightActive() || IsTutorialSafePhase() || _bossActive;
+            bool disableAll = IsPeacefulEternalNightActive() || IsTutorialSafePhase() || _bossActive || IsMorganaDuelActive();
             int anyActive = 0;
             bool hitBeam = false;
             float phaseSpeedMult = _currentNightPhase >= 3 ? 1.25f : 1.0f;

@@ -9,11 +9,16 @@ namespace CrimsonCampus
         private const float DeathKneesEnd = 0.48f;
         private const float DeathTippingEnd = 0.78f;
         private const float DeathGroundImpactEnd = 1.08f;
-        private const float DeathTitleStart = 1.02f;
+        // Vampire 3D : la chute est plus longue, le titre s'abat quand le corps touche le sol
+        private const float DeathArtSpeed = 1.25f;
+        private const float DeathArtSkipFrom = 0.45f;
+        private bool _deathArt;
+        private float DeathImpactTime => _deathArt ? VampireAnimArt.Death.Starts[VampireAnimArt.DeathImpact] / DeathArtSpeed : DeathTippingEnd;
+        private float DeathTitleStart => DeathImpactTime + 0.24f;
         private const float DeathTitleDuration = 0.50f;
-        private const float DeathPanelStart = 1.54f;
+        private float DeathPanelStart => DeathImpactTime + 0.76f;
         private const float DeathPanelDuration = 0.52f;
-        private const float DeathInputUnlockDelay = 1.65f;
+        private float DeathInputUnlockDelay => DeathImpactTime + 0.87f;
 
         private float _deathElapsed;
         private Vector2 _deathOriginPos;
@@ -77,6 +82,7 @@ namespace CrimsonCampus
         {
             CleanupDeathVisuals();
             SetTutorialArrowVisible(false);
+            _deathArt = VampireAnimArt.Available;
 
             // Figer les cosmetiques actuels avant que TriggerDeath ne reinitialise l'etat de run
             bool hasUpg = _state != null && _state.upgrades != null;
@@ -107,7 +113,9 @@ namespace CrimsonCampus
                 away = Vector2.left;
             }
             _deathFallDir = new Vector2(away.x >= 0f ? Mathf.Max(0.55f, away.x) : Mathf.Min(-0.55f, away.x), away.y * 0.35f).normalized;
-            _deathFlipX = _deathFallDir.x < 0f;
+            // Le vampire 3D fait face a son tueur et part en arriere
+            if (_deathArt && !killerPos.HasValue) _deathFallDir.x = -_deathFallDir.x;
+            _deathFlipX = _deathArt ? _deathFallDir.x > 0f : _deathFallDir.x < 0f;
 
             // Fermer les panneaux ouverts, desactiver les super-pouvoirs et masquer les auras joueur
             ResetSuperPowersState();
@@ -186,9 +194,10 @@ namespace CrimsonCampus
             _deathElapsed += step;
 
             // Recul leger pendant le debut de la chute puis arret net a l'impact au sol
-            if (_deathElapsed < DeathTippingEnd)
+            float moveEnd = _deathArt ? VampireAnimArt.Death.Starts[VampireAnimArt.DeathStagger] / DeathArtSpeed : DeathTippingEnd;
+            if (_deathElapsed < moveEnd)
             {
-                float moveT = Mathf.Clamp01(_deathElapsed / DeathTippingEnd);
+                float moveT = Mathf.Clamp01(_deathElapsed / moveEnd);
                 float speed = Mathf.Lerp(1.35f, 0.12f, EaseOutCubic(moveT));
                 float nx = _playerPos.x + _deathFallDir.x * speed * step;
                 float ny = _playerPos.y + _deathFallDir.y * speed * step;
@@ -197,7 +206,7 @@ namespace CrimsonCampus
             }
 
             // Impact au sol : secousse lourde + flash cramoisi + demarrage de la mare
-            if (!_deathImpactDone && _deathElapsed >= DeathTippingEnd)
+            if (!_deathImpactDone && _deathElapsed >= DeathImpactTime)
             {
                 _deathImpactDone = true;
                 TriggerShake(0.24f, 0.28f);
@@ -251,13 +260,45 @@ namespace CrimsonCampus
                 float poolAlpha = Mathf.Clamp01((_deathElapsed - DeathKneesEnd) / 0.32f) * 0.96f;
                 _deathPoolGo.transform.position = new Vector3(_playerPos.x + (_deathFlipX ? -0.10f : 0.10f), _playerPos.y + 0.08f, 0f);
                 _deathPoolGo.transform.localScale = new Vector3(sx, sy, 1f);
+                _deathPoolSr.enabled = !_deathArt; // deja dessinee dans les images du vampire 3D
                 _deathPoolSr.color = new Color(1f, 1f, 1f, poolAlpha);
             }
+        }
+
+        // Un appui pendant la chute mene droit a l'impact : la scene ne retarde jamais une nouvelle partie
+        private void SkipDeathFall()
+        {
+            if (!_deathArt || _deathElapsed < DeathArtSkipFrom || _deathElapsed >= DeathImpactTime) return;
+            _deathElapsed = DeathImpactTime;
+            _deathInputGraceTimer = DeathInputUnlockDelay - DeathImpactTime;
+        }
+
+        // Teinte dramatique : flash rouge au coup mortel puis paleur livide / ombree dans la mort
+        private Color GetDeathTint()
+        {
+            if (_deathElapsed < 0.16f)
+                return Color.Lerp(Color.white, new Color(1f, 0.38f, 0.46f, 1f), (1f - _deathElapsed / 0.16f) * 0.72f);
+            float pallor = Mathf.Clamp01((_deathElapsed - 0.55f) / 1.15f);
+            return Color.Lerp(Color.white, new Color(0.86f, 0.76f, 0.80f, 1f), pallor);
         }
 
         private void ApplyDeathPlayerVisuals()
         {
             if (_playerSr == null || _playerGo == null) return;
+            if (_deathArt)
+            {
+                _playerSr.enabled = true;
+                _playerSr.flipX = _deathFlipX;
+                _playerSr.sortingOrder = 6010;
+                _playerSr.color = GetDeathTint();
+                int artFrame = VampireAnimArt.Death.FrameAt(_deathElapsed * DeathArtSpeed);
+                _playerSr.sprite = VampireAnimArt.Get(VampireAnimArt.Death, artFrame);
+                PrepareVampireScene(VampireAnimArt.Death, artFrame);
+                _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
+                _playerGo.transform.rotation = Quaternion.identity;
+                _playerGo.transform.localScale = Vector3.one;
+                return;
+            }
 
             VampireDeathPose pose;
             int frame;
@@ -313,19 +354,7 @@ namespace CrimsonCampus
             _playerSr.flipX = _deathFlipX;
             _playerSr.sortingOrder = 6010;
 
-            // Teinte dramatique : flash rouge au coup mortel puis paleur livide / ombree dans la mort
-            Color tint;
-            if (_deathElapsed < 0.16f)
-            {
-                float flash = 1f - (_deathElapsed / 0.16f);
-                tint = Color.Lerp(Color.white, new Color(1f, 0.38f, 0.46f, 1f), flash * 0.72f);
-            }
-            else
-            {
-                float pallor = Mathf.Clamp01((_deathElapsed - 0.55f) / 1.15f);
-                tint = Color.Lerp(Color.white, new Color(0.86f, 0.76f, 0.80f, 1f), pallor);
-            }
-            _playerSr.color = tint;
+            _playerSr.color = GetDeathTint();
 
             bool hasGoldenGothic = _deathSnapAppearance.OutfitId == "golden_gothic";
             bool showKingCrown = _deathSnapKingRegalia && _deathSnapAppearance.ShowCrown;
@@ -416,6 +445,7 @@ namespace CrimsonCampus
                 }
                 _cam.transform.position = next;
             }
+            LateUpdateCharacterContour(); // la capture suit aussitot
         }
 
         public void GetGameOverDemoState(out float darkAlpha, out float titleT, out float panelT, out float sinceTitle)

@@ -29,6 +29,15 @@ namespace CrimsonCampus
                 return;
             }
 
+            string morganaDir = GetCliArgValue("-captureMorgana");
+            if (!string.IsNullOrEmpty(morganaDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunMorganaCapture(morganaDir));
+                return;
+            }
+
             string designDir = GetCliArgValue("-captureDesigns");
             if (!string.IsNullOrEmpty(designDir))
             {
