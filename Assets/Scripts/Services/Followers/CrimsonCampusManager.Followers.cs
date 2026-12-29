@@ -130,6 +130,7 @@ namespace CrimsonCampus
                 : GirlDiversity.PickDiverseVariant(_girlSpawnSeq++);
             GameObject go = new GameObject("Girl_" + type.Id);
             go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            go.transform.localScale = GirlSquash(1f, 1f);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = PixelSpriteFactory.GetGirlSprite(type, following, 0, 0, resolvedVariant);
 
@@ -167,6 +168,7 @@ namespace CrimsonCampus
                 Pos = pos,
                 WanderTimer = UnityEngine.Random.Range(0.5f, 2.2f),
                 Following = following,
+                FadeAlpha = 1f,
                 Seed = UnityEngine.Random.Range(0f, 100f),
                 Variant = resolvedVariant
             };
@@ -308,16 +310,17 @@ namespace CrimsonCampus
                 if (g.CharmProgress > 0.01f)
                 {
                     float bob = Mathf.Sin(Time.time * 12f + g.Seed) * 0.05f;
-                    g.Go.transform.localScale = new Vector3(1f - bob * 0.5f, 1f + bob, 1f);
+                    g.Go.transform.localScale = GirlSquash(1f - bob * 0.5f, 1f + bob);
                 }
                 else
                 {
-                    g.Go.transform.localScale = Vector3.one;
+                    g.Go.transform.localScale = GirlSquash(1f, 1f);
                 }
-                int order = Mathf.RoundToInt(-g.Pos.y * 100f);
+                Color tint = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.32f) : Color.white;
+                int order = ApplyCrowdClarity(g, Mathf.RoundToInt(-g.Pos.y * 100f), dt, ref tint);
                 g.Sr.sortingOrder = order;
                 RefreshGirlSprite(g, false, g.Moving);
-                g.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.32f) : Color.white;
+                g.Sr.color = tint;
 
                 bool showBar = g.CharmProgress > 0.01f;
                 g.BarBgSr.enabled = showBar;

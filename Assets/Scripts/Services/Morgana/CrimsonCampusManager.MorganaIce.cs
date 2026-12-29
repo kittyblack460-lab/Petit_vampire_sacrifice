@@ -109,9 +109,9 @@ namespace CrimsonCampus
 
             AddMorganaIceBlock(_playerSr, _playerPos, 1f, false);
             for (int i = 0; i < _followers.Count; i++)
-                AddMorganaIceBlock(_followers[i].Sr, _followers[i].Pos, 1f, false);
+                AddMorganaIceBlock(_followers[i].Sr, _followers[i].Pos, GirlScale, false);
             for (int i = 0; i < _roamingGirls.Count; i++)
-                AddMorganaIceBlock(_roamingGirls[i].Sr, _roamingGirls[i].Pos, 1f, false);
+                AddMorganaIceBlock(_roamingGirls[i].Sr, _roamingGirls[i].Pos, GirlScale, false);
             for (int i = 0; i < _enemies.Count; i++)
             {
                 EnemyEntity e = _enemies[i];

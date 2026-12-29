@@ -24,7 +24,7 @@ namespace CrimsonCampus
             }
             SpawnFloatLabel(g.Pos + Vector2.up * 1.3f, GirlDiversity.GetCharmLabel(g.Type, g.Variant), GameCatalog.Hex("#fda4af"));
 
-            if (_followers.Count < 65)
+            if (_followers.Count < MaxVisibleFollowers)
             {
                 g.Following = true;
                 g.CharmProgress = 0f;
@@ -54,22 +54,22 @@ namespace CrimsonCampus
         {
             int remaining = index;
             int row = 0;
-            int rowCap = 5;
+            float radius = PackFirstRowRadius;
+            int rowCap = Mathf.FloorToInt(PackArcSpan * radius / PackSlotSpacing) + 1;
             while (remaining >= rowCap)
             {
                 remaining -= rowCap;
                 row++;
-                rowCap = 5 + row * 2;
+                radius = PackFirstRowRadius + row * PackRowSpacing;
+                rowCap = Mathf.FloorToInt(PackArcSpan * radius / PackSlotSpacing) + 1;
             }
 
             int girlsBeforeRow = index - remaining;
             int countInRow = Mathf.Min(rowCap, Mathf.Max(1, totalCount - girlsBeforeRow));
 
             float backAngle = _facingAngle + Mathf.PI;
-            float arcSpan = Mathf.PI * 0.96f;
             float frac = countInRow == 1 ? 0f : (remaining / (float)(countInRow - 1)) - 0.5f;
-            float angle = backAngle + frac * arcSpan;
-            float radius = 1.65f + row * 1.0f;
+            float angle = backAngle + frac * PackArcSpan;
 
             return _playerPos + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
         }
@@ -122,6 +122,7 @@ namespace CrimsonCampus
 
         private void UpdateFollowersFormation(float dt)
         {
+            RefillVisiblePack(dt);
             int count = _followers.Count;
             if (count <= 0) return;
 
@@ -168,16 +169,24 @@ namespace CrimsonCampus
                     if (i == j) continue;
                     Vector2 diff = f.Pos - _followers[j].Pos;
                     float sqr = diff.sqrMagnitude;
-                    if (sqr > 0.0001f && sqr < 0.85f * 0.85f)
+                    if (sqr > 0.0001f && sqr < PackSeparation * PackSeparation)
                     {
                         float d = Mathf.Sqrt(sqr);
-                        sep += (diff / d) * (0.85f - d) * 0.7f;
+                        sep += (diff / d) * (PackSeparation - d) * 0.7f;
                     }
                 }
 
                 Vector2 target = slot + sep;
                 if (IsPointBlocked(target.x, target.y, FollowerNavPad))
                     target = slot;
+                bool tooClose = false;
+                if (usePlayerFlow)
+                {
+                    Vector2 clearTarget = KeepClearOfPlayer(f.Pos, target);
+                    if (!IsPointBlocked(clearTarget.x, clearTarget.y, FollowerNavPad))
+                        target = clearTarget;
+                    tooClose = (f.Pos - _playerPos).sqrMagnitude < PackClearRadius * PackClearRadius;
+                }
 
                 Vector2 delta = target - f.Pos;
                 float dist = delta.magnitude;
@@ -187,14 +196,28 @@ namespace CrimsonCampus
                 if (dist > 0.16f || trappedInObstacle)
                 {
                     bool allowAStar = !usePlayerFlow && aStarBudget > 0 && (f.NavForceTimer > 0f || dist > 2.4f);
-                    Vector2 navDir = ComputeGirlNavigationDirection(
-                        f,
-                        target,
-                        anchorPos,
-                        usePlayerFlow,
-                        allowAStar,
-                        FollowerNavPad,
-                        out bool isDetouring);
+                    Vector2 navDir;
+                    bool isDetouring = false;
+                    if (usePlayerFlow && distToPlayer < PackClearRadius + 1.2f)
+                    {
+                        // Pres du vampire, l'itineraire vers lui ramenerait la suiveuse sur lui
+                        navDir = dist > 0.001f ? delta / dist : Vector2.right;
+                        f.NavForceTimer = 0f;
+                        float side = (((int)f.Seed) & 1) == 0 ? 1f : -1f;
+                        if (TryAvoidImmediateObstacleAdaptive(f.Pos, navDir, FollowerNavPad, 0.8f, side, out Vector2 freeDir))
+                            navDir = freeDir;
+                    }
+                    else
+                    {
+                        navDir = ComputeGirlNavigationDirection(
+                            f,
+                            target,
+                            anchorPos,
+                            usePlayerFlow,
+                            allowAStar,
+                            FollowerNavPad,
+                            out isDetouring);
+                    }
                     if (allowAStar && isDetouring)
                         aStarBudget--;
 
@@ -230,6 +253,8 @@ namespace CrimsonCampus
                         boost = 1.45f;
                     else if (slowMoActive)
                         boost = 1.05f;
+                    else if (tooClose)
+                        boost = 1.55f; // libere vite l'espace autour du vampire
                     else if (isDetouring || dist > 3.0f || distToPlayer > 4.2f)
                     {
                         float lagT = Mathf.Clamp01((Mathf.Max(dist, distToPlayer) - 3.0f) / 8.0f);
@@ -304,11 +329,12 @@ namespace CrimsonCampus
                         : (victoryCeremony
                             ? Mathf.Abs(Mathf.Sin(Time.time * 6.5f + f.Seed)) * 0.09f
                             : Mathf.Sin(Time.time * 3.5f + f.Seed) * 0.025f));
-                f.Go.transform.localScale = new Vector3(1f - bob * 0.45f, 1f + bob, 1f);
-                int order = Mathf.RoundToInt(-f.Pos.y * 100f);
+                f.Go.transform.localScale = GirlSquash(1f - bob * 0.45f, 1f + bob);
+                Color tint = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
+                int order = ApplyCrowdClarity(f, Mathf.RoundToInt(-f.Pos.y * 100f), dt, ref tint);
                 f.Sr.sortingOrder = order;
                 RefreshGirlSprite(f, true, f.Moving);
-                f.Sr.color = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
+                f.Sr.color = tint;
 
                 // Pas de coeur au-dessus des tetes : ceux des yeux suffisent et la foule reste lisible
                 if (f.IsTeddyBearGirl)
@@ -319,7 +345,7 @@ namespace CrimsonCampus
         private void RebuildFollowersFromSave()
         {
             ClearList(_followers);
-            int maxVis = 65;
+            int maxVis = MaxVisibleFollowers;
             int total = Mathf.Min(maxVis, GetTotalGirls());
             int added = 0;
 

@@ -244,7 +244,7 @@ namespace CrimsonCampus
             g.Go.transform.position = new Vector3(ground.x, ground.y + rise * 1.15f + wave, 0f);
 
             float melt = Mathf.Clamp01((pullT - 0.72f) / 0.28f);
-            g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.62f, melt);
+            g.Go.transform.localScale = Vector3.one * (GirlScale * Mathf.Lerp(1f, 0.62f, melt));
             Color tint = Color.Lerp(Color.white, GhostCrimson, melt * 0.85f);
             tint.a = 1f - melt * melt;
             g.Sr.color = tint;
@@ -274,7 +274,7 @@ namespace CrimsonCampus
 
             pos = g.CenterPos + new Vector2(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius);
             g.Go.transform.position = new Vector3(pos.x, pos.y + lift, 0f);
-            g.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, spiral * spiral);
+            g.Go.transform.localScale = Vector3.one * (GirlScale * Mathf.Lerp(1f, 0.25f, spiral * spiral));
             g.Sr.color = Color.Lerp(calm ? GameCatalog.Hex("#b91c3a") : GameCatalog.Hex("#fb7185"), GameCatalog.Hex("#e11d48"), t);
             g.Sr.sortingOrder = 5050;
         }

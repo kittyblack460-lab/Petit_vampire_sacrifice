@@ -98,6 +98,7 @@ namespace CrimsonCampus
         private void DispersePreExistingPackIntoArena()
         {
             if (_followers.Count <= 0) return;
+            RevealHiddenPack();
 
             GetMorganaThemeColors(out Color primary, out _, out _);
             for (int i = _followers.Count - 1; i >= 0; i--)

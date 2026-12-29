@@ -14,7 +14,7 @@ namespace CrimsonCampus
             if (g == null) return;
             if (_panickedGirls.Remove(g))
             {
-                if (g.Go != null) g.Go.transform.localScale = Vector3.one;
+                if (g.Go != null) g.Go.transform.localScale = GirlSquash(1f, 1f);
                 if (g.Sr != null) g.Sr.color = Color.white;
             }
         }
@@ -35,7 +35,7 @@ namespace CrimsonCampus
 
             if (st.PanicTimer <= 0f)
             {
-                g.Go.transform.localScale = Vector3.one;
+                g.Go.transform.localScale = GirlSquash(1f, 1f);
                 g.Sr.color = Color.white;
                 _panickedGirls.Remove(g);
                 return false;
@@ -108,7 +108,7 @@ namespace CrimsonCampus
             float wobble = Mathf.Sin(Time.time * 24f + g.Seed) * 0.09f;
             float hop = Mathf.Abs(Mathf.Sin(Time.time * 16f + g.Seed)) * 0.14f;
             g.Go.transform.position = new Vector3(g.Pos.x, g.Pos.y + hop, 0f);
-            g.Go.transform.localScale = new Vector3(1f - wobble * 0.65f, 1f + wobble, 1f);
+            g.Go.transform.localScale = GirlSquash(1f - wobble * 0.65f, 1f + wobble);
 
             int order = Mathf.RoundToInt(-g.Pos.y * 100f);
             g.Sr.sortingOrder = order;
