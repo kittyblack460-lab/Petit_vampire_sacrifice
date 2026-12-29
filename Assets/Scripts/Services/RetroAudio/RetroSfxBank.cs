@@ -75,6 +75,13 @@ namespace CrimsonCampus
             Register("eternal_night", RetroV4SfxSynth.CreateEternalNightClip("eternal_night"));
             Register("victory_moon_quake", RetroV4SfxSynth.CreateVictoryMoonQuakeClip("victory_moon_quake"));
             Register("splash_bite", RetroV4SfxSynth.CreateSplashBiteClip("splash_bite"));
+            Register("splash_wind", RetroSplashSfxSynth.CreateWindClip("splash_wind"));
+            Register("splash_heartbeat", RetroSplashSfxSynth.CreateHeartbeatClip("splash_heartbeat"));
+            Register("splash_breath", RetroSplashSfxSynth.CreateBreathClip("splash_breath"));
+            Register("splash_drip",
+                RetroSplashSfxSynth.CreateDripClip("splash_drip_0", 0),
+                RetroSplashSfxSynth.CreateDripClip("splash_drip_1", 1));
+            Register("splash_organ", RetroSplashSfxSynth.CreateOrganClip("splash_organ"));
             Register("story_page_turn", RetroV4SfxSynth.CreateStoryPageTurnClip("story_page_turn"));
             Register("story_ink_reveal", RetroV4SfxSynth.CreateStoryInkRevealClip("story_ink_reveal"));
             Register("story_ink_sketch",
