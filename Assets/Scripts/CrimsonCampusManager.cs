@@ -267,6 +267,7 @@ namespace CrimsonCampus
             LateUpdateCharacterContour();
             LateUpdateSlowMoTargets();
             LateUpdateWorldV2(Time.unscaledDeltaTime);
+            LateUpdateVisualPolish(Time.unscaledDeltaTime);
         }
 
         private bool IsMenuSlowMotionActive()

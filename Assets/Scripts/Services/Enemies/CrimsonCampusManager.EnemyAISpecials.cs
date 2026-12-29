@@ -705,7 +705,7 @@ namespace CrimsonCampus
             {
                 Color ringCol = isWolfBoss ? GameCatalog.Hex("#ef1d42") : GameCatalog.Hex("#f97316");
                 string ringKey = isWolfBoss ? "ring_enemy_wolfboss" : "ring_enemy_orange";
-                ringSr.sprite = PixelSpriteFactory.GetRingSprite(ringKey, 48, new Color(ringCol.r, ringCol.g, ringCol.b, isWolfBoss ? 0.24f : 0.14f), ringCol, isWolfBoss ? 3.2f : 2.5f);
+                ringSr.sprite = VisualPolishSprites.GetDangerZone(ringKey, ringCol, isWolfBoss ? 0.42f : 0.38f, isWolfBoss ? 3.2f : 2.5f);
             }
             ringSr.sortingOrder = -9960;
 
