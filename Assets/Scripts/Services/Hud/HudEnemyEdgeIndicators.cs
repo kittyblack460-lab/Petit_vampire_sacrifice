@@ -58,6 +58,8 @@ namespace CrimsonCampus
 
         private void DrawEnemyEdgeIndicators()
         {
+            // Fleches et alertes sans interaction, y compris pendant le duel.
+            if (_touchMode && Event.current.type != EventType.Repaint) return;
             if (_cam == null || _state == null || _isDead || _showVictoryOverlay)
                 return;
 

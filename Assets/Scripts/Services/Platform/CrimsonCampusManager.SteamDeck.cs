@@ -77,6 +77,7 @@ namespace CrimsonCampus
 
         private void HandleExternalSuspendOrOverlay()
         {
+            ResetTouch();
             if (_isQuitting || _pendingSafeQuit) return;
             CrimsonGamepad.StopHaptics();
             if (_state != null)

@@ -131,12 +131,12 @@ namespace CrimsonCampus
             GUILayout.BeginHorizontal();
             Color prev = GUI.color;
             GUI.color = accent;
-            GUILayout.Label(title, _boldStyle);
+            GUILayout.Label(title, GrimoireStyle(_boldStyle, 23));
             if (!string.IsNullOrEmpty(rightHint))
             {
                 GUILayout.FlexibleSpace();
                 GUI.color = GameCatalog.Hex("#d4b4be");
-                GUILayout.Label(rightHint, _smallStyle);
+                GUILayout.Label(rightHint, GrimoireStyle(_smallStyle, 21));
             }
             GUI.color = prev;
             GUILayout.EndHorizontal();
@@ -299,6 +299,31 @@ namespace CrimsonCampus
 
         private void DrawOwnedSuperPowerCard(SuperPowerDef sp, bool isEquipped, float curCooldownSec)
         {
+            if (_touchMode)
+            {
+                bool active = IsAnySuperPowerActive();
+                float timeLeft = isEquipped ? GetSuperPowerTimeLeft(sp.Id) : 0f;
+                float recharge = isEquipped ? GetSharedSuperPowerCooldownLeft() : 0f;
+                string status = isEquipped ? T("EQUIPE") : T("EQUIPER");
+                if (timeLeft > 0.01f) status += $"\n{timeLeft:0.0}s";
+                else if (recharge > 0.01f) status += "\n" + FormatSuperCooldown(recharge);
+                bool selected = DrawUnifiedUpgradeCard(new UpgradeCardSpec
+                {
+                    Id = "equip_" + sp.Id,
+                    Title = T(sp.Name),
+                    IconKey = sp.IconKey,
+                    RoleColor = GameCatalog.Hex(sp.AccentHex),
+                    Badges = GetSuperPowerBadges(sp, curCooldownSec),
+                    Tagline = GetSimpleUpgradeTagline(sp.Id),
+                    CanBuy = !isEquipped && !active,
+                    IsDone = isEquipped,
+                    IsLocked = !isEquipped && active,
+                    PriceText = status
+                });
+                if (selected) QueueGrimoireAction(() => EquipSuperPower(sp.Id));
+                return;
+            }
+
             EnsureSuperHudStyles();
             EnsureUpgradeCardStyles();
             bool isRepaint = Event.current != null && Event.current.type == EventType.Repaint;
@@ -418,7 +443,7 @@ namespace CrimsonCampus
             {
                 for (int i = 0; i < GameCatalog.PowerEvolutions.Length; i++)
                 {
-                    if (IsPowerEvolutionOwned(GameCatalog.PowerEvolutions[i].Id))
+                    if (IsShopEvolutionVisible(GameCatalog.PowerEvolutions[i]) && IsPowerEvolutionOwned(GameCatalog.PowerEvolutions[i].Id))
                     {
                         anyOwned = true;
                         break;
@@ -432,12 +457,12 @@ namespace CrimsonCampus
                 GUILayout.BeginVertical(_cardStyle);
                 Color prevL = GUI.color;
                 GUI.color = GameCatalog.Hex("#c084fc");
-                GUILayout.Label(CrimsonLoc.Pick("EVOLUTIONS & SUPER POUVOIRS (RANG 2+)", "EVOLUTIONS & SUPER POWERS (RANK 2+)", "EVOLUCIONES Y SUPER PODERES (RANGO 2+)"), _boldStyle);
+                GUILayout.Label(CrimsonLoc.Pick("EVOLUTIONS & SUPER POUVOIRS (RANG 2+)", "EVOLUTIONS & SUPER POWERS (RANK 2+)", "EVOLUCIONES Y SUPER PODERES (RANGO 2+)"), GrimoireStyle(_boldStyle, 23));
                 GUI.color = GameCatalog.Hex("#c9bac5");
                 GUILayout.Label(CrimsonLoc.Pick(
                     "Achete 7 ameliorations pour passer Rang 2 et debloquer les pouvoirs avances.",
                     "Buy 7 upgrades to reach Rank 2 and unlock advanced powers.",
-                    "Compra 7 mejoras para subir a Rango 2 y desbloquear poderes avanzados."), _smallStyle);
+                    "Compra 7 mejoras para subir a Rango 2 y desbloquear poderes avanzados."), GrimoireStyle(_smallStyle, 21));
                 GUI.color = prevL;
                 GUILayout.EndVertical();
                 return;
@@ -452,6 +477,7 @@ namespace CrimsonCampus
             for (int i = 0; i < GameCatalog.PowerEvolutions.Length; i++)
             {
                 PowerEvolutionDef evo = GameCatalog.PowerEvolutions[i];
+                if (!IsShopEvolutionVisible(evo)) continue;
                 bool owned = IsPowerEvolutionOwned(evo.Id);
                 bool rankOk = CrimsonBalance.IsRankUnlocked(_state, evo.RequiredRank);
                 bool prereqOk = IsPowerEvolutionPrereqMet(evo);
@@ -500,10 +526,10 @@ namespace CrimsonCampus
             string cdHint = $"{GetSuperPowerActivateKeyHint()}  |  {CrimsonLoc.Pick("Recharge", "Cooldown", "Recarga")} : {FormatSuperCooldown(curCd)}";
             DrawSuperSectionHeader(
                 T("SUPER POUVOIRS"),
-                cdHint,
+                _touchMode ? FormatSuperCooldown(curCd) : cdHint,
                 GameCatalog.Hex("#38bdf8"));
 
-            if (HasAnySuperPowerOwned())
+            if (!_touchMode && HasAnySuperPowerOwned())
                 DrawEquippedSuperPowerBanner(curCd);
 
             for (int i = 0; i < GameCatalog.SuperPowers.Length; i++)
@@ -549,7 +575,7 @@ namespace CrimsonCampus
                 GUILayout.EndVertical();
 
                 Rect cardR = GUILayoutUtility.GetLastRect();
-                RegisterSuperPowerHoverCandidate(sp.Id, cardR, spFocused);
+                if (!_touchMode) RegisterSuperPowerHoverCandidate(sp.Id, cardR, spFocused);
 
                 if (bought)
                 {

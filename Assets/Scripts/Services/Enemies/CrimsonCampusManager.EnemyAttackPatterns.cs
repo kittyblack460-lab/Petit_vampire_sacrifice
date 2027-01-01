@@ -28,18 +28,8 @@ namespace CrimsonCampus
             return toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : fallbackDir;
         }
 
-        private static Vector2 ClampTurnDir(Vector2 baseDir, Vector2 targetDir, float maxAngleDeg)
-        {
-            Vector2 b = baseDir.sqrMagnitude > 0.0001f ? baseDir.normalized : Vector2.right;
-            Vector2 t = targetDir.sqrMagnitude > 0.0001f ? targetDir.normalized : b;
-            float baseAng = Mathf.Atan2(b.y, b.x) * Mathf.Rad2Deg;
-            float tgtAng = Mathf.Atan2(t.y, t.x) * Mathf.Rad2Deg;
-            float delta = Mathf.Clamp(Mathf.DeltaAngle(baseAng, tgtAng), -maxAngleDeg, maxAngleDeg);
-            return RotateVec2(b, delta).normalized;
-        }
-
         // =====================================================================
-        // CHASSEUR DE VAMPIRE : Fleche en Bois anticipee + Double Tir echelonne
+        // CHASSEUR DE VAMPIRE : Fleche en Bois anticipee
         // =====================================================================
         private void UpdateHunterAttackPattern(
             EnemyEntity e,
@@ -47,9 +37,6 @@ namespace CrimsonCampus
             float baseHunterSpd,
             Vector2 dir,
             float dist,
-            int threatTier,
-            int rank,
-            int nightPhase,
             float nightIntervalMult,
             bool isTutorialMode,
             float survivalTime,
@@ -60,26 +47,6 @@ namespace CrimsonCampus
             out bool hunterAiming,
             out bool isDetouring)
         {
-            if (e.PendingBurstShots > 0)
-            {
-                e.PendingBurstTimer -= dt;
-                if (e.PendingBurstTimer <= 0f)
-                {
-                    e.PendingBurstShots--;
-                    Vector2 leadDir = ComputeLeadAimDir(e.Pos, 0.14f, 1.4f, dir);
-                    Vector2 shotDir = ClampTurnDir(e.PendingBurstDir, leadDir, 22f);
-                    SpawnTypedProjectile(
-                        ProjectileKind.WoodenArrow,
-                        e.Pos + Vector2.up * 0.55f,
-                        shotDir,
-                        EnemyAttackConfig.HunterArrowSpeed,
-                        EnemyAttackConfig.HunterArrowLife,
-                        EnemyAttackConfig.HunterArrowHitRadius,
-                        true);
-                    OnEnemyShot(e, e.Pos + Vector2.up * 0.55f, shotDir);
-                }
-            }
-
             if (e.TelegraphTimer > 0f)
             {
                 e.TelegraphTimer -= dt;
@@ -104,7 +71,7 @@ namespace CrimsonCampus
                 }
 
                 moveDir = e.LungeDir;
-                Color aimCol = e.ActivePatternId == 1 ? GameCatalog.Hex("#fbbf24") : GameCatalog.Hex("#38bdf8");
+                Color aimCol = GameCatalog.Hex("#38bdf8");
                 UpdateEnemyAimLine(e, e.LungeDir, Mathf.Clamp(dist + 1.5f, 5.5f, 13.5f), aimCol, progress01, e.TelegraphLocked);
 
                 if (e.TelegraphTimer <= 0f)
@@ -121,13 +88,6 @@ namespace CrimsonCampus
                         EnemyAttackConfig.HunterArrowHitRadius,
                         true);
                     OnEnemyShot(e, e.Pos + Vector2.up * 0.55f, e.LungeDir);
-
-                    if (e.ActivePatternId == 1)
-                    {
-                        e.PendingBurstShots = 1;
-                        e.PendingBurstTimer = EnemyAttackConfig.HunterDoubleShotDelaySec;
-                        e.PendingBurstDir = e.LungeDir;
-                    }
 
                     e.AttackTimer = Mathf.Max(
                         EnemyAttackConfig.HunterMinShootCooldown,
@@ -148,12 +108,10 @@ namespace CrimsonCampus
 
             e.AttackTimer -= dt;
             bool shootingUnlocked = !isTutorialMode && (survivalTime >= EnemyAttackConfig.HunterFirstShotSurvivalSec || permHunt);
-            if (shootingUnlocked && e.AttackTimer <= 0f && e.PendingBurstShots <= 0
+            if (shootingUnlocked && e.AttackTimer <= 0f
                 && dist >= EnemyAttackConfig.HunterMinShootDist && dist <= EnemyAttackConfig.HunterMaxShootDist
                 && !isDetouring && HasClearLineOfSight(e.Pos, _playerPos, 0.25f))
             {
-                bool doubleUnlocked = threatTier >= 3 || nightPhase >= 2 || rank >= 4;
-                e.ActivePatternId = doubleUnlocked ? (e.PatternCycle++ % 2) : 0;
                 e.TelegraphDuration = EnemyAttackConfig.HunterAimTelegraphSec;
                 e.TelegraphTimer = e.TelegraphDuration;
                 e.TelegraphLocked = false;
@@ -184,44 +142,16 @@ namespace CrimsonCampus
         }
 
         // =====================================================================
-        // INQUISITEUR D'ARGENT : Eventail / Double Salve decalee / Lance Sniper
+        // INQUISITEUR D'ARGENT : Carreau unique / Lance Sniper
         // =====================================================================
-        private void UpdateElitePendingBurst(EnemyEntity e, float dt, Vector2 dir, int volleyTier)
-        {
-            if (e.PendingBurstShots <= 0) return;
-
-            e.PendingBurstTimer -= dt;
-            if (e.PendingBurstTimer > 0f) return;
-
-            e.PendingBurstShots--;
-            Vector2 origin = e.Pos + Vector2.up * 0.55f;
-            Vector2 leadDir = ComputeLeadAimDir(e.Pos, 0.20f, 2.0f, dir);
-            Vector2 baseDir = ClampTurnDir(e.PendingBurstDir, leadDir, 24f);
-            float shift = EnemyAttackConfig.EliteStaggerShiftDeg;
-
-            if (volleyTier >= 5)
-            {
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -shift * 2f), true);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -shift), false);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, shift), false);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, shift * 2f), false);
-            }
-            else
-            {
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -shift), true);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, shift), false);
-            }
-            OnEnemyShot(e, origin, baseDir);
-        }
-
         private void StartEliteAttackTelegraph(EnemyEntity e, Vector2 dir, int volleyTier, float nightIntervalMult)
         {
-            int patternCount = volleyTier >= 3 ? 3 : 2;
-            int patternId = e.PatternCycle++ % patternCount;
-            e.ActivePatternId = patternId;
+            // A partir du palier 3, chaque troisieme tir reste une lance.
+            int cycle = e.PatternCycle++;
+            e.ActivePatternId = volleyTier >= 3 && cycle % 3 == 2 ? 2 : 0;
             e.TelegraphLocked = false;
 
-            if (patternId == 2)
+            if (e.ActivePatternId == 2)
             {
                 e.TelegraphDuration = EnemyAttackConfig.EliteSniperTelegraphSec;
                 e.TelegraphTimer = e.TelegraphDuration;
@@ -289,8 +219,8 @@ namespace CrimsonCampus
                     e.TelegraphSr.transform.localPosition = new Vector3(e.LungeDir.x * 1.15f, e.LungeDir.y * 1.15f + 0.4f, 0f);
                     float ang = Mathf.Atan2(e.LungeDir.y, e.LungeDir.x) * Mathf.Rad2Deg;
                     e.TelegraphSr.transform.rotation = Quaternion.Euler(0f, 0f, ang);
-                    float fanBoost = volleyTier >= 5 ? 1.25f : (volleyTier == 4 ? 1.12f : 1.0f);
-                    float tp = (0.85f + 0.25f * Mathf.Sin(Time.time * 26f)) * fanBoost;
+                    float cueScale = volleyTier >= 5 ? 1.25f : (volleyTier == 4 ? 1.12f : 1.0f);
+                    float tp = (0.85f + 0.25f * Mathf.Sin(Time.time * 26f)) * cueScale;
                     e.TelegraphSr.transform.localScale = Vector3.one * tp;
                 }
             }
@@ -305,40 +235,21 @@ namespace CrimsonCampus
                     e.TelegraphSr.color = Color.white;
                 }
                 HideEnemyAimLine(e);
-                ExecuteEliteAttackPattern(e, volleyTier, nightIntervalMult);
+                ExecuteEliteAttackPattern(e, nightIntervalMult);
             }
         }
 
-        private void ExecuteEliteAttackPattern(EnemyEntity e, int volleyTier, float nightIntervalMult)
+        private void ExecuteEliteAttackPattern(EnemyEntity e, float nightIntervalMult)
         {
             Vector2 origin = e.Pos + Vector2.up * 0.55f;
             Vector2 baseDir = e.LungeDir.sqrMagnitude > 0.001f ? e.LungeDir.normalized : Vector2.right;
 
-            if (e.ActivePatternId == 0)
+            if (e.ActivePatternId != 2)
             {
-                // Pattern 0 : Eventail d'Argent (2 / 3 / 5 carreaux avec couloirs lisibles)
-                FireInquisitorVolley(origin, baseDir, volleyTier);
-            }
-            else if (e.ActivePatternId == 1)
-            {
-                // Pattern 1 : Double Salve en Quinconce (salve 1 centree, puis salve 2 decalee +/-13 deg)
-                if (volleyTier >= 3)
-                {
-                    SpawnSilverBolt(origin, RotateVec2(baseDir, -22f), true);
-                    SpawnSilverBolt(origin, baseDir, false);
-                    SpawnSilverBolt(origin, RotateVec2(baseDir, 22f), false);
-                }
-                else
-                {
-                    SpawnSilverBolt(origin, baseDir, true);
-                }
-                e.PendingBurstShots = 1;
-                e.PendingBurstTimer = EnemyAttackConfig.EliteStaggerDelaySec;
-                e.PendingBurstDir = baseDir;
+                SpawnSilverBolt(origin, baseDir);
             }
             else
             {
-                // Pattern 2 : Lance de Bois Sniper haute visibilite
                 SpawnTypedProjectile(
                     ProjectileKind.WoodenSpear,
                     origin,

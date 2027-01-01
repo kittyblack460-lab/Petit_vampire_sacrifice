@@ -136,7 +136,7 @@ namespace CrimsonCampus
 
             _audio?.Play("mission_complete");
             SpawnBurst(_playerPos + Vector2.up * 0.9f, 10, GameCatalog.Hex("#f2cc72"));
-            SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick6("CONTRAT", "CONTRACT", "CONTRATO", "AUFTRAG", "CONTRATTO", "CONTRATO") + $" +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R", GameCatalog.Hex("#f2cc72"));
+            if (!_touchMode) SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick6("CONTRAT", "CONTRACT", "CONTRATO", "AUFTRAG", "CONTRATTO", "CONTRATO") + $" +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R", GameCatalog.Hex("#f2cc72"));
             ShowToast(CrimsonLoc.Pick6(
                 $"Contrat OK : +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
                 $"Contract OK: +{GameCatalog.FormatNumber(bloodReward)} / +{roseReward}R",
@@ -309,7 +309,7 @@ namespace CrimsonCampus
                     _missionBannerReward = $"{rew}  (+3% {T("Sang")})";
                     _audio?.Play("mission_complete");
                     SpawnBurst(_playerPos + Vector2.up * 0.9f, 12, GameCatalog.Hex("#f2cc72"));
-                    SpawnFloatLabel(_playerPos + Vector2.up * 2.0f, $"M{m.Index + 1} OK  {rew}", GameCatalog.Hex("#f2cc72"));
+                    if (!_touchMode) SpawnFloatLabel(_playerPos + Vector2.up * 2.0f, $"M{m.Index + 1} OK  {rew}", GameCatalog.Hex("#f2cc72"));
                 }
             }
 

@@ -30,70 +30,79 @@ namespace CrimsonCampus
             _modalAscensionSummary = true;
         }
 
-        // Contenu de la confirmation d'Ascension : 2 colonnes (perdu / garde) + resultat
+        private GUIStyle _ascHeading, _ascLine, _ascGain;
+        private void EnsureAscensionStyles()
+        {
+            int size = _touchMode ? 28 : 19;
+            if (_ascLine != null && _ascLine.fontSize == size) return;
+            _ascLine = new GUIStyle(_smallStyle)
+            {
+                fontSize = size, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(),
+                wordWrap = true, clipping = TextClipping.Clip
+            };
+            _ascLine.normal.textColor = Color.white;
+            _ascHeading = new GUIStyle(_ascLine) { fontStyle = FontStyle.Bold, fontSize = size + 2 };
+            _ascGain = new GUIStyle(_ascHeading) { fontSize = size + 5 };
+        }
+
         private void DrawAscensionSummaryBody(Rect r)
         {
+            EnsureAscensionStyles();
             Color prev = GUI.color;
-            float colW = (r.width - 46f) * 0.5f;
-            Rect lostR = new Rect(r.x + 18f, r.y + 50f, colW, 88f);
-            Rect keptR = new Rect(r.xMax - 18f - colW, r.y + 50f, colW, 88f);
-
+            float pad = _touchMode ? 26f : 20f;
+            float top = r.y + (_touchMode ? 68f : 54f);
+            float colW = (r.width - pad * 2f - 16f) * 0.5f;
+            float colH = _touchMode ? 190f : 138f;
+            DrawShadowedLabel(new Rect(r.x, r.y + 13f, r.width, top - r.y - 20f),
+                _modalTitle, _ascHeading, Color.white);
             DrawAscensionSummaryColumn(
-                lostR,
-                GameCatalog.Hex("#ff8095"),
-                CrimsonLoc.Pick6("TU PERDS", "YOU LOSE", "PIERDES", "DU VERLIERST", "PERDI", "VOCE PERDE"),
+                new Rect(r.x + pad, top, colW, colH), GameCatalog.Hex("#ff91a5"),
+                CrimsonLoc.Pick6("Tu perds", "You lose", "Pierdes", "Du verlierst", "Perdi", "Você perde"),
                 CrimsonLoc.Pick6(
-                    "Sang (la lune repart a 0)\nFilles\nPouvoirs et looks",
-                    "Blood (moon back to 0)\nGirls\nPowers and looks",
-                    "Sangre (la luna vuelve a 0)\nChicas\nPoderes y looks",
-                    "Blut (Mond wieder bei 0)\nMadchen\nKrafte und Looks",
-                    "Sangue (luna di nuovo a 0)\nRagazze\nPoteri e look",
-                    "Sangue (lua volta a 0)\nGarotas\nPoderes e looks"));
-
+                    "Sang et charge lunaire\nFilles\nPouvoirs et looks",
+                    "Blood and moon charge\nGirls\nPowers and looks",
+                    "Sangre y carga lunar\nChicas\nPoderes y looks",
+                    "Blut und Mondladung\nMädchen\nKräfte und Looks",
+                    "Sangue e carica lunare\nRagazze\nPoteri e look",
+                    "Sangue e carga lunar\nGarotas\nPoderes e looks"));
             DrawAscensionSummaryColumn(
-                keptR,
-                GameCatalog.Hex("#86efac"),
-                CrimsonLoc.Pick6("TU GARDES", "YOU KEEP", "CONSERVAS", "DU BEHALTST", "CONSERVI", "VOCE MANTEM"),
-                CrimsonLoc.Pick6(
-                    $"Roses ({_state.roses})\nReliques\nRecord",
-                    $"Roses ({_state.roses})\nRelics\nBest run",
-                    $"Rosas ({_state.roses})\nReliquias\nRecord",
-                    $"Rosen ({_state.roses})\nRelikte\nRekord",
-                    $"Rose ({_state.roses})\nReliquie\nRecord",
-                    $"Rosas ({_state.roses})\nReliquias\nRecorde"));
-
-            Rect resR = new Rect(r.x + 18f, r.y + 146f, r.width - 36f, 62f);
-            GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.13f);
-            GUI.DrawTexture(resR, _whiteTex);
-            GUI.color = Color.white;
-            HudEternalRosePainter.DrawAnimatedRose(new Rect(resR.x + 10f, resR.y + 13f, 36f, 36f), _whiteTex, 1f, _rosesPopT, true, 0f);
+                new Rect(r.xMax - pad - colW, top, colW, colH), GameCatalog.Hex("#86efac"),
+                CrimsonLoc.Pick6("Tu gardes", "You keep", "Conservas", "Du behältst", "Conservi", "Você mantém"),
+                CrimsonLoc.Pick6("Roses\nReliques\nRecord", "Roses\nRelics\nBest run",
+                    "Rosas\nReliquias\nRécord", "Rosen\nRelikte\nRekord",
+                    "Rose\nReliquie\nRecord", "Rosas\nRelíquias\nRecorde"));
 
             int total = _state.roses + _ascSummaryGain;
-            string gainTxt = $"+{_ascSummaryGain} {FormatRoseWord(_ascSummaryGain).ToUpperInvariant()}  (Total: {total})";
-            DrawShadowedLabel(new Rect(resR.x + 56f, resR.y + 6f, resR.width - 62f, 24f), gainTxt, _boldStyle, GameCatalog.Hex("#f2cc72"), 0.85f);
-
-            string bonus = CrimsonLoc.Pick6(
-                $"Bonus de Sang : +{_ascSummaryPctBefore}% -> +{_ascSummaryPctAfter}%",
-                $"Blood bonus: +{_ascSummaryPctBefore}% -> +{_ascSummaryPctAfter}%",
-                $"Bono de Sangre: +{_ascSummaryPctBefore}% -> +{_ascSummaryPctAfter}%",
-                $"Blutbonus: +{_ascSummaryPctBefore}% -> +{_ascSummaryPctAfter}%",
-                $"Bonus Sangue: +{_ascSummaryPctBefore}% -> +{_ascSummaryPctAfter}%",
-                $"Bonus de Sangue: +{_ascSummaryPctBefore}% -> +{_ascSummaryPctAfter}%");
+            string gain = $"+{_ascSummaryGain} {FormatRoseWord(_ascSummaryGain)}   ·   {total} "
+                + CrimsonLoc.Pick6("au total", "total", "en total", "insgesamt", "in totale", "no total");
+            string bonus = CrimsonLoc.Pick6("Sang", "Blood", "Sangre", "Blut", "Sangue", "Sangue")
+                + $"   +{_ascSummaryPctBefore}% → +{_ascSummaryPctAfter}%";
             if (!_ascSummaryAtAltar && _ascSummaryAltarGain > _ascSummaryGain)
-                bonus += CrimsonLoc.Pick6($"  |  A l'autel : +{_ascSummaryAltarGain}", $"  |  At the altar: +{_ascSummaryAltarGain}", $"  |  En el altar: +{_ascSummaryAltarGain}", $"  |  Am Altar: +{_ascSummaryAltarGain}", $"  |  All'altare: +{_ascSummaryAltarGain}", $"  |  No altar: +{_ascSummaryAltarGain}");
-            GUI.Label(new Rect(resR.x + 56f, resR.y + 31f, resR.width - 62f, 24f), bonus, _smallStyle);
+                bonus += "    ·    " + CrimsonLoc.Pick6("À l’autel", "At the altar", "En el altar", "Am Altar", "All’altare", "No altar")
+                    + $" +{_ascSummaryAltarGain} {FormatRoseWord(_ascSummaryAltarGain)}";
+            float y = top + colH + 10f;
+            float line = _touchMode ? 52f : 37f;
+            float size = line * 0.9f;
+            float textWidth = _ascGain.CalcSize(new GUIContent(gain)).x;
+            HudEternalRosePainter.DrawAnimatedRose(new Rect(r.center.x - (textWidth + size) / 2f - 8f, y, size, size),
+                _whiteTex, 1f, _rosesPopT, true, 0f);
+            DrawShadowedLabel(new Rect(r.x + size, y, r.width - size, line),
+                gain, _ascGain, GameCatalog.Hex("#ffda83"));
+            GUI.color = Color.white;
+            GUI.Label(new Rect(r.x + pad, y + line, r.width - 2f * pad, line), bonus, _ascLine);
             GUI.color = prev;
         }
 
         private void DrawAscensionSummaryColumn(Rect r, Color accent, string title, string lines)
         {
-            GUI.color = new Color(0.08f, 0.03f, 0.11f, 0.76f);
+            GUI.color = new Color(0.08f, 0.03f, 0.11f, 0.90f);
             GUI.DrawTexture(r, _whiteTex);
             GUI.color = accent;
-            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 2f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 3f), _whiteTex);
             GUI.color = Color.white;
-            DrawShadowedLabel(new Rect(r.x + 10f, r.y + 7f, r.width - 16f, 24f), title, _boldStyle, accent, 0.85f);
-            GUI.Label(new Rect(r.x + 10f, r.y + 33f, r.width - 14f, r.height - 35f), lines, _smallStyle);
+            float header = _touchMode ? 52f : 38f;
+            DrawShadowedLabel(new Rect(r.x, r.y + 4f, r.width, header), title, _ascHeading, accent);
+            GUI.Label(new Rect(r.x + 5f, r.y + header, r.width - 10f, r.height - header - 6f), lines, _ascLine);
         }
     }
 }

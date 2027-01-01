@@ -10,6 +10,7 @@ namespace CrimsonCampus
         // (Charme & Roses sont affiches dans l'en-tete du Grimoire pour alleger le HUD)
         private void DrawMinimalTopLeftStats()
         {
+            if (_touchMode) { DrawTouchStats(); return; }
             double passive = _state != null ? CrimsonBalance.CalcPassiveBloodPerSec(_state, GetBloodMultiplier()) : 0.0;
             int girls = GetTotalGirls();
 
@@ -153,7 +154,7 @@ namespace CrimsonCampus
         private Rect GetSurvivalTimerRect()
         {
             Rect mm = GetMinimapRect();
-            return new Rect(mm.x, mm.yMax + 6f, mm.width, 30f);
+            return new Rect(mm.x, mm.yMax + 6f, mm.width, _touchMode ? 38f : 30f);
         }
 
         private float GetTopCenterBelowTimerY()
@@ -188,6 +189,12 @@ namespace CrimsonCampus
             Color prev = GUI.color;
             GUI.color = Color.white;
             GUI.Box(r, GUIContent.none, _panelStyle);
+            if (_touchMode)
+            {
+                DrawShadowedLabel(r, FormatSurvivalTime(_state.runSurvivalTimeSec, false), TouchLabel, slowMo ? TouchGold : Color.white);
+                GUI.color = prev;
+                return;
+            }
             if (hov > 0.01f) DrawBloodyHoverOverlay(r, hov * 0.45f, false);
 
             // Fin liseret superieur discret (or doux en ralenti menu, sinon teinte de la nuit)

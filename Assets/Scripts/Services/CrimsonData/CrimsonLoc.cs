@@ -6,11 +6,12 @@ namespace CrimsonCampus
 {
     /// <summary>
     /// Localisation centralisee : 6 langues (Francais, English, Espanol, Deutsch, Italiano, Portugues)
-    /// avec detection automatique de la langue systeme au premier lancement.
+    /// Anglais par defaut, avec detection au premier lancement sur Android et iOS.
     /// </summary>
     public static partial class CrimsonLoc
     {
         private const string PrefLang = "cc_lang";
+        private const int English = 1;
 
         public static readonly string[] LanguageNames =
         {
@@ -47,10 +48,8 @@ namespace CrimsonCampus
             {
                 if (_language < 0)
                 {
-                    if (PlayerPrefs.HasKey(PrefLang))
-                        _language = Mathf.Clamp(PlayerPrefs.GetInt(PrefLang, 0), 0, LanguageNames.Length - 1);
-                    else
-                        _language = DetectSystemLanguage();
+                    _language = ResolveLanguage(PlayerPrefs.GetInt(PrefLang, -1),
+                        Application.platform, Application.systemLanguage);
                 }
                 return _language;
             }
@@ -58,15 +57,26 @@ namespace CrimsonCampus
 
         public static int DetectSystemLanguage()
         {
-            switch (Application.systemLanguage)
+            return ResolveLanguage(-1, Application.platform, Application.systemLanguage);
+        }
+
+        internal static int ResolveLanguage(int savedLanguage, RuntimePlatform platform, SystemLanguage systemLanguage)
+        {
+            if (savedLanguage >= 0 && savedLanguage < LanguageNames.Length)
+                return savedLanguage;
+
+            if (platform != RuntimePlatform.Android && platform != RuntimePlatform.IPhonePlayer)
+                return English;
+
+            switch (systemLanguage)
             {
                 case SystemLanguage.French: return 0;
-                case SystemLanguage.English: return 1;
+                case SystemLanguage.English: return English;
                 case SystemLanguage.Spanish: return 2;
                 case SystemLanguage.German: return 3;
                 case SystemLanguage.Italian: return 4;
                 case SystemLanguage.Portuguese: return 5;
-                default: return 0;
+                default: return English;
             }
         }
 

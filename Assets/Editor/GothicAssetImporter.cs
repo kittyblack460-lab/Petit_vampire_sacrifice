@@ -82,6 +82,17 @@ namespace CrimsonCampus.Editor
 
             imp.textureCompression = TextureImporterCompression.Uncompressed;
 
+            // Side-view menu strips are rendered at 3x and often reduced on small screens.
+            if (assetPath.Contains("Resources/GothicArt/Landing/Chase/"))
+            {
+                imp.filterMode = FilterMode.Trilinear;
+                imp.mipmapEnabled = true;
+                imp.mipMapBias = -0.5f;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.isReadable = false;
+                return;
+            }
+
             bool isTile = assetPath.Contains("/tile_ground")
                 || assetPath.Contains("/tile_cobble")
                 || assetPath.Contains("sarc_velvet_tile");

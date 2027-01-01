@@ -344,7 +344,9 @@ namespace CrimsonCampus
                     string skipBtnIt = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "SPAZIO";
                     string skipBtnPt = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : "ESPACO";
                     GUI.Label(
-                        new Rect(uiW - 290f, uiH - 30f, 274f, 20f),
+                        Application.isMobilePlatform ? new Rect(uiW - 414f, uiH - 52f, 394f, 40f) : new Rect(uiW - 290f, uiH - 30f, 274f, 20f),
+                        Application.isMobilePlatform ? CrimsonLoc.Pick6("Toucher pour passer", "Tap to skip", "Toca para omitir",
+                            "Tippen zum Überspringen", "Tocca per saltare", "Toque para pular") :
                         CrimsonLoc.Pick6(
                             $"Cliquer ou [{skipBtn}] pour passer",
                             $"Click or [{skipBtnEn}] to skip",
@@ -374,7 +376,7 @@ namespace CrimsonCampus
             _cachedHintStyle = new GUIStyle(source)
             {
                 alignment = TextAnchor.MiddleRight,
-                fontSize = 11
+                fontSize = Application.isMobilePlatform ? 20 : 11
             };
         }
 

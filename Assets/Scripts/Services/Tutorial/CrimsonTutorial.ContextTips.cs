@@ -54,7 +54,7 @@ namespace CrimsonCampus
 
         private void TryTriggerContextTip(TutorialContextTipKind kind, int bit)
         {
-            if (_state == null || IsTutorialContextTipSeen(bit)) return;
+            if (_touchMode || _state == null || IsTutorialContextTipSeen(bit)) return;
             MarkTutorialContextTipSeen(bit);
             _contextTipActive = kind;
             _contextTipTimer = ContextTipDurationSec;
@@ -151,6 +151,7 @@ namespace CrimsonCampus
             if (!ShouldDrawTutorialContextTip())
                 return Rect.zero;
 
+            if (_touchMode) return GetTouchTutorialRect(false, true);
             Rect dock = GetBottomDockRect();
             float slide = EaseOutCubic(Mathf.Clamp01(_contextTipAnimT));
             float drawerEase = EaseOutCubic(_drawerAnimT);
@@ -216,14 +217,38 @@ namespace CrimsonCampus
 
             // Bouton discret [x]
             GUI.color = new Color(1f, 1f, 1f, 0.85f * alpha);
-            if (GUI.Button(new Rect(r.xMax - 26f, r.y + 6f, 20f, 19f), "x", _btnDarkStyle))
+            if (_touchMode) EnsureTouchTutorialStyles();
+            Rect close = _touchMode ? new Rect(r.xMax - 64f, r.center.y - 27f, 54f, 54f)
+                : new Rect(r.xMax - 26f, r.y + 6f, 20f, 19f);
+            if (GUI.Button(close, "x", _touchMode ? _touchTutorialClose : _btnDarkStyle))
             {
                 DismissActiveContextTip();
                 GUI.color = prev;
                 return;
             }
 
-            if (_contextTipActive == TutorialContextTipKind.BloodMoon)
+            if (_touchMode && !IsProgressTip(_contextTipActive))
+            {
+                if (_contextTipActive == TutorialContextTipKind.BloodMoon)
+                {
+                    DrawTouchTutorialContent(r, TutorialPromptAction.None, "moon",
+                        CrimsonLoc.Pick6("Lune de sang", "Blood Moon", "Luna de sangre", "Blutmond", "Luna di sangue", "Lua de sangue"),
+                        CrimsonLoc.Pick6("Sang et vitesse x2, loups enragés", "Double blood and speed, enraged wolves", "Doble sangre y velocidad, lobos furiosos",
+                            "Blut und Tempo x2, wütende Wölfe", "Sangue e velocità x2, lupi furiosi", "Sangue e velocidade x2, lobos furiosos"), accent, alpha);
+                }
+                else
+                {
+                    bool ready = _contextTipActive == TutorialContextTipKind.SuperPowerReady;
+                    DrawTouchTutorialContent(r, ready ? TutorialPromptAction.SuperPower : TutorialPromptAction.CycleSuperPower,
+                        "star", ready
+                            ? CrimsonLoc.Pick6("Touche Super pour lancer ton pouvoir", "Tap Super to use your power", "Toca Super para usar tu poder",
+                                "Tippe für deine Kraft auf Super", "Tocca Super per usare il potere", "Toque em Super para usar seu poder")
+                            : CrimsonLoc.Pick6("Touche >> pour changer de pouvoir", "Tap >> to switch powers", "Toca >> para cambiar de poder",
+                                "Tippe zum Wechseln der Kraft auf >>", "Tocca >> per cambiare potere", "Toque em >> para trocar de poder"),
+                        null, accent, alpha);
+                }
+            }
+            else if (_contextTipActive == TutorialContextTipKind.BloodMoon)
             {
                 TutorialFlowNode[] moonNodes =
                 {

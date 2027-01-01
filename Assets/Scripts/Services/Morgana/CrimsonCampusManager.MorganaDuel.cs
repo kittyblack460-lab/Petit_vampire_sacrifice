@@ -330,9 +330,9 @@ namespace CrimsonCampus
                     _morganaAntagGo.transform.localScale = Vector3.one * uniformS;
                 }
 
-                Sprite duelSprite = GetMorganaDuelSprite();
+                Sprite duelSprite = GetMorganaDuelSprite(out bool directional);
                 if (duelSprite != null) _morganaAntagSr.sprite = duelSprite;
-                _morganaAntagSr.flipX = _playerPos.x < _morganaPos.x;
+                _morganaAntagSr.flipX = !directional && _playerPos.x < _morganaPos.x;
                 _morganaAntagSr.sortingOrder = Mathf.RoundToInt(-_morganaPos.y * 100f) + 12;
 
                 Color tint;

@@ -23,6 +23,9 @@ namespace CrimsonCampus
         private readonly AtmosphereWildlife _wildlife;
         private readonly AtmosphereNightStage _nightStage;
         private Camera _viewCam;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private float _decorElapsed, _decorWait;
+#endif
 
         public System.Action OnLightningTriggered
         {
@@ -76,6 +79,9 @@ namespace CrimsonCampus
         {
             _ctx.Host = transform;
             _ctx.DetachFromWorld();
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            _decorElapsed = _decorWait = 0f;
+#endif
             _props.ClearAll();
             _ambient.ClearWorldBoundEmitters();
             _weather.PrepareWorldRebuild();
@@ -221,14 +227,9 @@ namespace CrimsonCampus
             bool moonVisual = frame.BloodMoonActive || frame.EternalNightActive;
             _ctx.BloodMoonBlend = Mathf.MoveTowards(_ctx.BloodMoonBlend, moonVisual ? 1f : 0f, dt * 1.4f);
 
+            Vector2 viewHalf = GetViewHalf();
             CampusWind.Tick(dt, _ctx.WeatherRainDensity, _ctx.BloodMoonBlend);
-            _props.UpdateSwayObjects();
-            _props.UpdateFlickerLights();
-            _props.UpdateAnimatedSprites(dt);
-            _ambient.UpdateFireflies(dt, cameraPos);
-            _ambient.UpdateMistWisps(dt, cameraPos);
-            _ambient.UpdateSakuraSystem(dt, cameraPos);
-            _ambient.UpdateBrazierEmbers(dt, cameraPos);
+            TickAmbientSprites(dt, cameraPos, viewHalf);
 
             _transient.UpdateAfterimages(dt);
             _transient.UpdateTransientParticles(dt);
@@ -237,7 +238,6 @@ namespace CrimsonCampus
             _transient.UpdateCueFx(dt);
             _actions.UpdateCharm(dt);
 
-            Vector2 viewHalf = GetViewHalf();
             _weather.Tick(dt, cameraPos, viewHalf, in frame);
             _wetGround.Tick(dt, cameraPos, viewHalf, in frame, _weather);
             SetWindowPaneWetness(GroundWetness); // sous la pluie, les reflets remplacent en partie les carreaux
@@ -257,6 +257,28 @@ namespace CrimsonCampus
             _ctx.WeatherVeilColor = _weather.CurrentScreenVeilColor;
             _ctx.WeatherVeilAlpha = _weather.CurrentScreenVeilAlpha;
             _ctx.WeatherLightningFlash01 = _weather.LightningFlash01;
+        }
+
+        private void TickAmbientSprites(float dt, Vector2 cameraPos, Vector2 viewHalf)
+        {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Decor lent a 30 Hz. Conserver le temps ecoule sans rattraper les images
+            // perdues en rafale. Les effets d'action et la camera restent a pleine cadence.
+            const float interval = 1f / 30f;
+            _decorElapsed += dt;
+            _decorWait -= dt;
+            if (_decorWait > 0.0001f) return;
+            _decorWait = _decorWait <= -interval ? interval : _decorWait + interval;
+            dt = _decorElapsed;
+            _decorElapsed = 0f;
+#endif
+            _props.UpdateSwayObjects();
+            _props.UpdateFlickerLights();
+            _props.UpdateAnimatedSprites(dt);
+            _ambient.UpdateFireflies(dt, cameraPos, viewHalf);
+            _ambient.UpdateMistWisps(dt, cameraPos);
+            _ambient.UpdateSakuraSystem(dt, cameraPos);
+            _ambient.UpdateBrazierEmbers(dt, cameraPos);
         }
 
         // =====================================================================

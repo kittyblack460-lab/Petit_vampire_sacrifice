@@ -12,7 +12,7 @@ namespace CrimsonCampus
             Rect dock = GetBottomDockRect();
 
             // Fine jauge Lune de Sang (7px) lissee avec reflet mobile
-            float barW = 152f;
+            float barW = _touchMode ? 220f : 152f;
             float barX = dock.x + (dock.width - barW) * 0.5f;
             float barY = dock.y + 2f;
             float fillW = (barW - 2f) * Mathf.Clamp01(_displayedMoonFill);
@@ -68,7 +68,7 @@ namespace CrimsonCampus
             string name = CrimsonLoc.Pick6("LUNE DE SANG", "BLOOD MOON", "LUNA DE SANGRE", "BLUTMOND", "LUNA DI SANGUE", "LUA DE SANGUE");
             string txt = active ? name + " !" : $"{name} x2 : {Mathf.FloorToInt(Mathf.Clamp(_state.moonCharge, 0f, 100f))}%";
             DrawShadowedLabel(
-                new Rect(barX - 40f, barY + 7f, barW + 80f, 15f), txt, _keyStyle,
+                new Rect(barX - 40f, barY + 7f, barW + 80f, _touchMode ? 25f : 15f), txt, _touchMode ? TouchLabel : _keyStyle,
                 active ? GameCatalog.Hex("#f2cc72") : GameCatalog.Hex("#d4b4be"), 0.9f);
             GUI.color = prev;
         }

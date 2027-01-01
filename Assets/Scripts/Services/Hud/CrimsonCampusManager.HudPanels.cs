@@ -69,7 +69,7 @@ namespace CrimsonCampus
                 return;
             if (IsPlayerClimbingOrDropping())
             {
-                ShowToast(CrimsonLoc.Pick(
+                ShowBlockedAction(CrimsonLoc.Pick(
                     "Descends de l'arbre pour ouvrir le Grimoire !",
                     "Climb down from the tree to open the Grimoire!",
                     "Baja del arbol para abrir el Grimorio!"));
@@ -107,12 +107,27 @@ namespace CrimsonCampus
             SwitchMainTab(visibleTabs[nextIdx]);
         }
 
+        // Les copies restent propres au Grimoire, les autres ecrans partagent les styles de base.
+        private readonly Dictionary<(GUIStyle, int), GUIStyle> _grimoireStyles = new Dictionary<(GUIStyle, int), GUIStyle>();
+
+        private GUIStyle GrimoireStyle(GUIStyle source, int touchSize)
+        {
+            if (!_touchMode) return source;
+            var key = (source, touchSize);
+            if (!_grimoireStyles.TryGetValue(key, out GUIStyle style))
+            {
+                style = new GUIStyle(source) { fontSize = touchSize, wordWrap = true, clipping = TextClipping.Clip };
+                _grimoireStyles.Add(key, style);
+            }
+            return style;
+        }
+
         private void EnsureGrimoireHeaderStyles()
         {
             if (_currencyCaptionStyle != null || !_stylesInit) return;
             _currencyCaptionStyle = new GUIStyle(_keyStyle)
             {
-                fontSize = 10,
+                fontSize = _touchMode ? 18 : 10,
                 alignment = TextAnchor.MiddleLeft,
                 wordWrap = false,
                 clipping = TextClipping.Clip,
@@ -164,6 +179,7 @@ namespace CrimsonCampus
                 && Event.current.type == EventType.MouseDown
                 && Event.current.button == 0;
 
+            if (!string.IsNullOrEmpty(label)) style = GrimoireStyle(style, id == "btn_ascend" ? 27 : 21);
             bool rawClicked;
             if (deferFocusFrame)
             {
@@ -240,7 +256,7 @@ namespace CrimsonCampus
         {
             bool clicked = false;
 
-            if (buttonAcceptedMouseDown && enabled && allowHoldRepeat)
+            if (!_touchMode && buttonAcceptedMouseDown && enabled && allowHoldRepeat)
             {
                 _mouseHoldBtnId = id;
                 _mouseHoldConsumedClick = true;
@@ -469,9 +485,9 @@ namespace CrimsonCampus
                 bool isSel = active == i;
                 int cnt = (counts != null && i < counts.Length) ? counts[i] : 0;
                 string btnLabel = cnt > 0 ? $"{labels[i]} ({cnt})" : labels[i];
-                GUIStyle st = isSel ? _tabActiveStyle : _tabInactiveStyle;
+                GUIStyle st = GrimoireStyle(isSel ? _tabActiveStyle : _tabInactiveStyle, 22);
                 Color hoverCol = isSel ? GameCatalog.Hex("#a81c35") : GameCatalog.Hex("#881327");
-                if (DrawCleanLayoutButton(idPrefix + "_" + i, btnLabel, st, hoverCol, true, GUILayout.Height(26)))
+                if (DrawCleanLayoutButton(idPrefix + "_" + i, btnLabel, st, hoverCol, true, GUILayout.Height(_touchMode ? 58f : 26f)))
                 {
                     if (active != i)
                     {
@@ -494,7 +510,7 @@ namespace CrimsonCampus
 
                     if (idPrefix == "shop_sub" && i == 0 && !isSel && ShouldDrawTutorialOverlay()
                         && (_state.tutorialStep == (int)TutorialStep.UnlockDash
-                            || (_state.tutorialStep == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked())))
+                            || (!_touchMode && _state.tutorialStep == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked())))
                         DrawTutorialSpotlightFrame(r, GameCatalog.Hex("#c084fc"), false, false);
 
                     if (idPrefix == "shop_sub" && i == 1 && !isSel && ShouldDrawTutorialOverlay() && _state.tutorialStep == (int)TutorialStep.UpgradeLook)
@@ -555,12 +571,22 @@ namespace CrimsonCampus
                 }
             }
 
+            if (_touchMode && _drawerOpen && !_paused && !_showConfirmModal)
+            {
+                int delta = _bookSwipe.Track(new Rect(x, y, w - 28f, h), w - 20f);
+                if (delta != 0)
+                {
+                    bool header = _bookSwipe.StartY < y + 91f;
+                    QueueGrimoireAction(() => SwipeGrimoire(delta, header));
+                }
+            }
             DrawSarcophagusDrawerFrame(new Rect(x, y, w, h));
 
             // 1. En-tete unifie sous la crete ailee (2 onglets : BOUTIQUE & ETERNEL)
             const float topInset = 24f;
             float tabY = y + topInset;
-            float closeW = 28f;
+            float closeW = _touchMode ? 62f : 28f;
+            float tabH = closeW;
             _activeTab = NormalizeVisibleGrimoireTab(_activeTab);
 
             const int tabCount = 2;
@@ -571,8 +597,8 @@ namespace CrimsonCampus
             // Onglet 1 : BOUTIQUE
             int shopCnt = CountAffordableShopTotal();
             string shopLbl = shopCnt > 0 ? $"{T("BOUTIQUE")} ({shopCnt})" : T("BOUTIQUE");
-            Rect tabShopR = new Rect(tx, tabY, tabW, 28f);
-            if (DrawCleanButton("tab_shop", tabShopR, shopLbl, _activeTab == GrimoireTabShop ? _tabActiveStyle : _tabInactiveStyle, GameCatalog.Hex("#a81c35")))
+            Rect tabShopR = new Rect(tx, tabY, tabW, tabH);
+            if (DrawCleanButton("tab_shop", tabShopR, shopLbl, GrimoireStyle(_activeTab == GrimoireTabShop ? _tabActiveStyle : _tabInactiveStyle, 22), GameCatalog.Hex("#a81c35")))
                 QueueGrimoireAction(() => SwitchMainTab(GrimoireTabShop));
             if (_activeTab == GrimoireTabShop)
                 DrawGrimoireActiveTabHighlight(tabShopR, false);
@@ -586,11 +612,11 @@ namespace CrimsonCampus
                 : CrimsonLoc.Pick("[VERR.] ETERNEL", "[LOCK] ETERNAL", "[BLOQ.] ETERNO");
             string eternalLbl = etCnt > 0 ? $"{T("ETERNEL")} ({etCnt})" : baseEternalLbl;
             GUIStyle eternalStyle = (_activeTab == GrimoireTabEternal && seleneUnlocked) ? _tabActiveStyle : _tabInactiveStyle;
-            Rect tabEternalR = new Rect(tx, tabY, tabW, 28f);
+            Rect tabEternalR = new Rect(tx, tabY, tabW, tabH);
             _tutorialRectEternalTab = tabEternalR;
             Color prevT = GUI.color;
             if (!seleneUnlocked) GUI.color = new Color(0.70f, 0.64f, 0.74f, 0.88f);
-            if (DrawCleanButton("tab_eternal", tabEternalR, eternalLbl, eternalStyle, GameCatalog.Hex("#a81c35")))
+            if (DrawCleanButton("tab_eternal", tabEternalR, eternalLbl, GrimoireStyle(eternalStyle, 22), GameCatalog.Hex("#a81c35")))
                 QueueGrimoireAction(() => SwitchMainTab(GrimoireTabEternal));
             GUI.color = prevT;
             if (_activeTab == GrimoireTabEternal && seleneUnlocked)
@@ -603,12 +629,12 @@ namespace CrimsonCampus
                 DrawLandingStyleFocusGlow(tabEternalR, GameCatalog.Hex("#a81c35"), 0.55f + 0.35f * firstAscPulse);
             }
 
-            if (DrawCleanButton("btn_close", new Rect(x + w - closeW - 10f, tabY, closeW, 28f), "X", _tabInactiveStyle, GameCatalog.Hex("#e5d5dc")))
+            if (DrawCleanButton("btn_close", new Rect(x + w - closeW - 10f, tabY, closeW, tabH), "X", GrimoireStyle(_tabInactiveStyle, 26), GameCatalog.Hex("#e5d5dc")))
                 QueueGrimoireAction(() => { CloseDrawerAndMerchant(); _blockWorldMouseUntilRelease = true; });
 
             // 2. Trois cartouches sarcophage distinctes des monnaies (Sang, Charme, Roses)
-            float curY = y + topInset + 33f;
-            const float curH = 44f;
+            float curY = tabY + tabH + 5f;
+            float curH = _touchMode ? 62f : 44f;
             const float curGap = 5f;
             float curX = x + 10f;
             float cellW = (w - 20f - curGap * 2f) / 3f;
@@ -624,7 +650,7 @@ namespace CrimsonCampus
                 hlBlood);
             DrawGrimoireCurrencyCell(
                 curX + cellW + curGap, curY, cellW, curH, "star",
-                CrimsonLoc.Pick("CHARME", "CHARM", "ENCANTO"),
+                _touchMode ? MobileAllureLabel : CrimsonLoc.Pick("CHARME", "CHARM", "ENCANTO"),
                 GetAllure().ToString(),
                 GameCatalog.Hex("#e8d5dc"),
                 hlCharm);
@@ -641,7 +667,7 @@ namespace CrimsonCampus
             float footerH = _usingGamepad ? 24f : 0f;
             float spiderH = GetPinnedSpiderChartHeight();
             float contentTop = divY + 9f;
-            if (spiderH > 1f)
+            if (!_touchMode && spiderH > 1f)
             {
                 DrawPinnedSpiderChart(new Rect(x + 10f, contentTop, w - 20f, spiderH));
                 contentTop += spiderH + 5f;
@@ -654,8 +680,18 @@ namespace CrimsonCampus
             _firstAffordableActionIdx = -1;
             BeginSpiderPreviewFrame();
 
+            ScrollTouchShop(contentRect);
+            if (_touchMode) contentRect = BeginSwipePanel(contentRect, _bookSwipe.Offset);
             GUILayout.BeginArea(contentRect);
             _shopScroll = GUILayout.BeginScrollView(_shopScroll);
+
+            // Sur telephone le radar defile avec les cartes, meme une fois deploye.
+            if (_touchMode && spiderH > 1f)
+            {
+                Rect chartR = GUILayoutUtility.GetRect(100f, spiderH, GUILayout.ExpandWidth(true));
+                DrawPinnedSpiderChart(chartR);
+                GUILayout.Space(6f);
+            }
 
             if (_activeTab == GrimoireTabShop)
             {
@@ -683,6 +719,7 @@ namespace CrimsonCampus
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+            if (_touchMode) GUI.EndGroup();
             CommitSpiderPreviewFrame();
 
             // Execute toute mutation d'etat (achat, changement d'onglet, pacte) APRES EndArea
@@ -796,14 +833,14 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(r.xMax - 1f, r.y, 1f, r.height), _whiteTex);
             }
 
+            float iconSize = _touchMode ? 36f : (iconKey == "prestige" ? 24f : iconKey == "blood" ? 22f : 20f);
+            Rect iconR = new Rect(r.x + 4f, r.center.y - iconSize * 0.5f, iconSize, iconSize);
             if (iconKey == "prestige")
             {
-                Rect iconR = new Rect(r.x + 4f, r.y + (r.height - 24f) * 0.5f, 24f, 24f);
                 HudEternalRosePainter.DrawAnimatedRose(iconR, _whiteTex, highlight ? 1f : 0.94f, _rosesPopT, highlight || _rosesPopT > 0.04f, 0.12f);
             }
             else if (iconKey == "blood")
             {
-                Rect iconR = new Rect(r.x + 4f, r.y + (r.height - 22f) * 0.5f, 22f, 22f);
                 HudBloodDropPainter.DrawAnimatedBlood(iconR, _whiteTex, highlight ? 1f : 0.94f, _bloodPopT, highlight || _bloodPopT > 0.04f, false, 0.18f);
             }
             else
@@ -812,15 +849,19 @@ namespace CrimsonCampus
                 if (ic != null)
                 {
                     GUI.color = highlight ? Color.white : new Color(0.92f, 0.88f, 0.94f, 0.92f);
-                    GUI.DrawTexture(new Rect(r.x + 5f, r.y + (r.height - 20f) * 0.5f, 20f, 20f), ic);
+                    iconR.x += 1f;
+                    GUI.DrawTexture(iconR, ic);
                 }
             }
 
             Color capCol = highlight
                 ? Color.Lerp(col, Color.white, 0.25f)
                 : new Color(col.r, col.g, col.b, 0.78f);
-            DrawShadowedLabel(new Rect(r.x + 28f, r.y + 4f, r.width - 31f, 14f), label, _currencyCaptionStyle ?? _keyStyle, capCol, 0.82f);
-            DrawShadowedLabel(new Rect(r.x + 28f, r.y + 18f, r.width - 31f, 22f), val, _currencyValStyle, col, 0.88f);
+            float textX = r.x + (_touchMode ? 45f : 28f);
+            float textW = r.xMax - textX - 3f;
+            float captionH = _touchMode ? 24f : 14f;
+            DrawShadowedLabel(new Rect(textX, r.y + 4f, textW, captionH), label, _currencyCaptionStyle ?? _keyStyle, capCol, 0.82f);
+            DrawShadowedLabel(new Rect(textX, r.y + 4f + captionH, textW, _touchMode ? 30f : 22f), val, GrimoireStyle(_currencyValStyle, 24), col, 0.88f);
             GUI.color = prev;
         }
 
@@ -837,15 +878,15 @@ namespace CrimsonCampus
             {
                 Color oldC = GUI.color;
                 GUI.color = new Color(0.65f, 0.58f, 0.70f, 0.85f);
-                GUILayout.Box(ic, GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                GUILayout.Box(ic, GUIStyle.none, GUILayout.Width(_touchMode ? 40f : 24f), GUILayout.Height(_touchMode ? 40f : 24f));
                 GUI.color = oldC;
             }
             GUILayout.BeginVertical();
             Color prev = GUI.color;
             GUI.color = new Color(accent.r, accent.g, accent.b, 0.85f);
-            GUILayout.Label(CrimsonLoc.Pick("[VERROUILLE]  ", "[LOCKED]  ", "[BLOQUEADO]  ") + title, _boldStyle);
+            GUILayout.Label(CrimsonLoc.Pick("[VERROUILLE]  ", "[LOCKED]  ", "[BLOQUEADO]  ") + title, GrimoireStyle(_boldStyle, 23));
             GUI.color = GameCatalog.Hex("#c9bac5");
-            GUILayout.Label(description, _smallStyle);
+            GUILayout.Label(description, GrimoireStyle(_smallStyle, 21));
             GUI.color = prev;
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
@@ -853,7 +894,7 @@ namespace CrimsonCampus
             GUILayout.Space(10);
             Color prevR = GUI.color;
             GUI.color = GameCatalog.Hex("#f2cc72");
-            GUILayout.Label(CrimsonLoc.Pick("Condition : ", "Unlock: ", "Condicion: ") + reason, _boldStyle);
+            GUILayout.Label(CrimsonLoc.Pick("Condition : ", "Unlock: ", "Condicion: ") + reason, GrimoireStyle(_boldStyle, 23));
             GUI.color = prevR;
 
             GUILayout.Space(4);
@@ -867,7 +908,7 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * prog, barRect.height - 2f), _whiteTex);
             }
             GUI.color = GameCatalog.Hex("#d4b4be");
-            GUILayout.Label($"{Mathf.RoundToInt(prog * 100f)}%", _keyStyle);
+            GUILayout.Label($"{Mathf.RoundToInt(prog * 100f)}%", GrimoireStyle(_keyStyle, 19));
             GUI.color = prevB;
             GUILayout.EndVertical();
         }

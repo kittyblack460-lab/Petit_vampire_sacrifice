@@ -104,33 +104,6 @@ namespace CrimsonCampus
             _crimsonFlashAlpha = Mathf.Max(_crimsonFlashAlpha, 0.32f);
             SpawnBurst(_playerPos + Vector2.up * 0.85f, 16, accent);
             SpawnParticle(_playerPos + Vector2.up * 0.4f, Vector2.zero, 0.72f, accent, ParticleKind.PerfectDodgeRing, 1.35f);
-            int bonusPct = (newRank - 1) * 8;
-            SpawnFloatLabel(
-                _playerPos + Vector2.up * 2.15f,
-                CrimsonLoc.Pick6($"RANG {newRank} ! +{bonusPct}% SANG", $"RANK {newRank}! +{bonusPct}% BLOOD", $"RANGO {newRank}! +{bonusPct}% SANGRE", $"RANG {newRank}! +{bonusPct}% BLUT", $"RANGO {newRank}! +{bonusPct}% SANGUE", $"RANK {newRank}! +{bonusPct}% SANGUE"),
-                accent);
-
-            string unlockSummary = CrimsonBalance.GetRankUnlockSummary(newRank);
-            if (!string.IsNullOrEmpty(unlockSummary))
-            {
-                ShowToast(CrimsonLoc.Pick6(
-                    $"RANG {newRank} (+{bonusPct}% Sang) ! {unlockSummary}",
-                    $"RANK {newRank} (+{bonusPct}% Blood)! {unlockSummary}",
-                    $"RANGO {newRank} (+{bonusPct}% Sangre)! {unlockSummary}",
-                    $"RANG {newRank} (+{bonusPct}% Blut)! {unlockSummary}",
-                    $"RANGO {newRank} (+{bonusPct}% Sangue)! {unlockSummary}",
-                    $"RANK {newRank} (+{bonusPct}% Sangue)! {unlockSummary}"));
-            }
-            else
-            {
-                ShowToast(CrimsonLoc.Pick6(
-                    $"RANG {newRank} ! Puissance vampirique +{bonusPct}% Sang !",
-                    $"RANK {newRank}! Vampiric power +{bonusPct}% Blood!",
-                    $"RANGO {newRank}! Poder vampirico +{bonusPct}% Sangre!",
-                    $"RANG {newRank}! Vampirkraft +{bonusPct}% Blut!",
-                    $"RANGO {newRank}! Potere vampirico +{bonusPct}% Sangue!",
-                    $"RANK {newRank}! Poder vampirico +{bonusPct}% Sangue!"));
-            }
         }
 
         // Barre segmentee 7 crans reutilisee sur le HUD haut-gauche et dans la Boutique
@@ -192,7 +165,7 @@ namespace CrimsonCampus
             string unlockSummary = CrimsonBalance.GetRankUnlockSummary(_rankUpBannerRank);
             bool hasUnlock = !string.IsNullOrEmpty(unlockSummary);
             float bw = Mathf.Min(hasUnlock ? 430f : 390f, UiW - 32f);
-            float bh = hasUnlock ? 68f : 52f;
+            float bh = hasUnlock ? 50f : 33f;
             float by = _bossActive ? 162f : 78f;
             Rect br = new Rect((UiW - bw) * 0.5f, by, bw, bh);
 
@@ -218,27 +191,19 @@ namespace CrimsonCampus
             _rankBannerTitleStyle.normal.textColor = accent;
             _rankBannerSubStyle.normal.textColor = GameCatalog.Hex("#f5e6e8");
             GUI.color = new Color(1f, 1f, 1f, alpha);
-            string title = CrimsonLoc.Pick6(
-                $"RANG {_rankUpBannerRank} ATTEINT !",
-                $"RANK {_rankUpBannerRank} REACHED!",
-                $"RANGO {_rankUpBannerRank} ALCANZADO!",
-                $"RANG {_rankUpBannerRank} ERREICHT!",
-                $"RANGO {_rankUpBannerRank} RAGGIUNTO!",
-                $"RANK {_rankUpBannerRank} ALCANCADO!");
             int bonusPct = (_rankUpBannerRank - 1) * 8;
-            string sub = CrimsonLoc.Pick6(
-                $"PUISSANCE VAMPIRIQUE  |  +{bonusPct}% SANG",
-                $"VAMPIRIC POWER  |  +{bonusPct}% BLOOD",
-                $"PODER VAMPIRICO  |  +{bonusPct}% SANGRE",
-                $"VAMPIRKRAFT  |  +{bonusPct}% BLUT",
-                $"POTERE VAMPIRICO  |  +{bonusPct}% SANGUE",
-                $"PODER VAMPIRICO  |  +{bonusPct}% SANGUE");
+            string title = CrimsonLoc.Pick6(
+                $"Rang {_rankUpBannerRank}   +{bonusPct}% Sang",
+                $"Rank {_rankUpBannerRank}   +{bonusPct}% Blood",
+                $"Rango {_rankUpBannerRank}   +{bonusPct}% Sangre",
+                $"Rang {_rankUpBannerRank}   +{bonusPct}% Blut",
+                $"Rango {_rankUpBannerRank}   +{bonusPct}% Sangue",
+                $"Rank {_rankUpBannerRank}   +{bonusPct}% Sangue");
             GUI.Label(new Rect(br.x + 36f, br.y + 5f, br.width - 48f, 22f), title, _rankBannerTitleStyle);
-            GUI.Label(new Rect(br.x + 36f, br.y + 27f, br.width - 48f, 18f), sub, _rankBannerSubStyle);
             if (hasUnlock)
             {
                 _rankBannerSubStyle.normal.textColor = GameCatalog.Hex("#fde047");
-                GUI.Label(new Rect(br.x + 36f, br.y + 45f, br.width - 48f, 18f), unlockSummary, _rankBannerSubStyle);
+                GUI.Label(new Rect(br.x + 36f, br.y + 26f, br.width - 48f, 18f), unlockSummary, _rankBannerSubStyle);
             }
             GUI.color = prev;
         }

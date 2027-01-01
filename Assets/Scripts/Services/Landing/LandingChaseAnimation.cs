@@ -5,9 +5,8 @@ using UnityEngine;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Animated landing-screen chase in 1024x550 reference space using the exact extracted
-    /// 4-frame Vampire and 8 Charmed Student pixel sprites, floating pixel hearts,
-    /// cape mini-bats, and depth-sorted cobblestone traversal behind the coffin panel.
+    /// Landing chase in 1024x550 reference space. Gameplay sprites share their foot
+    /// anchors with the original title artwork, which remains available as a fallback.
     /// </summary>
     internal sealed class LandingChaseAnimation
     {
@@ -47,8 +46,13 @@ namespace CrimsonCampus
 
         private const float RunSpeed = 115f;
         private const float WalkFps = 9.5f;
-        private const float TurnClearMargin = 60f;
-        private const float TurnSpawnOffset = 55f;
+        // Reverse under the opaque part of the coffin, before emerging on its far side.
+        private const float RightTurnX = 805f;
+        private const float LeftTurnX = -85f;
+        private const float VampireScale = 84f; // reference pixels per world unit
+        private const float StudentScale = 58f;
+        private const float ExtraSpacing = 4f;
+        private readonly Texture2D[] _studentRuns = new Texture2D[LandingArtCatalog.GirlCount];
 
         private readonly ChaserGirl[] _girls = new ChaserGirl[LandingArtCatalog.GirlCount];
         private readonly int[] _drawOrder = new int[LandingArtCatalog.GirlCount + 1];
@@ -79,8 +83,7 @@ namespace CrimsonCampus
             LandingArtCatalog.CharacterSpec vampSpec = LandingArtCatalog.VampireSpec;
             LandingArtCatalog.CharacterSpec[] girlSpecs = LandingArtCatalog.GirlSpecs;
 
-            // Sub-frame phase offsets (< 1.0f) guarantee every character starts cleanly on f0 at t = 0
-            // while stepping into organic, non-synchronized walk cycles immediately on frame 1+.
+            // Stagger the strides and leave room for the wider hairstyles.
             float[] phases = { 0.12f, 0.38f, 0.64f, 0.24f, 0.78f, 0.48f, 0.18f, 0.56f };
             float[] bobs = { 1.6f, 1.4f, 1.8f, 1.3f, 1.9f, 1.5f, 1.7f, 1.4f };
 
@@ -88,7 +91,8 @@ namespace CrimsonCampus
             for (int i = 0; i < LandingArtCatalog.GirlCount; i++)
             {
                 LandingArtCatalog.CharacterSpec spec = girlSpecs[i];
-                float lag = vampSpec.CenterX - spec.CenterX; // 84, 131, 179, 230, 278, 327, 377, 424
+                _studentRuns[i] = PixelArtCache.LoadArtTex("Landing/Chase/" + GameCatalog.GirlTypes[i].Id);
+                float lag = vampSpec.CenterX - spec.CenterX + (i + 1) * ExtraSpacing;
                 if (lag > _maxLagDistance) _maxLagDistance = lag;
 
                 _girls[i] = new ChaserGirl
@@ -114,7 +118,7 @@ namespace CrimsonCampus
             });
 
             _goingRight = true;
-            _vampireX = vampSpec.CenterX; // 462f
+            _vampireX = vampSpec.CenterX + _girls.Length * ExtraSpacing;
             _animTime = 0f;
             _batTimer = 0.55f;
 
@@ -128,18 +132,16 @@ namespace CrimsonCampus
 
         private void SeedInitialHearts()
         {
-            // Seed 8 pixel hearts above the charmed pack so t = 0 matches the reference heart cloud
-            float[] hx = { 386f, 344f, 308f, 266f, 214f, 168f, 122f, 68f };
-            float[] hy = { 370f, 348f, 364f, 352f, 344f, 362f, 348f, 358f };
+            // Keep each heart above its student, clear of the second row.
             float[] hs = { 0.92f, 0.78f, 1.00f, 0.84f, 0.76f, 0.96f, 0.80f, 0.88f };
             float[] hl = { 1.05f, 0.88f, 1.15f, 0.92f, 0.78f, 1.02f, 0.85f, 0.96f };
 
-            for (int i = 0; i < hx.Length; i++)
+            for (int i = 0; i < _girls.Length; i++)
             {
                 _hearts.Add(new FloatingHeart
                 {
-                    X = hx[i],
-                    Y = hy[i],
+                    X = _vampireX - _girls[i].LagDistance,
+                    Y = _girls[i].Spec.OrigY - 28f,
                     Vx = 16f + (i % 3) * 5f,
                     Vy = -26f - (i % 3) * 6f,
                     Scale = hs[i],
@@ -163,19 +165,19 @@ namespace CrimsonCampus
             if (_goingRight)
             {
                 float tailX = _vampireX - _maxLagDistance;
-                if (tailX > LandingArtCatalog.RefW + TurnClearMargin)
+                if (tailX > RightTurnX)
                 {
                     _goingRight = false;
-                    _vampireX = LandingArtCatalog.RefW + TurnSpawnOffset;
+                    _vampireX = RightTurnX;
                 }
             }
             else
             {
                 float tailX = _vampireX + _maxLagDistance;
-                if (tailX < -TurnClearMargin)
+                if (tailX < LeftTurnX)
                 {
                     _goingRight = true;
-                    _vampireX = -TurnSpawnOffset;
+                    _vampireX = LeftTurnX;
                 }
             }
 
@@ -214,7 +216,7 @@ namespace CrimsonCampus
                         _hearts.Add(new FloatingHeart
                         {
                             X = gx + dirSign * 6f + jitterX,
-                            Y = _girls[i].Spec.OrigY - 6f,
+                            Y = _girls[i].Spec.OrigY - 18f,
                             Vx = dirSign * (14f + (i % 3) * 5f),
                             Vy = -(26f + (i % 4) * 5f),
                             Scale = 0.72f + (i % 4) * 0.10f,
@@ -255,8 +257,9 @@ namespace CrimsonCampus
             }
         }
 
-        public void Draw(Rect stage, Texture2D whiteTex)
+        public void Draw(Rect stage, SaveState state)
         {
+            if (Event.current.type != EventType.Repaint) return;
             if (!_initialized) Initialize();
             if (_shadowTex == null) _shadowTex = BuildSoftOvalShadowTexture();
 
@@ -265,13 +268,15 @@ namespace CrimsonCampus
             float bobRamp = Mathf.Clamp01(_animTime * 5f);
             int vampSlot = LandingArtCatalog.GirlCount;
 
-            // 1. Depth-sorted characters (ground shadow + crisp 4-frame sprite)
+            // Clip the procession to the stage, including on ultrawide displays.
+            GUI.BeginGroup(stage);
+            stage.position = Vector2.zero;
             for (int k = 0; k < _drawOrder.Length; k++)
             {
                 int slot = _drawOrder[k];
                 if (slot == vampSlot)
                 {
-                    DrawVampire(stage, bobRamp);
+                    DrawVampire(stage, bobRamp, state);
                 }
                 else
                 {
@@ -299,7 +304,7 @@ namespace CrimsonCampus
             }
 
             // 3. Floating pixel hearts rising above the charmed students
-            Texture2D heartTex = LandingArtCatalog.Heart;
+            Texture2D heartTex = PixelArtCache.LoadArtTex("FX/heart_fx") ?? LandingArtCatalog.Heart;
             if (heartTex != null)
             {
                 for (int i = 0; i < _hearts.Count; i++)
@@ -308,24 +313,38 @@ namespace CrimsonCampus
                     float norm = Mathf.Clamp01(h.Life / Mathf.Max(0.01f, h.MaxLife));
                     float a = norm < 0.25f ? (norm / 0.25f) : 1f;
                     float hw = LandingArtCatalog.HeartW * h.Scale;
-                    float hh = LandingArtCatalog.HeartH * h.Scale;
+                    float hh = hw * heartTex.height / heartTex.width;
                     Rect hr = LandingArtCatalog.RefToGui(stage, h.X - hw * 0.5f, h.Y - hh * 0.5f, hw, hh);
                     GUI.color = new Color(1f, 1f, 1f, a * 0.96f);
                     GUI.DrawTexture(hr, heartTex, ScaleMode.StretchToFill);
                 }
             }
 
+            GUI.EndGroup();
             GUI.color = prev;
         }
 
-        private void DrawVampire(Rect stage, float bobRamp)
+        private void DrawVampire(Rect stage, float bobRamp, SaveState state)
         {
+            if (_vampireX < LeftTurnX || _vampireX > RightTurnX) return;
             LandingArtCatalog.CharacterSpec spec = LandingArtCatalog.VampireSpec;
-            int frame = Mathf.FloorToInt(_animTime * WalkFps) & 3;
+            DrawCharacterShadow(stage, _vampireX, spec.FootY, 62f, 13f, 0.53f);
+
+            int frame = Mathf.FloorToInt(_animTime * WalkFps);
+            bool left = !_goingRight;
+            VampireAppearance appearance = WardrobeCatalog.BuildAppearance(state);
+            Sprite vampire = VampireDressArt.GetLandingRun(appearance, _animTime);
+            if (vampire != null)
+            {
+                DrawActor(stage, vampire, _vampireX, spec.FootY, VampireScale, true, true);
+                return;
+            }
+            vampire = VampireDressArt.GetPose(appearance, left ? 2 : 3, false, false, _animTime);
+            if (vampire == null) vampire = VampireLookArt.Get(VampireLookArt.Look, left, frame, false, false, _animTime);
+            if (vampire == null) vampire = CharacterDesignArt.GetVampire(CharacterDesignArt.Mode, left, frame, false);
+            if (DrawActor(stage, vampire, _vampireX, spec.FootY, VampireScale, true)) return;
+
             float bob = Mathf.Abs(Mathf.Sin(_animTime * WalkFps * Mathf.PI * 0.5f)) * 2.0f * bobRamp;
-
-            DrawCharacterShadow(stage, _vampireX, spec.FootY, 48f, 11f, 0.34f);
-
             Texture2D tex = LandingArtCatalog.GetVampFrame(frame);
             if (tex == null) return;
 
@@ -335,16 +354,55 @@ namespace CrimsonCampus
         private void DrawGirl(Rect stage, ChaserGirl g, float dirSign, float bobRamp)
         {
             float gx = _vampireX - dirSign * g.LagDistance;
+            if (gx < LeftTurnX || gx > RightTurnX) return;
             float t = _animTime * WalkFps + g.PhaseOffset;
-            int frame = Mathf.FloorToInt(t) & 3;
+            DrawCharacterShadow(stage, gx, g.Spec.FootY, 42f, 10f, 0.46f);
+
+            int frame = Mathf.FloorToInt(t + g.Index * 3);
+            Texture2D strip = _studentRuns[g.Index];
+            if (CharacterArtV2.Active && strip != null)
+            {
+                // Same field of view as the 84 px gameplay cell. Sample one
+                // 252 px frame directly, reversing its UVs for the return trip.
+                float size = 84f * StudentScale / 37.5f;
+                Rect r = LandingArtCatalog.RefToGui(stage, gx - size * 0.5f,
+                    g.Spec.FootY - size * (78f / 84f), size, size);
+                int count = strip.width / strip.height;
+                float step = 1f / count;
+                float u = (frame % count) * step;
+                GUI.color = Color.white;
+                GUI.DrawTextureWithTexCoords(r, strip, new Rect(_goingRight ? u : u + step, 0f, _goingRight ? step : -step, 1f));
+                return;
+            }
+            int variant = g.Index * GirlDiversity.StyleCount;
+            Sprite girl = GirlArtV3.Get(g.Index, variant, GirlArtV3.Clip.CharmedWalk, frame, !_goingRight);
+            if (girl == null) girl = CharacterDesignArt.GetGirl(CharacterDesignArt.Mode, g.Index, true, !_goingRight, frame, false);
+            if (DrawActor(stage, girl, gx, g.Spec.FootY, StudentScale, false)) return;
+
             float bob = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 0.5f)) * g.BobAmp * bobRamp;
-
-            DrawCharacterShadow(stage, gx, g.Spec.FootY, g.Spec.OrigW * 0.66f, 9f, 0.30f);
-
-            Texture2D tex = LandingArtCatalog.GetGirlFrame(g.Index, frame);
+            Texture2D tex = LandingArtCatalog.GetGirlFrame(g.Index, Mathf.FloorToInt(t));
             if (tex == null) return;
 
             DrawCharacterSprite(stage, tex, g.Spec, gx, bob);
+        }
+
+        private bool DrawActor(Rect stage, Sprite source, float x, float footY, float scale, bool vampire, bool highRes = false)
+        {
+            if (source == null) return false;
+            Sprite sprite = highRes ? source : CharacterContour.Resolve(source, vampire);
+            // Frames are cropped independently. Align the feet even when the cape
+            // changes width or the outline adds padding and supersampling.
+            float unit = scale / sprite.pixelsPerUnit;
+            Rect frame = sprite.rect;
+            Vector2 pivot = sprite.pivot;
+            bool mirror = highRes && !_goingRight;
+            if (mirror) pivot.x = frame.width - pivot.x;
+            Rect rect = LandingArtCatalog.RefToGui(stage, x - pivot.x * unit, footY - (frame.height - pivot.y) * unit,
+                frame.width * unit, frame.height * unit);
+            GUI.color = Color.white;
+            if (mirror) GUI.DrawTextureWithTexCoords(rect, sprite.texture, new Rect(1f, 0f, -1f, 1f));
+            else GUI.DrawTexture(rect, sprite.texture, ScaleMode.StretchToFill);
+            return true;
         }
 
         private void DrawCharacterSprite(

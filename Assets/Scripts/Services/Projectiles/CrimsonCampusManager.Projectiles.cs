@@ -27,26 +27,20 @@ namespace CrimsonCampus
             float ang = Mathf.Atan2(norm.y, norm.x) * Mathf.Rad2Deg;
             go.transform.rotation = Quaternion.Euler(0f, 0f, ang);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            switch (kind)
+            if (kind == ProjectileKind.WoodenArrow || kind == ProjectileKind.SilverBolt)
+                sr.sprite = HunterArrowFrame(kind, life, false);
+            else if (EnvArtV2.WorldActive)
+                sr.sprite = EnvArtV2.Get(kind == ProjectileKind.HolyWaterJet ? "jet_eau_benite" : "lance_bois");
+
+            if (sr.sprite == null)
             {
-                case ProjectileKind.HolyWaterJet:
-                    sr.sprite = NgPlusHazardSprites.GetHolyWaterJetSprite();
-                    break;
-                case ProjectileKind.WoodenArrow:
-                    sr.sprite = NgPlusHazardSprites.GetWoodenArrowSprite();
-                    break;
-                case ProjectileKind.WoodenSpear:
-                    sr.sprite = NgPlusHazardSprites.GetWoodenSpearSprite();
-                    break;
-                default:
-                    sr.sprite = PixelSpriteFactory.GetSilverBoltSprite();
-                    break;
-            }
-            if (EnvArtV2.WorldActive)
-            {
-                Sprite v2 = EnvArtV2.Get(kind == ProjectileKind.HolyWaterJet ? "jet_eau_benite"
-                    : (kind == ProjectileKind.WoodenArrow ? "fleche_bois" : (kind == ProjectileKind.WoodenSpear ? "lance_bois" : "carreau_argent")));
-                if (v2 != null) sr.sprite = v2;
+                switch (kind)
+                {
+                    case ProjectileKind.HolyWaterJet: sr.sprite = NgPlusHazardSprites.GetHolyWaterJetSprite(); break;
+                    case ProjectileKind.WoodenArrow: sr.sprite = NgPlusHazardSprites.GetWoodenArrowSprite(); break;
+                    case ProjectileKind.WoodenSpear: sr.sprite = NgPlusHazardSprites.GetWoodenSpearSprite(); break;
+                    default: sr.sprite = PixelSpriteFactory.GetSilverBoltSprite(); break;
+                }
             }
             sr.sortingOrder = 5400;
 
@@ -69,6 +63,32 @@ namespace CrimsonCampus
                 else
                     _audio?.PlayAt("silver_bolt_fire", origin);
             }
+        }
+
+        // Deux lignes Blender, quatre poses en vol puis une pose eteinte pour le gel.
+        // Le halo est dans la texture, sans particules ni lumiere par projectile.
+        private static readonly Sprite[] HunterArrowFrames = new Sprite[10];
+
+        private static Sprite HunterArrowFrame(ProjectileKind kind, float life, bool frozen)
+        {
+            int row = kind == ProjectileKind.WoodenArrow ? 1 : 0;
+            int column = frozen || !CrimsonVfxSettings.DecorativeFxEnabled ? 4 : Mathf.FloorToInt(life * 12.5f) & 3;
+            int index = row * 5 + column;
+            if (HunterArrowFrames[index] == null)
+            {
+                Texture2D sheet = PixelArtCache.LoadArtTex("FX/hunter_fire");
+                if (sheet == null) return null;
+                HunterArrowFrames[index] = Sprite.Create(sheet, new Rect(column * 60, row * 60, 60, 60),
+                    new Vector2(0.5f, 0.5f), EnvArtV2.Ppu, 0, SpriteMeshType.FullRect);
+            }
+            return HunterArrowFrames[index];
+        }
+
+        private static void UpdateArrowVisual(ProjectileEntity p, bool frozen)
+        {
+            if (p.Kind != ProjectileKind.WoodenArrow && p.Kind != ProjectileKind.SilverBolt) return;
+            Sprite frame = HunterArrowFrame(p.Kind, p.LifeLeft, frozen);
+            if (frame != null && p.Sr != null && p.Sr.sprite != frame) p.Sr.sprite = frame;
         }
 
         private readonly Dictionary<ProjectileEntity, SpriteRenderer> _frozenProjHalos = new Dictionary<ProjectileEntity, SpriteRenderer>();
@@ -149,6 +169,7 @@ namespace CrimsonCampus
                         continue;
                     }
 
+                    UpdateArrowVisual(p, true);
                     if (p.Sr != null) p.Sr.color = frostTint;
                     SpriteRenderer haloSr = GetOrCreateFrozenProjectileHalo(p);
                     if (haloSr != null)
@@ -175,6 +196,7 @@ namespace CrimsonCampus
                 if (p.Sr != null && p.Sr.color != Color.white)
                     p.Sr.color = Color.white;
 
+                UpdateArrowVisual(p, false);
                 p.LifeLeft -= dt;
                 p.Pos += p.Vel * dt;
 

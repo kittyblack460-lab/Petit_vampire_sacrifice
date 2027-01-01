@@ -58,10 +58,13 @@ Shader "Hidden/CrimsonCampus/CampusLightAccum"
 
             half4 frag(v2f IN) : SV_Target
             {
+                half4 halo = tex2D(_HaloTex, IN.corner.zw);
+                #if defined(SHADER_API_MOBILE)
+                if (_HaloMix > 0.5) return IN.light * (halo.a * halo.r);
+                #endif
                 half d2 = dot(IN.corner.xy, IN.corner.xy);
                 // Meme profil que l'image Blender : demi-lumiere a 36 % du rayon, zero au bord
                 half computed = saturate((exp(-5.35 * d2) - 0.0047) * 1.0047);
-                half4 halo = tex2D(_HaloTex, IN.corner.zw);
                 half f = lerp(computed, halo.a * halo.r, _HaloMix);
                 return IN.light * f;
             }

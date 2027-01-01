@@ -14,16 +14,13 @@ namespace CrimsonCampus
         public const float HunterMaxShootDist = 12.6f;
         public const float HunterAimTelegraphSec = 0.62f;
         public const float HunterAimLockBeforeShotSec = 0.28f;
-        public const float HunterDoubleShotDelaySec = 0.32f;
         public const float HunterArrowSpeed = 10.8f;
         public const float HunterArrowLife = 2.2f;
         public const float HunterArrowHitRadius = 0.65f;
         public const float HunterBaseShootCooldown = 4.2f;
         public const float HunterMinShootCooldown = 2.4f;
 
-        // Inquisiteur d'Argent (rotation 3 patterns : Eventail / Double Salve / Lance Sniper)
-        public const float EliteStaggerDelaySec = 0.38f;
-        public const float EliteStaggerShiftDeg = 13.0f;
+        // Inquisiteur d'Argent (Carreau unique / Lance Sniper)
         public const float EliteSniperTelegraphSec = 0.78f;
         public const float EliteSniperLockBeforeShotSec = 0.36f;
         public const float EliteSniperSpearSpeed = 17.5f;

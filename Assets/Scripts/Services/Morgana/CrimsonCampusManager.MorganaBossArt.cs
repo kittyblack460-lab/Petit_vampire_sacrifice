@@ -24,20 +24,68 @@ namespace CrimsonCampus
             return _morganaDuelPhase >= 3 ? 1.50f : (_morganaDuelPhase == 2 ? 1.38f : 1.30f);
         }
 
+        private int _morganaView;
+        private static readonly Vector2[] StaffOffsets =
+        {
+            new Vector2(27.22f, 65.11f), new Vector2(23.07f, 67.75f), new Vector2(19.37f, 69.6f), new Vector2(16.92f, 70.55f),
+            new Vector2(30.56f, 63.24f), new Vector2(27.65f, 65.62f), new Vector2(25.06f, 67.28f), new Vector2(23.35f, 68.17f),
+            new Vector2(29.66f, 62.55f), new Vector2(27.6f, 64.98f), new Vector2(25.77f, 66.69f), new Vector2(24.57f, 67.62f),
+            new Vector2(-30.71f, 62.01f), new Vector2(-27.04f, 63.97f), new Vector2(-23.78f, 65.26f), new Vector2(-21.63f, 65.91f),
+            new Vector2(-27.22f, 61.27f), new Vector2(-23.07f, 63.92f), new Vector2(-19.37f, 65.77f), new Vector2(-16.92f, 66.71f),
+            new Vector2(-30.56f, 63.14f), new Vector2(-27.65f, 65.01f), new Vector2(-25.06f, 66.22f), new Vector2(-23.35f, 66.82f),
+            new Vector2(-29.66f, 63.83f), new Vector2(-27.6f, 65.64f), new Vector2(-25.77f, 66.8f), new Vector2(-24.57f, 67.37f),
+            new Vector2(-33.29f, 63.56f), new Vector2(-31.11f, 65.38f), new Vector2(-29.17f, 66.54f), new Vector2(-27.89f, 67.11f)
+        };
+
+        // La salve éventail garde sa visée verrouillée, même si le joueur passe derrière.
+        private int MorganaFacing()
+        {
+            if (_morganaPreShootKind == MorganaPreShootKind.OrbFan)
+                _morganaView = DirectionalArt.Facing(new Vector2(Mathf.Cos(_morganaPreShootAimAngle), Mathf.Sin(_morganaPreShootAimAngle)));
+            else if (IsMorganaPreShooting() || _morganaCastPoseTimer <= 0f)
+                _morganaView = DirectionalArt.Facing(_playerPos - _morganaPos, _morganaView, true);
+            return _morganaView;
+        }
+
         // Bout du baton : la ou nait l'attaque
         private Vector2 GetMorganaStaffTip()
         {
+            if (CharacterArtV2.Active && _morganaMode == MorganaMode.DuelActive && _morganaAntagGo != null)
+            {
+                Vector2 tip = StaffOffsets[MorganaFacing() * 4 + GetMorganaPreShootAnimFrame()];
+                return _morganaAntagGo.transform.TransformPoint((Vector3)(tip / DirectionalArt.MorganaPpu));
+            }
             float side = _playerPos.x < _morganaPos.x ? -1f : 1f;
             if (!MorganaUsesBossArt) return _morganaPos + new Vector2(0.75f * side, 1.85f);
             return _morganaPos + new Vector2(1.35f * side, 3.9f);
         }
 
-        private Sprite GetMorganaDuelSprite()
+        private Sprite GetMorganaDuelSprite(out bool directional)
         {
+            directional = false;
             MorganaAnimPose pose = GetCurrentMorganaAnimPose();
             bool awakened = _morganaDuelPhase >= 3;
             if (!MorganaUsesBossArt)
                 return MorganaDuelSpriteAtlas.GetSprite(pose, pose == MorganaAnimPose.PreShootWindup ? GetMorganaPreShootAnimFrame() : _morganaAnimFrame, awakened);
+
+            // Les scènes, l'impact subi et la dissolution conservent leurs planches dédiées.
+            if (CharacterArtV2.Active && _morganaMode == MorganaMode.DuelActive && pose != MorganaAnimPose.HitStagger)
+            {
+                CharacterArtV2.Anim clip = CharacterArtV2.Anim.Fly;
+                int index = _morganaAnimFrame;
+                if (pose == MorganaAnimPose.PreShootWindup)
+                {
+                    clip = CharacterArtV2.Anim.Windup;
+                    index = GetMorganaPreShootAnimFrame();
+                }
+                else if (pose == MorganaAnimPose.SpellCast)
+                {
+                    clip = CharacterArtV2.Anim.Cast;
+                    index = _morganaCastPoseTimer > 0.40f ? 0 : _morganaCastPoseTimer > 0.24f ? 1 : _morganaCastPoseTimer > 0.11f ? 2 : 3;
+                }
+                Sprite cast = DirectionalArt.Get("morgana", clip, index, MorganaFacing(), awakened: awakened);
+                if (cast != null) { directional = true; return cast; }
+            }
 
             int loop = Mathf.FloorToInt(_morganaAnimT * 9f) & 7;
             int calmRow = awakened ? 3 : 0;

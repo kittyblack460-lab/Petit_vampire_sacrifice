@@ -17,13 +17,13 @@ namespace CrimsonCampus
 
         private bool IsCharmPulseUnlocked()
         {
-            if (_state == null) return false;
+            if (_touchMode || _state == null) return false;
             return _state.upgrades != null && (_state.upgrades.Contains("charm_pulse") || _state.upgrades.Contains("fangs"));
         }
 
         private void BuyCharmPulseUnlock()
         {
-            if (_state == null || IsCharmPulseUnlocked() || _state.blood < CharmPulseUnlockCost) return;
+            if (_touchMode || _state == null || IsCharmPulseUnlocked() || _state.blood < CharmPulseUnlockCost) return;
             _state.blood -= CharmPulseUnlockCost;
             if (!_state.upgrades.Contains("charm_pulse"))
                 _state.upgrades.Add("charm_pulse");
@@ -32,10 +32,6 @@ namespace CrimsonCampus
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 12, GameCatalog.Hex("#ff8095"));
             SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick("BAISER DE CHARME DEBLOQUE !", "CHARM KISS UNLOCKED!", "BESO DE ENCANTO DESBLOQUEADO!"), GameCatalog.Hex("#ff8095"));
             NotifyRankProgressChanged();
-            ShowToast(CrimsonLoc.Pick(
-                "Baiser de Charme acquis : onde de charme [A / ESPACE] debloquee !",
-                "Charm Kiss acquired: charm wave [A / SPACE] unlocked!",
-                "Beso de Encanto adquirido: onda de encanto [A / ESPACIO] desbloqueada!"));
             NotifyTutorialUpgradeBought();
             NotifyMissionEvent(MissionEventType.UpgradeBought, 1.0);
             TelemetryOnPurchase("charm_pulse", "power", CharmPulseUnlockCost, "blood", 1);
@@ -59,12 +55,8 @@ namespace CrimsonCampus
             _slotDashReadyFlash = 1f;
             _audio?.Play("buy");
             SpawnBurst(_playerPos + Vector2.up * 0.8f, 12, GameCatalog.Hex("#c084fc"));
-            SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick("DASH CHAUVE-SOURIS DEBLOQUE !", "BAT DASH UNLOCKED!", "DASH MURCIELAGO DESBLOQUEADO!"), GameCatalog.Hex("#c084fc"));
+            if (!_touchMode) SpawnFloatLabel(_playerPos + Vector2.up * 1.9f, CrimsonLoc.Pick("DASH CHAUVE-SOURIS DEBLOQUE !", "BAT DASH UNLOCKED!", "DASH MURCIELAGO DESBLOQUEADO!"), GameCatalog.Hex("#c084fc"));
             NotifyRankProgressChanged();
-            ShowToast(CrimsonLoc.Pick(
-                "Forme Chauve-Souris acquise : Dash debloque !",
-                "Bat Form acquired: Dash unlocked!",
-                "Forma Murcielago adquirida: Dash desbloqueado!"));
             NotifyTutorialDashUnlocked();
             NotifyTutorialUpgradeBought();
             NotifyMissionEvent(MissionEventType.UpgradeBought, 1.0);
@@ -100,7 +92,7 @@ namespace CrimsonCampus
                 if (Time.unscaledTime >= _dashLockToastCooldown)
                 {
                     _dashLockToastCooldown = Time.unscaledTime + 2.2f;
-                    ShowToast(CrimsonLoc.Pick6(
+                    ShowBlockedAction(CrimsonLoc.Pick6(
                         $"Dash verrouille : debloque Forme Chauve-Souris ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sang)",
                         $"Dash locked: unlock Bat Form ({GameCatalog.FormatNumber(BatDashUnlockCost)} Blood)",
                         $"Dash bloqueado: desbloquea Forma Murcielago ({GameCatalog.FormatNumber(BatDashUnlockCost)} Sangre)",
@@ -113,7 +105,7 @@ namespace CrimsonCampus
             if (_dashCharges <= 0) return;
 
             Vector2 dir = ReadKeyboardDirection();
-            if (dir.sqrMagnitude < 0.01f && !_usingGamepad && !IsPointerOverUi())
+            if (dir.sqrMagnitude < 0.01f && !_touchMode && !_usingGamepad && !IsPointerOverUi())
             {
                 Vector3 wp = _cam.ScreenToWorldPoint(Input.mousePosition);
                 Vector2 toMouse = new Vector2(wp.x, wp.y) - _playerPos;
@@ -130,7 +122,7 @@ namespace CrimsonCampus
                 Vector3 ghostPos = _playerGo != null
                     ? _playerGo.transform.position
                     : new Vector3(_playerPos.x, _playerPos.y, 0f);
-                Vector3 ghostScale = _playerGo != null ? _playerGo.transform.localScale : Vector3.one;
+                Vector3 ghostScale = _playerSr.transform.lossyScale;
                 _fx?.SpawnAfterimage(
                     _playerSr.sprite,
                     ghostPos,
@@ -186,6 +178,7 @@ namespace CrimsonCampus
         private Vector2 ReadKeyboardDirection()
         {
             // Utilise LeftStick en gameplay pour que D-Pad Gauche/Droite change de Super Pouvoir sans deplacer le joueur
+            if (_stickFinger.HasValue) return _touchMove;
             Vector2 pad = CrimsonGamepad.LeftStick;
             if (pad.sqrMagnitude > 0.04f)
                 return pad.magnitude > 1f ? pad.normalized : pad;
@@ -288,7 +281,7 @@ namespace CrimsonCampus
                         InvisGhostTint(new Color(0.80f, 0.20f, 0.42f, 0.34f)),
                         0.18f,
                         _playerSr.sortingOrder - 2,
-                        dashScale,
+                        _playerSr.transform.lossyScale,
                         tiltDeg);
                 }
 
@@ -316,7 +309,7 @@ namespace CrimsonCampus
                 if (!Input.GetMouseButton(0))
                     _blockWorldMouseUntilRelease = false;
             }
-            if (!_blockWorldMouseUntilRelease && Input.GetMouseButton(0) && !IsPointerOverUi())
+            if (!_touchMode && !_blockWorldMouseUntilRelease && Input.GetMouseButton(0) && !IsPointerOverUi())
             {
                 Vector3 wp = _cam.ScreenToWorldPoint(Input.mousePosition);
                 _pointerTarget = new Vector2(wp.x, wp.y);

@@ -36,6 +36,14 @@ namespace CrimsonCampus
             }
             if (PixelArtCache.IconCache.TryGetValue(key, out Texture2D cached)) return cached;
 
+            if (key == "book" || key == "super" ||
+                (Application.isMobilePlatform && (key == "dash" || key == "super_invis" ||
+                    key == "super_slowmo" || key == "super_freeze")))
+            {
+                Texture2D mobile = PixelArtCache.LoadArtTex("MobileIcons/" + key);
+                if (mobile != null) return PixelArtCache.IconCache[key] = mobile;
+            }
+
             Texture2D extIcon = BossMysterySpriteAtlas.GetUiIconExtension(key);
             if (extIcon != null)
             {

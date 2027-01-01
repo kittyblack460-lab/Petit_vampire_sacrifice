@@ -83,7 +83,10 @@ namespace CrimsonCampus
                     string key = GetActionHint("grimoire");
                     icon = "rose_anim";
                     title = CrimsonLoc.Pick6($"Ascension possible : +{gain} Roses", $"You can ascend: +{gain} Roses", $"Ya puedes ascender: +{gain} Rosas", $"Aufstieg moglich: +{gain} Rosen", $"Puoi ascendere: +{gain} Rose", $"Voce ja pode ascender: +{gain} Rosas");
-                    sub = CrimsonLoc.Pick6($"[{key}] -> ETERNEL. Bonus a l'autel.", $"[{key}] -> ETERNAL. Bonus at the altar.", $"[{key}] -> ETERNO. Ganas mas en el altar.", $"[{key}] -> EWIG. Bonus am Altar.", $"[{key}] -> ETERNO. Bonus all'altare.", $"[{key}] -> ETERNO. Bonus no altar.");
+                    sub = _touchMode
+                        ? CrimsonLoc.Pick6("Livre > Éternel. Bonus à l’autel.", "Book > Eternal. Bonus at the altar.", "Libro > Eterno. Bonificación en el altar.",
+                            "Buch > Ewig. Bonus am Altar.", "Libro > Eterno. Bonus all’altare.", "Livro > Eterno. Bônus no altar.")
+                        : CrimsonLoc.Pick6($"[{key}] -> ETERNEL. Bonus a l'autel.", $"[{key}] -> ETERNAL. Bonus at the altar.", $"[{key}] -> ETERNO. Ganas mas en el altar.", $"[{key}] -> EWIG. Bonus am Altar.", $"[{key}] -> ETERNO. Bonus all'altare.", $"[{key}] -> ETERNO. Bonus no altar.");
                     break;
                 }
                 default:
@@ -91,6 +94,12 @@ namespace CrimsonCampus
                     title = CrimsonLoc.Pick6("Attention : mourir te fait perdre tes Roses", "Careful: if you die, you lose your Roses", "Cuidado: si mueres, pierdes tus Rosas", "Vorsicht: Beim Tod verlierst du deine Rosen", "Attento: se muori, perdi le tue Rose", "Cuidado: se morrer, voce perde suas Rosas");
                     sub = CrimsonLoc.Pick6("Et tes reliques. L'Ascension les garde.", "And your relics. Ascending keeps them.", "Y tus reliquias. Al ascender las conservas.", "Und deine Relikte. Der Aufstieg bewahrt sie.", "E le reliquie. Ascendendo le conservi.", "E suas reliquias. Ao ascender, voce as mantem.");
                     break;
+            }
+
+            if (_touchMode)
+            {
+                DrawTouchTutorialContent(r, TutorialPromptAction.None, icon, title, sub, accent, alpha);
+                return;
             }
 
             GUI.color = Color.white;

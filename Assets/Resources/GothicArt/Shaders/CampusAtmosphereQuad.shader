@@ -65,8 +65,16 @@ Shader "Hidden/CrimsonCampus/CampusAtmosphereQuad"
                 half4 tex = tex2D(_MainTex, IN.uv);
                 half a = tex.a * IN.color.a;
 
+                #if defined(SHADER_API_MOBILE)
+                // La pluie et les eclaboussures sont en transparence simple pour tout le lot.
+                if (_Screen < 0.5) return half4(tex.rgb * IN.color.rgb, a);
+                #endif
                 half3 light = IN.color.rgb * a;
+                #if defined(SHADER_API_MOBILE) && defined(UNITY_COLORSPACE_GAMMA)
+                light = max(light, half3(0.0001, 0.0001, 0.0001)); // en Gamma, l'exposant vaut 1
+                #else
                 light = pow(max(light, half3(0.0001, 0.0001, 0.0001)), half3(_Gamma, _Gamma, _Gamma));
+                #endif
                 // Tramage fixe a l'ecran, nul la ou la lumiere est nulle : pas de bandes dans les degrades
                 float2 px = floor(IN.vertex.xy);
                 float noise = frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715))));

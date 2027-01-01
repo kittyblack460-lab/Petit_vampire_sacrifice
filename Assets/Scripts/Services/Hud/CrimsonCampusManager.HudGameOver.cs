@@ -6,13 +6,14 @@ namespace CrimsonCampus
     {
         private GUIStyle _gameOverReasonStyle;
         private GUIStyle _gameOverHintStyle;
-        private GUIStyle _gameOverLogNoteStyle;
+        private GUIStyle _touchDeathText;
+        private static readonly char[] DeathSentenceEnds = { '!', '.', '?', '\n' };
 
         private Rect GetGameOverTitleRect()
         {
-            float titleW = Mathf.Min(540f, UiW - 40f);
-            float titleH = Mathf.Clamp(UiH * 0.145f, 62f, 92f);
-            float titleY = Mathf.Clamp(UiH * 0.065f, 26f, 56f);
+            float titleW = Mathf.Min(_touchMode ? 420f : 540f, UiW - 40f);
+            float titleH = Mathf.Clamp(UiH * 0.145f, 62f, _touchMode ? 72f : 92f);
+            float titleY = Mathf.Clamp(UiH * (_touchMode ? 0.04f : 0.065f), 26f, 56f);
             return new Rect((UiW - titleW) * 0.5f, titleY, titleW, titleH);
         }
 
@@ -43,14 +44,14 @@ namespace CrimsonCampus
                     wordWrap = true
                 };
             }
-            if (_gameOverLogNoteStyle == null)
-            {
-                _gameOverLogNoteStyle = new GUIStyle(_smallStyle)
-                {
-                    alignment = TextAnchor.MiddleCenter,
-                    fontSize = 10
-                };
-            }
+        }
+
+        // Les messages de mort localisés donnent la cause puis un conseil.
+        private string ShortDeathReason()
+        {
+            if (string.IsNullOrEmpty(_deathReason)) return "";
+            int end = _deathReason.IndexOfAny(DeathSentenceEnds);
+            return end < 0 ? _deathReason : _deathReason.Substring(0, end + 1).TrimEnd();
         }
 
         private void DrawDeathOverlay()
@@ -83,11 +84,38 @@ namespace CrimsonCampus
 
             float pe = EaseOutCubic(panelT);
             float slideY = (1f - pe) * 26f;
+            bool retryDuel = _deathRetriesMorganaDuel;
+            string time = FormatSurvivalTime(_state.runSurvivalTimeSec, false);
+            string best = FormatSurvivalTime(_state.bestSurvivalTimeSec, false);
+            string survival = CrimsonLoc.Pick6(
+                $"Survie {time}   |   Record {best}", $"Survived {time}   |   Best {best}",
+                $"Supervivencia {time}   |   Récord {best}", $"Überlebt {time}   |   Rekord {best}",
+                $"Sopravvivenza {time}   |   Record {best}", $"Sobrevivência {time}   |   Recorde {best}");
+            string reason = ShortDeathReason();
+            string lostLine = retryDuel ? GetMorganaRetryKeptLine() : BuildDeathLossLine();
+
+            if (_touchMode)
+            {
+                DrawTouchDeathReport(pe, slideY, reason, survival, lostLine);
+                return;
+            }
+
+            string line1 = CrimsonLoc.Pick6(
+                $"Sang : {GameCatalog.FormatNumber(_state.runBlood)}  |  Menace N.{_state.runMaxThreatTier}  |  Esquives : {_state.runPerfectDodges}",
+                $"Blood: {GameCatalog.FormatNumber(_state.runBlood)}  |  Threat Lv.{_state.runMaxThreatTier}  |  Dodges: {_state.runPerfectDodges}",
+                $"Sangre: {GameCatalog.FormatNumber(_state.runBlood)}  |  Amenaza Nv.{_state.runMaxThreatTier}  |  Esquives: {_state.runPerfectDodges}",
+                $"Blut: {GameCatalog.FormatNumber(_state.runBlood)}  |  Gefahr St.{_state.runMaxThreatTier}  |  Ausgewichen: {_state.runPerfectDodges}",
+                $"Sangue: {GameCatalog.FormatNumber(_state.runBlood)}  |  Minaccia Liv.{_state.runMaxThreatTier}  |  Schivate: {_state.runPerfectDodges}",
+                $"Sangue: {GameCatalog.FormatNumber(_state.runBlood)}  |  Ameaca Nv.{_state.runMaxThreatTier}  |  Esquivas: {_state.runPerfectDodges}");
+
+            string hintLine = retryDuel ? GetMorganaRetryHintLine() : CrimsonLoc.Pick6(
+                "L’Ascension préserve tes Roses et tes reliques.", "Ascension keeps your Roses and relics safe.",
+                "Al ascender conservas tus Rosas y reliquias.", "Beim Aufstieg behältst du Rosen und Relikte.",
+                "Con l’Ascensione conservi Rose e reliquie.", "Ao ascender, você mantém Rosas e relíquias.");
+
             float panelW = Mathf.Min(540f, UiW - 32f);
-            bool hasTelemetryNote = !string.IsNullOrEmpty(_telemetryLastStatusNote);
-            float panelH = hasTelemetryNote ? 248f : 232f;
-            float panelY = Mathf.Max(UiH * 0.54f, UiH - panelH - 22f) + slideY;
-            panelH = Mathf.Min(panelH, UiH - panelY - 12f);
+            const float panelH = 190f;
+            float panelY = UiH - panelH - 22f + slideY;
             Rect r = new Rect((UiW - panelW) * 0.5f, panelY, panelW, panelH);
 
             Color prev = GUI.color;
@@ -109,10 +137,10 @@ namespace CrimsonCampus
 
             // Cause de la mort
             GUI.color = new Color(1f, 1f, 1f, pe);
-            GUI.Label(new Rect(r.x + 22f, r.y + 14f, r.width - 44f, 36f), _deathReason, _gameOverReasonStyle);
+            GUI.Label(new Rect(r.x + 22f, r.y + 10f, r.width - 44f, 29f), reason, _gameOverReasonStyle);
 
             // Bilan compact de la run
-            Rect statsBox = new Rect(r.x + 22f, r.y + 54f, r.width - 44f, 66f);
+            Rect statsBox = new Rect(r.x + 22f, r.y + 40f, r.width - 44f, 48f);
             GUI.color = new Color(0.08f, 0.02f, 0.04f, 0.78f * pe);
             if (_whiteTex != null)
                 GUI.DrawTexture(statsBox, _whiteTex);
@@ -123,44 +151,17 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(statsBox.x, statsBox.yMax - 1f, statsBox.width, 1f), _whiteTex);
             }
 
-            string line0 = CrimsonLoc.Pick6(
-                $"Survie : {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record : {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Survived: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Best: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Supervivencia: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Uberlebt: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Rekord: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Sopravvivenza: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Record: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}",
-                $"Sobrevivencia: {FormatSurvivalTime(_state.runSurvivalTimeSec, false)}  |  Recorde: {FormatSurvivalTime(_state.bestSurvivalTimeSec, false)}");
-            string line1 = CrimsonLoc.Pick6(
-                $"Sang : {GameCatalog.FormatNumber(_state.runBlood)}  |  Menace N.{_state.runMaxThreatTier}  |  Esquives : {_state.runPerfectDodges}",
-                $"Blood: {GameCatalog.FormatNumber(_state.runBlood)}  |  Threat Lv.{_state.runMaxThreatTier}  |  Dodges: {_state.runPerfectDodges}",
-                $"Sangre: {GameCatalog.FormatNumber(_state.runBlood)}  |  Amenaza Nv.{_state.runMaxThreatTier}  |  Esquives: {_state.runPerfectDodges}",
-                $"Blut: {GameCatalog.FormatNumber(_state.runBlood)}  |  Gefahr St.{_state.runMaxThreatTier}  |  Ausgewichen: {_state.runPerfectDodges}",
-                $"Sangue: {GameCatalog.FormatNumber(_state.runBlood)}  |  Minaccia Liv.{_state.runMaxThreatTier}  |  Schivate: {_state.runPerfectDodges}",
-                $"Sangue: {GameCatalog.FormatNumber(_state.runBlood)}  |  Ameaca Nv.{_state.runMaxThreatTier}  |  Esquivas: {_state.runPerfectDodges}");
-
             GUI.color = new Color(0.95f, 0.82f, 0.48f, pe);
-            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 6f, statsBox.width - 16f, 24f), line0, _centerBoldStyle);
+            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 2f, statsBox.width - 16f, 22f), survival, _centerBoldStyle);
             GUI.color = new Color(0.94f, 0.84f, 0.86f, pe);
-            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 34f, statsBox.width - 16f, 24f), line1, _centerBoldStyle);
+            GUI.Label(new Rect(statsBox.x + 8f, statsBox.y + 24f, statsBox.width - 16f, 22f), line1, _centerBoldStyle);
 
             // Rappel de perte totale & conseil d'Ascension volontaire
-            bool retryDuel = _deathRetriesMorganaDuel;
-            string lostLine = retryDuel ? GetMorganaRetryKeptLine() : BuildDeathLossLine();
             GUI.color = retryDuel ? new Color(0.99f, 0.88f, 0.42f, pe) : new Color(1f, 0.42f, 0.52f, pe);
-            GUI.Label(new Rect(r.x + 20f, r.y + 124f, r.width - 40f, 22f), lostLine, _centerBoldStyle);
+            GUI.Label(new Rect(r.x + 20f, r.y + 90f, r.width - 40f, 21f), lostLine, _centerBoldStyle);
 
             GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.92f * pe);
-            string hintLine = retryDuel ? GetMorganaRetryHintLine() : CrimsonLoc.Pick(
-                "Fais une Ascension volontaire avant de mourir pour tout garder !",
-                "Trigger a voluntary Ascension before dying to keep your Roses & Relics!",
-                "Haz una Ascension voluntaria antes de morir para conservarlo todo!");
-            GUI.Label(new Rect(r.x + 20f, r.y + 146f, r.width - 40f, 22f), hintLine, _gameOverHintStyle);
-
-            if (hasTelemetryNote)
-            {
-                GUI.color = new Color(0.68f, 0.62f, 0.72f, 0.82f * pe);
-                GUI.Label(new Rect(r.x + 20f, r.yMax - 74f, r.width - 40f, 16f), _telemetryLastStatusNote, _gameOverLogNoteStyle);
-            }
+            GUI.Label(new Rect(r.x + 20f, r.y + 111f, r.width - 40f, 19f), hintLine, _gameOverHintStyle);
 
             // Boutons principaux : Nouvelle Run + Quitter
             GUI.color = new Color(1f, 1f, 1f, pe);
@@ -192,42 +193,63 @@ namespace CrimsonCampus
             GUI.color = prev;
         }
 
+        private void DrawTouchDeathReport(float alpha, float slide, string reason, string survival, string loss)
+        {
+            if (_touchDeathText == null)
+                _touchDeathText = new GUIStyle(_centerBoldStyle)
+                {
+                    padding = new RectOffset(), wordWrap = false, clipping = TextClipping.Clip
+                };
+            Color prev = GUI.color;
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && !_showConfirmModal;
+            GUI.color = Color.white;
+
+            // Aucun panneau au-dessus de la chute. Le bouton conserve sa position et sa taille.
+            Rect restart = new Rect(UiW * 0.5f - 315f, UiH - 112f + slide, 630f, 72f);
+            float width = Mathf.Min(UiW - 44f, 930f);
+            float bottom = restart.y - 10f;
+            void Line(string text, int size, Color tint)
+            {
+                if (string.IsNullOrEmpty(text)) return;
+                _touchDeathText.fontSize = size;
+                float needed = _touchDeathText.CalcSize(new GUIContent(text)).x;
+                if (needed > width)
+                    _touchDeathText.fontSize = Mathf.FloorToInt(size * width / needed);
+                float height = size + 8f;
+                bottom -= height;
+                tint.a = alpha;
+                DrawShadowedLabel(new Rect((UiW - width) * 0.5f, bottom, width, height),
+                    text, _touchDeathText, tint, alpha);
+            }
+
+            Color gold = new Color(1f, 0.87f, 0.53f);
+            if (_deathRetriesMorganaDuel || _deathLostRoses > 0 || _deathLostRelics > 0)
+                Line(loss, 21, _deathRetriesMorganaDuel ? gold : new Color(1f, 0.52f, 0.61f));
+            Line(survival, 23, gold);
+            Line(reason, 26, Color.white);
+
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            string label = _deathRetriesMorganaDuel ? GetMorganaRetryButtonLabel() :
+                CrimsonLoc.Pick6("NOUVELLE RUN", "NEW RUN", "NUEVA PARTIDA", "NEUE RUNDE", "NUOVA PARTITA", "NOVA PARTIDA");
+            if (DrawBloodyButton("death_restart", restart, label, TouchPauseButtonStyle(_btnRedStyle), _deathInputGraceTimer <= 0f))
+                RestartAfterDeath(false);
+            GUI.enabled = enabled;
+            GUI.color = prev;
+        }
+
         private string BuildDeathLossLine()
         {
-            if (_deathLostRoses > 0 && _deathLostRelics > 0)
-            {
-                return CrimsonLoc.Pick6(
-                    $"TOUT PERDU : {_deathLostRoses} Rose(s)  |  {_deathLostRelics} niv. Relique(s)",
-                    $"ALL LOST: {_deathLostRoses} Rose(s)  |  {_deathLostRelics} Relic Lv.",
-                    $"TODO PERDIDO: {_deathLostRoses} Rosa(s)  |  {_deathLostRelics} Nv. Reliquia",
-                    $"ALLES VERLOREN: {_deathLostRoses} Rose(n)  |  {_deathLostRelics} Reliktstufe(n)",
-                    $"TUTTO PERSO: {_deathLostRoses} Rosa(e)  |  {_deathLostRelics} liv. Reliquie",
-                    $"TUDO PERDIDO: {_deathLostRoses} Rosa(s)  |  {_deathLostRelics} nv. Reliquia(s)");
-            }
-            if (_deathLostRoses > 0)
-            {
-                return CrimsonLoc.Pick6(
-                    $"TOUT PERDU : {_deathLostRoses} Rose(s) et toutes les ameliorations",
-                    $"ALL LOST: {_deathLostRoses} Rose(s) and all upgrades",
-                    $"TODO PERDIDO: {_deathLostRoses} Rosa(s) y todas las mejoras",
-                    $"ALLES VERLOREN: {_deathLostRoses} Rose(n) und alle Upgrades",
-                    $"TUTTO PERSO: {_deathLostRoses} Rosa(e) e tutti i potenziamenti",
-                    $"TUDO PERDIDO: {_deathLostRoses} Rosa(s) e todas as melhorias");
-            }
-            if (_deathLostRelics > 0)
-            {
-                return CrimsonLoc.Pick6(
-                    $"TOUT PERDU : {_deathLostRelics} niv. Relique(s) et ameliorations",
-                    $"ALL LOST: {_deathLostRelics} Relic Lv. and all upgrades",
-                    $"TODO PERDIDO: {_deathLostRelics} Nv. Reliquia y mejoras",
-                    $"ALLES VERLOREN: {_deathLostRelics} Reliktstufe(n) und alle Upgrades",
-                    $"TUTTO PERSO: {_deathLostRelics} liv. Reliquie e potenziamenti",
-                    $"TUDO PERDIDO: {_deathLostRelics} nv. Reliquia(s) e melhorias");
-            }
-            return CrimsonLoc.Pick(
-                "Toutes les ameliorations et Roses ont ete perdues",
-                "All upgrades and Roses have been lost",
-                "Todas las mejoras y Rosas se han perdido");
+            string upgrades = CrimsonLoc.Pick6("Améliorations perdues", "Upgrades lost", "Mejoras perdidas",
+                "Upgrades verloren", "Potenziamenti persi", "Melhorias perdidas");
+            if (_deathLostRoses == 0 && _deathLostRelics == 0) return upgrades;
+
+            string roses = CrimsonLoc.Pick6("Roses", "Roses", "Rosas", "Rosen", "Rose", "Rosas");
+            string relics = CrimsonLoc.Pick6("Niveaux de relique", "Relic levels", "Niveles de reliquia",
+                "Reliktstufen", "Livelli reliquia", "Níveis de relíquia");
+            if (_deathLostRoses > 0) upgrades += $"   |   {roses} -{_deathLostRoses}";
+            if (_deathLostRelics > 0) upgrades += $"   |   {relics} -{_deathLostRelics}";
+            return upgrades;
         }
     }
 }

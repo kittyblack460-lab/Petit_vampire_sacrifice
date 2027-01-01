@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tools/mini_unity.sh [compile|test|build|build_linux|build_windows|build_win8_portable]
+# Usage: tools/mini_unity.sh [compile|test|build|build_linux|build_windows|build_android|build_ios|test_mobile|build_win8_portable]
 # Demo sur la map v2 : tools/mini_unity.sh morgana_demo v2
 # MacBook = source, Mac mini = execution. Unity tourne sur une copie jetable.
 # Config hors Git : ~/.config/crimsoncampus/config.json
@@ -31,7 +31,22 @@ rsync -az --delete -e "ssh ${SSHO[*]}" \
   --exclude Library --exclude Temp --exclude Builds --exclude .git --exclude .local --exclude /VERSION \
   ./ "$USER_@$TARGET:$COPY/"
 
+echo "Sortie sur le Mac mini : $OUT"
 case "$MODE" in
+  build_android|build_ios)
+    METHOD="CrimsonCI.BuildMobile"; Q="-quit"
+    MOBILE_UNITY=$($SSH 'echo "$HOME/Unity/CrimsonMobile-6000.3.0f1/Unity.app/Contents/MacOS/Unity"')
+    if $SSH "test -x '$MOBILE_UNITY'"; then UNITY="$MOBILE_UNITY"; fi
+    if [ "$MODE" = build_android ]; then PLATFORM=Android; else PLATFORM=iOS; fi
+    VERSION_NUMBER=$(tr -cd '0-9.' < VERSION)
+    EXTRA="-buildTarget $PLATFORM -gameVersion $VERSION_NUMBER"
+    if [ "$MODE" = build_ios ] && [ "${IOS_SIMULATOR:-0}" = 1 ]; then
+      EXTRA="$EXTRA -mobileSDK simulator"
+      VERIFY_IOS=1
+    fi
+    MINI_ONLY=1
+    ;;
+  test_mobile) METHOD="CrimsonCI.RunMobileTest"; Q=""; MINI_ONLY=1 ;;
   compile) METHOD="CrimsonCI.Compile"; Q="-quit" ;;
   test)    METHOD="CrimsonCI.RunSmokeTest"; Q="" ;;
   demo)    METHOD="CrimsonCI.RecordTreeClimbDemo"; Q="" ;;
@@ -70,12 +85,54 @@ case "$MODE" in
     WEBGL_UNITY=$($SSH 'setopt NULL_GLOB 2>/dev/null || true; for u in "'"$UNITY"'" /Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity /Applications/Unity/*/Unity.app/Contents/MacOS/Unity; do [ -x "$u" ] || continue; d="$(dirname "$(dirname "$(dirname "$(dirname "$u")")")")"; if [ -d "$d/PlaybackEngines/WebGLSupport" ]; then echo "$u"; break; fi; done')
     if [ -n "$WEBGL_UNITY" ]; then UNITY="$WEBGL_UNITY"; fi
     ;;
-  *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows|build_win8_portable)"; exit 5 ;;
+  *) echo "Mode inconnu: $MODE (attendu: compile|test|build|build_linux|build_windows|build_android|build_ios|test_mobile|build_win8_portable)"; exit 5 ;;
 esac
+BUILD_OUT="$OUT"
+if [ "$MODE" = build_ios ] && [ "${IOS_SIMULATOR:-0}" = 1 ]; then BUILD_OUT="$COPY/Builds"; fi
 set +e
-$SSH "'$UNITY' -batchmode $Q -projectPath '$COPY' -executeMethod $METHOD -logFile '$OUT/unity.log' -buildOutput '$OUT' $EXTRA"
+$SSH "'$UNITY' -batchmode $Q -projectPath '$COPY' -executeMethod $METHOD -logFile '$OUT/unity.log' -buildOutput '$BUILD_OUT' $EXTRA"
 RC=$?
 set -e
+if [ "$MODE" = build_ios ] && [ "$RC" = 0 ]; then
+  $SSH "python3 '$COPY/tools/ios_scene.py' '$BUILD_OUT/iOS'" || RC=$?
+fi
+
+# Verification native facultative sur le mini. Garder l'export Unity propre et
+# utiliser sa copie temporaire pour les caches IL2CPP et les intermediaires Xcode.
+if [ "$MODE" = build_ios ] && [ "${VERIFY_IOS:-0}" = 1 ] && [ "$RC" = 0 ]; then
+  echo "Verification Xcode sur le Mac mini : $OUT/xcodebuild.log"
+  DESTINATION="generic/platform=iOS"; SDK=iphoneos; ARTIFACT=Unsigned
+  if [ "${IOS_SIMULATOR:-0}" = 1 ]; then
+    DESTINATION="generic/platform=iOS Simulator"; SDK=iphonesimulator; ARTIFACT=Simulator
+  fi
+  $SSH "set -e
+    if [ '$SDK' = iphonesimulator ]; then
+      mv '$BUILD_OUT/iOS' '$COPY/ios-check'
+    else
+      cp -R '$OUT/iOS' '$COPY/ios-check'
+    fi
+    cd '$COPY/ios-check'
+    xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+      -destination '$DESTINATION' -sdk '$SDK' -derivedDataPath '$COPY/DerivedData' -jobs 4 \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > '$OUT/xcodebuild.log' 2>&1
+    mkdir -p '$OUT/$ARTIFACT'
+    cp -R '$COPY/DerivedData/Build/Products/Release-$SDK/'*.app '$OUT/$ARTIFACT/'
+    tail -4 '$OUT/xcodebuild.log'" || RC=$?
+  if [ "$RC" != 0 ]; then
+    $SSH "if test -f '$OUT/xcodebuild.log'; then grep -E 'error:|BUILD FAILED' '$OUT/xcodebuild.log' | tail -15; fi"
+  fi
+fi
+
+if [ "${MINI_ONLY:-0}" = 1 ]; then
+  $SSH "rm -rf '$COPY'"
+  echo "Code sortie: $RC  Journal sur le Mac mini: $OUT/unity.log"
+  if [ "$RC" -ne 0 ]; then
+    $SSH "grep -iE 'error CS|exception|failed|error:' '$OUT/unity.log' | tail -25; tail -12 '$OUT/unity.log'"
+  fi
+  if [ "$MODE" = test ] && [ "$RC" = 0 ]; then $SSH "cat '$OUT/report.json'"; fi
+  if [ "$MODE" = test_mobile ] && [ "$RC" = 0 ]; then $SSH "cat '$OUT/touch.json'"; fi
+  exit "$RC"
+fi
 
 mkdir -p Builds/mini_$ID
 $SSH "tar -C '$OUT' -cf - ." | tar -xf - -C "Builds/mini_$ID"

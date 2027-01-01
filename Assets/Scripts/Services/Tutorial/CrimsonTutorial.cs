@@ -44,6 +44,14 @@ namespace CrimsonCampus
         private float _tutorialWolfSpawnTimer;
         private float _tutorialHunterSpawnTimer;
 
+        // Les indices de sauvegarde restent communs au PC et au mobile.
+        private int ResolveTutorialStep(int step)
+        {
+            if (_touchMode && step == (int)TutorialStep.CharmKiss)
+                return (int)TutorialStep.ClimbTree;
+            return Mathf.Clamp(step, 0, TutorialTotalSteps - 1);
+        }
+
         private void InitTutorial()
         {
             _tutorialMoveAccum = 0f;
@@ -61,7 +69,7 @@ namespace CrimsonCampus
 
             if (_state != null && !_state.tutorialCompleted)
             {
-                _state.tutorialStep = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+                _state.tutorialStep = ResolveTutorialStep(_state.tutorialStep);
             }
 
             _usingGamepad = CrimsonSteamDeck.ShouldDefaultToGamepad() || DetectConnectedJoystick();
@@ -111,7 +119,7 @@ namespace CrimsonCampus
         private int GetTutorialMaxEnemies(int followersCount = -1)
         {
             if (_state == null || _state.tutorialCompleted) return 1;
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
             int baseMax = (step >= (int)TutorialStep.UseDash && step <= (int)TutorialStep.AscendAtAltar) ? 2 : 1;
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
             if (girls > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar)
@@ -124,14 +132,14 @@ namespace CrimsonCampus
         private bool CanTutorialWolfLeap()
         {
             if (_state == null || _state.tutorialCompleted) return true;
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
             return step >= (int)TutorialStep.UseDash && step <= (int)TutorialStep.AscendAtAltar;
         }
 
         private float GetTutorialWolfSpeedRatio(int followersCount = -1)
         {
             if (_state == null || _state.tutorialCompleted) return 0.42f;
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
             float baseRatio = step <= (int)TutorialStep.UnlockDash
                 ? 0.37f
                 : (step <= (int)TutorialStep.AscendAtAltar ? 0.43f : 0.40f);
@@ -145,7 +153,7 @@ namespace CrimsonCampus
         {
             float baseRatio = 0.45f;
             if (_state == null || _state.tutorialCompleted) return baseRatio;
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
             int girls = followersCount >= 0 ? followersCount : GetTotalGirls();
             if (girls > 5 && step >= (int)TutorialStep.CharmGirl && step <= (int)TutorialStep.AscendAtAltar)
                 baseRatio += Mathf.Min(0.17f, (girls - 5) * 0.007f);
@@ -165,7 +173,8 @@ namespace CrimsonCampus
             _tutorialLastPlayerPos = _playerPos;
             _tutorialPosInit = true;
 
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
+            _state.tutorialStep = step;
             if (step == (int)TutorialStep.UseDash && !IsDashUnlocked())
             {
                 _state.tutorialStep = (int)TutorialStep.UnlockDash;
@@ -220,7 +229,7 @@ namespace CrimsonCampus
 
         private void UpdateTutorial(float dt, bool inDrawer = false)
         {
-            CrimsonInputPrompt.SampleKeyboardLayout();
+            if (!_touchMode) CrimsonInputPrompt.SampleKeyboardLayout();
             if (_state == null) return;
 
             float udt = Mathf.Min(0.06f, Time.unscaledDeltaTime);
@@ -255,7 +264,7 @@ namespace CrimsonCampus
             }
             _tutorialSkipChordPrev = skipChord;
 
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
             _state.tutorialStep = step;
 
             // Anti-blocage manette / clavier en mode Rejouer le tutoriel ([Y] ou [Entree] si l'etape n'est pas achetable)
@@ -328,7 +337,9 @@ namespace CrimsonCampus
                     break;
 
                 case TutorialStep.SacrificeAtAltar:
-                    if (GetTotalGirls() > 0)
+                    if (_touchMode && IsTutorialAltarRitualPending())
+                        SetTutorialArrowVisible(false);
+                    else if (GetTotalGirls() > 0)
                         UpdateTutorialTargetArrow(WorldConfig.AltarPos, GameCatalog.Hex("#f2cc72"));
                     else
                         UpdateTutorialTargetArrow(FindNearestCharmableGirlPos(), GameCatalog.Hex("#ff8095"));
@@ -517,7 +528,7 @@ namespace CrimsonCampus
             if (_state == null || _state.tutorialCompleted) return;
             if (nextStep <= _state.tutorialStep) return;
 
-            _state.tutorialStep = Mathf.Clamp(nextStep, 0, TutorialTotalSteps - 1);
+            _state.tutorialStep = ResolveTutorialStep(nextStep);
             _tutorialStepElapsed = 0f;
             _tutorialStepAnimT = 0f;
             _tutorialWasDashing = _dashTimer > 0f;
@@ -578,6 +589,14 @@ namespace CrimsonCampus
                 AdvanceTutorialStep((int)TutorialStep.SacrificeAtAltar);
         }
 
+        // La foule disparaît dès le début du rituel, avant la remise du Sang.
+        private bool IsTutorialAltarRitualPending()
+        {
+            for (int i = 0; i < _ritualFx.Count; i++)
+                if (_ritualFx[i].AtAltar && !_ritualFx[i].ClimaxDone) return true;
+            return false;
+        }
+
         private void NotifyTutorialSacrificed()
         {
             if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.SacrificeAtAltar) return;
@@ -596,7 +615,7 @@ namespace CrimsonCampus
         private void NotifyTutorialDashed()
         {
             if (_state == null || _state.tutorialCompleted || _state.tutorialStep != (int)TutorialStep.UseDash) return;
-            if (CanGrantTutorialStarterGift() && !IsCharmPulseUnlocked())
+            if (!_touchMode && CanGrantTutorialStarterGift() && !IsCharmPulseUnlocked())
                 EnsureTutorialBloodAtLeast(CharmPulseUnlockCost);
             AdvanceTutorialStep((int)TutorialStep.CharmKiss);
         }

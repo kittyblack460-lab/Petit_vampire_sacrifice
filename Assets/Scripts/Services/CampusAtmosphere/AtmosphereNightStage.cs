@@ -58,6 +58,9 @@ namespace CrimsonCampus
         private Camera _cam;
         private Mesh _quad;
         private Material _groundMat, _moonMat;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private bool _readsCoverage;
+#endif
         private GameObject _groundGo, _moonGo;
         private Texture2D _wetTex;
         private bool _tried, _ready, _subscribed;
@@ -191,6 +194,15 @@ namespace CrimsonCampus
             Vector2 moon = new Vector2(c.x, c.y) + _moonAt * halfH;
 
             Texture map = _light.LightMap;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            bool coverage = _light.HasCoverageMap;
+            if (coverage != _readsCoverage)
+            {
+                if (coverage) _groundMat.EnableKeyword("CAMPUS_LIGHT_READ");
+                else _groundMat.DisableKeyword("CAMPUS_LIGHT_READ");
+                _readsCoverage = coverage;
+            }
+#endif
             _groundMat.SetTexture(Props.LightTex, map != null ? map : Texture2D.blackTexture);
             _groundMat.SetVector(Props.View, view);
             _groundMat.SetVector(Props.Moon, new Vector4(moon.x, moon.y, halfH * 1.55f, _blood));

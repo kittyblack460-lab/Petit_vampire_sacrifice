@@ -255,6 +255,7 @@ namespace CrimsonCampus
 
         private void ApplyResolution()
         {
+            if (_touchMode) return;
             _displayMode = Mathf.Clamp(_displayMode, 0, 2);
             _fullscreen = _displayMode != 2;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -288,6 +289,8 @@ namespace CrimsonCampus
         private void SetPaused(bool p)
         {
             _paused = p;
+            _optionsSwipe = default;
+            _touchPauseList = default;
             _pausePage = PausePage.Main;
             _pauseOptionsTab = 0;
             _pauseHdrCalibrationOpen = false;
@@ -459,7 +462,7 @@ namespace CrimsonCampus
 
         private bool IsPauseMainItemSelectable(int idx)
         {
-            return idx == PauseItemTrailer ? CanUseTrailerMode() : idx != PauseItemMaps || IsMapSwitcherAvailable();
+            return idx == PauseItemTrailer ? (!_touchMode || _trailerOn) && CanUseTrailerMode() : idx != PauseItemMaps || IsMapSwitcherAvailable();
         }
 
         private void OpenPauseOptionsPage()
@@ -479,8 +482,10 @@ namespace CrimsonCampus
         {
             _pauseHdrCalibrationOpen = false;
             _pauseOptionsTab = tab;
+            _touchPauseList = default;
             // Commandes : focus sur Retour, pour ne pas relancer le tutoriel en testant une touche
-            _pauseFocusIdx = tab == PauseTabControls ? GetPausePageItemCount() - 1
+            _pauseFocusIdx = _touchMode && tab == PauseTabDisplay ? 2
+                : tab == PauseTabControls ? GetPausePageItemCount() - 1
                 : (tab == PauseTabDesign ? CharacterDesignArt.Mode : 0);
             if (tab == PauseTabControls) GamepadVectorDiagram.ResetAnimationState();
         }
@@ -499,7 +504,7 @@ namespace CrimsonCampus
 
             bool tutorialSkipChord = !_paused && _state != null && !_state.tutorialCompleted
                 && PadHeld(PadButton.Select) && PadHeld(PadButton.Start);
-            bool toggleKey = Input.GetKeyDown(KeyCode.P) || (!tutorialSkipChord && PadDown(PadButton.Start));
+            bool toggleKey = TouchDown(TouchAction.Pause) || Input.GetKeyDown(KeyCode.P) || (!tutorialSkipChord && PadDown(PadButton.Start));
             bool escOrBack = Input.GetKeyDown(KeyCode.Escape) || (_paused && PadDown(PadButton.B));
 
             if (!_paused)
@@ -588,7 +593,9 @@ namespace CrimsonCampus
                     _pauseFocusIdx = (_pauseFocusIdx + navV + itemCount) % itemCount;
                     tries++;
                 }
-                while (_pausePage == PausePage.Main && !IsPauseMainItemSelectable(_pauseFocusIdx) && tries < itemCount);
+                while (tries < itemCount && (_pausePage == PausePage.Main
+                    ? !IsPauseMainItemSelectable(_pauseFocusIdx)
+                    : _touchMode && _pauseOptionsTab == PauseTabDisplay && (_pauseFocusIdx < 2 || _pauseFocusIdx == 4)));
                 _pauseMouseHoverLocked = true;
             }
 

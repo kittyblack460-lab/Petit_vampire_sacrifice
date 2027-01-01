@@ -160,7 +160,7 @@ namespace CrimsonCampus
             if (_paused || _drawerOpen || _showConfirmModal || _showVictoryOverlay || _isDead)
                 return false;
 
-            bool pressInteract = Input.GetKeyDown(KeyCode.E) || PadDown(PadButton.A);
+            bool pressInteract = TouchDown(TouchAction.Tree) || Input.GetKeyDown(KeyCode.E) || PadDown(PadButton.A);
             bool pressClimbKey = Input.GetKeyDown(KeyCode.C);
             bool pressSpace = Input.GetKeyDown(KeyCode.Space);
 
@@ -186,7 +186,7 @@ namespace CrimsonCampus
                 bool wantsDrop = pressInteract
                     || pressClimbKey
                     || pressSpace
-                    || (Input.GetMouseButtonDown(0) && !IsPointerOverUi())
+                    || (!_touchMode && Input.GetMouseButtonDown(0) && !IsPointerOverUi())
                     || ReadKeyboardDirection().sqrMagnitude > 0.25f;
 
                 if (wantsDrop)

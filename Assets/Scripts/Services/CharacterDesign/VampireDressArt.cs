@@ -95,7 +95,9 @@ namespace CrimsonCampus
         private static bool _loaded;
         private static VampireAppearance _wornLook;
         private static Dress _worn;
-        private static readonly byte[] Canvas = new byte[144 * 144];
+        private const int LandingCell = 252;
+        private static readonly byte[] Canvas = new byte[LandingCell * LandingCell];
+        private static readonly Dress LandingDefault = new Dress { Layers = new[] { "base" } };
 
         /// <summary>Change a chaque nouvelle apparence portee : les images preparees d'avance sont a refaire.</summary>
         internal static int WornVersion { get; private set; }
@@ -126,6 +128,30 @@ namespace CrimsonCampus
             if (VampireLookArt.Look != VampireAnimArt.Look) return null;
             Clip clip = VampireAnimArt.GetMoveClip(dir, idle, slow);
             return Get(look, clip, clip.FrameAt(Mathf.Repeat(time, clip.Duration)), VampireAnimArt.IsLeft(dir));
+        }
+
+        // Only the title uses these 3x side views. The gameplay wardrobe supplies
+        // the equipped pieces, layer order, dyes and cache lifetime.
+        internal static Sprite GetLandingRun(in VampireAppearance look, float time)
+        {
+            if (VampireLookArt.Look != VampireAnimArt.Look || !Load()) return null;
+            Clip clip = VampireAnimArt.GetMoveClip(3, false, false);
+            int frame = clip.FrameAt(Mathf.Repeat(time, clip.Duration));
+            Dress dress = Find(look) ?? LandingDefault;
+            string key = "Landing/" + frame;
+            if (dress.Sprites.TryGetValue(key, out Sprite sprite) && sprite != null) return sprite;
+
+            System.Array.Clear(Canvas, 0, Canvas.Length);
+            foreach (string piece in dress.Layers)
+            {
+                if (piece.Length == 0) continue;
+                Layer layer = GetLayer("Landing/" + piece);
+                if (layer == null || !layer.Has(clip.Name, frame)) return null;
+                layer.Draw(clip.Name, frame, Canvas, LandingCell);
+            }
+            sprite = ToSprite(dress.Colors ?? _palette, LandingCell, false, 3f);
+            dress.Sprites[key] = sprite;
+            return sprite;
         }
 
         private static bool Same(in VampireAppearance a, in VampireAppearance b)
@@ -245,7 +271,7 @@ namespace CrimsonCampus
             return sp;
         }
 
-        private static Sprite ToSprite(Color32[] colors, int cell, bool left)
+        private static Sprite ToSprite(Color32[] colors, int cell, bool left, float density = 1f)
         {
             int minX = cell, minY = cell, maxX = -1, maxY = -1; // lignes comptees depuis le haut
             for (int i = 0, end = cell * cell; i < end; i++)
@@ -270,11 +296,16 @@ namespace CrimsonCampus
                     if (slot != 0) px[y * w + x] = colors[slot];
                 }
             }
-            Texture2D tex = PixelDraw.CreateBlank(w, h, FilterMode.Point);
+            Texture2D tex = density == 1f ? PixelDraw.CreateBlank(w, h, FilterMode.Point)
+                : new Texture2D(w, h, TextureFormat.RGBA32, true)
+                    { filterMode = FilterMode.Trilinear, mipMapBias = -0.5f, wrapMode = TextureWrapMode.Clamp };
             tex.SetPixels32(px);
             float axis = cell * 0.5f - minX; // milieu de la case : le corps ne bouge pas d'une image a l'autre
             float bottom = cell - 1 - maxY;
-            return PixelDraw.ToSprite(tex, Ppu, new Vector2((left ? w - axis : axis) / w, (Feet - bottom) / h));
+            Vector2 pivot = new Vector2((left ? w - axis : axis) / w, (Feet * density - bottom) / h);
+            if (density == 1f) return PixelDraw.ToSprite(tex, Ppu, pivot);
+            tex.Apply(true, true);
+            return Sprite.Create(tex, new Rect(0f, 0f, w, h), pivot, Ppu * density, 0, SpriteMeshType.FullRect);
         }
 
         private static Layer GetLayer(string name)

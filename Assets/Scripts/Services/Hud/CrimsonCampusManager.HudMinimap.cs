@@ -361,17 +361,22 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _whiteTex);
             GUI.color = Color.white;
 
-            float w = Mathf.Min(_modalAscensionSummary ? 500f : 430f, UiW - 28f);
-            float h = _modalAscensionSummary ? 272f : 190f;
+            float w = Mathf.Min(UiW - 28f, _modalAscensionSummary
+                ? (_touchMode ? 930f : 680f) : (_touchMode ? 660f : 430f));
+            float h = _modalAscensionSummary ? (_touchMode ? 478f : 356f) : (_touchMode ? 280f : 190f);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
             DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
-            GUI.Label(new Rect(r.x + 18f, r.y + 14f, r.width - 36f, 30f), _modalTitle, _titleStyle);
             if (_modalAscensionSummary) DrawAscensionSummaryBody(r);
-            else GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, 68f), _modalBody, _smallStyle);
+            else
+            {
+                GUI.Label(new Rect(r.x + 18f, r.y + 14f, r.width - 36f, 30f), _modalTitle, _touchMode ? TouchCounter : _titleStyle);
+                GUI.Label(new Rect(r.x + 18f, r.y + 50f, r.width - 36f, _touchMode ? 135f : 68f), _modalBody, _touchMode ? TouchMessage : _smallStyle);
+            }
 
             float bw = (r.width - 52f) * 0.5f;
-            Rect cancelR = new Rect(r.x + 18f, r.yMax - 50f, bw, 36f);
-            Rect confirmR = new Rect(r.xMax - 18f - bw, r.yMax - 50f, bw, 36f);
+            float bh = _touchMode ? 66f : 36f;
+            Rect cancelR = new Rect(r.x + 18f, r.yMax - 14f - bh, bw, bh);
+            Rect confirmR = new Rect(r.xMax - 18f - bw, cancelR.y, bw, bh);
 
             Event ev = Event.current;
             if (!_usingGamepad && ev != null && ev.type == EventType.Repaint)
@@ -387,15 +392,15 @@ namespace CrimsonCampus
 
             string cancelLbl = _usingGamepad
                 ? $"[{CrimsonGamepadLabels.CancelShort()}] " + T("ANNULER")
-                : T("ANNULER") + " [ESC]";
+                : T("ANNULER") + (_touchMode ? "" : " [ESC]");
             string confirmLbl = _modalFocusIdx == 1
                 ? (_usingGamepad
                     ? $"[{CrimsonGamepadLabels.Confirm()}] " + T("CONFIRMER")
-                    : T("CONFIRMER") + " [ENTER]")
+                    : T("CONFIRMER") + (_touchMode ? "" : " [ENTER]"))
                 : T("CONFIRMER");
 
             bool allowClick = Time.frameCount != _modalOpenedFrame;
-            if (DrawBloodyButton("modal_cancel", cancelR, cancelLbl, _btnDarkStyle, allowClick))
+            if (DrawBloodyButton("modal_cancel", cancelR, cancelLbl, _touchMode ? TouchPauseButtonStyle(_btnDarkStyle) : _btnDarkStyle, allowClick))
             {
                 _showConfirmModal = false;
                 _modalClosedThisFrame = true;
@@ -407,7 +412,7 @@ namespace CrimsonCampus
                 _modalCancelAction = null;
                 cancelCb?.Invoke();
             }
-            if (DrawBloodyButton("modal_confirm", confirmR, confirmLbl, _btnRedStyle, allowClick))
+            if (DrawBloodyButton("modal_confirm", confirmR, confirmLbl, _touchMode ? TouchPauseButtonStyle(_btnRedStyle) : _btnRedStyle, allowClick))
             {
                 _showConfirmModal = false;
                 _modalClosedThisFrame = true;

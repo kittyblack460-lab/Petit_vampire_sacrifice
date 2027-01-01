@@ -52,6 +52,8 @@ namespace CrimsonCampus
             "_vol", "_arrivee", "_moquerie", "_sort", "_touchee", "_eveil", "_defaite", "_prepare", "_course",
             "_peur", "_coup_de_coeur", "_levite", "_vise", "_tire", "_recharge", "_prepare_lance", "_lance", "_incante", "_etourdi", "_fuite", "_nargue" };
 
+        internal static string ClipSuffix(Anim anim) => Suffix[(int)anim];
+
         private sealed class Sheet
         {
             public Texture2D Tex;

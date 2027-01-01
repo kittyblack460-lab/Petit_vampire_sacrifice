@@ -83,6 +83,7 @@ namespace CrimsonCampus
             _wardrobeReturnToLanding = returnToLanding;
             _wardrobePreviewFullForm = false;
             _wardrobeTab = 0;
+            _wardrobeSwipe = default;
             _wardrobeFocusSubSection = 0;
             _wardrobeFocusIdx = GetActiveWardrobeItemIndex(0);
             _wardrobeColorFocusIdx = GetActiveWardrobeHairColorIndex();
@@ -371,17 +372,18 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(0f, 0f, UiW, UiH), _whiteTex);
             GUI.color = Color.white;
 
-            float pad = Mathf.Clamp(UiW * 0.022f, 10f, 26f);
-            float maxW = Mathf.Min(UiW - pad * 2f, 1120f);
-            float maxH = Mathf.Min(UiH - pad * 2f, 660f);
+            float pad = _touchMode ? 6f : Mathf.Clamp(UiW * 0.022f, 10f, 26f);
+            float maxW = Mathf.Min(UiW - pad * 2f, _touchMode ? 1460f : 1120f);
+            float maxH = Mathf.Min(UiH - pad * 2f, _touchMode ? 820f : 660f);
             Rect modalR = new Rect((UiW - maxW) * 0.5f, (UiH - maxH) * 0.5f, maxW, maxH);
 
             DrawSarcophagusPanel(modalR, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
 
-            float innerPad = 14f;
-            float contentY = modalR.y + 14f;
-            float contentH = modalR.height - 28f;
+            float innerPad = _touchMode ? 12f : 14f;
+            float contentY = modalR.y + innerPad;
+            float contentH = modalR.height - 2f * innerPad;
             float stageW = Mathf.Floor((modalR.width - innerPad * 3f) * 0.43f);
+            if (_touchMode) stageW = Mathf.Min(stageW, maxW - 3f * innerPad - 690f, 510f);
             float panelW = (modalR.width - innerPad * 3f) - stageW;
 
             Rect stageR = new Rect(modalR.x + innerPad, contentY, stageW, contentH);
@@ -422,6 +424,13 @@ namespace CrimsonCampus
             _wardrobeStageAnim.DrawPedestalAuraAndEquipFx(vampCx, vampFeetY, _wardrobeEquipFlash, auraPrimary, _whiteTex);
             if (!TryDrawRebirthOnPedestal(vampCx, vampFeetY, w) && !TryDrawDashFormOnPedestal(vampCx, vampFeetY, t, w)) DrawVampireOnPedestal(vampCx, vampFeetY, t);
             _wardrobeStageAnim.Room.DrawFrontPetals(roomR);
+
+            if (_touchMode)
+            {
+                DrawTouchWardrobePreview(w, h);
+                GUI.EndGroup();
+                return;
+            }
 
             // 3. Stage UI overlays: Title, Preset feedback, Locked Preview + Reset, Controls, Stats
             GUI.color = new Color(0.05f, 0.02f, 0.08f, 0.80f);
@@ -552,6 +561,79 @@ namespace CrimsonCampus
             GUI.color = Color.white;
 
             GUI.EndGroup();
+        }
+
+        private GUIStyle _previewButton, _previewActiveButton, _previewCaption;
+        private readonly GUIContent _previewCopy = new GUIContent();
+
+        private void DrawTouchWardrobePreview(float w, float h)
+        {
+            if (_previewButton == null)
+            {
+                _previewButton = new GUIStyle(_btnDarkStyle) { fontSize = 21, padding = new RectOffset() };
+                _previewActiveButton = new GUIStyle(_btnRedStyle) { fontSize = 21, padding = new RectOffset() };
+                _previewCaption = new GUIStyle(_centerBoldStyle)
+                {
+                    alignment = TextAnchor.MiddleCenter, padding = new RectOffset(),
+                    wordWrap = true, clipping = TextClipping.Clip
+                };
+            }
+            void Caption(Rect bounds, string copy, int size, Color color)
+            {
+                _previewCopy.text = copy;
+                _previewCaption.fontSize = size;
+                while (_previewCaption.fontSize > 15 && _previewCaption.CalcHeight(_previewCopy, bounds.width) > bounds.height)
+                    _previewCaption.fontSize--;
+                GUI.color = color;
+                GUI.Label(bounds, _previewCopy, _previewCaption);
+                GUI.color = Color.white;
+            }
+
+            bool preview = HasWardrobeLockedPreview();
+            if (Event.current.type == EventType.Repaint)
+            {
+                ResolveFocusedWardrobeDetails(out string name, out string desc, out bool unlocked,
+                    out bool equipped, out _, out _, out var kind, out double blood);
+                GUI.color = new Color(0.055f, 0.02f, 0.09f, 0.88f);
+                GUI.DrawTexture(new Rect(0f, 0f, w, 114f), _whiteTex);
+                GUI.DrawTexture(new Rect(0f, h - 128f, w, 128f), _whiteTex);
+                Caption(new Rect(10f, 3f, w - 20f, 44f), name, 25, TouchGold);
+                Caption(new Rect(12f, 46f, w - 24f, 64f), desc, 19, Color.white);
+                string status;
+                if (_wardrobePresetFeedbackTimer > 0f && !string.IsNullOrEmpty(_wardrobePresetFeedbackText))
+                    status = _wardrobePresetFeedbackText;
+                else if (!unlocked)
+                    status = kind == WardrobeUnlockKind.LifetimeBlood && blood > 0
+                        ? CrimsonLoc.Pick6("Sang", "Blood", "Sangre", "Blut", "Sangue", "Sangue") + "  "
+                            + GameCatalog.FormatNumber(_state.lifetimeBlood) + " / " + GameCatalog.FormatNumber(blood)
+                        : WardrobeCatalog.GetUnlockObjectiveDesc(_state, kind, blood);
+                else if (preview)
+                    status = CrimsonLoc.Pick6("Aperçu", "Preview", "Vista previa", "Vorschau", "Anteprima", "Prévia");
+                else
+                    status = (equipped ? CrimsonLoc.Pick6("Équipé", "Equipped", "Equipado", "Angelegt", "Equipaggiato", "Equipado") + "   ·   " : "")
+                        + WardrobeCatalog.CountUnlockedTotal(_state) + " / " + WardrobeCatalog.CountTotalItems();
+                Caption(new Rect(8f, h - 126f, w - (preview ? 133f : 16f), 56f), status, 19, unlocked ? TouchGold : TouchRose);
+            }
+            GUI.color = Color.white;
+            if (preview && GUI.Button(new Rect(w - 120f, h - 124f, 112f, 52f),
+                CrimsonLoc.Pick6("Annuler", "Reset", "Quitar", "Zurück", "Annulla", "Cancelar"), _previewActiveButton))
+                ResetWardrobeLockedPreview();
+            float y = h - 64f;
+            float mid = (w - 150f) * 0.5f;
+            if (GUI.Button(new Rect(8f, y, 58f, 56f), "<", _previewButton)) StepWardrobePreviewDir(-1);
+            if (GUI.Button(new Rect(72f, y, mid, 56f), CrimsonLoc.Pick6("Marche", "Walk", "Andar", "Gehen", "Passo", "Andar"),
+                _wardrobePreviewWalk ? _previewActiveButton : _previewButton))
+            {
+                _wardrobePreviewWalk = !_wardrobePreviewWalk;
+                _audio?.Play("click");
+            }
+            if (GUI.Button(new Rect(78f + mid, y, 58f, 56f), ">", _previewButton)) StepWardrobePreviewDir(1);
+            if (GUI.Button(new Rect(142f + mid, y, mid, 56f), CrimsonLoc.Pick6("Forme+", "Form+", "Forma+", "Form+", "Forma+", "Forma+"),
+                _wardrobePreviewFullForm ? _previewActiveButton : _previewButton))
+            {
+                _wardrobePreviewFullForm = !_wardrobePreviewFullForm;
+                _audio?.Play("click");
+            }
         }
 
         private const float WardrobeVampireScale = 3f;

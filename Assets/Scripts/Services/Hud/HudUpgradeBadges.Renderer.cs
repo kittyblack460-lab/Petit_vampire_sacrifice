@@ -72,7 +72,7 @@ namespace CrimsonCampus
             {
                 _statBadgeStyle = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 12,
+                    fontSize = _touchMode ? 19 : 12,
                     alignment = TextAnchor.MiddleLeft,
                     wordWrap = false,
                     clipping = TextClipping.Overflow,
@@ -104,7 +104,7 @@ namespace CrimsonCampus
         private void DrawUpgradeLevelBar(int level, int maxLevel, Color accent)
         {
             if (maxLevel <= 1) return;
-            Rect barR = GUILayoutUtility.GetRect(60f, 6f, GUILayout.ExpandWidth(true));
+            Rect barR = GUILayoutUtility.GetRect(60f, _touchMode ? 9f : 6f, GUILayout.ExpandWidth(true));
             if (Event.current != null && Event.current.type == EventType.Repaint)
             {
                 Color prev = GUI.color;
@@ -230,11 +230,11 @@ namespace CrimsonCampus
             if (badges == null || badges.Length == 0) return;
             EnsureStatBadgeStyles();
 
-            float availW = Mathf.Max(136f, GetDrawerWidth() - 98f - rightBtnWidth);
-            const float pillH = 22f;
+            float availW = Mathf.Max(136f, GetDrawerWidth() - (_touchMode ? 92f : 98f) - rightBtnWidth);
+            float pillH = _touchMode ? 34f : 22f;
             const float gapX = 4f;
             const float gapY = 3f;
-            const float iconSize = 15f;
+            float iconSize = _touchMode ? 23f : 15f;
             const float padL = 5f;
             const float padR = 6f;
             const float iconGap = 4f;

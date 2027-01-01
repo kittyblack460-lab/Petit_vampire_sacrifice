@@ -6,9 +6,14 @@ namespace CrimsonCampus
     {
         private readonly CampusNavGrid _navGrid = new CampusNavGrid();
 
+        // Un seul delegue pour les sondes de toutes les suiveuses et de tous les ennemis.
+        private System.Func<float, float, float, bool> _navigationCollision;
+        private System.Func<float, float, float, bool> NavigationCollision =>
+            _navigationCollision ?? (_navigationCollision = IsPointBlocked);
+
         private void RebuildNavGrid()
         {
-            _navGrid.Rebuild(IsPointBlocked, CampusNavGrid.DefaultAgentPad);
+            _navGrid.Rebuild(NavigationCollision, CampusNavGrid.DefaultAgentPad, _touchMode);
             if (_playerPos.sqrMagnitude > 0.01f)
                 _navGrid.UpdatePlayerFlowField(_playerPos, Time.time, true);
         }
@@ -28,7 +33,7 @@ namespace CrimsonCampus
 
         private bool HasClearLineOfSight(Vector2 from, Vector2 to, float pad = 0.48f)
         {
-            return CampusNavGrid.HasExactLineOfSight(from, to, IsPointBlocked, pad);
+            return CampusNavGrid.HasExactLineOfSight(from, to, NavigationCollision, pad);
         }
 
         /// <summary>
@@ -55,14 +60,13 @@ namespace CrimsonCampus
 
             Vector2 toTarget = targetPos - from;
             float dist = toTarget.magnitude;
-            if (dist <= 1.05f && !forceNav && HasClearLineOfSight(from, targetPos, agentPad))
-                return fallback;
 
             // Check if the straight path toward the target is clear AND the desired tactical vector
             // doesn't walk straight into an obstacle just ahead.
             bool directLosToTarget = !forceNav && HasClearLineOfSight(from, targetPos, agentPad);
             if (directLosToTarget)
             {
+                if (dist <= 1.05f) return fallback;
                 float probeDist = Mathf.Min(1.65f, dist);
                 Vector2 probePt = from + fallback * probeDist;
                 if (!IsPointBlocked(probePt.x, probePt.y, agentPad) &&
@@ -79,7 +83,7 @@ namespace CrimsonCampus
             // Obstacle in the way (or stuck recovery): use Flow Field (for player) or bounded A* (for secondary target)
             if (targetIsPlayer)
             {
-                if (_navGrid.TryGetFlowDirection(from, targetPos, IsPointBlocked, agentPad, out Vector2 flowDir))
+                if (_navGrid.TryGetFlowDirection(from, targetPos, NavigationCollision, agentPad, out Vector2 flowDir))
                 {
                     isDetouring = true;
                     return flowDir;
@@ -87,12 +91,12 @@ namespace CrimsonCampus
             }
             else
             {
-                if (_navGrid.TryFindPathDirection(from, targetPos, IsPointBlocked, agentPad, out Vector2 pathDir))
+                if (_navGrid.TryFindPathDirection(from, targetPos, NavigationCollision, agentPad, out Vector2 pathDir))
                 {
                     isDetouring = true;
                     return pathDir;
                 }
-                if (_navGrid.TryGetFlowDirection(from, _playerPos, IsPointBlocked, agentPad, out Vector2 flowFallback))
+                if (_navGrid.TryGetFlowDirection(from, _playerPos, NavigationCollision, agentPad, out Vector2 flowFallback))
                 {
                     isDetouring = true;
                     return flowFallback;
@@ -101,6 +105,8 @@ namespace CrimsonCampus
 
             return fallback;
         }
+
+        private static readonly float[] EnemyAvoidAngles = { 35f, -35f, 70f, -70f, 105f, -105f, 145f, -145f };
 
         /// <summary>
         /// Ensures a non-chasing maneuver (e.g. ranged enemy strafe/backpedal or retreat) does not
@@ -114,10 +120,9 @@ namespace CrimsonCampus
             if (!IsPointBlocked(probe.x, probe.y, agentPad))
                 return norm;
 
-            float[] testAngles = { 35f, -35f, 70f, -70f, 105f, -105f, 145f, -145f };
-            for (int i = 0; i < testAngles.Length; i++)
+            for (int i = 0; i < EnemyAvoidAngles.Length; i++)
             {
-                Vector2 cand = RotateVec2(norm, testAngles[i]);
+                Vector2 cand = RotateVec2(norm, EnemyAvoidAngles[i]);
                 Vector2 p = from + cand * 1.15f;
                 if (!IsPointBlocked(p.x, p.y, agentPad))
                     return cand;
@@ -214,7 +219,7 @@ namespace CrimsonCampus
 
         private float PickClearSlideSign(Vector2 pos, bool horizontal, float pad)
         {
-            if (_navGrid.IsBuilt && _navGrid.TryGetFlowDirection(pos, _playerPos, IsPointBlocked, pad, out Vector2 flowDir))
+            if (_navGrid.IsBuilt && _navGrid.TryGetFlowDirection(pos, _playerPos, NavigationCollision, pad, out Vector2 flowDir))
             {
                 float comp = horizontal ? flowDir.x : flowDir.y;
                 if (Mathf.Abs(comp) > 0.08f)

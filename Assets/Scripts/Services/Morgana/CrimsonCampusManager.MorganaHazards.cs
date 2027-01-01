@@ -212,8 +212,11 @@ namespace CrimsonCampus
                     float preProg = preShootMirage ? Mathf.Clamp01(1f - (m.FireCooldown / MorganaMinWarnSec)) : 0f;
                     MorganaAnimPose pose = preShootMirage ? MorganaAnimPose.PreShootWindup : MorganaAnimPose.IdleHover;
                     int frame = preShootMirage ? Mathf.Clamp(Mathf.FloorToInt(preProg * 4f), 0, 3) : _morganaAnimFrame;
-                    m.Sr.sprite = MorganaDuelSpriteAtlas.GetSprite(pose, frame, phase3Awakened);
-                    m.Sr.flipX = _playerPos.x < m.Pos.x;
+                    Vector2 aim = preShootMirage ? new Vector2(Mathf.Cos(m.AimAngle), Mathf.Sin(m.AimAngle)) : _playerPos - m.Pos;
+                    var clip = preShootMirage ? CharacterArtV2.Anim.Windup : CharacterArtV2.Anim.Fly;
+                    Sprite view = DirectionalArt.Get("morgana", clip, frame, DirectionalArt.Facing(aim), awakened: phase3Awakened);
+                    m.Sr.sprite = view != null ? view : MorganaDuelSpriteAtlas.GetSprite(pose, frame, phase3Awakened);
+                    m.Sr.flipX = view == null && _playerPos.x < m.Pos.x;
                     float shimmer = 0.64f + 0.14f * Mathf.Sin(_morganaAnimT * 9.0f + m.Index * 2.4f);
                     Color tint = preShootMirage
                         ? Color.Lerp(spectralTint, MorganaDangerRed, 0.20f + 0.45f * preProg)

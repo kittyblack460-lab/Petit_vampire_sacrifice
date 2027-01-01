@@ -44,7 +44,7 @@ namespace CrimsonCampus
 
             _spiderAxisLabelLeftStyle = new GUIStyle(_smallStyle)
             {
-                fontSize = 11,
+                fontSize = _touchMode ? 18 : 11,
                 alignment = TextAnchor.MiddleLeft,
                 wordWrap = false,
                 clipping = TextClipping.Overflow,
@@ -59,7 +59,7 @@ namespace CrimsonCampus
 
             _spiderAxisValLeftStyle = new GUIStyle(_keyStyle)
             {
-                fontSize = 12,
+                fontSize = _touchMode ? 18 : 12,
                 alignment = TextAnchor.MiddleLeft,
                 wordWrap = false,
                 clipping = TextClipping.Overflow,
@@ -79,7 +79,7 @@ namespace CrimsonCampus
 
             _spiderLegendStyle = new GUIStyle(_smallStyle)
             {
-                fontSize = 10,
+                fontSize = _touchMode ? 17 : 10,
                 alignment = TextAnchor.MiddleLeft,
                 wordWrap = false,
                 clipping = TextClipping.Overflow,
@@ -188,15 +188,14 @@ namespace CrimsonCampus
 
         private bool ShouldShowPinnedSpiderChart()
         {
-            if (_state == null) return false;
-            if (_activeTab == GrimoireTabShop) return true; // Boutique (Pouvoirs / Look)
-            if (_activeTab == GrimoireTabEternal && IsSeleneAwake() && _prestigeSubTab == 0) return true; // Eternel -> Reliques
-            return false;
+            // Le radar reste dans la boutique. L'onglet Éternel commence par l'Ascension.
+            return _state != null && _activeTab == GrimoireTabShop;
         }
 
         private float GetPinnedSpiderChartHeight()
         {
             if (!ShouldShowPinnedSpiderChart()) return 0f;
+            if (_touchMode) return _spiderChartCollapsed ? 54f : 338f;
             return _spiderChartCollapsed ? 32f : 206f;
         }
 
@@ -222,49 +221,64 @@ namespace CrimsonCampus
             Color prevCol = GUI.color;
             GUI.Box(cardR, GUIContent.none, _cardStyle);
 
+            if (_touchMode)
+            {
+                string heading = CrimsonLoc.Pick("GRAPHE AMELIORATIONS", "UPGRADE RADAR", "RADAR MEJORAS");
+                string toggle = _spiderChartCollapsed ? "[+]  " : "[-]  ";
+                if (GUI.Button(new Rect(cardR.x, cardR.y, cardR.width, 54f), toggle + heading, GrimoireStyle(_tabInactiveStyle, 20)))
+                    QueueGrimoireAction(() => _spiderChartCollapsed = !_spiderChartCollapsed);
+            }
+
             if (_spiderChartCollapsed)
             {
-                DrawCollapsedSpiderSummaryBar(cardR);
+                if (!_touchMode) DrawCollapsedSpiderSummaryBar(cardR);
                 GUI.color = prevCol;
                 return;
             }
 
-            // Liseret vertical gauche (or en mode apercu, cramoisi sinon)
-            bool hasPreviewCandidate = !string.IsNullOrEmpty(_spiderPreviewId);
-            Color stripeCol = hasPreviewCandidate ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#e11d48");
-            GUI.color = new Color(stripeCol.r, stripeCol.g, stripeCol.b, 0.88f);
-            GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
-
-            // Barre d'en-tete compacte cliquable pour replier
-            Rect headerBtnR = new Rect(cardR.x + 6f, cardR.y + 3f, cardR.width - 12f, 20f);
-            if (GUI.Button(headerBtnR, GUIContent.none, GUIStyle.none))
-                _spiderChartCollapsed = true;
-
-            Texture2D hdrIc = PixelSpriteFactory.GetUiIcon("stat_aura");
-            if (hdrIc != null)
+            if (_touchMode)
             {
-                GUI.color = Color.white;
-                GUI.DrawTexture(new Rect(cardR.x + 9f, cardR.y + 6f, 14f, 14f), hdrIc);
+                DrawSpiderChartBody(new Rect(cardR.x + 5f, cardR.y + 56f, cardR.width - 10f, 230f), null);
             }
+            else
+            {
+                // Liseret vertical gauche (or en mode apercu, cramoisi sinon)
+                bool hasPreviewCandidate = !string.IsNullOrEmpty(_spiderPreviewId);
+                Color stripeCol = hasPreviewCandidate ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#e11d48");
+                GUI.color = new Color(stripeCol.r, stripeCol.g, stripeCol.b, 0.88f);
+                GUI.DrawTexture(new Rect(cardR.x + 2f, cardR.y + 3f, 3f, cardR.height - 6f), _whiteTex);
 
-            string headerTxt = !string.IsNullOrEmpty(_spiderPreviewLabel)
-                ? CrimsonLoc.Pick("APERCU : ", "PREVIEW: ", "VISTA: ") + _spiderPreviewLabel
-                : CrimsonLoc.Pick("GRAPHE AMELIORATIONS", "UPGRADE RADAR", "RADAR MEJORAS");
-            Color hdrCol = !string.IsNullOrEmpty(_spiderPreviewLabel)
-                ? GameCatalog.Hex("#fde047")
-                : GameCatalog.Hex("#f2e2e4");
-            DrawShadowedLabel(new Rect(cardR.x + 26f, cardR.y + 4f, cardR.width - 54f, 18f), headerTxt, _spiderTitleStyle, hdrCol, 0.85f);
+                // Barre d'en-tete compacte cliquable pour replier
+                Rect headerBtnR = new Rect(cardR.x + 6f, cardR.y + 3f, cardR.width - 12f, 20f);
+                if (GUI.Button(headerBtnR, GUIContent.none, GUIStyle.none))
+                    _spiderChartCollapsed = true;
 
-            // Bouton visuel [-]
-            DrawShadowedLabel(new Rect(cardR.xMax - 26f, cardR.y + 4f, 20f, 18f), "[-]", _spiderCenterStyle, GameCatalog.Hex("#d4b4be"), 0.8f);
+                Texture2D hdrIc = PixelSpriteFactory.GetUiIcon("stat_aura");
+                if (hdrIc != null)
+                {
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(new Rect(cardR.x + 9f, cardR.y + 6f, 14f, 14f), hdrIc);
+                }
 
-            // Separateur sarcophage sous l'en-tete
-            DrawSarcophagusDivider(new Rect(cardR.x + 8f, cardR.y + 23f, cardR.width - 16f, 4f), false);
-            GUI.color = Color.white;
+                string headerTxt = !string.IsNullOrEmpty(_spiderPreviewLabel)
+                    ? CrimsonLoc.Pick("APERCU : ", "PREVIEW: ", "VISTA: ") + _spiderPreviewLabel
+                    : CrimsonLoc.Pick("GRAPHE AMELIORATIONS", "UPGRADE RADAR", "RADAR MEJORAS");
+                Color hdrCol = !string.IsNullOrEmpty(_spiderPreviewLabel)
+                    ? GameCatalog.Hex("#fde047")
+                    : GameCatalog.Hex("#f2e2e4");
+                DrawShadowedLabel(new Rect(cardR.x + 26f, cardR.y + 4f, cardR.width - 54f, 18f), headerTxt, _spiderTitleStyle, hdrCol, 0.85f);
 
-            DrawSpiderChartBody(
-                new Rect(cardR.x + 4f, cardR.y + 27f, cardR.width - 8f, cardR.height - 46f),
-                _spiderPreviewId);
+                // Bouton visuel [-]
+                DrawShadowedLabel(new Rect(cardR.xMax - 26f, cardR.y + 4f, 20f, 18f), "[-]", _spiderCenterStyle, GameCatalog.Hex("#d4b4be"), 0.8f);
+
+                // Separateur sarcophage sous l'en-tete
+                DrawSarcophagusDivider(new Rect(cardR.x + 8f, cardR.y + 23f, cardR.width - 16f, 4f), false);
+                GUI.color = Color.white;
+
+                DrawSpiderChartBody(
+                    new Rect(cardR.x + 4f, cardR.y + 27f, cardR.width - 8f, cardR.height - 46f),
+                    _spiderPreviewId);
+            }
 
             // Ligne records compacte en pied du Radar deplie (remplace l'ancien sous-onglet STATS)
             string recLine = CrimsonLoc.Pick6(
@@ -275,7 +289,8 @@ namespace CrimsonCampus
                 $"Record: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Boss: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}",
                 $"Recorde: {GameCatalog.FormatNumber(_state.bestRunBlood)}   |   Asc.: {_state.semesters}   |   Chefes: {_state.lifetimeBossesDefeated}   |   {FormatPlayTime(_state.totalPlayTimeSec)}");
             GUI.color = GameCatalog.Hex("#d4b4be");
-            GUI.Label(new Rect(cardR.x + 8f, cardR.yMax - 18f, cardR.width - 16f, 15f), recLine, _spiderCenterStyle);
+            float recordsH = _touchMode ? 48f : 15f;
+            GUI.Label(new Rect(cardR.x + 8f, cardR.yMax - recordsH - 3f, cardR.width - 16f, recordsH), recLine, GrimoireStyle(_spiderCenterStyle, 17));
 
             GUI.color = prevCol;
         }
@@ -398,8 +413,8 @@ namespace CrimsonCampus
                 pulse);
 
             float cx = bodyR.x + bodyR.width * 0.5f;
-            float hexSize = Mathf.Clamp(Mathf.Min(bodyR.height - 54f, bodyR.width * 0.34f), 88f, 104f);
-            float cy = bodyR.y + 17f + hexSize * 0.5f;
+            float hexSize = _touchMode ? 142f : Mathf.Clamp(Mathf.Min(bodyR.height - 54f, bodyR.width * 0.34f), 88f, 104f);
+            float cy = bodyR.y + (_touchMode ? 27f : 17f) + hexSize * 0.5f;
 
             // 1. Texture 8-bit du graphe araignee au centre
             Rect hexR = new Rect(Mathf.Round(cx - hexSize * 0.5f), Mathf.Round(cy - hexSize * 0.5f), hexSize, hexSize);
@@ -429,7 +444,8 @@ namespace CrimsonCampus
             DrawSpiderSideVertex(2, rightX, sideBotY, rightW, false, curSnap, prevSnap, hasRealGainPreview, pulse);
 
             // 3. Legende compacte en bas (Base / Actuel / +Gain)
-            DrawSpiderLegendRow(new Rect(bodyR.x + 4f, bodyR.yMax - 15f, bodyR.width - 8f, 14f), hasRealGainPreview);
+            float legendH = _touchMode ? 24f : 14f;
+            DrawSpiderLegendRow(new Rect(bodyR.x + 4f, bodyR.yMax - legendH - 1f, bodyR.width - 8f, legendH), hasRealGainPreview);
 
             GUI.color = prevCol;
         }
@@ -451,7 +467,8 @@ namespace CrimsonCampus
             bool aboveBase = curSnap.IsAboveBase(axis);
             Color axisCol = HudSpiderChartRenderer.GetAxisColor(axis);
 
-            float iconS = boosted ? 16f : 14f;
+            float iconS = _touchMode ? 23f : boosted ? 16f : 14f;
+            float rowH = _touchMode ? 26f : 16f;
             string lblPart = label + " ";
             string valPart = boosted ? $"{valTxt} ({deltaTxt})" : valTxt;
 
@@ -464,17 +481,17 @@ namespace CrimsonCampus
             if (ic != null)
             {
                 GUI.color = boosted ? Color.Lerp(Color.white, GameCatalog.Hex("#fef08a"), 0.25f + 0.25f * pulse) : Color.white;
-                GUI.DrawTexture(new Rect(sx, y + (16f - iconS) * 0.5f, iconS, iconS), ic);
+                GUI.DrawTexture(new Rect(sx, y + (rowH - iconS) * 0.5f, iconS, iconS), ic);
             }
 
             float tx = sx + iconS + 4f;
             Color lblCol = boosted ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#dfd2d8");
-            DrawShadowedLabel(new Rect(tx, y, lblW + 2f, 16f), lblPart, _spiderAxisLabelLeftStyle, lblCol, 0.85f);
+            DrawShadowedLabel(new Rect(tx, y, lblW + 2f, rowH), lblPart, _spiderAxisLabelLeftStyle, lblCol, 0.85f);
 
             Color valCol = boosted
                 ? GameCatalog.Hex("#fde047")
                 : (aboveBase ? axisCol : GameCatalog.Hex("#94a3b8"));
-            DrawShadowedLabel(new Rect(tx + lblW, y, valW + 4f, 16f), valPart, _spiderAxisValLeftStyle, valCol, 0.85f);
+            DrawShadowedLabel(new Rect(tx + lblW, y, valW + 4f, rowH), valPart, _spiderAxisValLeftStyle, valCol, 0.85f);
         }
 
         private void DrawSpiderSideVertex(
@@ -495,7 +512,8 @@ namespace CrimsonCampus
             bool aboveBase = curSnap.IsAboveBase(axis);
             Color axisCol = HudSpiderChartRenderer.GetAxisColor(axis);
 
-            float iconS = boosted ? 17f : 15f;
+            float iconS = _touchMode ? 23f : boosted ? 17f : 15f;
+            float labelH = _touchMode ? 23f : 14f;
             float iconGap = 4f;
             float textW = Mathf.Max(36f, w - iconS - iconGap);
 
@@ -506,20 +524,20 @@ namespace CrimsonCampus
             if (ic != null)
             {
                 GUI.color = boosted ? Color.Lerp(Color.white, GameCatalog.Hex("#fef08a"), 0.25f + 0.25f * pulse) : Color.white;
-                GUI.DrawTexture(new Rect(iconX, y + (29f - iconS) * 0.5f, iconS, iconS), ic);
+                GUI.DrawTexture(new Rect(iconX, y + (labelH * 2f + 1f - iconS) * 0.5f, iconS, iconS), ic);
             }
 
             GUIStyle lblSt = isLeftSide ? _spiderAxisLabelRightStyle : _spiderAxisLabelLeftStyle;
             GUIStyle valSt = isLeftSide ? _spiderAxisValRightStyle : _spiderAxisValLeftStyle;
 
             Color lblCol = boosted ? GameCatalog.Hex("#fde047") : GameCatalog.Hex("#dfd2d8");
-            DrawShadowedLabel(new Rect(textX, y, textW, 14f), label, lblSt, lblCol, 0.85f);
+            DrawShadowedLabel(new Rect(textX, y, textW, labelH), label, lblSt, lblCol, 0.85f);
 
             string displayVal = boosted ? $"{valTxt} {deltaTxt}" : valTxt;
             Color valCol = boosted
                 ? GameCatalog.Hex("#fde047")
                 : (aboveBase ? axisCol : GameCatalog.Hex("#94a3b8"));
-            DrawShadowedLabel(new Rect(textX, y + 14f, textW, 15f), displayVal, valSt, valCol, 0.85f);
+            DrawShadowedLabel(new Rect(textX, y + labelH, textW, labelH + 1f), displayVal, valSt, valCol, 0.85f);
         }
 
         private void DrawSpiderLegendRow(Rect r, bool hasPreview)
@@ -532,11 +550,11 @@ namespace CrimsonCampus
 
             float w1 = 11f + _spiderLegendStyle.CalcSize(new GUIContent(baseLbl)).x;
             float w2 = 11f + _spiderLegendStyle.CalcSize(new GUIContent(curLbl)).x;
-            float w3 = 11f + _spiderLegendStyle.CalcSize(new GUIContent(prevLbl)).x;
+            float w3 = _touchMode ? 0f : 11f + _spiderLegendStyle.CalcSize(new GUIContent(prevLbl)).x;
             float gap = 10f;
             float totalW = w1 + w2 + w3 + gap * 2f;
             float x = r.x + Mathf.Max(0f, (r.width - totalW) * 0.5f);
-            float swY = r.y + 3f;
+            float swY = r.y + (_touchMode ? 8f : 3f);
 
             // Base swatch (argent)
             GUI.color = new Color(0.82f, 0.86f, 0.95f, 0.92f);
@@ -551,6 +569,8 @@ namespace CrimsonCampus
             GUI.color = GameCatalog.Hex("#fda4af");
             GUI.Label(new Rect(x + 10f, r.y, w2 - 9f, r.height), curLbl, _spiderLegendStyle);
             x += w2 + gap;
+
+            if (_touchMode) return;
 
             // Apercu swatch (or)
             Color gold = hasPreview ? GameCatalog.Hex("#fde047") : new Color(0.85f, 0.72f, 0.34f, 0.70f);

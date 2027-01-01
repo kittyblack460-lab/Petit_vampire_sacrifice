@@ -25,7 +25,9 @@ namespace CrimsonCampus
             LandingAction.NewGame,
             LandingAction.Wardrobe,
             LandingAction.Settings,
+#if !UNITY_IOS || UNITY_EDITOR
             LandingAction.Quit
+#endif
         };
 
         private static readonly LandingAction[] LandingActionsFresh =
@@ -33,7 +35,9 @@ namespace CrimsonCampus
             LandingAction.NewGame,
             LandingAction.Wardrobe,
             LandingAction.Settings,
+#if !UNITY_IOS || UNITY_EDITOR
             LandingAction.Quit
+#endif
         };
 
         private const float LandingFadeInDuration = 0.40f;
@@ -123,7 +127,8 @@ namespace CrimsonCampus
             hasSave = HasExistingSave();
             canContinue = CanContinueInProgressRun();
             actions = GetLandingActions(hasSave);
-            rects = LandingArtCatalog.GetButtonRects(hasSave);
+            rects = actions.Length == 3 ? LandingArtCatalog.ButtonRects :
+                actions.Length == 4 ? LandingArtCatalog.ButtonRects4 : LandingArtCatalog.ButtonRects5;
             if (hasSave != _landingLastHadSave || canContinue != _landingLastCanContinue)
             {
                 _landingLastHadSave = hasSave;
@@ -304,10 +309,8 @@ namespace CrimsonCampus
                     break;
                 case LandingAction.Settings:
                     _landingSettingsOpen = true;
-                    _paused = true;
-                    _pausePage = PausePage.Options;
-                    _pauseOptionsTab = 0;
-                    _pauseFocusIdx = 0;
+                    SetPaused(true);
+                    OpenPauseOptionsPage();
                     _audio?.Play("buy");
                     break;
                 case LandingAction.Quit:
@@ -348,6 +351,7 @@ namespace CrimsonCampus
             _landingFocusIdx = GetDefaultLandingFocusIdx(GetLandingActions(_landingLastHadSave), _landingLastCanContinue);
             _landingPadRepeatV = 0f;
             _landingTitle?.Reset();
+            _landingChase?.Reset();
             Time.timeScale = 1f;
             _audio?.Play("mystery_chime");
         }
@@ -452,7 +456,7 @@ namespace CrimsonCampus
             _landingTitle?.Draw(stage, _whiteTex);
 
             // 5. Animated Vampire & 8 Charmed Students + hearts (drawn BEHIND the coffin!)
-            _landingChase?.Draw(stage, _whiteTex);
+            _landingChase?.Draw(stage, _state);
 
             // 6. Exact gothic coffin panel on the RIGHT (drawn IN FRONT OF chasing characters!)
             Texture2D coffinTex = LandingSarcophagusArt.GetSarcophagusTexture();
@@ -664,7 +668,7 @@ namespace CrimsonCampus
                 float baseFont = (label.Length >= 13
                     ? (isPrimary ? 18.0f : 16.5f)
                     : (isPrimary ? 22.0f : 19.5f)) * compactScale;
-                _landingBtnLabelStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(baseFont * scaleY));
+                _landingBtnLabelStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(baseFont * scaleY * (_touchMode ? 1.2f : 1f)));
 
                 bool showWardrobeBadge = actions[i] == LandingAction.Wardrobe && wardrobeUnseen > 0;
                 string badgeText = showWardrobeBadge

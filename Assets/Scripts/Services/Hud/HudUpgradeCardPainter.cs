@@ -244,10 +244,92 @@ namespace CrimsonCampus
         {
             EnsureUpgradeCardStyles();
 
+            if (_touchMode) return DrawTouchUpgradeCard(spec);
             if (spec.IsDone || spec.IsLocked)
                 return DrawCompactStateUpgradeCard(spec);
 
             return DrawActionableUpgradeCard(spec);
+        }
+
+        // La premiere ligne garde toute la largeur pour les titres traduits.
+        // La colonne d'achat reste fixe quand les bonus passent sur plusieurs lignes.
+        private bool DrawTouchUpgradeCard(UpgradeCardSpec spec)
+        {
+            const float buttonWidth = 144f;
+            bool priced = !spec.IsDone && !spec.IsLocked && !string.IsNullOrEmpty(spec.CurrencyIconKey);
+            bool selected = IsGrimoireCardSelected(_grimoireFrameActionCursor, "card_" + spec.Id, out bool focused);
+            GUIStyle card = selected ? _ucSelectedCardStyle : spec.CanBuy ? _ucBlackCardStyle : _ucDisabledCardStyle;
+            GUILayout.BeginVertical(card);
+            GUILayout.BeginHorizontal();
+            GUILayout.Box(PixelSpriteFactory.GetUiIcon(spec.IconKey), GUIStyle.none, GUILayout.Width(42f), GUILayout.Height(42f));
+            GUILayout.Space(8f);
+            GUILayout.Label(spec.Title, GrimoireStyle(_cardTitleStyle, 25), GUILayout.MinHeight(42f));
+            if (!string.IsNullOrEmpty(spec.LevelBadge))
+                GUILayout.Label(spec.LevelBadge, GrimoireStyle(_ucLevelStyle, 20), GUILayout.MinHeight(42f), GUILayout.Width(126f));
+            GUILayout.EndHorizontal();
+
+            if (spec.MaxLevel > 1) DrawUpgradeLevelBar(spec.Level, spec.MaxLevel, spec.RoleColor);
+            GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            GUILayout.BeginVertical();
+            if (!string.IsNullOrEmpty(spec.LockReason))
+                GUILayout.Label(spec.LockReason, GrimoireStyle(_cardSubStyle, 20));
+            else
+                DrawUpgradeStatBadges(spec.Badges, buttonWidth);
+
+            if (!string.IsNullOrEmpty(spec.Tagline) && !spec.IsLocked)
+                GUILayout.Label(spec.Tagline, GrimoireStyle(_cardSubStyle, 20));
+            GUILayout.EndVertical();
+
+            GUILayout.Space(8f);
+            GUIStyle button = !spec.CanBuy ? _ucDisabledBtnStyle : selected ? _ucSelectedBtnStyle : _ucBlackBtnStyle;
+            bool clicked = DrawGrimoireActionButton("buy_" + spec.Id, "", button, spec.CanBuy, priced,
+                priced && spec.CanBuy && !spec.IsGoldStyle && !spec.DisableBloodFx, true,
+                GUILayout.Width(buttonWidth), GUILayout.Height(priced ? 80f : 66f));
+            Rect btnR = GUILayoutUtility.GetLastRect();
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+            Rect cardR = GUILayoutUtility.GetLastRect();
+            if (Event.current.type == EventType.Repaint)
+            {
+                if (priced) DrawTouchUpgradePrice(btnR, spec);
+                else
+                {
+                    Color status = spec.IsDone ? GameCatalog.Hex("#8ee6b8") : GameCatalog.Hex("#f5dce0");
+                    DrawShadowedLabel(btnR, spec.PriceText, GrimoireStyle(_ucCompactStatusStyle, 20), status);
+                }
+                if (selected) DrawGrimoireCardFocusHighlight(cardR, !spec.CanBuy);
+                if (spec.CanBuy && IsTutorialHighlightUpgradeCard(spec.Id, true))
+                    DrawTutorialInlineHighlight(cardR, btnR);
+            }
+
+            TrackHudHover("card_" + spec.Id, cardR, IsGrimoirePointInViewport(Event.current.mousePosition), false);
+            if (!spec.IsDone && !string.IsNullOrEmpty(spec.PreviewId))
+                RegisterSpiderPreviewCandidate(spec.PreviewId, spec.PreviewLabel ?? spec.Title, cardR, focused);
+            GUILayout.Space(10f);
+            return clicked;
+        }
+
+        private void DrawTouchUpgradePrice(Rect r, UpgradeCardSpec spec)
+        {
+            Color prev = GUI.color;
+            Color accent = spec.CanBuy ? GameCatalog.Hex("#ff8095") : GameCatalog.Hex("#b7afbf");
+            if (spec.CanBuy && spec.CurrencyIconKey == "prestige") accent = GameCatalog.Hex("#f2cc72");
+            GUI.color = accent;
+            DrawRectOutline(r, 2f);
+            DrawShadowedLabel(new Rect(r.x, r.y + 4f, r.width, 34f), spec.PriceText,
+                GrimoireStyle(_priceBtnStyle, 26), spec.CanBuy ? Color.white : accent);
+            GUI.color = Color.white;
+            Texture2D icon = PixelSpriteFactory.GetUiIcon(spec.CurrencyIconKey);
+            if (icon != null) GUI.DrawTexture(new Rect(r.x + 14f, r.y + 40f, 24f, 24f), icon);
+            DrawShadowedLabel(new Rect(r.x + 38f, r.y + 38f, r.width - 44f, 28f), spec.CurrencyLabel,
+                GrimoireStyle(_ucBtnCurrencyStyle, 19), accent);
+            if (!spec.CanBuy)
+            {
+                GUI.color = accent;
+                GUI.DrawTexture(new Rect(r.x + 6f, r.yMax - 9f, (r.width - 12f) * Mathf.Clamp01(spec.CostProgress01), 4f), _whiteTex);
+            }
+            GUI.color = prev;
         }
 
         // State 3 - Compact Locked / Done (~42-46px tall, muted, zero clutter)

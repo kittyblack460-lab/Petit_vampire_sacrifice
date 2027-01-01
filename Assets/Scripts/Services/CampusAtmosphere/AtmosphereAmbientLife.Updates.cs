@@ -15,7 +15,7 @@ namespace CrimsonCampus
         private static readonly Color EmberMidFlame = new Color(0.976f, 0.451f, 0.086f, 1f);
         private static readonly Color EmberDarkAsh = new Color(0.745f, 0.071f, 0.235f, 1f);
 
-        internal void UpdateFireflies(float dt, Vector2 cameraPos)
+        internal void UpdateFireflies(float dt, Vector2 cameraPos, Vector2 viewHalf)
         {
             int vfxLvl = CrimsonVfxSettings.VfxLevel;
             Color moodTint = Color.Lerp(FireflyNormalTint, FireflyMoonTint, _ctx.BloodMoonBlend * 0.62f);
@@ -32,6 +32,13 @@ namespace CrimsonCampus
                 }
 
                 bool visible = CrimsonVfxSettings.AllowAmbientEmitterTick(i);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+                // Les lucioles des lampes restent dans leur orbite. Garder les errantes
+                // actives hors champ pour qu'elles puissent revenir dans la vue.
+                if (!ff.IsAmbientWanderer && (Mathf.Abs(ff.Anchor.x - cameraPos.x) > viewHalf.x + 2.5f
+                    || Mathf.Abs(ff.Anchor.y - cameraPos.y) > viewHalf.y + 2.5f))
+                    visible = false;
+#endif
                 if (ff.Sr.enabled != visible) ff.Sr.enabled = visible;
                 if (!visible) continue;
 

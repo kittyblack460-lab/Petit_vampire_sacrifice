@@ -253,7 +253,7 @@ namespace CrimsonCampus
             if (_hintStyle == null || _hintSource != source)
             {
                 _hintSource = source;
-                _hintStyle = new GUIStyle(source) { alignment = TextAnchor.MiddleRight, fontSize = 11 };
+                _hintStyle = new GUIStyle(source) { alignment = TextAnchor.MiddleRight, fontSize = Application.isMobilePlatform ? 20 : 11 };
             }
 
             float alpha = Mathf.Clamp01((_time - SkipUnlockTime) / 0.45f)
@@ -263,7 +263,9 @@ namespace CrimsonCampus
             string pad = CrimsonGamepad.IsConnected ? CrimsonGamepadLabels.Confirm() : null;
             GUI.color = new Color(0.86f, 0.76f, 0.79f, alpha);
             GUI.Label(
-                new Rect(uiW - 290f, uiH - 30f, 274f, 20f),
+                Application.isMobilePlatform ? new Rect(uiW - 414f, uiH - 52f, 394f, 40f) : new Rect(uiW - 290f, uiH - 30f, 274f, 20f),
+                Application.isMobilePlatform ? CrimsonLoc.Pick6("Toucher pour passer", "Tap to skip", "Toca para omitir",
+                    "Tippen zum Überspringen", "Tocca per saltare", "Toque para pular") :
                 CrimsonLoc.Pick6(
                     $"Cliquer ou [{pad ?? "ESPACE"}] pour passer",
                     $"Click or [{pad ?? "SPACE"}] to skip",

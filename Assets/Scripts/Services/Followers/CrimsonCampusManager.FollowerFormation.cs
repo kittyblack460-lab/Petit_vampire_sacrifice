@@ -6,6 +6,54 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
+        // Une suiveuse est plus rapide que le joueur. Arrivee a moins de 0,16 de sa place,
+        // elle s'arrete souvent une image sur quatre. Garder la marche entre ces petits pas
+        // sans changer sa position de jeu, les collisions ou le placement de la meute.
+        private struct FollowerPose
+        {
+            public Vector2 Position;
+            public int View;
+            public bool Walking => _hold > 0f;
+            public int Direction => View == 2 ? 0 : View == 6 ? 1 : (View >= 3 && View <= 5 ? 2 : 3);
+            private bool _ready;
+            private float _hold, _turn;
+            private int _pending;
+
+            public void Advance(Vector2 position, Vector2 step, float dt)
+            {
+                if (!_ready || step.sqrMagnitude > 9f)
+                {
+                    Position = position;
+                    _ready = true;
+                    _turn = _hold = 0f;
+                    if (step.sqrMagnitude > 9f) return;
+                }
+                // Lissage borne a la tolerance de la formation, sans retard apres un replacement.
+                Vector2 lag = (Position - position) * Mathf.Exp(-dt * 28f);
+                Position = lag.sqrMagnitude < 0.000001f ? position : position + Vector2.ClampMagnitude(lag, 0.16f);
+                if (step.sqrMagnitude <= 0.000001f)
+                {
+                    _hold = Mathf.Max(0f, _hold - dt);
+                    return;
+                }
+
+                int next = DirectionalArt.Facing(step, View, Walking);
+                if (!Walking || next == View)
+                {
+                    View = next;
+                    _turn = 0f;
+                }
+                else
+                {
+                    // Une correction d'evitement isolee ne doit pas retourner le personnage.
+                    if (_pending != next) { _pending = next; _turn = 0f; }
+                    _turn += Mathf.Min(dt, 0.033f);
+                    if (_turn >= 0.045f) { View = next; _turn = 0f; }
+                }
+                _hold = 0.13f;
+            }
+        }
+
         private void CollectGirl(GirlEntity g, int roamingIndex, float heartDelay = 0f)
         {
             _roamingGirls.RemoveAt(roamingIndex);
@@ -28,6 +76,7 @@ namespace CrimsonCampus
             if (_followers.Count < MaxVisibleFollowers)
             {
                 g.Following = true;
+                g.Mood.Follow = default;
                 g.CharmProgress = 0f;
                 g.LockedFeedbackCooldown = 0f;
                 g.StuckTimer = 0f;
@@ -123,6 +172,7 @@ namespace CrimsonCampus
 
         private void UpdateFollowersFormation(float dt)
         {
+            if (IsAscensionAnimActive()) return;
             RefillVisiblePack(dt);
             int count = _followers.Count;
             if (count <= 0) return;
@@ -137,10 +187,12 @@ namespace CrimsonCampus
             Vector2 anchorPos = playerInTree ? treeCenter : _playerPos;
             bool usePlayerFlow = !playerInTree && !victoryCeremony;
             int aStarBudget = 4;
+            CrowdGrid grid = BeginCrowdGrid(_followers);
 
             for (int i = 0; i < count; i++)
             {
                 GirlEntity f = _followers[i];
+                Vector2 beforeMove = f.Pos;
                 Vector2 rawSlot;
                 if (playerInTree)
                 {
@@ -164,19 +216,7 @@ namespace CrimsonCampus
                     ? (IsPointBlocked(rawSlot.x, rawSlot.y, FollowerNavPad) ? FindSafeWalkablePos(rawSlot, FollowerNavPad) : rawSlot)
                     : ResolveSafeFollowerSlot(rawSlot, anchorPos, FollowerNavPad);
 
-                Vector2 sep = Vector2.zero;
-                for (int j = 0; j < count; j++)
-                {
-                    if (i == j) continue;
-                    Vector2 diff = f.Pos - _followers[j].Pos;
-                    float sqr = diff.sqrMagnitude;
-                    if (sqr > 0.0001f && sqr < PackSeparation * PackSeparation)
-                    {
-                        float d = Mathf.Sqrt(sqr);
-                        sep += (diff / d) * (PackSeparation - d) * 0.7f;
-                    }
-                }
-
+                Vector2 sep = CrowdSeparation(_followers, i, true, grid);
                 Vector2 target = slot + sep;
                 if (IsPointBlocked(target.x, target.y, FollowerNavPad))
                     target = slot;
@@ -290,8 +330,6 @@ namespace CrimsonCampus
                     f.Moving = moved;
                     if (moved)
                     {
-                        f.WalkTimer += dt * (playerInTree ? 15.5f : (victoryCeremony ? 11.0f : 9.5f));
-                        f.Frame = Mathf.FloorToInt(f.WalkTimer) % 4;
                         f.Dir = Mathf.Abs(actualDelta.x) > Mathf.Abs(actualDelta.y)
                             ? (actualDelta.x > 0f ? 3 : 2)
                             : (actualDelta.y > 0f ? 1 : 0);
@@ -322,19 +360,35 @@ namespace CrimsonCampus
                     }
                 }
 
-                f.Go.transform.position = new Vector3(f.Pos.x, f.Pos.y, 0f);
+                grid?.Move(i, f.Pos);
+                bool walking = f.Moving;
+                Vector2 drawn = f.Pos;
+                if (usePlayerFlow)
+                {
+                    f.Mood.Follow.Advance(f.Pos, f.Pos - beforeMove, dt);
+                    drawn = f.Mood.Follow.Position;
+                    walking = f.Mood.Follow.Walking;
+                    if (walking) f.Dir = f.Mood.Follow.Direction;
+                }
+                else f.Mood.Follow = default;
+                if (walking)
+                {
+                    f.WalkTimer += dt * (playerInTree ? 15.5f : (victoryCeremony ? 11.0f : 9.5f));
+                    f.Frame = Mathf.FloorToInt(f.WalkTimer) % 4;
+                }
+                f.Go.transform.position = drawn;
                 float bob = playerInTree
                     ? Mathf.Abs(Mathf.Sin(Time.time * 14f + f.Seed)) * 0.11f
-                    : (f.Moving
+                    : (walking
                         ? Mathf.Abs(Mathf.Sin(f.WalkTimer * Mathf.PI * 0.5f)) * 0.055f
                         : (victoryCeremony
                             ? Mathf.Abs(Mathf.Sin(Time.time * 6.5f + f.Seed)) * 0.09f
                             : Mathf.Sin(Time.time * 3.5f + f.Seed) * 0.025f));
                 f.Go.transform.localScale = GirlSquash(1f - bob * 0.45f, 1f + bob);
                 Color tint = slowMoActive ? Color.Lerp(Color.white, new Color(1.0f, 0.88f, 0.54f, 1f), 0.30f) : Color.white;
-                int order = ApplyCrowdClarity(f, Mathf.RoundToInt(-f.Pos.y * 100f), dt, ref tint);
+                int order = ApplyCrowdClarity(f, Mathf.RoundToInt(-drawn.y * 100f), dt, ref tint);
                 f.Sr.sortingOrder = order;
-                RefreshGirlSprite(f, true, f.Moving);
+                RefreshGirlSprite(f, true, walking, usePlayerFlow ? dt : -1f);
                 f.Sr.color = tint;
 
                 // Pas de coeur au-dessus des tetes : ceux des yeux suffisent et la foule reste lisible

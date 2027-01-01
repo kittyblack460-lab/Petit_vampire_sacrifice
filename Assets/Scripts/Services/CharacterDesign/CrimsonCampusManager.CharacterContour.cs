@@ -26,6 +26,7 @@ namespace CrimsonCampus
         private void LateUpdateCharacterContour()
         {
             CharacterContour.Purge();
+            DirectionalArt.Tick();
             VampireDressArt.Purge();
             bool active = CharacterContour.Active;
             if (!active && !_contourWasActive) return;
@@ -35,7 +36,12 @@ namespace CrimsonCampus
             bool scene = (_isDead && _deathArt) || (_ascArt && IsAscensionAnimActive());
             if (!IsDashNeonShown()) ApplyContour(_playerSr, true, GetContourMood(), !scene);
             WarmupVampireContour();
-            for (int i = 0; i < _roamingGirls.Count; i++) ApplyContour(_roamingGirls[i]?.Sr);
+            for (int i = 0; i < _roamingGirls.Count; i++)
+            {
+                GirlEntity g = _roamingGirls[i];
+                ApplyContour(g?.Sr);
+                g?.RoseFx?.SyncRim(g.Sr);
+            }
             for (int i = 0; i < _followers.Count; i++) ApplyContour(_followers[i]?.Sr);
             for (int i = 0; i < _enemies.Count; i++)
             {

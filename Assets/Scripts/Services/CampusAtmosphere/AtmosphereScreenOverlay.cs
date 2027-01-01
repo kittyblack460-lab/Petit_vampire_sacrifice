@@ -41,6 +41,11 @@ namespace CrimsonCampus
             float morganaEclipseIntensity = 0f,
             Color? morganaEclipseTint = null)
         {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Aucune interaction dans ces voiles. Les evenements tactiles et Layout
+            // n'ont pas a recalculer les couleurs ni a soumettre les images.
+            if (Event.current.type != EventType.Repaint) return;
+#endif
             EnsureOverlayTextures();
 
             Color prevColor = GUI.color;
@@ -97,11 +102,17 @@ namespace CrimsonCampus
             }
 
             // 1. Subtle atmospheric gothic vignette (adapte Ultrawide + espace Lineaire / OLED)
-            Texture2D vig = VfxSpriteAtlas.GetVignetteTexture();
-            if (vig != null && decorativeVfx)
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Le shader de nuit assombrit deja les bords. Retirer progressivement
+            // la seconde vignette quand il est actif laisse les dangers bien nets.
+            const float nightVignette = 0f;
+#else
+            const float nightVignette = 0.24f;
+#endif
+            float vigAlpha = Mathf.Clamp01(Mathf.Lerp(Mathf.Lerp(0.56f, 0.72f, _ctx.BloodMoonBlend), nightVignette, _ctx.NightShade01) * ovScale * linearOverlayScale);
+            Texture2D vig = decorativeVfx && vigAlpha > 0f ? VfxSpriteAtlas.GetVignetteTexture() : null;
+            if (vig != null)
             {
-                // Le sol porte deja l'ombre des bords : un voile leger suffit, les dangers des coins restent nets
-                float vigAlpha = Mathf.Clamp01(Mathf.Lerp(Mathf.Lerp(0.56f, 0.72f, _ctx.BloodMoonBlend), 0.24f, _ctx.NightShade01) * ovScale * linearOverlayScale);
                 GUI.color = new Color(1f, 1f, 1f, vigAlpha);
                 GUI.DrawTexture(edgeScreen, vig, ScaleMode.StretchToFill);
             }
@@ -113,7 +124,7 @@ namespace CrimsonCampus
                 // Bords seuls : le rouge vient du sol et de la lune (AtmosphereNightStage), plus d'un voile
                 float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.1f);
 
-                if (_flatWhiteTex != null && decorativeVfx)
+                if (_flatWhiteTex != null && decorativeVfx && _ctx.NightShade01 < 1f)
                 {
                     GUI.color = new Color(0.76f, 0.05f, 0.18f, 0.012f * (1f - _ctx.NightShade01) * moonIntensity * ovScale);
                     GUI.DrawTexture(fullScreen, _flatWhiteTex, ScaleMode.StretchToFill);

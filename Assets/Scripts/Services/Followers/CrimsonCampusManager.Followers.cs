@@ -185,11 +185,26 @@ namespace CrimsonCampus
             if (attractActive && _roamingGirls.Count > 0)
                 UpdateEnemyNavFlowField();
 
+            CrowdGrid grid = attractActive ? BeginCrowdGrid(_roamingGirls) : null;
+            bool cullSprites = _touchMode && _cam != null;
+            Rect visibleArea = default;
+            if (cullSprites)
+            {
+                Vector2 center = _cam.transform.position;
+                float halfH = _cam.orthographicSize;
+                // Marge pour la taille des personnages, le dash et le mouvement de camera.
+                Vector2 half = new Vector2(halfH * _cam.aspect + 6f, halfH + 6f);
+                visibleArea = new Rect(center - half, 2f * half);
+            }
             for (int i = _roamingGirls.Count - 1; i >= 0; i--)
             {
                 GirlEntity g = _roamingGirls[i];
+                if (InAscensionClearing(g.Pos)) continue;
                 if (UpdatePanickedRoamingGirl(g, dt))
+                {
+                    grid?.Move(i, g.Pos);
                     continue;
+                }
                 float dist = Vector2.Distance(g.Pos, _playerPos);
                 bool canWoo = !IsPlayerInTree();
 
@@ -206,6 +221,7 @@ namespace CrimsonCampus
 
                     if (g.CharmProgress >= 1f)
                     {
+                        grid?.Remove(i);
                         CollectGirl(g, i);
                         continue;
                     }
@@ -224,7 +240,7 @@ namespace CrimsonCampus
                     }
                     else if (attractActive)
                     {
-                        MoveAttractedRoamingGirl(g, i, dist, auraR, attractSpeed, dt);
+                        MoveAttractedRoamingGirl(g, i, dist, auraR, attractSpeed, dt, grid);
                     }
                     else
                     {
@@ -306,7 +322,11 @@ namespace CrimsonCampus
                     }
                 }
 
+                grid?.Move(i, g.Pos);
                 g.Go.transform.position = new Vector3(g.Pos.x, g.Pos.y, 0f);
+                // La simulation garde sa cadence. Seules les poses hors champ peuvent attendre.
+                if (cullSprites && !g.IsTeddyBearGirl && g.CharmProgress <= 0f && !visibleArea.Contains(g.Pos))
+                    continue;
                 if (g.CharmProgress > 0.01f)
                 {
                     float bob = Mathf.Sin(Time.time * 12f + g.Seed) * 0.05f;
@@ -339,7 +359,7 @@ namespace CrimsonCampus
             }
         }
 
-        private void MoveAttractedRoamingGirl(GirlEntity g, int selfIndex, float dist, float auraR, float attractSpeed, float dt)
+        private void MoveAttractedRoamingGirl(GirlEntity g, int selfIndex, float dist, float auraR, float attractSpeed, float dt, CrowdGrid grid)
         {
             Vector2 toPlayer = _playerPos - g.Pos;
             if (toPlayer.sqrMagnitude < 0.0001f)
@@ -373,18 +393,7 @@ namespace CrimsonCampus
             }
 
             // Douce separation entre etudiantes attirees (reduite en contournement pour passer les angles proprement)
-            Vector2 sep = Vector2.zero;
-            for (int j = 0; j < _roamingGirls.Count; j++)
-            {
-                if (j == selfIndex) continue;
-                Vector2 diff = g.Pos - _roamingGirls[j].Pos;
-                float sqr = diff.sqrMagnitude;
-                if (sqr > 0.0004f && sqr < 0.64f)
-                {
-                    float d = Mathf.Sqrt(sqr);
-                    sep += (diff / d) * ((0.80f - d) * 0.55f);
-                }
-            }
+            Vector2 sep = CrowdSeparation(_roamingGirls, selfIndex, false, grid);
 
             if (sep.sqrMagnitude > 0.0004f)
             {

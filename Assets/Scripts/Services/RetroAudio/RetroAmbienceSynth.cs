@@ -136,6 +136,11 @@ namespace CrimsonCampus
             _source.volume = 0f;
         }
 
+        internal void RestoreClip(AudioClip clip)
+        {
+            if (_source != null && _source.clip == null && clip != null) _source.clip = clip;
+        }
+
         // Leger gonflement d'atmosphere lors des evenements dramatiques (lune, boss, menace, sacrifice).
         public void PulseTension(float amount)
         {

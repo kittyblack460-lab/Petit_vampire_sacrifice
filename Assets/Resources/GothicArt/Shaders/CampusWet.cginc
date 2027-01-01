@@ -63,10 +63,23 @@ float3 WetReflect(float2 w, float still, out float3 glow)
 {
     float3 sum = 0;
     glow = 0;
+    #if defined(SHADER_API_MOBILE) || defined(CAMPUS_MOBILE_RELIEF)
+    // Au debut et a la fin d'une averse, les deux sorties sont nulles.
+    UNITY_BRANCH
+    if (_WetState.y <= 0.0 || (_WetRain.y < 0.5 && _WetRain.w < 0.5)) return sum;
+    #endif
     float row = floor(w.y * WET_PPU * 0.5);
     float time = _WetState.z;
+    #if defined(SHADER_API_MOBILE) || defined(CAMPUS_MOBILE_RELIEF)
+    // Les aretes recoivent la couleur des lampes meme loin des trainees. Seules
+    // les trainees ont besoin des huit hachages de l'ondulation et du decoupage.
+    float wob = 0.0;
+    float ragged = 0.0;
+    bool sampledRow = false;
+    #else
     float wob = WetWobble(w);
     float ragged = wetNoise(float2(row * 0.83, time * 1.7 + 40.0));
+    #endif
     int count = (int)_WetRain.y;
 
     [loop]
@@ -82,10 +95,22 @@ float3 WetReflect(float2 w, float still, out float3 glow)
         float reach = a.z * 3.2 + 0.2;
         if (t <= 0.0 || t >= 1.0 || abs(w.x - a.x) > reach) continue;
 
+        #if defined(SHADER_API_MOBILE) || defined(CAMPUS_MOBILE_RELIEF)
+        UNITY_BRANCH
+        if (!sampledRow)
+        {
+            wob = WetWobble(w);
+            ragged = wetNoise(float2(row * 0.83, time * 1.7 + 40.0));
+            sampledRow = true;
+        }
+        #endif
         float4 b = _WetSrcB[i];
         float dx = abs(w.x - a.x + wob * (0.35 + t));
         float hw = a.z * (0.60 + 0.65 * t) * (0.50 + 0.90 * ragged);
         float shape = dx < hw ? 1.0 : (dx < hw * 1.6 + 0.03 ? 0.46 : (dx < hw * 2.3 + 0.06 ? 0.17 : 0.0));
+        #if defined(SHADER_API_MOBILE) || defined(CAMPUS_MOBILE_RELIEF)
+        if (shape == 0.0) continue;
+        #endif
 
         float along = t < b.w ? smoothstep(0.0, b.w, t) * 0.55 + 0.45 : 1.0 - smoothstep(b.w, 1.0, t);
         along *= smoothstep(0.0, 0.05, t);
@@ -97,6 +122,9 @@ float3 WetReflect(float2 w, float still, out float3 glow)
 
     if (_WetRain.w > 0.5)
     {
+        #if defined(SHADER_API_MOBILE) || defined(CAMPUS_MOBILE_RELIEF)
+        if (!sampledRow) wob = WetWobble(w);
+        #endif
         float2 q = (w - _WetImageRect.xy + float2(wob * 1.6, 0.0)) / _WetImageRect.zw;
         if (abs(q.x) < 1.0 && abs(q.y) < 1.0)
         {

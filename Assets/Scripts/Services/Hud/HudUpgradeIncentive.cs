@@ -10,7 +10,6 @@ namespace CrimsonCampus
         private float _upgradeIncentiveAnimT;
         private bool _upgradeIncentiveStylesInit;
         private GUIStyle _upgradeIncentiveTitleStyle;
-        private GUIStyle _upgradeIncentiveSubStyle;
         private GUIStyle _upgradeIncentiveKeyStyle;
         private GUIStyle _upgradeIncentiveCountStyle;
 
@@ -39,14 +38,6 @@ namespace CrimsonCampus
                 clipping = TextClipping.Clip
             };
 
-            _upgradeIncentiveSubStyle = new GUIStyle(_smallStyle)
-            {
-                fontSize = 11,
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = false,
-                clipping = TextClipping.Clip
-            };
-
             _upgradeIncentiveKeyStyle = new GUIStyle(_keyStyle)
             {
                 fontSize = 11,
@@ -65,7 +56,7 @@ namespace CrimsonCampus
         private bool HasAffordableBloodUpgrade()
         {
             if (_state == null) return false;
-            if (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
+            if (!_touchMode && !IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
             if (!IsDashUnlocked() && _state.blood >= BatDashUnlockCost) return true;
             foreach (RepeatableUpgrade rep in GameCatalog.RepeatableUpgrades)
             {
@@ -80,7 +71,7 @@ namespace CrimsonCampus
             for (int i = 0; i < GameCatalog.PowerEvolutions.Length; i++)
             {
                 PowerEvolutionDef evo = GameCatalog.PowerEvolutions[i];
-                if (!IsPowerEvolutionOwned(evo.Id)
+                if (IsShopEvolutionVisible(evo) && !IsPowerEvolutionOwned(evo.Id)
                     && CrimsonBalance.IsRankUnlocked(_state, evo.RequiredRank)
                     && IsPowerEvolutionPrereqMet(evo)
                     && _state.blood >= evo.Cost)
@@ -100,7 +91,7 @@ namespace CrimsonCampus
         private bool HasPriorityUpgradeIncentive()
         {
             if (_state == null) return false;
-            if (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
+            if (!_touchMode && !IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
             if (!IsDashUnlocked() && _state.blood >= BatDashUnlockCost) return true;
             double wolfThresh = CrimsonBalance.CalcWerewolfBloodThreshold(_state);
             if (!_state.eternalNightAchieved && wolfThresh > 0.0 && _state.blood >= wolfThresh * 0.75 && HasAffordableBloodUpgrade())
@@ -110,7 +101,7 @@ namespace CrimsonCampus
 
         private bool ShouldShowUpgradeIncentive()
         {
-            return _state != null
+            return !_touchMode && _state != null
                 && _state.tutorialCompleted
                 && !_drawerOpen
                 && !_paused
@@ -129,7 +120,7 @@ namespace CrimsonCampus
 
         private Rect GetUpgradeIncentiveRect(Rect dock)
         {
-            float w = Mathf.Min(318f, UiW - 28f);
+            float w = Mathf.Min(256f, UiW - 28f);
             float h = 48f;
             float lift = 10f;
 
@@ -277,7 +268,7 @@ namespace CrimsonCampus
             Color countTextCol = new Color(0.08f, 0.02f, 0.07f, alpha);
             GUI.color = countTextCol;
             string countTxt = readyCount > 9 ? "+9" : "+" + readyCount;
-            GUI.Label(countR, countTxt + " " + CrimsonLoc.Pick("PRET", "NEW", "NV"), _upgradeIncentiveCountStyle);
+            GUI.Label(countR, countTxt, _upgradeIncentiveCountStyle);
 
             // Pastille touche clavier / manette en bas a droite
             string keyHint = _usingGamepad ? CrimsonGamepadLabels.SelectShort() : "TAB";
@@ -292,57 +283,14 @@ namespace CrimsonCampus
             GUI.color = Color.Lerp(primaryAccent, Color.white, 0.45f) * new Color(1f, 1f, 1f, alpha);
             GUI.Label(keyR, "[" + keyHint + "]", _upgradeIncentiveKeyStyle);
 
-            // 8. Texte 2 lignes haute lisibilite au centre
             float textX = iconBoxX + 49f;
-            float textW = Mathf.Max(80f, rightX - textX - 6f);
-            string bloodTxt = GameCatalog.FormatNumber(_state.blood);
-
             string title = urgentBlood
-                ? CrimsonLoc.Pick("DEPENSE TON SANG !", "SPEND YOUR BLOOD!", "GASTA TU SANGRE!")
-                : CrimsonLoc.Pick("AMELIORER VAMPIRE !", "UPGRADE VAMPIRE!", "MEJORA VAMPIRO!");
-
-            string sub;
-            if (urgentBlood)
-            {
-                sub = CrimsonLoc.Pick6(
-                    $"{bloodTxt} Sang  |  Loup proche !",
-                    $"{bloodTxt} Blood  |  Wolf near!",
-                    $"{bloodTxt} Sangre  |  Lobo cerca!",
-                    $"{bloodTxt} Blut  |  Wolf nah!",
-                    $"{bloodTxt} Sangue  |  Lupo vicino!",
-                    $"{bloodTxt} Sangue  |  Lobo perto!");
-            }
-            else
-            {
-                string countLabel = readyCount == 1
-                    ? CrimsonLoc.Pick("1 dispo", "1 ready", "1 lista")
-                    : CrimsonLoc.Pick6($"{readyCount} dispos", $"{readyCount} ready", $"{readyCount} listas", $"{readyCount} bereit", $"{readyCount} pronti", $"{readyCount} prontas");
-                sub = CrimsonLoc.Pick6(
-                    $"{countLabel}  |  {bloodTxt} Sang",
-                    $"{countLabel}  |  {bloodTxt} Blood",
-                    $"{countLabel}  |  {bloodTxt} Sangre",
-                    $"{countLabel}  |  {bloodTxt} Blut",
-                    $"{countLabel}  |  {bloodTxt} Sangue",
-                    $"{countLabel}  |  {bloodTxt} Sangue");
-            }
-
+                ? CrimsonLoc.Pick6("Loup proche", "Wolf nearby", "Lobo cerca", "Wolf nahe", "Lupo vicino", "Lobo perto")
+                : CrimsonLoc.Pick6("Améliorer", "Upgrade", "Mejorar", "Verbessern", "Migliora", "Melhorar");
             Color titleCol = Color.Lerp(primaryAccent, Color.white, 0.25f + hov * 0.25f);
             titleCol.a = alpha;
-            DrawShadowedLabel(
-                new Rect(textX, r.y + 6f, textW, 19f),
-                title,
-                _upgradeIncentiveTitleStyle,
-                titleCol,
-                0.92f * alpha);
-
-            Color subCol = urgentBlood ? GameCatalog.Hex("#ffd1d9") : GameCatalog.Hex("#f7e8ec");
-            subCol.a = 0.96f * alpha;
-            DrawShadowedLabel(
-                new Rect(textX, r.y + 25f, textW, 17f),
-                sub,
-                _upgradeIncentiveSubStyle,
-                subCol,
-                0.86f * alpha);
+            DrawShadowedLabel(new Rect(textX, r.y, rightX - textX - 4f, r.height),
+                title, _upgradeIncentiveTitleStyle, titleCol, 0.92f * alpha);
 
             if (GUI.Button(r, GUIContent.none, GUIStyle.none))
             {

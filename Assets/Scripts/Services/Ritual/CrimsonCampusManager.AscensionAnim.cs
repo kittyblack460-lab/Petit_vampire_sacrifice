@@ -36,6 +36,24 @@ namespace CrimsonCampus
         private bool _ascAtAltar;
         private int _ascPendingRoses;
         private bool _ascResetInProgress;
+        private float _rebirthGrace;
+        private Vector2? _pendingRebirthHunt;
+
+        private bool AreThreatsHeldByRebirth() => _rebirthGrace > 0f || _ascResetInProgress
+            || _ascPhase >= AscensionAnimPhase.NextRunBloodPool;
+
+        // Le delai ne s'ecoule que quand le joueur a repris la main, hors menus.
+        private void TickRebirthGrace(float dt)
+        {
+            if (_rebirthGrace <= 0f) return;
+            _rebirthGrace = Mathf.Max(0f, _rebirthGrace - dt);
+            if (_rebirthGrace == 0f && _pendingRebirthHunt.HasValue)
+            {
+                Vector2 origin = _pendingRebirthHunt.Value;
+                _pendingRebirthHunt = null;
+                TriggerVarehimFromTeddyGirl(origin);
+            }
+        }
         private Vector2 _ascOriginPos;
 
         // Snapshot of cosmetic look during the sacrifice half (before run resets)
@@ -296,6 +314,7 @@ namespace CrimsonCampus
 
             if (IsAscensionAnimActive())
             {
+                UpdateAscensionCrowd(dt);
                 TickRebirthBeats();
                 ResetAscensionArtTransform();
                 ApplyAscensionPlayerVisuals();
@@ -649,6 +668,7 @@ namespace CrimsonCampus
 
         private void FinishAscensionAnimation()
         {
+            _rebirthGrace = 2.5f;
             bool openRelics = _ascOpenRelicsOnComplete;
             int roses = _ascPendingRoses;
             _ascPhase = AscensionAnimPhase.None;

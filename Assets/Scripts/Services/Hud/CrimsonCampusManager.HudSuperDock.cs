@@ -41,6 +41,7 @@ namespace CrimsonCampus
         // Zone fixe (taille max de la rangee) : les tuiles s'animent dedans, alignees en bas
         private Rect GetSuperPowersDockRect()
         {
+            if (_touchMode) return Rect.zero;
             int owned = CountOwnedSuperPowers();
             if (owned <= 0) return Rect.zero;
 

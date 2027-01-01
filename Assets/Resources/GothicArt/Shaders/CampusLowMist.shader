@@ -78,6 +78,11 @@ Shader "Hidden/CrimsonCampus/LowMist"
                 {
                     float2 d = (w - _Clear[i].xy) * float2(1.0, 1.32);
                     float r = _Clear[i].z;
+                    #if defined(SHADER_API_MOBILE)
+                    // Au-dela de la poussee maximale, les deux smoothstep sont nuls.
+                    float reach = r * 1.9 + 0.25;
+                    if (dot(d, d) > reach * reach) continue;
+                    #endif
                     float len = length(d) + (slow - 0.5) * 0.5;
                     open *= 1.0 - _Clear[i].w * smoothstep(r, r * 0.62, len);
                     push += d / max(len, 0.3) * _Clear[i].w * smoothstep(r * 1.9, r * 0.6, len);

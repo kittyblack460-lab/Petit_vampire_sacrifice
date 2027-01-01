@@ -52,13 +52,13 @@ namespace CrimsonCampus
         private void DrawWardrobeRebirthScroll(Rect viewport)
         {
             const float gap = 8f;
-            const float headerH = 22f;
-            const float noteH = 34f;
+            float headerH = _touchMode ? 40f : 22f;
+            float noteH = _touchMode ? 78f : 34f;
             int count = WardrobeCatalog.Rebirths.Length;
             int rows = (count + RebirthCols - 1) / RebirthCols;
             float innerW = viewport.width - 4f;
             float tileW = Mathf.Floor((innerW - gap * (RebirthCols - 1) - 4f) / RebirthCols);
-            float tileH = Mathf.Clamp((viewport.height - headerH - noteH - 14f - gap * (rows - 1)) / rows, 96f, 190f);
+            float tileH = _touchMode ? 196f : Mathf.Clamp((viewport.height - headerH - noteH - 14f - gap * (rows - 1)) / rows, 96f, 190f);
             float gridH = tileH * rows + gap * (rows - 1);
             float totalH = headerH + gridH + noteH + 14f;
             bool scrolls = totalH > viewport.height + 0.5f;
@@ -70,7 +70,7 @@ namespace CrimsonCampus
                 float rowY = headerH + 6f + _wardrobeFocusIdx / RebirthCols * (tileH + gap);
                 _wardrobeScroll.y = Mathf.Clamp(_wardrobeScroll.y, rowY + tileH + noteH - viewport.height, rowY - headerH);
             }
-            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            BeginWardrobeGrid(viewport, innerW, totalH);
             _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
 
             string title = CrimsonLoc.Pick6("REVEIL APRES L'ASCENSION", "AWAKENING AFTER ASCENSION", "DESPERTAR TRAS LA ASCENSION", "ERWACHEN NACH DEM AUFSTIEG", "RISVEGLIO DOPO L'ASCENSIONE", "DESPERTAR APOS A ASCENSAO");
@@ -92,7 +92,7 @@ namespace CrimsonCampus
                     _rebirthTileStart = Time.unscaledTime;
                 }
                 int frame = aimed ? GetRebirthLoopFrame(scene, _rebirthTileStart) : scene.Poster;
-                Rect art = new Rect(tileR.x + 6f, tileR.y + 6f, tileR.width - 12f, tileR.height - 34f);
+                Rect art = new Rect(tileR.x + 6f, tileR.y + 6f, tileR.width - 12f, tileR.height - (_touchMode ? 64f : 34f));
                 float scale = Mathf.Min(1.5f, art.width / 140f, art.height / 134f); // les ailes montent a 129 px au-dessus des pieds
                 DrawWardrobeDashSprite(VampireDressArt.Get(look, scene.Clip, frame, false), false, art.center.x, art.yMax - 5f * scale, scale, Color.white);
                 if (clicked) SelectWardrobeRebirth(i);
@@ -115,7 +115,7 @@ namespace CrimsonCampus
                     "Estes despertares exigem o vampiro Melhorado 3 (Opcoes, Design).");
             GUI.color = new Color(0.72f, 0.66f, 0.80f, 0.90f);
             GUI.Label(new Rect(6f, headerH + gridH + 10f, innerW - 12f, noteH), note,
-                new GUIStyle(_smallStyle) { alignment = TextAnchor.UpperCenter, fontSize = 10, wordWrap = true });
+                new GUIStyle(_smallStyle) { alignment = TextAnchor.UpperCenter, fontSize = _touchMode ? 21 : 10, wordWrap = true });
             GUI.color = Color.white;
             GUI.EndScrollView();
         }

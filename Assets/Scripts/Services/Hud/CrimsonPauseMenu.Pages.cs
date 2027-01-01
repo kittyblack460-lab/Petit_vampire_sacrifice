@@ -10,31 +10,39 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(0, 0, UiW, UiH), _whiteTex);
             GUI.color = Color.white;
 
+            if (_touchMode && _pausePage == PausePage.Options)
+            {
+                DrawTouchPauseOptions();
+                return;
+            }
+
             float maxW = UiW - 32f;
             float maxH = UiH - 32f;
             bool mainPage = _pausePage == PausePage.Main;
             // Options : taille unique pour que les onglets ne bougent pas sous le curseur
-            float targetW = mainPage ? 420f : 748f;
+            float targetW = mainPage ? (_touchMode ? 676f : 420f) : 748f;
             float targetH = mainPage ? GetPauseMainPageHeight() : 506f;
             float w = Mathf.Min(targetW, maxW);
             float h = Mathf.Min(targetH, maxH);
             Rect r = new Rect((UiW - w) * 0.5f, (UiH - h) * 0.5f, w, h);
             DrawSarcophagusPanel(r, showTopCrest: true, showCornerSkulls: true, showBotGem: true, showCross: false);
 
-            GUIStyle titleStyle = new GUIStyle(_titleStyle) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
+            GUIStyle titleStyle = new GUIStyle(_titleStyle) { fontSize = _touchMode ? 36 : 22, alignment = TextAnchor.MiddleCenter };
             string pageTitle = mainPage ? T("PAUSE") : T("OPTIONS");
-            GUI.Label(new Rect(r.x + 16f, r.y + 12f, w - 32f, 30f), pageTitle, titleStyle);
+            GUI.Label(new Rect(r.x + 16f, r.y + 12f, w - 32f, _touchMode ? 46f : 30f), pageTitle, titleStyle);
 
             // Filet dore discret sous le titre
             Color prev = GUI.color;
             GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.35f);
-            GUI.DrawTexture(new Rect(r.x + 24f, r.y + 46f, w - 48f, 1.5f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x + 24f, r.y + (_touchMode ? 60f : 46f), w - 48f, 1.5f), _whiteTex);
             GUI.color = prev;
 
             if (mainPage)
                 DrawPauseMainPage(r);
             else
                 DrawPauseOptionsPage(r);
+
+            if (_touchMode) return;
 
             // Pied de page discret
             string footer;
@@ -69,14 +77,14 @@ namespace CrimsonCampus
                 new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
         }
 
-        private const float PauseMainButtonsTop = 72f;
-        private const float PauseMainButtonH = 36f;
-        private const float PauseMainButtonGap = 6f;
+        private float PauseMainButtonsTop => _touchMode ? 100f : 72f;
+        private float PauseMainButtonH => _touchMode ? 70f : 36f;
+        private float PauseMainButtonGap => _touchMode ? 10f : 6f;
 
         private float GetPauseMainPageHeight()
         {
-            int count = PauseMainItemCount - (IsMapSwitcherAvailable() ? 0 : 1) - (CanUseTrailerMode() ? 0 : 1);
-            return PauseMainButtonsTop + count * (PauseMainButtonH + PauseMainButtonGap) + 38f;
+            int count = PauseMainItemCount - (IsMapSwitcherAvailable() ? 0 : 1) - (IsPauseMainItemSelectable(PauseItemTrailer) ? 0 : 1);
+            return PauseMainButtonsTop + count * (PauseMainButtonH + PauseMainButtonGap) + (_touchMode ? 18f : 38f);
         }
 
         private void DrawPauseMainPage(Rect r)
@@ -87,11 +95,11 @@ namespace CrimsonCampus
                 Color prevStatusCol = GUI.color;
                 GUI.color = new Color(0.84f, 0.76f, 0.80f, 0.86f);
                 GUI.Label(
-                    new Rect(r.x + 20f, r.y + 50f, r.width - 40f, 18f),
+                    new Rect(r.x + 20f, r.y + (_touchMode ? 63f : 50f), r.width - 40f, _touchMode ? 32f : 18f),
                     CrimsonLoc.Pick6(
                         "Partie sauvegardee", "Game saved", "Partida guardada",
                         "Spiel gespeichert", "Partita salvata", "Jogo salvo"),
-                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
+                    new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = _touchMode ? 23 : 11 });
                 GUI.color = prevStatusCol;
             }
 
@@ -112,7 +120,7 @@ namespace CrimsonCampus
             }
 
             DrawPauseMainItem(r, ref y, "pm_options", T("OPTIONS"), PauseItemOptions);
-            if (CanUseTrailerMode()) DrawPauseMainItem(r, ref y, "pm_trailer", TrailerPauseLabel(_trailerOn), PauseItemTrailer);
+            if (IsPauseMainItemSelectable(PauseItemTrailer)) DrawPauseMainItem(r, ref y, "pm_trailer", TrailerPauseLabel(_trailerOn), PauseItemTrailer);
             DrawPauseMainItem(r, ref y, "pm_quit",
                 CrimsonLoc.Pick("SAUVEGARDER & QUITTER", "SAVE & QUIT", "GUARDAR Y SALIR"), PauseItemQuit);
         }
@@ -122,6 +130,7 @@ namespace CrimsonCampus
             GUIStyle style = _pauseFocusIdx == item
                 ? _btnRedStyle
                 : (highlight ? _btnGoldStyle : _btnDarkStyle);
+            if (_touchMode) style = TouchPauseButtonStyle(style);
             Rect btnR = new Rect(panel.x + 42f, y, panel.width - 84f, PauseMainButtonH);
             y += PauseMainButtonH + PauseMainButtonGap;
             if (DrawPauseMenuButton(id, btnR, label, style, item))
@@ -287,11 +296,9 @@ namespace CrimsonCampus
             }
         }
 
-        private void DrawPauseOptionsTabs(Rect r)
+        private string[] PauseTabLabels()
         {
-            const float padX = 20f;
-            const float gap = 6f;
-            string[] labels =
+            return new[]
             {
                 T("AUDIO"),
                 CrimsonLoc.Pick6("AFFICHAGE", "DISPLAY", "PANTALLA", "ANZEIGE", "SCHERMO", "TELA"),
@@ -301,6 +308,13 @@ namespace CrimsonCampus
                 CrimsonLoc.Pick6("GUIDE", "GUIDE", "GUIA", "ANLEITUNG", "GUIDA", "GUIA"),
                 CrimsonLoc.Pick6("DESIGN", "DESIGN", "DISENO", "DESIGN", "DESIGN", "DESIGN")
             };
+        }
+
+        private void DrawPauseOptionsTabs(Rect r)
+        {
+            const float padX = 20f;
+            const float gap = 6f;
+            string[] labels = PauseTabLabels();
             float tabW = (r.width - padX * 2f - gap * (labels.Length - 1)) / labels.Length;
 
             for (int i = 0; i < labels.Length; i++)

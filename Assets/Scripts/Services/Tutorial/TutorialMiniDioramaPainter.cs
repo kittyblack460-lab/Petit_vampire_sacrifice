@@ -112,7 +112,8 @@ namespace CrimsonCampus
             bool hasRose,
             bool hasWings,
             bool hasKingRegalia,
-            float alpha)
+            float alpha,
+            bool touchMode)
         {
             if (whiteTex == null || alpha <= 0.02f || area.width < 120f || area.height < 36f)
                 return;
@@ -169,12 +170,13 @@ namespace CrimsonCampus
             // --- ZONE GAUCHE : MINI-SCENE PIXEL ART ---
             DrawStageBackdrop(stageR, whiteTex, ColCrimson, 0.45f + 0.42f * altarFlash, alpha);
 
-            Vector2 altarCenter = new Vector2(stageR.xMax - 42f, stageR.yMax - 24f);
-            float altarW = Mathf.Min(56f, stageR.height * 0.82f);
+            Vector2 altarCenter = new Vector2(stageR.xMax - 42f, stageR.yMax - (touchMode ? 28f : 24f));
+            float maxRing = touchMode ? InnerDiameter(stageR, altarCenter) : float.PositiveInfinity;
+            float altarW = Mathf.Min(touchMode ? maxRing * 0.86f : 56f, stageR.height * 0.82f);
             float altarH = altarW * 0.84f;
 
             // Halo cramoisi-or sous l'Autel
-            DrawSoftCircle(altarCenter, altarW * (1.28f + 0.55f * altarFlash), glowTex, whiteTex,
+            DrawSoftCircle(altarCenter, Mathf.Min(maxRing, altarW * (1.28f + 0.55f * altarFlash)), glowTex, whiteTex,
                 new Color(
                     Mathf.Lerp(ColCrimsonBright.r, ColGold.r, altarFlash * 0.45f),
                     Mathf.Lerp(ColCrimsonBright.g, ColGold.g, altarFlash * 0.45f),
@@ -198,9 +200,22 @@ namespace CrimsonCampus
                 float sigS = altarW * (0.86f + 0.14f * altarFlash);
                 Color sigCol = Color.Lerp(ColCrimsonBright, ColGold, altarFlash * 0.80f);
                 sigCol.a = (0.76f + 0.24f * altarFlash) * alpha;
-                DrawRotatedTexture(
-                    new Rect(altarCenter.x - sigS * 0.5f, altarCenter.y - sigS * 0.5f, sigS, sigS),
-                    altarSigil.texture, t * (30f + 75f * altarFlash), sigCol);
+                Rect sigil = new Rect(altarCenter.x - sigS * 0.5f, altarCenter.y - sigS * 0.5f, sigS, sigS);
+                if (touchMode)
+                {
+                    // Pivot fixe sous la mise à l'échelle et le décalage de la zone sûre.
+                    // La lumière suit le sceau à vitesse bornée, sans faire tourner le clip.
+                    GUI.color = sigCol;
+                    GUI.DrawTexture(sigil, altarSigil.texture, ScaleMode.ScaleToFit);
+                    float angle = u * 2f * Mathf.PI;
+                    Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (sigS * 0.43f);
+                    DrawSoftCircle(altarCenter + offset, 8f, glowTex, whiteTex, sigCol);
+                    DrawSoftCircle(altarCenter - offset, 8f, glowTex, whiteTex, sigCol);
+                }
+                else
+                {
+                    DrawRotatedTexture(sigil, altarSigil.texture, t * (30f + 75f * altarFlash), sigCol);
+                }
             }
 
             // Double onde de choc synchronisee lors du grand sacrifice de groupe
@@ -211,7 +226,7 @@ namespace CrimsonCampus
                 {
                     Color c1 = Color.Lerp(ColCream, ColGold, rt1);
                     c1.a = (1f - rt1) * 0.92f * alpha;
-                    DrawShockRing(altarCenter, Mathf.Lerp(altarW * 0.45f, altarW * 1.85f, EaseOutQuad(rt1)), ringTex, c1);
+                    DrawShockRing(altarCenter, Mathf.Lerp(altarW * 0.45f, Mathf.Min(maxRing, altarW * 1.85f), EaseOutQuad(rt1)), ringTex, c1);
                 }
 
                 if (u >= 0.47f)
@@ -219,7 +234,7 @@ namespace CrimsonCampus
                     float rt2 = Mathf.Clamp01((u - 0.47f) / 0.19f);
                     Color c2 = Color.Lerp(ColGold, ColCrimsonBright, rt2);
                     c2.a = (1f - rt2) * 0.82f * alpha;
-                    DrawShockRing(altarCenter, Mathf.Lerp(altarW * 0.40f, altarW * 1.65f, EaseOutQuad(rt2)), ringTex, c2);
+                    DrawShockRing(altarCenter, Mathf.Lerp(altarW * 0.40f, Mathf.Min(maxRing * 0.90f, altarW * 1.65f), EaseOutQuad(rt2)), ringTex, c2);
                 }
             }
 
@@ -241,7 +256,7 @@ namespace CrimsonCampus
 
             // --- ZONE DROITE : COMPTEUR DE SANG ANIME ---
             Vector2 bloodIconCenter = DrawBloodCounterCard(
-                cardR, whiteTex, glowTex, displayBlood, bloodPopT, numFlash, u, loopFade, alpha);
+                cardR, whiteTex, glowTex, displayBlood, bloodPopT, numFlash, u, loopFade, alpha, touchMode);
 
             // --- SALVE DE GOUTTES DE SANG VOLANT ENSEMBLE VERS LE COMPTEUR ---
             DrawMassBloodVolley(altarCenter, bloodIconCenter, u, glowTex, whiteTex, alpha);
@@ -436,7 +451,8 @@ namespace CrimsonCampus
             float numFlash,
             float u,
             float resetFade,
-            float alpha)
+            float alpha,
+            bool touchMode)
         {
             Color border = Color.Lerp(new Color(ColCrimson.r, ColCrimson.g, ColCrimson.b, 0.65f), ColGold, numFlash * 0.80f);
             border.a = (0.65f + 0.35f * numFlash) * alpha;
@@ -444,7 +460,7 @@ namespace CrimsonCampus
 
             if (numFlash > 0.02f)
             {
-                DrawSoftCircle(cardR.center, cardR.width * 0.90f, glowTex, whiteTex,
+                DrawSoftCircle(cardR.center, (touchMode ? cardR.height : cardR.width) * 0.90f, glowTex, whiteTex,
                     new Color(ColCrimsonBright.r, ColCrimsonBright.g, ColCrimsonBright.b, 0.28f * numFlash * alpha));
             }
 
@@ -461,7 +477,13 @@ namespace CrimsonCampus
             Color numCol = Color.Lerp(ColCream, ColGold, numFlash * 0.90f);
             numCol.a = resetFade * alpha;
 
-            if (_counterStyle != null)
+            if (touchMode)
+            {
+                // Rebond local sans changer la matrice du HUD ni son découpage.
+                numR.y -= (popScale - 1f) * 18f;
+                DrawShadowText(numR, numTxt, _counterStyle, numCol, resetFade * alpha);
+            }
+            else if (_counterStyle != null)
             {
                 Matrix4x4 prevM = GUI.matrix;
                 GUIUtility.ScaleAroundPivot(new Vector2(popScale, popScale), new Vector2(numR.x + 18f, numR.center.y));
@@ -474,7 +496,7 @@ namespace CrimsonCampus
             {
                 float ft = (u - 0.63f) / 0.24f;
                 float fa = (1f - ft * ft) * alpha;
-                float fy = cardR.y + 5f - ft * 12f;
+                float fy = cardR.y + 5f - ft * (touchMode ? 4f : 12f);
                 Rect fr = new Rect(numX - 4f, fy, numW, 15f);
                 Color fc = Color.Lerp(ColGold, ColRosePink, ft * 0.55f);
                 fc.a = fa;
@@ -529,6 +551,14 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(r.x, r.yMax - bw, r.width, bw), whiteTex);
             GUI.DrawTexture(new Rect(r.x, r.y, bw, r.height), whiteTex);
             GUI.DrawTexture(new Rect(r.xMax - bw, r.y, bw, r.height), whiteTex);
+        }
+
+        // Un anneau doit rester entier, même lorsque son centre est près du sol.
+        private static float InnerDiameter(Rect bounds, Vector2 center)
+        {
+            float dx = Mathf.Min(center.x - bounds.xMin, bounds.xMax - center.x);
+            float dy = Mathf.Min(center.y - bounds.yMin, bounds.yMax - center.y);
+            return 2f * Mathf.Max(0f, Mathf.Min(dx, dy) - 2f);
         }
 
         private static void DrawSoftCircle(Vector2 center, float diameter, Texture2D glowTex, Texture2D whiteTex, Color col)

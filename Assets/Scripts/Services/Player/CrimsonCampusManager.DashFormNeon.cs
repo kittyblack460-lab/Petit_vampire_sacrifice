@@ -147,7 +147,7 @@ namespace CrimsonCampus
                 {
                     Vector2 a = DashNeonAnchors.Get(GetDashView(), _dashNeonFrame, s);
                     Vector3 local = new Vector3(_dashFormLeft ? -a.x : a.x, a.y + NeonBatDashSpriteService.BodyRise, 0f) / BatDashSpriteService.Ppu;
-                    _dashTubes.Push(s, _playerGo.transform.TransformPoint(local), _dashDir, _dashTubeClock, DashTubePower[_dashNeonFrame], newPose);
+                    _dashTubes.Push(s, _playerSr.transform.TransformPoint(local), _dashDir, _dashTubeClock, DashTubePower[_dashNeonFrame], newPose);
                 }
             }
             if (_dashTubes.Alive) _dashTubes.Draw(_playerGo.transform.parent, _dashTubeClock, _playerSr.sortingOrder - 3);

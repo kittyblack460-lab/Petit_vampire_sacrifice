@@ -71,14 +71,14 @@ namespace CrimsonCampus
             return true;
         }
 
-        private void RefreshGirlSprite(GirlEntity g, bool inLove, bool walking)
+        private void RefreshGirlSprite(GirlEntity g, bool inLove, bool walking, float followDt = -1f)
         {
             if (g.Dir == 2) g.DesignLeft = true;
             else if (g.Dir == 3) g.DesignLeft = false;
 
-            g.Walk.Step(g.Pos, 3f, 7f, 17f);
+            g.Walk.Step(followDt >= 0f ? g.Mood.Follow.Position : g.Pos, 3f, 7f, 17f, followDt);
             CharmHeartEyes.Look look = CharmHeartEyes.Look.V2;
-            Sprite sp = GetGirlMoodSprite(g, inLove, walking);
+            Sprite sp = GetGirlMoodSprite(g, inLove, walking, followDt);
             bool ownBeat = sp != null; // les planches v3 dessinent deja le battement
             if (sp == null) sp = CharacterArtV2.GetGirl(g.Type.Index, inLove, g.DesignLeft, in g.Walk, walking);
             if (sp == null && CharacterDesignArt.Active)
@@ -119,6 +119,7 @@ namespace CrimsonCampus
         {
             switch (kind)
             {
+                case EnemyKind.PackHound: return 7f;
                 case EnemyKind.Werewolf: return 5f;
                 case EnemyKind.WerewolfAlpha: return 5.5f;
                 case EnemyKind.WerewolfBoss: return 7f;
@@ -151,7 +152,7 @@ namespace CrimsonCampus
             }
             if (e.TelegraphTimer > 0f)
                 return Mathf.Clamp(Mathf.FloorToInt((1f - e.TelegraphTimer / Mathf.Max(e.TelegraphDuration, e.TelegraphTimer)) * 5f), 0, 3);
-            return Mathf.FloorToInt(e.AttackAnimTime * 11f);
+            return 7; // dernière image de réception quand le chronomètre du bond atteint zéro
         }
 
         // Six images de souffle ; les yeux ne se ferment (image 4) qu'une fois sur trois, et pas tous les loups ensemble
@@ -163,18 +164,20 @@ namespace CrimsonCampus
         }
 
         // La couronne suit le crane, a l'avant du corps ; cachee pendant l'attaque, ou la tete bouge trop
-        private static void PlaceFenrirCrown(EnemyEntity e, bool attacking)
+        private static void PlaceFenrirCrown(EnemyEntity e, bool attacking, int view = -1)
         {
             if (e.PowerCrestSr == null || !e.PowerCrestSr.enabled) return;
             if (attacking) { e.PowerCrestSr.enabled = false; return; }
             float x = 30f / CharacterArtV2.FenrirPpu;
             float y = 98f / CharacterArtV2.FenrirPpu + Mathf.Sin(Time.time * 7.5f) * 0.04f;
-            e.PowerCrestSr.transform.localPosition = new Vector3(e.Sr.flipX ? -x : x, y, 0f);
+            e.PowerCrestSr.transform.localPosition = new Vector3(view < 0 ? (e.Sr.flipX ? -x : x) : x * Mathf.Cos(view * Mathf.PI / 4f), y, 0f);
         }
 
         private void ApplyEnemyDesign(EnemyEntity e, bool attacking = false, float dt = -1f)
         {
             if (dt < 0f) dt = Time.deltaTime;
+            e.Pose.UsesView = false;
+            TrackEnemyView(e);
             if (TryApplyEnemyPose(e, dt)) return;
             if (!CharacterDesignArt.Active) return;
             string art = CharacterArtV2.Active ? GetEnemyArtName(e.Kind) : null;
@@ -185,6 +188,17 @@ namespace CrimsonCampus
                 e.Walk.Step(e.Pos, running ? GetWolfRunStridePx(e.Kind) : GetEnemyStridePx(e.Kind), wolf ? 9f : 7f, wolf ? 28f : 18f, dt);
                 // L'attaque part toujours de sa premiere image
                 e.AttackAnimTime = attacking ? e.AttackAnimTime + dt : 0f;
+                int view = wolf && attacking ? DirectionalArt.Facing(e.LungeDir, e.Pose.MoveView) : e.Pose.MoveView;
+                if (attacking || !e.Walk.IsStill)
+                {
+                    var clip = attacking ? CharacterArtV2.Anim.Attack : running ? CharacterArtV2.Anim.Run : CharacterArtV2.Anim.Walk;
+                    int pose = !attacking ? e.Walk.Frame : wolf ? GetWolfAttackFrame(e) : Mathf.FloorToInt(e.AttackAnimTime / 0.07f);
+                    if (ShowDirectionalEnemy(e, art, clip, pose, view, e.Kind == EnemyKind.WerewolfBoss))
+                    {
+                        if (e.Kind == EnemyKind.WerewolfBoss) PlaceFenrirCrown(e, attacking, view);
+                        return;
+                    }
+                }
                 if (e.Kind == EnemyKind.WerewolfBoss) PlaceFenrirCrown(e, attacking);
                 Sprite v2 = attacking
                     ? CharacterArtV2.Get(art, CharacterArtV2.Anim.Attack, wolf ? GetWolfAttackFrame(e) : Mathf.FloorToInt(e.AttackAnimTime * 11f))

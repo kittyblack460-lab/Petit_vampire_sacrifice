@@ -48,10 +48,13 @@ namespace CrimsonCampus
             e.Pose.Time = second ? EnemyPoseArt.EliteStep * EnemyPoseArt.EliteSalvo : (gesture == CharacterArtV2.Anim.Throw ? EnemyPoseArt.ReleaseLead : 0f);
             e.Pose.ShotLeft = Mathf.Abs(dir.x) > 0.02f ? dir.x < 0f : e.Sr.flipX;
 
+            e.Pose.ShotView = DirectionalArt.Facing(dir, e.Pose.MoveView);
             Vector2 hand = e.Kind == EnemyKind.Exorcist ? EnemyPoseArt.ExorcistHand
                 : (e.Kind == EnemyKind.Hunter ? EnemyPoseArt.HunterMuzzle
                 : (gesture == CharacterArtV2.Anim.Throw ? EnemyPoseArt.EliteHand : EnemyPoseArt.EliteMuzzle));
-            if (e.Pose.ShotLeft) hand.x = -hand.x;
+            if (DirectionalArt.Get(art, gesture, 0, e.Pose.ShotView) != null)
+                hand = EnemyPoseArt.ReleasePoint(art, gesture, e.Pose.ShotView);
+            else if (e.Pose.ShotLeft) hand.x = -hand.x;
             Vector2 shift = e.Pos + hand / EnemyPoseArt.Ppu - origin;
             for (int i = _projectiles.Count - 1; i >= 0 && _projectiles[i].Pos == origin; i--) _projectiles[i].Muzzle = shift;
         }
@@ -60,6 +63,9 @@ namespace CrimsonCampus
         private static Vector2 GetHolySplashOrigin(EnemyEntity e, Vector2 dir)
         {
             if (GetPoseArt(e) == null) return e.Pos;
+            int view = DirectionalArt.Facing(dir, e.Pose.MoveView);
+            if (DirectionalArt.Get("exorciste", CharacterArtV2.Anim.Throw, 0, view) != null)
+                return e.Pos + EnemyPoseArt.ReleasePoint("exorciste", CharacterArtV2.Anim.Throw, view) / EnemyPoseArt.Ppu - Vector2.up * 0.95f;
             Vector2 hand = EnemyPoseArt.ExorcistHand / EnemyPoseArt.Ppu;
             return e.Pos + new Vector2(dir.x < 0f ? -hand.x : hand.x, hand.y - 0.95f);
         }
@@ -102,7 +108,17 @@ namespace CrimsonCampus
             else if (!e.Pose.HasGesture || !PickShotPose(e, out anim, out frame)) PickWalkPose(e, out anim, out frame);
             e.Pose.Clock += dt;
             e.Pose.Time += dt;
-            ShowEnemyPose(e, art, anim, frame);
+            int view = e.Pose.MoveView;
+            if (anim != CharacterArtV2.Anim.Walk && anim != CharacterArtV2.Anim.Idle)
+            {
+                if (e.Kind == EnemyKind.Varehim)
+                    view = DirectionalArt.Facing(_playerPos - e.Pos, view);
+                else if (e.Pose.HasGesture)
+                    view = e.Pose.ShotView;
+                else
+                    view = DirectionalArt.Facing(e.Kind == EnemyKind.Exorcist ? _playerPos - e.Pos : e.LungeDir, view);
+            }
+            ShowEnemyPose(e, art, anim, frame, view);
             return true;
         }
 
@@ -233,6 +249,7 @@ namespace CrimsonCampus
         // Etourdi : posture affaissee, l'attaque en cours est oubliee
         private static void ApplyEnemyStunPose(EnemyEntity e, float dt)
         {
+            e.Pose.UsesView = false;
             UpdateEnemyRing(e, dt);
             string art = GetPoseArt(e);
             if (art == null) return;
@@ -244,9 +261,17 @@ namespace CrimsonCampus
         // Au pied de l'arbre : il marche ou attend, sans viser. Varehim nargue
         private static void ApplyEnemyTreePose(EnemyEntity e, bool moving, float dt)
         {
+            e.Pose.UsesView = false;
             UpdateEnemyRing(e, dt);
             string art = GetPoseArt(e);
-            if (art == null) return;
+            if (art == null && (!moving || !CharacterArtV2.Active)) return;
+            TrackEnemyView(e);
+            if (art == null)
+            {
+                e.Walk.Step(e.Pos, GetEnemyStridePx(e.Kind), 7f, 18f, dt);
+                ShowDirectionalEnemy(e, GetEnemyArtName(e.Kind), CharacterArtV2.Anim.Walk, e.Walk.Frame, e.Pose.MoveView, e.Kind == EnemyKind.WerewolfBoss);
+                return;
+            }
             e.Walk.Step(e.Pos, 4f, 7f, 18f, dt);
             PickWalkPose(e, out CharacterArtV2.Anim anim, out int frame);
             if (!moving && e.Kind == EnemyKind.Varehim)
@@ -255,12 +280,13 @@ namespace CrimsonCampus
                 frame = Mathf.FloorToInt(e.Pose.Clock * 6.7f);
             }
             e.Pose.Clock += dt;
-            ShowEnemyPose(e, art, anim, frame);
+            ShowEnemyPose(e, art, anim, frame, e.Pose.MoveView);
         }
 
         // Il garde le cote du tir jusqu'a la fin du geste, meme s'il repart de l'autre cote
         private static bool EnemyFacesLeft(EnemyEntity e, bool moveLeft)
         {
+            if (e.Pose.UsesView) return false;
             bool left = e.Pose.HasGesture && e.Kind != EnemyKind.Varehim ? e.Pose.ShotLeft : moveLeft;
             if (e.Pose.LightSr != null) e.Pose.LightSr.flipX = left;
             return left;
@@ -269,8 +295,34 @@ namespace CrimsonCampus
         // =====================================================================
         // AFFICHAGE
         // =====================================================================
-        private static void ShowEnemyPose(EnemyEntity e, string art, CharacterArtV2.Anim anim, int frame)
+        private static void TrackEnemyView(EnemyEntity e)
         {
+            Vector2 step = e.Pos - e.Walk.LastPos;
+            if (step.sqrMagnitude <= 9f)
+                e.Pose.MoveView = DirectionalArt.Facing(step, e.Pose.MoveView, true);
+        }
+
+        private static bool ShowDirectionalEnemy(EnemyEntity e, string art, CharacterArtV2.Anim anim, int frame, int view, bool light)
+        {
+            Sprite sprite = DirectionalArt.Get(art, anim, frame, view);
+            if (sprite == null) return false;
+            e.Pose.UsesView = true;
+            e.Sr.flipX = false;
+            e.Sr.sprite = sprite;
+            if (light)
+            {
+                ShowEnemyLight(e, DirectionalArt.Get(art, anim, frame, view, true));
+                if (e.Pose.LightSr != null) e.Pose.LightSr.flipX = false;
+            }
+            return true;
+        }
+
+        private static void ShowEnemyPose(EnemyEntity e, string art, CharacterArtV2.Anim anim, int frame, int view = -1)
+        {
+            e.Pose.UsesView = false;
+            if (view >= 0 && anim != CharacterArtV2.Anim.Idle && anim != CharacterArtV2.Anim.Mock &&
+                anim != CharacterArtV2.Anim.Arrive && anim != CharacterArtV2.Anim.Flee &&
+                ShowDirectionalEnemy(e, art, anim, frame, view, true)) return;
             Sprite sp = CharacterArtV2.Get(art, anim, frame);
             if (sp == null) return;
             e.Sr.sprite = sp;

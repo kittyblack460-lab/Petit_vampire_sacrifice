@@ -31,14 +31,27 @@ float3 ApplyRelief(float3 g, float2 uv, float2 world)
     float flatness = sqrt(saturate(1.0 - dot(n, n)));
     n = n.x * right + n.y * up;
 
+    // Sur mobile, une lecture par carte. Les derivees de l'intensite donnent la pente
+    // dans les axes de la camera orthographique. px et py la ramenent dans le monde
+    // meme quand l'axe vertical est inverse. Garder les coordonnees continues ici.
+#ifdef CAMPUS_MOBILE_RELIEF
+    float2 w = world;
+    float2 stepX = px / max(dot(px, px), 1e-9);
+    float2 stepY = py / max(dot(py, py), 1e-9);
+#else
     // Un seul eclairage par pixel de l'image : le dessin reste net
     float2 w = (floor(world * RELIEF_PPU) + 0.5) / RELIEF_PPU;
+#endif
     float2 at = (w - _ReliefView.xy) * _ReliefView.zw * 0.5 + 0.5;
-    float2 e = RELIEF_REACH * _ReliefView.zw * 0.5;
     float4 lit = tex2Dlod(_ReliefLight, float4(at, 0, 0));
+#ifdef CAMPUS_MOBILE_RELIEF
+    float2 rise = ddx(lit.a) * stepX + ddy(lit.a) * stepY;
+#else
+    float2 e = RELIEF_REACH * _ReliefView.zw * 0.5;
     float2 rise = float2(
         tex2Dlod(_ReliefLight, float4(at + float2(e.x, 0), 0, 0)).a - tex2Dlod(_ReliefLight, float4(at - float2(e.x, 0), 0, 0)).a,
         tex2Dlod(_ReliefLight, float4(at + float2(0, e.y), 0, 0)).a - tex2Dlod(_ReliefLight, float4(at - float2(0, e.y), 0, 0)).a) / (2.0 * RELIEF_REACH);
+#endif
     float2 lean = rise / (max(lit.a, 0.0) + 0.04) * RELIEF_LEAN;
     lean *= min(1.0, 1.7 / max(length(lean), 1e-4));
 
@@ -52,9 +65,13 @@ float3 ApplyRelief(float3 g, float2 uv, float2 world)
     if (_ReliefPowerState.x > 0.5)
     {
         float4 power = tex2Dlod(_ReliefPower, float4(at, 0, 0));
+#ifdef CAMPUS_MOBILE_RELIEF
+        float2 climb = ddx(power.a) * stepX + ddy(power.a) * stepY;
+#else
         float2 climb = float2(
             tex2Dlod(_ReliefPower, float4(at + float2(e.x, 0), 0, 0)).a - tex2Dlod(_ReliefPower, float4(at - float2(e.x, 0), 0, 0)).a,
             tex2Dlod(_ReliefPower, float4(at + float2(0, e.y), 0, 0)).a - tex2Dlod(_ReliefPower, float4(at - float2(0, e.y), 0, 0)).a) / (2.0 * RELIEF_REACH);
+#endif
         float2 tilt = climb / (power.a + 0.04) * _ReliefPowerState.z;
         tilt *= min(1.0, 1.7 / max(length(tilt), 1e-4));
         float face = clamp(flatness + dot(n, tilt) - 1.0, -0.62, 1.1);

@@ -143,6 +143,7 @@ namespace CrimsonCampus
             return;
 #else
             int cap = (FpsCapMode >= 0 && FpsCapMode < FpsCapValues.Length) ? FpsCapValues[FpsCapMode] : 0;
+            if (Application.isMobilePlatform && cap <= 0) cap = 60;
             if (cap <= 0)
             {
                 // Auto : VSync natif (respecte Gamescope / 40Hz / 60Hz / 90Hz sur Steam Deck sans surchauffe)

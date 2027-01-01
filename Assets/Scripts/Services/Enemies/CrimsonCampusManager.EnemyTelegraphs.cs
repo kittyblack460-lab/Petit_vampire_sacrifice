@@ -42,7 +42,6 @@ namespace CrimsonCampus
         {
             if (e == null) return;
             e.PendingBurstShots = 0;
-            e.PendingBurstTimer = 0f;
             e.ActivePatternId = 0;
             e.AlphaChainLeft = 0;
             e.BossLungeChainLeft = 0;

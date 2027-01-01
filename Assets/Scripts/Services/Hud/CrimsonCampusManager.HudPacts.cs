@@ -100,7 +100,7 @@ namespace CrimsonCampus
 
             GUILayout.BeginVertical(_cardBuyStyle);
             GUILayout.BeginHorizontal();
-            GUILayout.Box(PixelSpriteFactory.GetUiIcon("pact"), GUIStyle.none, GUILayout.Width(22), GUILayout.Height(22));
+            GUILayout.Box(PixelSpriteFactory.GetUiIcon("pact"), GUIStyle.none, GUILayout.Width(_touchMode ? 40f : 22f), GUILayout.Height(_touchMode ? 40f : 22f));
             GUILayout.BeginVertical();
             GUILayout.Label(CrimsonLoc.Pick6(
                 $"PACTES DE SANG  (+{activePct}% Roses actifs)",
@@ -108,11 +108,11 @@ namespace CrimsonCampus
                 $"PACTOS DE SANGRE  (+{activePct}% Rosas activas)",
                 $"BLUTPAKTE  (+{activePct}% Rosen aktiv)",
                 $"PATTI DI SANGUE  (+{activePct}% Rose attive)",
-                $"PACTOS DE SANGUE  (+{activePct}% Rosas ativas)"), _boldStyle);
+                $"PACTOS DE SANGUE  (+{activePct}% Rosas ativas)"), GrimoireStyle(_boldStyle, 23));
             string modeTxt = liveEdit
                 ? CrimsonLoc.Pick("Debut de run : les pactes s'appliquent immediatement.", "Run start: pacts apply immediately.", "Inicio de partida: se aplican al instante.")
                 : CrimsonLoc.Pick6($"En cours de run : selectionne pour la prochaine run (+{pendingPct}%).", $"Mid-run: selections apply on next run (+{pendingPct}%).", $"En curso: se aplican en la proxima partida (+{pendingPct}%).", $"Laufender Lauf: Auswahl gilt ab dem nachsten Lauf (+{pendingPct}%).", $"Partita in corso: valgono dalla prossima partita (+{pendingPct}%).", $"Em andamento: valem na proxima partida (+{pendingPct}%).");
-            GUILayout.Label(modeTxt, _smallStyle);
+            GUILayout.Label(modeTxt, GrimoireStyle(_smallStyle, 21));
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
@@ -130,24 +130,24 @@ namespace CrimsonCampus
 
                 GUILayout.BeginVertical(pactSelected ? _ucSelectedCardStyle : _ucBlackCardStyle);
                 GUILayout.BeginHorizontal();
-                GUILayout.Box(PixelSpriteFactory.GetUiIcon(p.IconKey), GUIStyle.none, GUILayout.Width(24), GUILayout.Height(24));
+                GUILayout.Box(PixelSpriteFactory.GetUiIcon(p.IconKey), GUIStyle.none, GUILayout.Width(_touchMode ? 40f : 24f), GUILayout.Height(_touchMode ? 40f : 24f));
                 GUILayout.BeginVertical();
                 string title = CrimsonLoc.Pick(p.NameFr, p.NameEn, p.NameEs) + $"  (+{p.BonusPct}% " + T("Roses") + ")";
-                GUILayout.Label(title, _boldStyle);
-                GUILayout.Label(CrimsonLoc.Pick(p.DescFr, p.DescEn, p.DescEs), _smallStyle);
+                GUILayout.Label(title, GrimoireStyle(_boldStyle, 23));
+                GUILayout.Label(CrimsonLoc.Pick(p.DescFr, p.DescEn, p.DescEs), GrimoireStyle(_smallStyle, 21));
                 if (!liveEdit && isActiveOn != isPendingOn)
                 {
                     Color prev = GUI.color;
                     GUI.color = GameCatalog.Hex("#f2cc72");
                     GUILayout.Label(isPendingOn
                         ? CrimsonLoc.Pick("Actif a la prochaine run", "Active next run", "Activo proxima partida")
-                        : CrimsonLoc.Pick("Desactive a la prochaine run", "Disabled next run", "Desactivado proxima partida"), _keyStyle);
+                        : CrimsonLoc.Pick("Desactive a la prochaine run", "Disabled next run", "Desactivado proxima partida"), GrimoireStyle(_keyStyle, 19));
                     GUI.color = prev;
                 }
                 GUILayout.EndVertical();
 
                 string btnLbl = isPendingOn ? T("ACTIF") : CrimsonLoc.Pick("ACTIVER", "ENABLE", "ACTIVAR");
-                if (DrawGrimoireActionButton("pact_" + i, btnLbl, pactSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle, true, false, isPendingOn, true, GUILayout.Width(76), GUILayout.Height(34)))
+                if (DrawGrimoireActionButton("pact_" + i, btnLbl, pactSelected ? _ucSelectedBtnStyle : _ucBlackBtnStyle, true, false, isPendingOn, true, GUILayout.Width(_touchMode ? 136f : 76f), GUILayout.Height(_touchMode ? 68f : 34f)))
                 {
                     BloodPactFlags flag = p.Flag;
                     QueueGrimoireAction(() => ToggleBloodPact(flag));
@@ -175,7 +175,7 @@ namespace CrimsonCampus
                     $"ANWENDEN & NEUER LAUF (+{pendingPct}%)",
                     $"APPLICA E NUOVA PARTITA (+{pendingPct}%)",
                     $"APLICAR E NOVA PARTIDA (+{pendingPct}%)");
-                if (DrawGrimoireActionButton("pact_apply_restart", restartLbl, _btnGoldStyle, true, GUILayout.Height(34)))
+                if (DrawGrimoireActionButton("pact_apply_restart", restartLbl, _btnGoldStyle, true, GUILayout.Height(_touchMode ? 68f : 34f)))
                 {
                     OpenConfirm(
                         T("PACTES DE SANG"),

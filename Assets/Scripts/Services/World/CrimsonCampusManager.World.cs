@@ -28,6 +28,7 @@ namespace CrimsonCampus
                 camGo.tag = "MainCamera";
                 _cam = camGo.AddComponent<Camera>();
             }
+            RetroAudioManager.EnsureListener(_cam);
             MapVariantDefinition map = GetActiveMap();
             _cam.orthographic = true;
             _cam.orthographicSize = 9.8f;
@@ -678,7 +679,15 @@ namespace CrimsonCampus
                 _cam.transform.position = new Vector3(_playerPos.x, _playerPos.y, -10f);
             _playerGo = new GameObject("VampirePlayer");
             _playerGo.transform.position = new Vector3(_playerPos.x, _playerPos.y, 0f);
-            _playerSr = _playerGo.AddComponent<SpriteRenderer>();
+            // L'animation agit sur la racine. Seule l'image grandit, jamais la zone de charme.
+            GameObject body = _playerGo;
+            if (_touchMode)
+            {
+                body = new GameObject("VampireVisual");
+                body.transform.SetParent(_playerGo.transform, false);
+                body.transform.localScale = new Vector3(1.07f, 1.07f, 1f);
+            }
+            _playerSr = body.AddComponent<SpriteRenderer>();
             CampusGroundShadows.Attach(_playerGo.transform, 0.9f, 1.1f, 0.8f); // visible sur la map v2 seulement
 
             GameObject auraGo = new GameObject("CharmAura");

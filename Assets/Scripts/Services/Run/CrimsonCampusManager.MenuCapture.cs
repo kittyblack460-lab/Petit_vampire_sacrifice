@@ -11,6 +11,15 @@ namespace CrimsonCampus
 
         private void TryStartMenuComparisonCapture()
         {
+            string landingDir = GetCliArgValue("-captureLanding");
+            if (!string.IsNullOrEmpty(landingDir))
+            {
+                _menuCaptureActive = true;
+                Application.runInBackground = true;
+                StartCoroutine(RunLandingCapture(landingDir));
+                return;
+            }
+
             string ascDemoDir = GetCliArgValue("-captureFirstAscensionDemo");
             if (!string.IsNullOrEmpty(ascDemoDir))
             {
@@ -98,6 +107,19 @@ namespace CrimsonCampus
             _menuCaptureActive = true;
             Application.runInBackground = true;
             StartCoroutine(RunMenuComparisonCapture(outDir));
+        }
+
+        // Capture the real IMGUI menu, including the equipped outfit, in both directions.
+        private IEnumerator RunLandingCapture(string outDir)
+        {
+            Directory.CreateDirectory(outDir);
+            _onSplashScreen = _onStoryScreen = false;
+            _audio.SoundEnabled = false;
+            while (_landingTime < 0.65f) yield return null;
+            yield return CaptureScreenshotToFile(Path.Combine(outDir, "landing.png"));
+            while (_landingTime < 11.6f) yield return null;
+            yield return CaptureScreenshotToFile(Path.Combine(outDir, "landing-return.png"));
+            Application.Quit();
         }
 
         private static string GetCliArgValue(string flag)

@@ -29,6 +29,8 @@ Shader "Hidden/CrimsonCampus/CampusLightHalo"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local __ CAMPUS_MOBILE_HALO
+            #pragma target 3.0 CAMPUS_MOBILE_HALO
             #include "UnityCG.cginc"
 
             struct appdata_t
@@ -69,15 +71,38 @@ Shader "Hidden/CrimsonCampus/CampusLightHalo"
             half Falloff(float2 p)
             {
                 float d2 = dot(p, p);
-                half computed = saturate((exp(-5.35 * d2) - 0.0047) * 1.0047);
+                #if defined(CAMPUS_MOBILE_HALO)
+                // halo_rond n'a pas de mipmaps. LOD explicite pour la branche du coeur.
+                half4 tex = tex2Dlod(_HaloTex, float4(_HaloUv.xy + saturate(p * 0.5 + 0.5) * _HaloUv.zw, 0, 0));
+                #else
                 half4 tex = tex2D(_HaloTex, _HaloUv.xy + saturate(p * 0.5 + 0.5) * _HaloUv.zw);
+                #endif
+                #if defined(SHADER_API_MOBILE) || defined(CAMPUS_MOBILE_HALO)
+                if (_HaloMix > 0.5) return tex.a * tex.r * step(d2, 1.0);
+                #endif
+                half computed = saturate((exp(-5.35 * d2) - 0.0047) * 1.0047);
                 return lerp(computed, tex.a * tex.r, _HaloMix) * step(d2, 1.0);
             }
 
             half4 frag(v2f IN) : SV_Target
             {
+                #if defined(CAMPUS_MOBILE_HALO)
+                // Hors du disque, Falloff vaut zero. Le coeur n'occupe que 4,5 % du quad.
+                float d2 = dot(IN.corner, IN.corner);
+                UNITY_BRANCH
+                if (d2 > 1.0) return 0;
+                half3 c = IN.veil * Falloff(IN.corner);
+                UNITY_BRANCH
+                if (d2 <= _HaloCoreSize * _HaloCoreSize + 0.0001)
+                    c += IN.core * Falloff(IN.corner / _HaloCoreSize);
+                #else
                 half3 c = IN.veil * Falloff(IN.corner) + IN.core * Falloff(IN.corner / _HaloCoreSize);
+                #endif
+                #if defined(SHADER_API_MOBILE) && defined(UNITY_COLORSPACE_GAMMA)
+                c = max(c, half3(0.0001, 0.0001, 0.0001)); // en Gamma, l'exposant vaut 1
+                #else
                 c = pow(max(c, half3(0.0001, 0.0001, 0.0001)), half3(_HaloGamma, _HaloGamma, _HaloGamma));
+                #endif
 
                 // Tramage fixe a l'ecran, nul la ou le halo est nul : ni bandes, ni bord de quad visible
                 float2 px = floor(IN.vertex.xy);

@@ -69,6 +69,12 @@ namespace CrimsonCampus
                 "DASH",
                 CrimsonLoc.Pick6("REVEIL", "AWAKENING", "DESPERTAR", "ERWACHEN", "RISVEGLIO", "DESPERTAR")
             };
+            if (_touchMode)
+            {
+                DrawTouchWardrobePanel(w, h, tabLabels);
+                GUI.EndGroup();
+                return;
+            }
             float[] tabWidths = GetWardrobeTabWidths(tabLabels, _tabActiveStyle, tabsAvailW - tabGap * (WardrobeTabCount - 1));
 
             if (showPadBadges)
@@ -212,7 +218,7 @@ namespace CrimsonCampus
             const int cols = 3;
             float gap = 8f;
             int rows = Mathf.CeilToInt(count / (float)cols);
-            float tileH = 114f;
+            float tileH = _touchMode ? 170f : 114f;
             float contentH = rows * (tileH + gap) + 4f;
             bool hasScroll = contentH > viewport.height;
             float innerW = viewport.width - (hasScroll ? 18f : 4f);
@@ -224,7 +230,7 @@ namespace CrimsonCampus
                 ScrollWardrobeIntoView(viewport.height, focusRow * (tileH + gap), tileH + 4f);
             }
 
-            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, contentH));
+            BeginWardrobeGrid(viewport, innerW, contentH);
             _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
             for (int i = 0; i < count; i++)
             {
@@ -251,11 +257,11 @@ namespace CrimsonCampus
 
         private void DrawWardrobeAccessoriesScroll(Rect viewport)
         {
-            const int cols = 4;
+            int cols = _touchMode ? 3 : 4;
             float gap = 6f;
-            float headerH = 22f;
+            float headerH = _touchMode ? 40f : 22f;
             float sectionGap = 8f;
-            float tileH = 88f;
+            float tileH = _touchMode ? 156f : 88f;
 
             WardrobeAccessoryDef[][] groups =
             {
@@ -286,7 +292,7 @@ namespace CrimsonCampus
                 ScrollWardrobeIntoView(viewport.height, top - headerH, tileH + headerH + 8f);
             }
 
-            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            BeginWardrobeGrid(viewport, innerW, totalH);
             _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
             for (int s = 0; s < 3; s++)
             {
@@ -333,7 +339,7 @@ namespace CrimsonCampus
             const int cols = 3;
             float gap = 8f;
             int rows = Mathf.CeilToInt(count / (float)cols);
-            float tileH = 114f;
+            float tileH = _touchMode ? 170f : 114f;
             float contentH = rows * (tileH + gap) + 4f;
             bool hasScroll = contentH > viewport.height;
             float innerW = viewport.width - (hasScroll ? 18f : 4f);
@@ -346,7 +352,7 @@ namespace CrimsonCampus
             }
 
             string hairCol = GetEffectivePreviewHairColorId();
-            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, contentH));
+            BeginWardrobeGrid(viewport, innerW, contentH);
             _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
             for (int i = 0; i < count; i++)
             {
@@ -374,18 +380,18 @@ namespace CrimsonCampus
         private void DrawWardrobeEyesAndAuraScroll(Rect viewport)
         {
             float gap = 7f;
-            float headerH = 22f;
+            float headerH = _touchMode ? 40f : 22f;
             float sectionGap = 10f;
 
-            const int eyeCols = 4;
+            int eyeCols = _touchMode ? 3 : 4;
             int eyeCount = WardrobeCatalog.EyeColors.Length;
             int eyeRows = Mathf.CeilToInt(eyeCount / (float)eyeCols);
-            float eyeTileH = 88f;
+            float eyeTileH = _touchMode ? 156f : 88f;
 
             const int auraCols = 3;
             int auraCount = WardrobeCatalog.AuraColors.Length;
             int auraRows = Mathf.CeilToInt(auraCount / (float)auraCols);
-            float auraTileH = 92f;
+            float auraTileH = _touchMode ? 156f : 92f;
 
             float eyeTop = 2f;
             float auraTop = eyeTop + headerH + 4f + eyeRows * (eyeTileH + gap) + sectionGap;
@@ -410,7 +416,7 @@ namespace CrimsonCampus
                 }
             }
 
-            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            BeginWardrobeGrid(viewport, innerW, totalH);
             _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
 
             // Sub-section 0: Eye Colors
@@ -479,6 +485,13 @@ namespace CrimsonCampus
 
         private void DrawWardrobeSectionHeader(Rect r, string title, string equippedName)
         {
+            if (_touchMode)
+            {
+                GUI.color = TouchGold;
+                GUI.Label(r, title, _wardrobeTouchText);
+                GUI.color = Color.white;
+                return;
+            }
             GUI.color = new Color(0.11f, 0.04f, 0.16f, 0.86f);
             GUI.DrawTexture(r, _whiteTex);
             GUI.color = new Color(0.86f, 0.66f, 0.36f, 0.35f);
@@ -508,6 +521,10 @@ namespace CrimsonCampus
             int idx,
             float maxIconSz)
         {
+            if (_touchMode)
+                return DrawTouchWardrobeTile(r, label, iconTex, equipped, tryingLocked, isUnseen,
+                    unlocked ? "" : lockBadge, subSection, idx);
+
             if (!_usingGamepad && Event.current != null && Event.current.type == EventType.Repaint)
             {
                 Vector2 mp = Event.current.mousePosition;

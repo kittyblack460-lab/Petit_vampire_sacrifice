@@ -16,7 +16,9 @@ namespace CrimsonCampus
         private const string Folder = "GothicArt/Characters/V3/Filles/";
         private const int Cell = 84;
         private const float Ppu = 37.5f;
-        private const float FeetPx = 6f;
+        // Les profils existent déjà. Les diagonales gauches sont retournées par case.
+        private static readonly string[] ViewSuffix = { "", "_bas_droite", "_bas", "_bas_droite", "", "_haut_droite", "_haut", "_haut_droite" };
+        private const int ViewCount = 8;
         private const int ClipCount = 7;
         private const int LetterCount = 5;
         private const int MaxStrips = 80;        // une bande = une animation d'une variante, d'un cote
@@ -78,23 +80,24 @@ namespace CrimsonCampus
                 _names[i] = Folder + "fille_" + id + "_";
                 _looks[i] = Looks.TryGetValue(id, out string look) ? look : null;
             }
-            _strips = new Strip[n * LetterCount * ClipCount * 2];
+            _strips = new Strip[n * LetterCount * ClipCount * ViewCount];
             return true;
         }
 
-        private static int StripIndex(int type, int variant, Clip clip, bool left)
+        private static int StripIndex(int type, int variant, Clip clip, bool left, int view = -1)
         {
             string look = _looks[type];
             int slot = GirlDiversity.Wrap(variant, GirlDiversity.TotalVariantCount) / GirlDiversity.StyleCount;
             int letter = look[slot % look.Length] - 'a';
-            return ((type * LetterCount + letter) * ClipCount + (int)clip) * 2 + (left ? 1 : 0);
+            int direction = view >= 0 ? view : (left ? 4 : 0);
+            return ((type * LetterCount + letter) * ClipCount + (int)clip) * ViewCount + direction;
         }
 
         /// <summary>Une image de l'animation, ou null si la planche manque (le dessin precedent reste alors en place).</summary>
-        internal static Sprite Get(int type, int variant, Clip clip, int frame, bool left, Sprite shown = null)
+        internal static Sprite Get(int type, int variant, Clip clip, int frame, bool left, Sprite shown = null, int view = -1)
         {
             if (!CharacterArtV2.Active || !Prepare() || type < 0 || type >= _names.Length || _looks[type] == null) return null;
-            int index = StripIndex(type, variant, clip, left);
+            int index = StripIndex(type, variant, clip, left, view);
             Strip strip = _strips[index];
             if (strip == null)
             {
@@ -150,8 +153,16 @@ namespace CrimsonCampus
             }
 
             int limit = CharacterArtV2.Active ? MaxStrips : 0;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Eviter le pic de destruction simultanee des planches et contours
+            // quatre secondes apres un demi-tour de la meute.
+            int releaseBudget = 2;
+#endif
             while (_live > limit)
             {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+                if (releaseBudget-- <= 0) break;
+#endif
                 int oldest = -1;
                 float time = Time.time - KeepSeconds;
                 for (int i = 0; i < _strips.Length; i++)
@@ -176,11 +187,13 @@ namespace CrimsonCampus
 
         private static Strip Load(int index)
         {
-            int clip = index / 2 % ClipCount, letter = index / 2 / ClipCount % LetterCount, type = index / 2 / ClipCount / LetterCount;
-            bool left = (index & 1) == 1;
+            int clip = index / ViewCount % ClipCount, letter = index / ViewCount / ClipCount % LetterCount, type = index / ViewCount / ClipCount / LetterCount;
+            int view = index % ViewCount;
+            bool left = view >= 3 && view <= 5;
             string path = _names[type] + (char)('a' + letter) + Suffix[clip];
             Strip strip = _strips[index] = new Strip { Frames = System.Array.Empty<Sprite>() };
-            Texture2D tex = Resources.Load<Texture2D>(path);
+            Texture2D tex = Resources.Load<Texture2D>(path + ViewSuffix[view]);
+            if (tex == null && ViewSuffix[view].Length != 0) tex = Resources.Load<Texture2D>(path);
             if (tex == null || !tex.isReadable || tex.height != Cell)
             {
                 if (!_loggedMissing) Debug.LogError("[GirlArtV3] Planche absente ou illisible : " + path);
@@ -190,37 +203,10 @@ namespace CrimsonCampus
             int width = tex.width;
             Color32[] sheet = tex.GetPixels32();
             strip.Frames = new Sprite[width / Cell];
-            for (int i = 0; i < strip.Frames.Length; i++) strip.Frames[i] = Cut(sheet, width, i * Cell, left);
+            for (int i = 0; i < strip.Frames.Length; i++) strip.Frames[i] = DirectionalArt.Cut(sheet, width, i * Cell, left, Cell, Ppu);
             Resources.UnloadAsset(tex); // les images decoupees suffisent
             _live++;
             return strip;
-        }
-
-        // Petite image sans vide autour : le contour, trois fois plus fin, pese deux a trois fois moins
-        private static Sprite Cut(Color32[] sheet, int width, int x0, bool left)
-        {
-            int minX = Cell, maxX = -1, minY = Cell, maxY = -1;
-            for (int y = 0; y < Cell; y++)
-                for (int x = 0; x < Cell; x++)
-                    if (sheet[y * width + x0 + x].a > 0)
-                    {
-                        if (x < minX) minX = x;
-                        if (x > maxX) maxX = x;
-                        if (y < minY) minY = y;
-                        if (y > maxY) maxY = y;
-                    }
-            if (maxX < 0) { minX = minY = 0; maxX = maxY = 1; }
-            int w = maxX - minX + 1, h = maxY - minY + 1;
-            Color32[] px = new Color32[w * h];
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                    px[y * w + x] = sheet[(minY + y) * width + x0 + (left ? maxX - x : minX + x)];
-            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            tex.SetPixels32(px);
-            float pivotX = left ? maxX + 1 - Cell * 0.5f : Cell * 0.5f - minX;
-            Sprite sp = PixelDraw.ToSprite(tex, Ppu, new Vector2(pivotX / w, (FeetPx - minY) / h));
-            CharacterContour.Compact.Add(sp);
-            return sp;
         }
     }
 }

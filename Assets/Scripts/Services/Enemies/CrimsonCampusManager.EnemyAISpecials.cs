@@ -63,33 +63,6 @@ namespace CrimsonCampus
             TriggerAltarSanctuaryRepelFx(rimPos, false);
         }
 
-        private void FireInquisitorVolley(Vector2 origin, Vector2 aimDir, int threatTier)
-        {
-            Vector2 baseDir = aimDir.sqrMagnitude > 0.001f ? aimDir.normalized : Vector2.right;
-            if (threatTier >= 5)
-            {
-                // T5+ : Eventail de 5 carreaux (-30, -15, 0, +15, +30 deg) avec couloirs lisibles
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -30f), true);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -15f), false);
-                SpawnSilverBolt(origin, baseDir, false);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 15f), false);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 30f), false);
-            }
-            else if (threatTier >= 3)
-            {
-                // T3-4 : Eventail de 3 carreaux (-16, 0, +16 deg)
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -16f), true);
-                SpawnSilverBolt(origin, baseDir, false);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 16f), false);
-            }
-            else
-            {
-                // T1-2 : Eventail de 2 carreaux (-8, +8 deg)
-                SpawnSilverBolt(origin, RotateVec2(baseDir, -8f), true);
-                SpawnSilverBolt(origin, RotateVec2(baseDir, 8f), false);
-            }
-        }
-
         private static Vector2 RotateVec2(Vector2 v, float deg)
         {
             float rad = deg * Mathf.Deg2Rad;
@@ -519,20 +492,6 @@ namespace CrimsonCampus
                     $"Varehim e svanito! Prossima caccia: {nextDur:0.#}s{suffix}!",
                     $"Varehim desapareceu! Proxima caca: {nextDur:0.#}s{suffix}!"));
             }
-            else if (kind == EnemyKind.HunterElite)
-                ShowToast(CrimsonLoc.Pick("L'Inquisiteur d'Argent a perdu ta trace.", "The Silver Inquisitor lost your trail.", "El Inquisidor de Plata perdio tu rastro."));
-            else if (kind == EnemyKind.Hunter)
-                ShowToast(CrimsonLoc.Pick("Le Chasseur de Vampire a perdu ta trace.", "The Vampire Hunter lost your trail.", "El Cazador de Vampiros perdio tu rastro."));
-            else if (kind == EnemyKind.PackHound)
-                ShowToast(CrimsonLoc.Pick("Le Limier de Meute a abandonne la poursuite.", "The Pack Hound broke off the chase.", "El Sabueso de Manada abandono la persecucion."));
-            else if (kind == EnemyKind.Exorcist)
-                ShowToast(CrimsonLoc.Pick("L'Exorciste s'est retire du campus.", "The Exorcist withdrew from campus.", "El Exorcista se retiro del campus."));
-            else if (kind == EnemyKind.WerewolfBoss)
-                ShowToast(CrimsonLoc.Pick("Un Chef Loup-Garou (Fenrir) s'est retire dans la nuit.", "A Werewolf Boss (Fenrir) retreated into the night.", "Un Jefe Hombre Lobo (Fenrir) se retiro en la noche."));
-            else if (kind == EnemyKind.WerewolfAlpha)
-                ShowToast(CrimsonLoc.Pick("Un Loup-Garou Alpha s'est retire dans la nuit.", "An Alpha Werewolf retreated into the night.", "Un Hombre Lobo Alfa se retiro en la noche."));
-            else
-                ShowToast(CrimsonLoc.Pick("Un Loup-Garou s'est retire dans la nuit.", "A Werewolf retreated into the night.", "Un Hombre Lobo se retiro en la noche."));
         }
 
         private static readonly float[] MultiDirSectorOffsetsDeg =
@@ -718,14 +677,17 @@ namespace CrimsonCampus
             teleSr.enabled = false;
 
             SpriteRenderer auraSr = null;
-            if (isWolfBoss || isElite || isAlpha || isExorcist)
+            if (isWolfBoss || isHunter || isAlpha || isExorcist)
             {
                 GameObject auraGo = new GameObject("ThreatAura");
                 auraGo.transform.SetParent(go.transform);
                 auraGo.transform.localPosition = new Vector3(0f, 0.55f, 0f);
                 auraSr = auraGo.AddComponent<SpriteRenderer>();
                 auraSr.sprite = PixelSpriteFactory.GetThreatSkullAuraSprite();
-                auraSr.color = isWolfBoss ? new Color(1f, 0.42f, 0.14f, 0.95f) : new Color(0.50f, 0.40f, 0.48f, 0.60f); // discret : seul le cercle s'allume
+                auraSr.color = isWolfBoss ? new Color(1f, 0.42f, 0.14f, 0.95f)
+                    : isExorcist ? new Color(1f, 0.80f, 1f, 0.82f)
+                    : isHunter ? new Color(1f, 0.85f, 0.64f, isElite ? 0.91f : 0.76f)
+                    : new Color(0.50f, 0.40f, 0.48f, 0.60f);
                 auraSr.sortingOrder = -9958;
             }
 
@@ -809,42 +771,12 @@ namespace CrimsonCampus
             }
 
             if (silentToast) return;
-
-            if (isWolfBoss)
-            {
-                _audio?.PlayAt("alpha_howl", spawnPos, 1.12f);
-                ShowToast(CrimsonLoc.Pick("BOSS LOUP-GAROU ! Un Chef Fenrir entre en chasse !", "WEREWOLF BOSS! A Fenrir Pack Lord joins the hunt!", "JEFE HOMBRE LOBO! Un Senor Fenrir entra en caza!"));
-            }
-            else if (isElite)
-            {
-                _audio?.PlayAt("inquisitor_spawn", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Inquisiteur d'Argent traque ta meute !", "DANGER: A Silver Inquisitor is hunting your pack!", "PELIGRO: Un Inquisidor de Plata caza tu manada!"));
-            }
-            else if (isHound)
-            {
-                _audio?.PlayAt("hound_bark", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Limier de Meute fonce sur tes fideles !", "DANGER: A Pack Hound is charging your followers!", "PELIGRO: Un Sabueso de Manada carga contra tus fieles!"));
-            }
-            else if (isExorcist)
-            {
-                _audio?.PlayAt("exorcist_spawn", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Exorciste t'asperge d'eau benite !", "DANGER: An Exorcist is hunting you with holy water!", "PELIGRO: Un Exorcista te lanza agua bendita!"));
-            }
-            else if (isHunter)
-            {
-                _audio?.PlayAt("hunter_alert", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Chasseur de Vampire a repere ta meute !", "DANGER: A Vampire Hunter spotted your pack!", "PELIGRO: Un Cazador de Vampiros avisto tu manada!"));
-            }
-            else if (isAlpha)
-            {
-                _audio?.PlayAt("alpha_howl", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Loup-Garou ALPHA entre en chasse !", "DANGER: An ALPHA Werewolf joins the hunt!", "PELIGRO: Un Hombre Lobo ALFA entra en caza!"));
-            }
-            else
-            {
-                _audio?.PlayAt("wolf_howl", spawnPos);
-                ShowToast(CrimsonLoc.Pick("DANGER : Un Loup-Garou est attire par ton sang !", "DANGER: A Werewolf is drawn to your blood!", "PELIGRO: Un Hombre Lobo es atraido por tu sangre!"));
-            }
+            if (isWolfBoss) _audio?.PlayAt("alpha_howl", spawnPos, 1.12f);
+            else if (isElite) _audio?.PlayAt("inquisitor_spawn", spawnPos);
+            else if (isHound) _audio?.PlayAt("hound_bark", spawnPos);
+            else if (isExorcist) _audio?.PlayAt("exorcist_spawn", spawnPos);
+            else if (isHunter) _audio?.PlayAt("hunter_alert", spawnPos);
+            else _audio?.PlayAt(isAlpha ? "alpha_howl" : "wolf_howl", spawnPos);
         }
     }
 }

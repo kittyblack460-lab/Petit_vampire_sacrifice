@@ -194,6 +194,8 @@ namespace CrimsonCampus
 
         private void ResetRunKeepMeta()
         {
+            ResetTouch();
+            _touchZoom = 1f;
             StopTrailerMode(false);
             _showVictoryOverlay = false;
             _fx?.DryGround();
@@ -257,6 +259,8 @@ namespace CrimsonCampus
             InitNgPlusForActiveMap();
             _specialEnemyCheckTimer = 8f;
             _postSacrificeSpawnGraceTimer = 0f;
+            _rebirthGrace = 0f;
+            _pendingRebirthHunt = null;
             _packWarningShownForCycle = false;
             _packCriticalWarningShownForCycle = false;
 
@@ -446,7 +450,7 @@ namespace CrimsonCampus
 
         private bool HasAffordableUpgrade()
         {
-            if (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
+            if (!_touchMode && !IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost) return true;
             if (!IsDashUnlocked() && _state.blood >= BatDashUnlockCost) return true;
             foreach (PowerEvolutionDef evo in GameCatalog.PowerEvolutions)
             {
@@ -488,6 +492,7 @@ namespace CrimsonCampus
 
         private Rect GetTopLeftHudRect()
         {
+            if (_touchMode) return new Rect(HudLeft + 14f, 14f - (1f - EaseOutCubic(_hudIntroT)) * 70f, 252f, 54f);
             double passive = _state != null ? CrimsonBalance.CalcPassiveBloodPerSec(_state, GetBloodMultiplier()) : 0.0;
             int girls = _state != null ? GetTotalGirls() : 0;
 
@@ -508,7 +513,7 @@ namespace CrimsonCampus
         private Rect GetBottomDockRect()
         {
             float dockW = 168f;
-            float dockH = 14f;
+            float dockH = _touchMode ? 26f : 14f;
             float shopW = GetDrawerWidth();
             float cx = Mathf.Lerp(HudCenterX, HudLeft + (HudSafeW - shopW) * 0.5f, EaseOutCubic(_drawerAnimT));
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * 98f;
@@ -520,8 +525,12 @@ namespace CrimsonCampus
             if (_onSplashScreen || _onStoryScreen || _onLandingScreen || _paused || _isDead || _showVictoryOverlay || _showConfirmModal || _showMapSelectorModal || _showWardrobeModal)
                 return true;
             if (IsTrailerView()) return false;
-            float s = GetUiScale();
-            Vector2 m = new Vector2(Input.mousePosition.x / s, (Screen.height - Input.mousePosition.y) / s);
+            if (ShowTouchControls()) return true;
+            return IsHudPoint(ScreenToUi(Input.mousePosition));
+        }
+
+        private bool IsHudPoint(Vector2 m)
+        {
             if (_drawerAnimT > 0.05f)
             {
                 float shopW = GetDrawerWidth();
@@ -538,7 +547,7 @@ namespace CrimsonCampus
             if (!IsMorganaDuelActive() && !_bossActive && GetBloodGoalBarRect().Contains(m)) return true;
             Rect firstAscR = GetFirstAscensionIndicatorRect();
             if (firstAscR.width > 1f && firstAscR.Contains(m)) return true;
-            if (HasAnySuperPowerOwned())
+            if (!_touchMode && HasAnySuperPowerOwned())
             {
                 Rect spR = GetSuperPowersDockRect();
                 if (new Rect(spR.x - 4f, spR.y - 6f, spR.width + 8f, spR.height + 10f).Contains(m)) return true;

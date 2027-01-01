@@ -106,7 +106,7 @@ namespace CrimsonCampus
                 Debug.LogWarning("[CampusWetGround] shader absent ou refuse : le sol reste sec");
                 return false;
             }
-            _soilMat = NewMaterial(_groundShader, "WetSoil");
+            _soilMat = CampusGroundRelief.MakeGroundMaterial(_groundShader, "WetSoil");
             _soilMat.SetFloat(Props.Stone, 0f);
             _puddleMat = NewMaterial(_puddleShader, "WetPuddles");
             _actorMat = NewMaterial(_actorShader, "WetActors");
@@ -128,7 +128,7 @@ namespace CrimsonCampus
             Material mat = _soilMat;
             if (relief != null && !_soilReliefMats.TryGetValue(relief, out mat))
             {
-                mat = NewMaterial(_groundShader, "WetSoil_" + relief.name);
+                mat = CampusGroundRelief.MakeGroundMaterial(_groundShader, "WetSoil_" + relief.name);
                 mat.SetFloat(Props.Stone, 0f);
                 mat.SetTexture(CampusGroundRelief.ReliefMap, relief);
                 _soilReliefMats[relief] = mat;
@@ -147,7 +147,7 @@ namespace CrimsonCampus
             (Vector4, Texture2D) key = (mossy ? levels : levels + new Vector4(10f, 0f, 0f, 0f), relief);
             if (!_stoneMats.TryGetValue(key, out Material mat))
             {
-                mat = NewMaterial(_groundShader, "WetStone");
+                mat = CampusGroundRelief.MakeGroundMaterial(_groundShader, "WetStone");
                 mat.SetVector(Props.Levels, levels);
                 mat.SetFloat(Props.Mossy, mossy ? 1f : 0f);
                 if (relief != null) mat.SetTexture(CampusGroundRelief.ReliefMap, relief);
@@ -321,6 +321,12 @@ namespace CrimsonCampus
         /// <summary>Garde les trainees qui touchent la vue ; au-dela de MaxSources, les plus faibles sortent.</summary>
         private int CollectSources(Vector2 camera, Vector2 half)
         {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Chaque reflet est evalue pour chaque pixel de pierre et de flaque.
+            int limit = CrimsonVfxSettings.VfxLevel == CrimsonVfxSettings.LevelHigh ? 10 : 6;
+#else
+            const int limit = MaxSources;
+#endif
             int count = 0;
             for (int i = 0; i < _sources.Count; i++)
             {
@@ -328,10 +334,10 @@ namespace CrimsonCampus
                 if (s.Strength <= 0.01f || Mathf.Abs(s.Top.x - camera.x) > half.x + s.HalfWidth * 3f) continue;
                 if (s.Top.y < camera.y - half.y || s.Top.y - s.Length > camera.y + half.y) continue;
                 int slot = count;
-                if (count == MaxSources)
+                if (count == limit)
                 {
                     slot = 0;
-                    for (int k = 1; k < MaxSources; k++) if (_srcScore[k] < _srcScore[slot]) slot = k;
+                    for (int k = 1; k < limit; k++) if (_srcScore[k] < _srcScore[slot]) slot = k;
                     if (_srcScore[slot] >= s.Strength) continue;
                 }
                 else count++;

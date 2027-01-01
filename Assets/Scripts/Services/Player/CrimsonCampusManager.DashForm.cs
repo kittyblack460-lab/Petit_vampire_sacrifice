@@ -154,7 +154,7 @@ namespace CrimsonCampus
             if (_dashTimer > 0f) _capeMotion.DashFlying();
             if (_dashTimer <= 0f || _dashPose < 0 || _playerGo == null || _secondDashLook) return;
             if (!CrimsonVfxSettings.DecorativeFxEnabled || IsPlayerInvisible()) return;
-            Transform tr = _playerGo.transform;
+            Transform tr = _playerSr.transform;
             _dashVeil.Add(
                 tr.TransformPoint(new Vector3(0f, BatDashSpriteService.BodyHeight, 0f)),
                 tr.TransformPoint(GetDashWingTip(false)),
@@ -235,7 +235,7 @@ namespace CrimsonCampus
         private SpriteRenderer CreateDashRenderer(string objName)
         {
             GameObject go = new GameObject(objName);
-            go.transform.SetParent(_playerGo.transform, false);
+            go.transform.SetParent(_playerSr.transform, false);
             return go.AddComponent<SpriteRenderer>();
         }
 

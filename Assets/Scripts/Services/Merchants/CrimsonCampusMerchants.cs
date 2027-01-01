@@ -107,6 +107,8 @@ namespace CrimsonCampus
             if (_drawerOpen)
                 _drawerClosedThisFrame = true;
             _drawerOpen = false;
+            _bookSwipe = default;
+            _touchScrollCandidate = false;
             ResetGrimoireHoldState();
         }
 

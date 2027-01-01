@@ -13,6 +13,9 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
         _LightStrength ("Layer Strength", Float) = 0
         _LightGamma ("Multiplier Exponent (1 Gamma, 2.2 Linear)", Float) = 1
         _LightDither ("Dither Amplitude", Float) = 0.006
+        [HideInInspector] _SrcBlend ("Src", Float) = 2
+        [HideInInspector] _DstBlend ("Dst", Float) = 3
+        [HideInInspector] _WriteMask ("RGB", Float) = 14
     }
 
     SubShader
@@ -23,14 +26,15 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
         Lighting Off
         ZWrite Off
         ZTest Always
-        Blend DstColor SrcColor
-        ColorMask RGB
+        Blend [_SrcBlend] [_DstBlend]
+        ColorMask [_WriteMask]
 
         Pass
         {
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local __ CAMPUS_LIGHT_RESOLVE CAMPUS_LIGHT_READ
             #include "UnityCG.cginc"
 
             struct appdata_t
@@ -57,10 +61,19 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
             v2f vert(appdata_t IN)
             {
                 v2f OUT;
+                #if defined(CAMPUS_LIGHT_RESOLVE)
+                // Meme orientation que CampusLightAccum, independante de la camera.
+                float2 ndc = IN.vertex.xy;
+                #if UNITY_UV_STARTS_AT_TOP
+                ndc.y = -ndc.y;
+                #endif
+                OUT.vertex = float4(ndc, 0.5, 1.0);
+                #else
                 // Position monde recalculee depuis la vue exacte de ce rendu (l'objet Unity ne bouge jamais).
                 // UNITY_MATRIX_VP applique lui-meme l'inversion verticale eventuelle de la cible.
                 float2 world = _LightView.xy + IN.vertex.xy * _LightView.zw;
                 OUT.vertex = mul(UNITY_MATRIX_VP, float4(world, 0.0, 1.0));
+                #endif
                 OUT.uv = IN.vertex.xy * 0.5 + 0.5;
                 return OUT;
             }
@@ -69,6 +82,9 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
             {
                 half4 lit = tex2D(_LightTex, IN.uv);
 
+                #if defined(CAMPUS_LIGHT_READ)
+                half3 m = lit.rgb;
+                #else
                 // Pres d'une lampe, le bleu de la nuit s'efface pour laisser sa couleur chaude
                 half coverage = 1.0 - exp(-lit.a * _LightCoverage);
                 half3 ambient = lerp(_LightAmbient.rgb, _LightNeutral.rgb, coverage);
@@ -81,9 +97,18 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
                 half3 headroom = max(half3(0.05, 0.05, 0.05), half3(cap, cap, cap) - ambient);
                 half3 m = ambient + headroom * (1.0 - exp(-max(lit.rgb, 0.0) / headroom));
                 m -= min(taken, 0.42);
+                #endif
 
+                #if defined(CAMPUS_LIGHT_RESOLVE)
+                // Carte FP16 : multiplicateurs non bornes et couverture pour le sol de nuit.
+                return half4(m, coverage);
+                #else
                 m = lerp(half3(1.0, 1.0, 1.0), m, _LightStrength);
+                #if defined(SHADER_API_MOBILE) && defined(UNITY_COLORSPACE_GAMMA)
+                m = max(m, half3(0.001, 0.001, 0.001)); // en Gamma, l'exposant vaut 1
+                #else
                 m = pow(max(m, half3(0.001, 0.001, 0.001)), half3(_LightGamma, _LightGamma, _LightGamma));
+                #endif
 
                 // Bruit de gradient entrelace, fixe a l'ecran, sous le seuil visible : casse les bandes 8 bits
                 float2 px = floor(IN.vertex.xy);
@@ -91,6 +116,7 @@ Shader "Hidden/CrimsonCampus/CampusLightComposite"
                 m += (noise - 0.5) * _LightDither * _LightStrength;
 
                 return half4(saturate(m * 0.5), 1.0);
+                #endif
             }
             ENDCG
         }

@@ -70,7 +70,7 @@ namespace CrimsonCampus
             for (int i = 0; i < _enemies.Count; i++)
             {
                 EnemyEntity e = _enemies[i];
-                if (e == null || e.Sr == null || !e.Sr.enabled || !Covers(g.Pos, e.Pos)) continue;
+                if (e == null || !Covers(g.Pos, e.Pos) || e.Sr == null || !e.Sr.enabled) continue;
                 order = Mathf.Min(order, e.Sr.sortingOrder - 4); // sous l'aura et le lisere de l'ennemi
                 targetAlpha = CoveringGirlAlpha;
             }

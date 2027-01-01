@@ -118,6 +118,10 @@ namespace CrimsonCampus
 
         private void TriggerQuitConfirm()
         {
+#if UNITY_IOS && !UNITY_EDITOR
+            if (CanSaveCurrentAliveRun()) SaveAliveRunAndReturnToLanding();
+            return;
+#else
             bool savingLiveRun = CanSaveCurrentAliveRun();
             Action onCancel = BuildReturnToPauseCancelCallback(_paused, _pausePage, _pauseFocusIdx);
             SetPaused(false);
@@ -162,6 +166,7 @@ namespace CrimsonCampus
 #endif
                 },
                 onCancel);
+#endif
         }
 
         private bool HandleApplicationWantsToQuit()

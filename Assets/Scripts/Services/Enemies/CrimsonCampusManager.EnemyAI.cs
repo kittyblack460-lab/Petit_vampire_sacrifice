@@ -80,6 +80,7 @@ namespace CrimsonCampus
                     _enemies.RemoveAt(i);
                     continue;
                 }
+                if (InAscensionClearing(e.Pos)) continue;
                 if (e.IsVictoryFleeing)
                 {
                     float fleeBaseSpd = GetBaseEnemySpeed(e.Kind, refPlayerSpd, threatTier, rank, bloodMoonFrenzy, survivalTime, isNgPlus);
@@ -468,7 +469,6 @@ namespace CrimsonCampus
 
                     if (isElite)
                     {
-                        UpdateElitePendingBurst(e, dt, dir, volleyTier);
                         if (e.TelegraphTimer > 0f)
                         {
                             hunterAiming = true;
@@ -507,7 +507,7 @@ namespace CrimsonCampus
                                 }
                             }
 
-                            if (e.AttackTimer <= 0f && e.PendingBurstShots <= 0 && dist < 14.5f && hasShotLos)
+                            if (e.AttackTimer <= 0f && dist < 14.5f && hasShotLos)
                             {
                                 StartEliteAttackTelegraph(e, dir, volleyTier, nightIntervalMult);
                             }
@@ -517,7 +517,7 @@ namespace CrimsonCampus
                     {
                         UpdateHunterAttackPattern(
                             e, dt, baseHunterSpd, dir, dist,
-                            threatTier, rank, _currentNightPhase, nightIntervalMult,
+                            nightIntervalMult,
                             isTutorialMode, survivalTime, permHunt, forceNav,
                             out moveDir, out spd, out hunterAiming, out isDetouring);
                     }

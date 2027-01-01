@@ -32,6 +32,7 @@ Shader "Hidden/CrimsonCampus/CampusNightGround"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local __ CAMPUS_LIGHT_READ
             #include "UnityCG.cginc"
 
             struct v2f
@@ -63,17 +64,31 @@ Shader "Hidden/CrimsonCampus/CampusNightGround"
             half4 frag(v2f IN) : SV_Target
             {
                 half4 lit = tex2D(_LightTex, IN.ndc * 0.5 + 0.5);
+                #if defined(CAMPUS_LIGHT_READ)
+                half coverage = lit.a;
+                #else
                 half coverage = 1.0 - exp(-lit.a * 1.6);
+                #endif
 
-                float2 d = (IN.world - _Moon.xy) / _Moon.z;
-                half away = (1.0 - exp(-dot(d, d))) * _Moon.w;
-                half3 m = _Ambient.rgb * lerp(half3(1.0, 1.0, 1.0), _Far.rgb, away);
+                half3 m = _Ambient.rgb;
+                #if defined(SHADER_API_MOBILE)
+                if (_Moon.w > 0.0)
+                #endif
+                {
+                    float2 d = (IN.world - _Moon.xy) / _Moon.z;
+                    half away = (1.0 - exp(-dot(d, d))) * _Moon.w;
+                    m *= lerp(half3(1.0, 1.0, 1.0), _Far.rgb, away);
+                }
                 half edge = smoothstep(0.62, 1.38, length(IN.ndc));
                 m *= lerp(half3(1.0, 1.0, 1.0), _Edge.rgb, edge);
                 m = lerp(m, _Lamp.rgb, coverage);
 
                 m = lerp(half3(1.0, 1.0, 1.0), m, _Strength);
+                #if defined(SHADER_API_MOBILE) && defined(UNITY_COLORSPACE_GAMMA)
+                m = max(m, half3(0.001, 0.001, 0.001)); // en Gamma, l'exposant vaut 1
+                #else
                 m = pow(max(m, half3(0.001, 0.001, 0.001)), half3(_Gamma, _Gamma, _Gamma));
+                #endif
 
                 float noise = frac(52.9829189 * frac(dot(floor(IN.vertex.xy), float2(0.06711056, 0.00583715))));
                 m += (noise - 0.5) * 0.008 * _Strength;

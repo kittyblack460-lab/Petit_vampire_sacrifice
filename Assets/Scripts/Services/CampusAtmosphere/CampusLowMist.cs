@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 namespace CrimsonCampus
 {
     /// <summary>
-    /// Brume rasante de la map v2 : cimetiere et lisiere de la foret, nulle part ailleurs. Un seul rectangle a la taille
-    /// de la vue, sous les tombes, les troncs, les personnages et les zones de danger. Elle s'ecarte devant le vampire,
+    /// Brume rasante de la map v2 : cimetiere et lisiere de la foret, nulle part ailleurs. Un seul mesh
+    /// sous les tombes, les troncs, les personnages et les zones de danger. Elle s'ecarte devant le vampire,
     /// garde un sillage qui se referme lentement, et ne l'entoure jamais.
     /// </summary>
     internal sealed class CampusLowMist
@@ -21,6 +21,12 @@ namespace CrimsonCampus
         private const float WalkerRadius = 1.1f;
         private const float Strength = 0.56f;
         private const float EdgeDepth = 10f;      // au-dela, la lisiere ne se voit plus
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        // CampusLowMist.shader : portee maximale du bruit du cimetiere = 1,3 + 6 / 2.
+        private const float GraveMargin = 4.4f;
+#else
+        private const float GraveMargin = 3f;
+#endif
 
         internal static readonly Rect Grave = new Rect(1.6f, 21.6f, 15.6f, 12.4f);
         private static readonly Color NightTint = new Color(0.60f, 0.64f, 0.98f, 1f);
@@ -79,15 +85,32 @@ namespace CrimsonCampus
                 if (!movers[i].IsEnemy || !InView(movers[i].Pos, camera, viewHalf)) continue;
                 _clear[count++] = new Vector4(movers[i].Pos.x, movers[i].Pos.y + 0.1f, WalkerRadius, 0.75f);
             }
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Une entree coute une distance et deux courbes par fragment de brume.
+            // Meme le souffle le plus lointain doit croiser a la fois la vue et une nappe.
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Vector4 p = _clear[i];
+                float reach = p.z * 1.9f + 0.3f; // deplacement maximal du shader, bruit et arrondi compris
+                if (Mathf.Abs(p.x - camera.x) > viewHalf.x + reach + 1f
+                    || Mathf.Abs(p.y - camera.y) > viewHalf.y + reach + 1f) continue;
+                if (!IsZoneInView(new Vector2(p.x, p.y), new Vector2(reach, reach))) continue;
+                _clear[kept++] = p;
+            }
+            count = kept;
+#endif
 
             float alpha = Strength * _show * (low ? 0.75f : 1f) * (1f - 0.35f * rain) * (1f - 0.35f * bloodMoon); // l'averse la plaque au sol
             Color tint = Color.Lerp(NightTint, BloodTint, bloodMoon * 0.8f);
             _mat.color = new Color(tint.r, tint.g, tint.b, alpha);
             _mat.SetVector(Props.World, new Vector4(WorldConfig.WorldW, WorldConfig.WorldH, _time, EnvArtV2.Ppu));
-            _mat.SetVectorArray(Props.Clear, _clear);
+            if (count > 0) _mat.SetVectorArray(Props.Clear, _clear);
             _mat.SetFloat(Props.Count, count);
+#if UNITY_EDITOR || (!UNITY_ANDROID && !UNITY_IOS)
             _go.transform.position = new Vector3(camera.x, camera.y, 0f);
             _go.transform.localScale = new Vector3(viewHalf.x * 2f + 2f, viewHalf.y * 2f + 2f, 1f);
+#endif
             if (!_go.activeSelf) _go.SetActive(true);
         }
 
@@ -111,7 +134,7 @@ namespace CrimsonCampus
         {
             if (camera.x - half.x < EdgeDepth || camera.x + half.x > WorldConfig.WorldW - EdgeDepth) return true;
             if (camera.y - half.y < EdgeDepth || camera.y + half.y > WorldConfig.WorldH - EdgeDepth) return true;
-            return camera.x - half.x < Grave.xMax + 3f && Mathf.Abs(camera.y - Grave.center.y) < half.y + Grave.height * 0.5f + 3f;
+            return camera.x - half.x < Grave.xMax + GraveMargin && Mathf.Abs(camera.y - Grave.center.y) < half.y + Grave.height * 0.5f + GraveMargin;
         }
 
         private static bool InView(Vector2 p, Vector2 camera, Vector2 half)
@@ -138,8 +161,12 @@ namespace CrimsonCampus
             _mat.SetVector(Props.Grave, new Vector4(Grave.center.x, Grave.center.y, Grave.width * 0.5f, Grave.height * 0.5f));
 
             _mesh = new Mesh { name = "CampusLowMist", hideFlags = HideFlags.HideAndDontSave };
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            BuildMistBands();
+#else
             _mesh.vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(0.5f, 0.5f), new Vector3(-0.5f, 0.5f) };
             _mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+#endif
             _mesh.RecalculateBounds();
 
             _go = new GameObject("CampusLowMist");
@@ -154,6 +181,39 @@ namespace CrimsonCampus
             _failed = false;
             return true;
         }
+
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private void BuildMistBands()
+        {
+            // Quatre lisieres et le debordement du cimetiere, sans recouvrement.
+            // Le centre du campus ne lance jamais le shader, meme en vue large.
+            const float edge = EdgeDepth + 0.1f;
+            const float right = WorldConfig.WorldW - edge, top = WorldConfig.WorldH - edge;
+            const float outside = WorldConfig.WorldW; // marge pour la vue d'ensemble
+            var vertices = new Vector3[5 * 4];
+            var triangles = new int[5 * 6];
+            AddBand(0, -outside, -outside, WorldConfig.WorldW + outside, edge);
+            AddBand(1, -outside, top, WorldConfig.WorldW + outside, WorldConfig.WorldH + outside);
+            AddBand(2, -outside, edge, edge, top);
+            AddBand(3, right, edge, WorldConfig.WorldW + outside, top);
+            AddBand(4, edge, Grave.yMin - GraveMargin, Grave.xMax + GraveMargin, Grave.yMax + GraveMargin);
+            _mesh.vertices = vertices;
+            _mesh.triangles = triangles;
+
+            void AddBand(int index, float x0, float y0, float x1, float y1)
+            {
+                int v = index * 4, t = index * 6;
+                vertices[v] = new Vector3(x0, y0);
+                vertices[v + 1] = new Vector3(x1, y0);
+                vertices[v + 2] = new Vector3(x1, y1);
+                vertices[v + 3] = new Vector3(x0, y1);
+                triangles[t] = triangles[t + 3] = v;
+                triangles[t + 1] = v + 1;
+                triangles[t + 2] = triangles[t + 4] = v + 2;
+                triangles[t + 5] = v + 3;
+            }
+        }
+#endif
 
         public void Hide()
         {

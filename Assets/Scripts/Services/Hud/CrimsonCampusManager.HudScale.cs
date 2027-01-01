@@ -6,9 +6,28 @@ namespace CrimsonCampus
     {
         private Vector2 _uiScreenOrigin;
 
+        private int _safeAreaFrame = -1;
+        private Rect _mobileArea;
+        private float _mobileScale;
+
+        private void RefreshMobileArea()
+        {
+            int frame = Time.frameCount;
+            if (frame == _safeAreaFrame) return;
+            _safeAreaFrame = frame;
+            Rect safe = Screen.safeArea;
+            _mobileArea = safe.width > 0f && safe.height > 0f ? safe : new Rect(0f, 0f, Screen.width, Screen.height);
+            _mobileScale = Mathf.Max(0.01f, Mathf.Min(_mobileArea.height / 640f, _mobileArea.width / 1100f));
+        }
+
         // Echelle UI responsive : ~1.0 en 720p, ~1.23 en 1280x800 Steam Deck, ~1.5 en 1080p, ~2.3 sur MacBook Retina.
         private float GetUiScale()
         {
+            if (_touchMode)
+            {
+                RefreshMobileArea();
+                return _mobileScale;
+            }
             float byH = Screen.height / 700f;
             float byW = Screen.width / 1120f;
             float s = Mathf.Min(byH, byW) * CrimsonSteamDeck.GetUiScaleMultiplier();
@@ -18,8 +37,48 @@ namespace CrimsonCampus
             return Mathf.Clamp(s, 0.85f, 3.2f);
         }
 
-        private float UiW => Screen.width / GetUiScale();
-        private float UiH => Screen.height / GetUiScale();
+        private Rect UiArea
+        {
+            get
+            {
+                if (_touchMode)
+                {
+                    RefreshMobileArea();
+                    return _mobileArea;
+                }
+                return new Rect(0f, 0f, Screen.width, Screen.height);
+            }
+        }
+
+        // Les fonds de menu s'arretent a la zone sure. Masquer le jeu dans les marges.
+        private void DrawMobileMargins()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Rect area = UiArea;
+            Color old = GUI.color;
+            GUI.color = Color.black;
+            if (area.xMin > 0) GUI.DrawTexture(new Rect(0, 0, area.xMin, Screen.height), _whiteTex);
+            if (area.xMax < Screen.width) GUI.DrawTexture(new Rect(area.xMax, 0, Screen.width - area.xMax, Screen.height), _whiteTex);
+            if (area.yMin > 0) GUI.DrawTexture(new Rect(0, Screen.height - area.yMin, Screen.width, area.yMin), _whiteTex);
+            if (area.yMax < Screen.height) GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height - area.yMax), _whiteTex);
+            GUI.color = old;
+        }
+
+        private Matrix4x4 UiMatrix(float scale)
+        {
+            Rect area = UiArea;
+            return Matrix4x4.TRS(new Vector3(area.xMin, Screen.height - area.yMax, 0f),
+                Quaternion.identity, new Vector3(scale, scale, 1f));
+        }
+
+        private Vector2 ScreenToUi(Vector2 screen)
+        {
+            Rect area = UiArea;
+            return new Vector2(screen.x - area.xMin, area.yMax - screen.y) / GetUiScale();
+        }
+
+        private float UiW => UiArea.width / GetUiScale();
+        private float UiH => UiArea.height / GetUiScale();
 
         /// <summary>
         /// Zone sure horizontale du HUD pour ecrans Ultrawide (21:9, 32:9, 32:10).
@@ -64,14 +123,14 @@ namespace CrimsonCampus
 
         private float GetDrawerWidth()
         {
+            if (_touchMode) return Mathf.Min(550f, HudSafeW * 0.49f);
             return Mathf.Min(388f, HudSafeW * 0.33f);
         }
 
         private Vector2 WorldToUiPoint(Vector3 worldPos)
         {
             Vector3 sp = _cam.WorldToScreenPoint(worldPos);
-            float s = GetUiScale();
-            return new Vector2(sp.x / s, (Screen.height - sp.y) / s);
+            return ScreenToUi(sp);
         }
 
         private Vector2 GuiLocalToUiPoint(Vector2 localPos)

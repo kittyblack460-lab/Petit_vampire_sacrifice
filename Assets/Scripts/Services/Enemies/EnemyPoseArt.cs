@@ -10,6 +10,8 @@ namespace CrimsonCampus
         public float Clock;                 // attente, etourdissement
         public bool HasGesture;
         public bool SecondSalvo;            // chasseur d'elite : deuxieme salve partie
+        public bool UsesView;
+        public int MoveView, ShotView;
         public bool ShotLeft;               // cote du tir : il ne se retourne pas avant la fin du geste
         public float Glow;                  // allumage du cercle
         public SpriteRenderer LightSr;      // calque lumineux
@@ -46,6 +48,21 @@ namespace CrimsonCampus
         internal static readonly Vector2 EliteMuzzle = new Vector2(26.8f, 28.5f);
         internal static readonly Vector2 EliteHand = new Vector2(35.6f, 32f);
         internal static readonly Vector2 ExorcistHand = new Vector2(45f, 31f);
+
+        // Projections des points de lâcher Blender, dans l'ordre horaire depuis la droite.
+        private static readonly float[] HunterX = { 30.12f, 28.28f, 11f, -12.73f, -27.44f, -28.28f, -11f, 12.73f };
+        private static readonly float[] EliteX = { 29.1f, 30.6f, 16.5f, -7.3f, -23.9f, -30.6f, -16.5f, 7.3f };
+        private static readonly float[] SpearX = { 33.1f, 16f, -13f, -34.4f, -37.2f, -16f, 13f, 34.4f };
+        private static readonly float[] FlaskX = { 45f, 44.55f, 18f, -44.55f, -45f, -44.55f, -18f, 44.55f };
+        private static readonly float[] FlaskY = { 31f, 30.71f, 28.15f, 30.71f, 31f, 33.38f, 35.99f, 33.38f };
+
+        internal static Vector2 ReleasePoint(string art, CharacterArtV2.Anim gesture, int view)
+        {
+            if (art == "exorciste") return new Vector2(FlaskX[view], FlaskY[view]);
+            if (art == "chasseur") return new Vector2(HunterX[view], 28.5f);
+            return gesture == CharacterArtV2.Anim.Throw
+                ? new Vector2(SpearX[view], 32f) : new Vector2(EliteX[view], 28.5f);
+        }
 
         internal static float Total(int[] ms)
         {

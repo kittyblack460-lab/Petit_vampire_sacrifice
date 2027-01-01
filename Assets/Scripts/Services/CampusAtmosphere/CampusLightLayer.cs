@@ -58,7 +58,12 @@ namespace CrimsonCampus
         private const float HaloDitherAmplitude = 0.004f;
 
         // ---- Reglages techniques ----------------------------------------------------------------------
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        // Halos doux lus en bilineaire. Seule la carte de lumiere est reduite.
+        private const float ScreenFraction = 1f / 6f;
+#else
         private const float ScreenFraction = 0.25f;
+#endif
         private const int MaxTargetWidth = 640;
         private const int MaxTargetHeight = 400;
         private const int MaxVisibleLights = 64;
@@ -152,6 +157,11 @@ namespace CrimsonCampus
         private CommandBuffer _cmd;
         private RenderTexture _target;
         private RenderTextureFormat _targetFormat;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private Material _resolveMat;
+        private RenderTexture _resolved;
+        private bool _resolveFailed;
+#endif
 
         private bool _enabled;
         private bool _snapNextTick;
@@ -168,8 +178,14 @@ namespace CrimsonCampus
 
         public bool Enabled => _enabled;
         internal const float ViewScale = ViewOverscan;
-        /// <summary>Lumieres additionnees de la vue, ou null tant que rien n'est rendu.</summary>
+        // Le relief lit toujours _target, y compris les contributions negatives des pouvoirs.
+        // Le sol de nuit utilise la couverture deja calculee si la carte mobile est disponible.
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        internal bool HasCoverageMap => _resolved != null;
+        internal Texture LightMap => HasCoverageMap ? _resolved : _target;
+#else
         internal Texture LightMap => _target;
+#endif
 
         /// <summary>Vrai si lumieres et halos s'affichent vraiment : couche active, shaders prets, effets Normal ou Eleve.</summary>
         public bool Visible => _enabled && _resourcesReady && CrimsonVfxSettings.VfxLevel > CrimsonVfxSettings.LevelLow;
@@ -306,6 +322,11 @@ namespace CrimsonCampus
             DestroyObject(_haloMesh);
             DestroyObject(_accumMat);
             DestroyObject(_compositeMat);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            DestroyObject(_resolveMat);
+            _resolveMat = null;
+            _resolveFailed = false;
+#endif
             DestroyObject(_haloMat);
             _layerGo = null;
             _haloGo = null;
@@ -412,13 +433,25 @@ namespace CrimsonCampus
             _cmd.SetRenderTarget(new RenderTargetIdentifier(_target), RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             _cmd.ClearRenderTarget(false, true, Color.clear);
             _cmd.DrawMesh(_lightMesh, Matrix4x4.identity, _accumMat, 0, 0);
+            Material lighting = _compositeMat;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            bool resolve = EnsureResolvedMap();
+            if (resolve) lighting = _resolveMat;
+#endif
+            lighting.SetVector(Props.LightAmbient, new Vector4(_ambient.r, _ambient.g, _ambient.b, 1f));
+            lighting.SetVector(Props.LightNeutral, new Vector4(_neutral.r, _neutral.g, _neutral.b, 1f));
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (resolve)
+            {
+                _cmd.SetRenderTarget(new RenderTargetIdentifier(_resolved), RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+                _cmd.DrawMesh(_screenMesh, Matrix4x4.identity, lighting, 0, 0);
+            }
+#endif
             DrawPowerRelief(camPos.x, camPos.y, 1f / halfW, 1f / halfH);
             Graphics.ExecuteCommandBuffer(_cmd);
             RenderTexture.active = previous;
 
             _compositeMat.SetVector(Props.LightView, new Vector4(camPos.x, camPos.y, halfW, halfH));
-            _compositeMat.SetVector(Props.LightAmbient, new Vector4(_ambient.r, _ambient.g, _ambient.b, 1f));
-            _compositeMat.SetVector(Props.LightNeutral, new Vector4(_neutral.r, _neutral.g, _neutral.b, 1f));
             float strength = _blend * _blend * (3f - 2f * _blend);
             _compositeMat.SetFloat(Props.LightStrength, strength);
             PushRelief(camPos.x, camPos.y, halfW, halfH, strength);
@@ -579,6 +612,9 @@ namespace CrimsonCampus
             _accumMat = new Material(accum) { name = "CampusLightAccumMat", hideFlags = HideFlags.HideAndDontSave };
             _compositeMat = new Material(composite) { name = "CampusLightCompositeMat", hideFlags = HideFlags.HideAndDontSave };
             _haloMat = new Material(halo) { name = "CampusLightHaloMat", hideFlags = HideFlags.HideAndDontSave };
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (SystemInfo.graphicsShaderLevel >= 30) _haloMat.EnableKeyword("CAMPUS_MOBILE_HALO");
+#endif
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             _haloMat.SetFloat(Props.HaloCoreSize, HaloCoreSize);
             _haloMat.SetFloat(Props.HaloDither, HaloDitherAmplitude);
@@ -723,7 +759,7 @@ namespace CrimsonCampus
         }
 
         /// <summary>
-        /// Texture d'environ 1/4 de l'ecran. Elle ne sert que de carte etiree sur la vue : une taille un peu trop
+        /// Texture au quart de chaque dimension (au sixieme sur mobile). Une taille un peu trop
         /// grande est gardee, ce qui evite de la recreer quand jeu et capture alternent.
         /// </summary>
         private bool EnsureTarget(int pixelWidth, int pixelHeight)
@@ -765,9 +801,59 @@ namespace CrimsonCampus
             return Mathf.Clamp(size, 64, max);
         }
 
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        // Une seule evaluation des exponentielles par texel de lumiere. L'ecran garde le
+        // filtrage bilineaire, le fondu et le tramage a la resolution de la camera.
+        private bool EnsureResolvedMap()
+        {
+            if (_targetFormat != RenderTextureFormat.ARGBHalf || _resolveFailed) return false;
+            if (_resolved != null && _resolved.IsCreated()) return true;
+            if (_resolveMat == null)
+            {
+                _resolveMat = new Material(_compositeMat) { name = "CampusLightResolve", hideFlags = HideFlags.HideAndDontSave };
+                _resolveMat.SetFloat("_SrcBlend", (float)BlendMode.One);
+                _resolveMat.SetFloat("_DstBlend", (float)BlendMode.Zero);
+                _resolveMat.SetFloat("_WriteMask", (float)ColorWriteMask.All);
+                _resolveMat.EnableKeyword("CAMPUS_LIGHT_RESOLVE");
+            }
+            if (_resolved == null)
+            {
+                _resolved = new RenderTexture(_target.descriptor)
+                {
+                    name = "CampusLightResolved", hideFlags = HideFlags.HideAndDontSave,
+                    filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 0
+                };
+            }
+            if (!_resolved.Create())
+            {
+                // Ne pas retenter l'allocation a chaque image si la memoire manque.
+                _resolveFailed = true;
+                DestroyObject(_resolved);
+                _resolved = null;
+                _compositeMat.DisableKeyword("CAMPUS_LIGHT_READ");
+                _compositeMat.SetTexture(Props.LightTex, _target);
+                return false;
+            }
+            _resolveMat.SetTexture(Props.LightTex, _target);
+            _compositeMat.SetTexture(Props.LightTex, _resolved);
+            _compositeMat.EnableKeyword("CAMPUS_LIGHT_READ");
+            return true;
+        }
+#endif
+
         private void ReleaseTarget()
         {
             if (_target == null) return;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (_resolved != null)
+            {
+                _resolved.Release();
+                DestroyObject(_resolved);
+                _resolved = null;
+                _compositeMat.DisableKeyword("CAMPUS_LIGHT_READ");
+            }
+            if (_resolveMat != null) _resolveMat.SetTexture(Props.LightTex, Texture2D.blackTexture);
+#endif
             if (_compositeMat != null) _compositeMat.SetTexture(Props.LightTex, Texture2D.blackTexture);
             _target.Release();
             DestroyObject(_target);

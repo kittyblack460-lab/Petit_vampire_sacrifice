@@ -173,6 +173,7 @@ namespace CrimsonCampus
             for (int i = 0; i < 4; i++) _whiteTex.SetPixel(i % 2, i / 2, Color.white);
             _whiteTex.Apply();
 
+            InitTouch();
             InitSteamDeckPlatform();
             InitQuitLifecycleHooks();
             CrimsonDisplayProfile.Initialize();
@@ -235,6 +236,10 @@ namespace CrimsonCampus
             InitSplashScreen();
             InitStoryCinematic();
             InitTelemetry();
+#if UNITY_IOS && !UNITY_EDITOR
+            if (Environment.GetEnvironmentVariable("CRIMSON_CHECK_AUDIO") == "1")
+                StartCoroutine(CheckDeviceAudio());
+#endif
             if (!TryStartSuperReadyCapture())
                 TryStartMenuComparisonCapture();
         }
@@ -243,6 +248,7 @@ namespace CrimsonCampus
 
         private void OnDisable()
         {
+            ResetTouch();
             Time.timeScale = 1f;
             if (!_isQuitting)
             {
@@ -260,6 +266,7 @@ namespace CrimsonCampus
         private void LateUpdate()
         {
             if (_isQuitting) return;
+            if (_touchMode) UpdateMobileMenuCamera();
             UpdateGamepadHaptics(Time.unscaledDeltaTime);
             LateUpdateDashForm();
             LateUpdateCharacterContour();
@@ -340,6 +347,7 @@ namespace CrimsonCampus
             CrimsonGamepad.Poll();
             UpdateInputDeviceDetection();
             UpdateHudAnimations(Time.unscaledDeltaTime);
+            PollTouch();
 
             if (_audio != null)
             {
@@ -616,6 +624,7 @@ namespace CrimsonCampus
             if (!IsAscensionAnimActive() && !morganaIntroLocked)
                 HandleShortcuts();
             UpdateTimers(dt);
+            if (!ascensionLocked && !morganaIntroLocked) TickRebirthGrace(dt);
             UpdateAscensionAnimation(dt);
             UpdateTreeClimb(dt);
             UpdateTreeWeakness(dt);
@@ -692,7 +701,7 @@ namespace CrimsonCampus
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E) || PadDown(PadButton.A))
+            if (!_touchMode && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E) || PadDown(PadButton.A)))
                 TriggerCharmPulse();
 
             _altarMoonOfferHolding = false;
@@ -713,17 +722,17 @@ namespace CrimsonCampus
                         "Vuelve al circulo del Altar para sacrificar!"));
             }
 
-            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift) ||
+            if (TouchDown(TouchAction.Dash) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift) ||
                 PadDown(PadButton.B) || PadDown(PadButton.LB) || PadDown(PadButton.RB) ||
                 PadDown(PadButton.LT) || PadDown(PadButton.RT) ||
                 (Input.GetMouseButtonDown(1) && !IsPointerOverUi()))
                 TriggerBatDash();
 
-            if (Input.GetKeyDown(KeyCode.X) || PadDown(PadButton.X))
+            if (TouchDown(TouchAction.Super) || Input.GetKeyDown(KeyCode.X) || PadDown(PadButton.X))
                 TriggerEquippedSuperPower();
             if (PadDown(PadButton.DpadLeft) || Input.GetKeyDown(KeyCode.Comma) || Input.GetKeyDown(KeyCode.Less))
                 CycleEquippedSuperPower(-1);
-            if (PadDown(PadButton.DpadRight) || Input.GetKeyDown(KeyCode.Period) || Input.GetKeyDown(KeyCode.Greater))
+            if (TouchDown(TouchAction.Cycle) || PadDown(PadButton.DpadRight) || Input.GetKeyDown(KeyCode.Period) || Input.GetKeyDown(KeyCode.Greater))
                 CycleEquippedSuperPower(1);
             if (Input.GetKeyDown(KeyCode.M))
                 OpenMapSelectorModal();
@@ -733,13 +742,26 @@ namespace CrimsonCampus
         private void OnGUI()
         {
             if (_isQuitting) return;
+            // Le HUD en jeu utilise des Rect fixes. Ne pas le recalculer au Layout
+            // ni pendant le glissement du joystick, sauf si un menu prend la main.
+            if (_touchMode && _drawerAnimT <= 0.005f && ShowTouchControls())
+            {
+                if (Event.current.type == EventType.Layout) return;
+                if (Event.current.isMouse && _stickFinger.HasValue && GUIUtility.hotControl == 0)
+                {
+                    Event.current.Use();
+                    return;
+                }
+            }
             InitStyles();
+            if (_touchMode && (_onSplashScreen || _onStoryScreen || _onLandingScreen || _isDead || _paused))
+                DrawMobileMargins();
 
             if (_onSplashScreen)
             {
                 Matrix4x4 prevSplashMatrix = GUI.matrix;
                 float splashScale = GetUiScale();
-                GUI.matrix = Matrix4x4.Scale(new Vector3(splashScale, splashScale, 1f));
+                GUI.matrix = UiMatrix(splashScale);
                 _uiScreenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
                 DrawSplashScreen();
                 GUI.matrix = prevSplashMatrix;
@@ -750,7 +772,7 @@ namespace CrimsonCampus
             {
                 Matrix4x4 prevStoryMatrix = GUI.matrix;
                 float storyScale = GetUiScale();
-                GUI.matrix = Matrix4x4.Scale(new Vector3(storyScale, storyScale, 1f));
+                GUI.matrix = UiMatrix(storyScale);
                 _uiScreenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
                 DrawStoryCinematic();
                 GUI.matrix = prevStoryMatrix;
@@ -761,7 +783,7 @@ namespace CrimsonCampus
             {
                 Matrix4x4 prevLandingMatrix = GUI.matrix;
                 float landingScale = GetUiScale();
-                GUI.matrix = Matrix4x4.Scale(new Vector3(landingScale, landingScale, 1f));
+                GUI.matrix = UiMatrix(landingScale);
                 _uiScreenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
                 DrawLandingScreen();
                 GUI.matrix = prevLandingMatrix;
@@ -796,8 +818,10 @@ namespace CrimsonCampus
             // 2. Mise a l'echelle responsive du HUD pour ecrans Retina / HiDPI / 1080p / 720p
             Matrix4x4 prevMatrix = GUI.matrix;
             float uiScale = GetUiScale();
-            GUI.matrix = Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f));
+            GUI.matrix = UiMatrix(uiScale);
             _uiScreenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
+
+            FilterTouchMouse();
 
             // Rendu plein cadre cinematographique pendant le climax de victoire "La lune s'est revelee"
             if (IsVictorySequenceActive())
@@ -829,23 +853,25 @@ namespace CrimsonCampus
                     if (!IsMorganaDuelActive())
                     {
                         DrawFirstSelfSacrificeIndicator();
-                        DrawMissionHudTracker();
-                        DrawRankUpBanner();
-                        DrawFirstAscensionReadyBanner();
+                        if (!_touchMode)
+                        {
+                            DrawMissionHudTracker();
+                            DrawRankUpBanner();
+                        }
                     }
                     DrawMinimalTopRightTools();
                 }
                 if (_bossActive) DrawBossHealthBar();
                 else if (IsMorganaDuelActive()) DrawMorganaDuelBar();
-                else DrawMinimalThreatPill();
+                else if (!_touchMode) DrawMinimalThreatPill();
                 DrawMorganaHud();
                 if (!morganaIntroCinematic)
                 {
                     bool prevDockEn = GUI.enabled;
                     if (_drawerOpen || IsAscensionAnimActive()) GUI.enabled = false;
-                    DrawMinimalBottomDock();
+                    if (!_touchMode || !_drawerOpen) DrawMinimalBottomDock();
                     BeginSuperPowerHoverFrame();
-                    DrawSuperPowersDock();
+                    if (!_touchMode) DrawSuperPowersDock();
                     GUI.enabled = prevDockEn;
                     DrawTutorialOverlay();
 
@@ -859,21 +885,28 @@ namespace CrimsonCampus
                     DrawSuperPowerHoverPreviewOverlay();
                     DrawTutorialHudHighlights();
 
-                    DrawEnemyEdgeIndicators();
+                    if (!_touchMode || !_drawerOpen) DrawEnemyEdgeIndicators();
                 }
 
                 // Toasts discrets animes (glissement depuis la gauche de la zone sure + fondu)
                 if (!morganaIntroCinematic)
                 {
-                    for (int i = 0; i < _toasts.Count; i++)
+                    for (int i = _touchMode ? Mathf.Max(0, _toasts.Count - 1) : 0; i < _toasts.Count; i++)
                     {
                         float age = 2.6f - _toasts[i].time;
                         float slideIn = EaseOutCubic(Mathf.Clamp01(age * 4.5f));
                         float fadeOut = Mathf.Clamp01(_toasts[i].time * 1.4f);
                         float tx = Mathf.Lerp(HudLeft - 260f, HudLeft + 14f, slideIn);
                         GUI.color = new Color(1f, 1f, 1f, slideIn * fadeOut * 0.92f);
-                        Rect tr = new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, HudSafeW * 0.36f), 30f);
-                        GUI.Box(tr, _toasts[i].msg, _cardStyle);
+                        Rect tr = _touchMode
+                            ? new Rect(HudLeft + 14f, UiH - 422f, Mathf.Min(470f, HudSafeW * 0.4f), 78f)
+                            : new Rect(tx, UiH - 48f - i * 34f, Mathf.Min(360f, HudSafeW * 0.36f), 30f);
+                        if (_touchMode)
+                        {
+                            GUI.Box(tr, GUIContent.none, _panelStyle);
+                            DrawShadowedLabel(tr, _toasts[i].msg, TouchMessage, Color.white);
+                        }
+                        else GUI.Box(tr, _toasts[i].msg, _cardStyle);
                         // Liseret sanglant anime sur le bord gauche du toast
                         GUI.color = new Color(0.92f, 0.10f, 0.24f, slideIn * fadeOut * 0.9f);
                         GUI.DrawTexture(new Rect(tr.x, tr.y + 2f, 3f, tr.height - 4f), _whiteTex);
@@ -894,6 +927,7 @@ namespace CrimsonCampus
                 DrawGodModeBadgePill();
                 GUI.enabled = prevPillEnabled;
             }
+            if (ShowTouchControls()) DrawTouchControls();
             if (_showMapSelectorModal) DrawMapSelectorModal();
             if (_showWardrobeModal) DrawWardrobeModal();
             if (_showVictoryOverlay || _sealBreakBannerTimer > 0f) DrawEternalVictoryOverlay();

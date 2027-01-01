@@ -77,7 +77,11 @@ Shader "Hidden/CrimsonCampus/CampusMoonReflection"
                 half glow = _Force.z * exp(-max(0.0, r - 0.92) * 3.4) * (1.0 - inside) * lerp(0.45, 1.0, wet);
 
                 half3 c = moon.rgb * cover + _GlowColor.rgb * glow;
+                #if defined(SHADER_API_MOBILE) && defined(UNITY_COLORSPACE_GAMMA)
+                c = max(c, half3(0.0001, 0.0001, 0.0001)); // en Gamma, l'exposant vaut 1
+                #else
                 c = pow(max(c, half3(0.0001, 0.0001, 0.0001)), half3(_Exponent, _Exponent, _Exponent));
+                #endif
                 return half4(c, cover * 0.82);
             }
             ENDCG

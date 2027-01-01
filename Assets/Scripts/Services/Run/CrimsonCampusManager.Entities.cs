@@ -20,6 +20,7 @@ namespace CrimsonCampus
             public bool DesignLeft;
             public WalkCycle Walk; // marche v2
             public SpriteRenderer TeddyIndicatorSr;
+            public WhiteRoseFx RoseFx;
             public SpriteRenderer BarBgSr;
             public SpriteRenderer BarFillSr;
             public Vector2 Pos;
@@ -144,8 +145,6 @@ namespace CrimsonCampus
             public int PatternCycle;
             public int ActivePatternId;
             public int PendingBurstShots;
-            public float PendingBurstTimer;
-            public Vector2 PendingBurstDir;
             public float TelegraphDuration;
             public bool TelegraphLocked;
             public int AlphaChainLeft;

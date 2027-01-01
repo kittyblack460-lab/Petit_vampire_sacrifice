@@ -209,6 +209,8 @@ namespace CrimsonCampus
                 GirlEntity g = girls[i];
                 HideTrailerMark(g.HeartIndicatorSr);
                 HideTrailerMark(g.TeddyIndicatorSr);
+                if (g.RoseFx != null)
+                    foreach (SpriteRenderer part in g.RoseFx.Parts) HideTrailerMark(part);
                 HideTrailerMark(g.BarBgSr);
                 HideTrailerMark(g.BarFillSr);
             }

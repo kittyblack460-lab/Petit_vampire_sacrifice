@@ -40,6 +40,9 @@ namespace CrimsonCampus
 
     public partial class CrimsonCampusManager
     {
+        private static string MobileAllureLabel => CrimsonLoc.Pick6("Attrait", "Allure", "Atractivo", "Reiz", "Fascino", "Atracao");
+        private static string MobileAttractionSpeed => CrimsonLoc.Pick6("Vit. aura", "Aura speed", "Vel. aura", "Aura-Tempo", "Vel. aura", "Vel. aura");
+
         private static int _badgeCacheLang = -1;
         private static readonly Dictionary<string, UpgradeStatBadge[]> SexyBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
         private static readonly Dictionary<string, UpgradeStatBadge[]> RepBadgeCache = new Dictionary<string, UpgradeStatBadge[]>();
@@ -63,7 +66,7 @@ namespace CrimsonCampus
         {
             return new[]
             {
-                new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("Onde [A]", "Wave [A]", "Onda [A]")),
+                new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, Application.isMobilePlatform ? CrimsonLoc.Pick6("Onde", "Wave", "Onda", "Welle", "Onda", "Onda") : CrimsonLoc.Pick("Onde [A]", "Wave [A]", "Onda [A]")),
                 new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Charme Zone", "Area Charm", "Zona Encanto"))
             };
         }
@@ -215,7 +218,7 @@ namespace CrimsonCampus
                     res = new[]
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("+11% Sang", "+11% Blood", "+11% Sangre")),
-                        new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("+2 Charme", "+2 Charm", "+2 Encanto"))
+                        new UpgradeStatBadge(UpgradeStatKind.Charm, Application.isMobilePlatform ? "+2 " + MobileAllureLabel : CrimsonLoc.Pick("+2 Charme", "+2 Charm", "+2 Encanto"))
                     };
                     break;
                 case "rep_boots":
@@ -280,7 +283,7 @@ namespace CrimsonCampus
 
             if (u.Allure > 0)
             {
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick6($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto", $"+{u.Allure} Charme", $"+{u.Allure} Fascino", $"+{u.Allure} Charme")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.Charm, Application.isMobilePlatform ? $"+{u.Allure} {MobileAllureLabel}" : CrimsonLoc.Pick6($"+{u.Allure} Charme", $"+{u.Allure} Charm", $"+{u.Allure} Encanto", $"+{u.Allure} Charme", $"+{u.Allure} Fascino", $"+{u.Allure} Charme")));
             }
             if (u.BloodMult > 1.001)
             {
@@ -305,7 +308,7 @@ namespace CrimsonCampus
             if (u.CharmSpeedBonus > 0.001f)
             {
                 int pct = Mathf.RoundToInt(u.CharmSpeedBonus * 100f);
-                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick6($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto", $"+{pct}% Charme-Tempo", $"+{pct}% Vel. Fascino", $"+{pct}% Vel. Charme")));
+                list.Add(new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, Application.isMobilePlatform ? $"+{pct}% {MobileAttractionSpeed}" : CrimsonLoc.Pick6($"+{pct}% Vit. Charme", $"+{pct}% Charm Spd", $"+{pct}% Vel. Encanto", $"+{pct}% Charme-Tempo", $"+{pct}% Vel. Fascino", $"+{pct}% Vel. Charme")));
             }
 
             UpgradeStatBadge[] res = list.ToArray();
@@ -333,13 +336,13 @@ namespace CrimsonCampus
                     res = new[]
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Blood, CrimsonLoc.Pick("Sang Depart x4", "Start Blood x4", "Sangre Inicial x4")),
-                        new UpgradeStatBadge(UpgradeStatKind.Charm, CrimsonLoc.Pick("+3 Charme", "+3 Charm", "+3 Encanto"))
+                        new UpgradeStatBadge(UpgradeStatKind.Charm, Application.isMobilePlatform ? "+3 " + MobileAllureLabel : CrimsonLoc.Pick("+3 Charme", "+3 Charm", "+3 Encanto"))
                     };
                     break;
                 case "meta_magnet":
                     res = new[]
                     {
-                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("+22% Vit. Charme", "+22% Charm Spd", "+22% Vel. Encanto")),
+                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, Application.isMobilePlatform ? "+22% " + MobileAttractionSpeed : CrimsonLoc.Pick("+22% Vit. Charme", "+22% Charm Spd", "+22% Vel. Encanto")),
                         new UpgradeStatBadge(UpgradeStatKind.Aura, "+0.5 Aura")
                     };
                     break;
@@ -454,7 +457,7 @@ namespace CrimsonCampus
                     res = new[]
                     {
                         new UpgradeStatBadge(UpgradeStatKind.Aura, CrimsonLoc.Pick("Portee +50%", "Range +50%", "Alcance +50%")),
-                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, CrimsonLoc.Pick("Charme +35%", "Charm +35%", "Encanto +35%"))
+                        new UpgradeStatBadge(UpgradeStatKind.CharmSpeed, Application.isMobilePlatform ? "+35% " + MobileAttractionSpeed : CrimsonLoc.Pick("Charme +35%", "Charm +35%", "Encanto +35%"))
                     };
                     break;
                 default:

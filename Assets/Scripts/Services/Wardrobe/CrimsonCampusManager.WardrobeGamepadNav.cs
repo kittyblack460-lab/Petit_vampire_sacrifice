@@ -185,7 +185,7 @@ namespace CrimsonCampus
 
             if (_wardrobeTab == 1)
             {
-                const int cols = 4;
+                int cols = _touchMode ? 3 : 4;
                 int sec = Mathf.Clamp(_wardrobeFocusSubSection, 0, 2);
                 WardrobeAccessoryDef[] cur = WardrobeCatalog.GetAccessoriesForSlot((WardrobeAccessorySlot)sec);
                 int len = cur.Length;
@@ -268,7 +268,7 @@ namespace CrimsonCampus
             int auraLen = WardrobeCatalog.AuraColors.Length;
             if (_wardrobeFocusSubSection == 0)
             {
-                const int cols = 4;
+                int cols = _touchMode ? 3 : 4;
                 _wardrobeFocusIdx = Mathf.Clamp(_wardrobeFocusIdx, 0, eyeLen - 1);
                 if (navH != 0) { _wardrobeFocusIdx = (_wardrobeFocusIdx + navH + eyeLen) % eyeLen; return 0; }
                 if (navV > 0)

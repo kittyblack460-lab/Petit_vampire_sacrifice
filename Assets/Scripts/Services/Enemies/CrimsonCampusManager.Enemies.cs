@@ -99,7 +99,7 @@ namespace CrimsonCampus
                 retreated++;
             }
 
-            if (retreated > 0)
+            if (!_touchMode && retreated > 0)
             {
                 SpawnFloatLabel(
                     _playerPos + Vector2.up * 2.55f,

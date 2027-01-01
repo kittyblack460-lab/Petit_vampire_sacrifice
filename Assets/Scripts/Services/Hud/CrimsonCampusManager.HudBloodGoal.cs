@@ -128,7 +128,7 @@ namespace CrimsonCampus
             float introSlide = (1f - EaseOutCubic(_hudIntroT)) * -64f;
 
             float minX = GetTopLeftHudRect().xMax + 14f;
-            float minimapLeft = HudRight - 14f - 136f;
+            float minimapLeft = _touchMode ? TouchButton(TouchAction.Pause).x : HudRight - 14f - 136f;
             float drawerLeft = Mathf.Min(HudRight - shopW * drawerEase - 16f, GetMinimapRect().x - 10f);
             float maxRight = Mathf.Lerp(minimapLeft, drawerLeft, drawerEase) - 12f;
 
@@ -147,6 +147,7 @@ namespace CrimsonCampus
         private void DrawBloodGoalCursorBar()
         {
             if (_state == null || _showVictoryOverlay || IsMorganaDuelActive() || _bossActive) return;
+            if (_touchMode && _drawerAnimT > 0.005f) return;
             EnsureBloodGoalStyles();
 
             Rect r = GetBloodGoalBarRect();
@@ -164,6 +165,8 @@ namespace CrimsonCampus
             Color prev = GUI.color;
             bool won = _state.eternalNightAchieved || _state.runBlood >= CrimsonBalance.BloodGoalTarget;
             float frac = won ? 1f : Mathf.Clamp01(_displayedBloodGoalFrac);
+
+            if (_touchMode) { DrawTouchGoal(r, frac, won); return; }
 
             // Fin liseret superieur sang -> or
             Color accent = won

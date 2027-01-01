@@ -86,6 +86,7 @@ namespace CrimsonCampus
 
         private string GetActionHint(string actionKey)
         {
+            if (_touchMode && !_usingGamepad) return TouchHint(actionKey);
             return CrimsonGamepadLabels.GetActionHint(actionKey, _usingGamepad);
         }
 
@@ -98,7 +99,7 @@ namespace CrimsonCampus
 
             // Evite d'ouvrir le Grimoire si le joueur fait Select+Start pour passer le tutoriel
             bool isSkipChord = _state != null && !_state.tutorialCompleted && selectHeld && startHeld;
-            bool toggleKb = Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Tab);
+            bool toggleKb = TouchDown(TouchAction.Book) || Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Tab);
             bool togglePad = !isSkipChord && PadDown(PadButton.Select);
 
             if (toggleKb || togglePad)
@@ -112,7 +113,7 @@ namespace CrimsonCampus
                 {
                     if (IsPlayerClimbingOrDropping())
                     {
-                        ShowToast(CrimsonLoc.Pick(
+                        ShowBlockedAction(CrimsonLoc.Pick(
                             "Descends de l'arbre pour ouvrir le Grimoire !",
                             "Climb down from the tree to open the Grimoire!",
                             "Baja del arbol para abrir el Grimorio!"));

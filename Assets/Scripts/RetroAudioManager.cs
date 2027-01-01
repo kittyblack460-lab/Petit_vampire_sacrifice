@@ -48,6 +48,24 @@ namespace CrimsonCampus
         internal RetroSfxBank DebugBank => _bank;
         internal RetroSfxPlayer DebugPlayer => _player;
 
+        // La scene CI est vide. Ajouter une Camera par code ne lui donne pas
+        // l'AudioListener de la camera par defaut de l'editeur.
+        internal static void EnsureListener(Camera camera)
+        {
+            if (camera == null) return;
+            AudioListener listener = camera.GetComponent<AudioListener>();
+            if (listener != null && listener.isActiveAndEnabled) return;
+#if UNITY_2023_1_OR_NEWER
+            var listeners = UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
+#else
+            var listeners = UnityEngine.Object.FindObjectsOfType<AudioListener>();
+#endif
+            foreach (AudioListener other in listeners)
+                if (other.isActiveAndEnabled) return;
+            if (listener == null) camera.gameObject.AddComponent<AudioListener>();
+            else listener.enabled = true;
+        }
+
         private void Awake()
         {
             _bank = new RetroSfxBank();
@@ -59,7 +77,30 @@ namespace CrimsonCampus
             _player.SetAmbience(_ambience);
             _player.SetMusic(_music);
             _harpCascade.SetMixTargets(_music, _ambience);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+#endif
         }
+
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private bool _mobilePaused, _audioRecoveryPending;
+
+        private void OnApplicationPause(bool paused)
+        {
+            _mobilePaused = paused;
+            if (!paused) _audioRecoveryPending = true;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused) _audioRecoveryPending = true;
+        }
+
+        private void OnAudioConfigurationChanged(bool deviceChanged)
+        {
+            _audioRecoveryPending = true;
+        }
+#endif
 
         public void SetSuperPowerAudioState(bool invisActive, bool slowMoActive, bool freezeActive = false)
         {
@@ -81,6 +122,18 @@ namespace CrimsonCampus
         private void Update()
         {
             if (_shuttingDown) return;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (_mobilePaused) return;
+            if (_audioRecoveryPending && Application.isFocused)
+            {
+                // Regrouper les callbacks de reprise et de changement de sortie.
+                // Tick reprend les boucles autorisees par le mixage du joueur.
+                _audioRecoveryPending = false;
+                EnsureListener(Camera.main);
+                _ambience?.RestoreClip(_bank.AmbienceClip);
+                _music?.RestoreClips();
+            }
+#endif
             float udt = Time.unscaledDeltaTime;
             float safeUdt = Mathf.Clamp(udt, 0f, 0.1f);
             float masterVol = Mathf.Clamp01(MasterVolume);
@@ -277,6 +330,9 @@ namespace CrimsonCampus
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+#endif
             try { _ambience?.Stop(); } catch { }
             try { _player?.StopAllVoices(); } catch { }
             try { _harpCascade?.StopAll(); } catch { }

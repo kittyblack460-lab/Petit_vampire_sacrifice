@@ -6,11 +6,16 @@ namespace CrimsonCampus
 {
     public partial class CrimsonCampusManager
     {
+        private bool IsShopEvolutionVisible(PowerEvolutionDef evo)
+        {
+            return !_touchMode || evo.RequiresUpgradeId != "charm_pulse";
+        }
+
         private int CountAffordableRepeatable()
         {
             if (_state == null) return 0;
             int count = 0;
-            if (!IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost)
+            if (!_touchMode && !IsCharmPulseUnlocked() && _state.blood >= CharmPulseUnlockCost)
                 count++;
             if (!IsDashUnlocked() && _state.blood >= BatDashUnlockCost)
                 count++;
@@ -31,7 +36,7 @@ namespace CrimsonCampus
             for (int i = 0; i < GameCatalog.PowerEvolutions.Length; i++)
             {
                 PowerEvolutionDef evo = GameCatalog.PowerEvolutions[i];
-                if (!IsPowerEvolutionOwned(evo.Id)
+                if (IsShopEvolutionVisible(evo) && !IsPowerEvolutionOwned(evo.Id)
                     && CrimsonBalance.IsRankUnlocked(_state, evo.RequiredRank)
                     && IsPowerEvolutionPrereqMet(evo)
                     && _state.blood >= evo.Cost)
@@ -107,39 +112,41 @@ namespace CrimsonCampus
 
             if (_shopSubTab == 0)
             {
-                // 1. Pouvoir deblocable : Baiser de Charme [A / ESPACE]
-                bool pulseUnlocked = IsCharmPulseUnlocked();
-                bool canBuyPulse = !pulseUnlocked && _state.blood >= CharmPulseUnlockCost;
-                string pulseKey = GetActionHint("wink");
-                if (DrawUnifiedUpgradeCard(new UpgradeCardSpec
+                if (!_touchMode)
                 {
-                    Id = "charm_pulse",
-                    IconKey = "eye",
-                    Title = pulseUnlocked
-                        ? CrimsonLoc.Pick("Baiser de Charme", "Charm Kiss", "Beso de Encanto")
-                        : CrimsonLoc.Pick6($"Baiser de Charme  [{pulseKey}]", $"Charm Kiss  [{pulseKey}]", $"Beso de Encanto  [{pulseKey}]", $"Charme-Kuss  [{pulseKey}]", $"Bacio di Fascino  [{pulseKey}]", $"Beijo de Charme  [{pulseKey}]"),
-                    RoleColor = GetUpgradeRoleColor("charm_pulse"),
-                    Badges = GetCharmPulseBadges(),
-                    Tagline = GetSimpleUpgradeTagline("charm_pulse"),
-                    CanBuy = canBuyPulse,
-                    IsDone = pulseUnlocked,
-                    IsLocked = false,
-                    IsGoldStyle = true,
-                    CurrencyIconKey = "blood",
-                    CurrencyLabel = T("Sang"),
-                    PriceText = pulseUnlocked ? T("ACTIF") : GameCatalog.FormatNumber(CharmPulseUnlockCost),
-                    CostProgress01 = (float)(_state.blood / Math.Max(1.0, CharmPulseUnlockCost))
-                }))
-                    QueueGrimoireAction(BuyCharmPulseUnlock);
+                    bool pulseUnlocked = IsCharmPulseUnlocked();
+                    bool canBuyPulse = !pulseUnlocked && _state.blood >= CharmPulseUnlockCost;
+                    string pulseKey = GetActionHint("wink");
+                    if (DrawUnifiedUpgradeCard(new UpgradeCardSpec
+                    {
+                        Id = "charm_pulse",
+                        IconKey = "eye",
+                        Title = pulseUnlocked
+                            ? CrimsonLoc.Pick("Baiser de Charme", "Charm Kiss", "Beso de Encanto")
+                            : CrimsonLoc.Pick6($"Baiser de Charme  [{pulseKey}]", $"Charm Kiss  [{pulseKey}]", $"Beso de Encanto  [{pulseKey}]", $"Charme-Kuss  [{pulseKey}]", $"Bacio di Fascino  [{pulseKey}]", $"Beijo de Charme  [{pulseKey}]"),
+                        RoleColor = GetUpgradeRoleColor("charm_pulse"),
+                        Badges = GetCharmPulseBadges(),
+                        Tagline = GetSimpleUpgradeTagline("charm_pulse"),
+                        CanBuy = canBuyPulse,
+                        IsDone = pulseUnlocked,
+                        IsLocked = false,
+                        IsGoldStyle = true,
+                        CurrencyIconKey = "blood",
+                        CurrencyLabel = T("Sang"),
+                        PriceText = pulseUnlocked ? T("ACTIF") : GameCatalog.FormatNumber(CharmPulseUnlockCost),
+                        CostProgress01 = (float)(_state.blood / Math.Max(1.0, CharmPulseUnlockCost))
+                    }))
+                        QueueGrimoireAction(BuyCharmPulseUnlock);
+                }
 
-                // 2. Pouvoir deblocable : Forme Chauve-Souris (Dash)
+                // Pouvoir deblocable : Forme Chauve-Souris (Dash)
                 bool dashUnlocked = IsDashUnlocked();
                 bool canBuyDash = !dashUnlocked && _state.blood >= BatDashUnlockCost;
                 if (DrawUnifiedUpgradeCard(new UpgradeCardSpec
                 {
                     Id = "bat_dash",
-                    IconKey = "bat",
-                    Title = dashUnlocked
+                    IconKey = _touchMode ? "dash" : "bat",
+                    Title = dashUnlocked || _touchMode
                         ? CrimsonLoc.Pick("Forme Chauve-Souris", "Bat Form", "Forma Murcielago")
                         : CrimsonLoc.Pick("Forme Chauve-Souris  (Dash)", "Bat Form  (Dash)", "Forma Murcielago  (Dash)"),
                     RoleColor = GetUpgradeRoleColor("bat_dash"),
@@ -284,129 +291,77 @@ namespace CrimsonCampus
 
         private void DrawPrestigeAscensionSubTab(bool atAltar, int gainHere)
         {
-            int gainAltar = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, true, false), GetTutorialGuaranteedAscensionRoses());
-            double nextTarget = CrimsonBalance.CalcNextRoseBloodTarget(_state);
-            double rosePct = (CrimsonBalance.CalcRoseBloodMult(_state) - 1.0) * 100.0;
-
+            EnsureAscensionStyles();
+            bool blocked = IsAscensionBlockedByVarehim();
+            bool canAscend = gainHere > 0 && !blocked;
+            Color previous = GUI.color;
             GUILayout.BeginVertical(_cardBuyStyle);
             GUILayout.BeginHorizontal();
-            Rect ascRoseR = GUILayoutUtility.GetRect(26f, 26f, GUILayout.Width(26f), GUILayout.Height(26f));
-            HudEternalRosePainter.DrawAnimatedRose(ascRoseR, _whiteTex, 1f, _rosesPopT, true, 0.22f);
-            GUILayout.Label($"{T("ASCENSION")} #{_state.semesters + 1}", _titleStyle);
+            float size = _touchMode ? 42f : 26f;
+            Rect rose = GUILayoutUtility.GetRect(size, size, GUILayout.Width(size), GUILayout.Height(size));
+            HudEternalRosePainter.DrawAnimatedRose(rose, _whiteTex, 1f, _rosesPopT, true, 0.22f);
+            string title = T("ASCENSION");
+            if (gainHere > 0)
+                title += $"   +{gainHere} {FormatRoseWord(gainHere)}";
+            GUI.color = GameCatalog.Hex("#f2cc72");
+            GUILayout.Label(title, _ascHeading);
             GUILayout.EndHorizontal();
 
+            GUIStyle rule = _ascLine;
+            GUI.color = GameCatalog.Hex("#a7f3c5");
             GUILayout.Label(CrimsonLoc.Pick6(
-                $"Roses : {_state.roses}  (+{rosePct:0}% Sang)",
-                $"Roses: {_state.roses}  (+{rosePct:0}% Blood)",
-                $"Rosas: {_state.roses}  (+{rosePct:0}% Sangre)",
-                $"Rosen: {_state.roses}  (+{rosePct:0}% Blut)",
-                $"Rose: {_state.roses}  (+{rosePct:0}% Sangue)",
-                $"Rosas: {_state.roses}  (+{rosePct:0}% Sangue)"), _boldStyle);
-            int altarPct = 10 + 15 * CrimsonBalance.GetMetaLevel(_state, "meta_testament");
-            string altarHint = atAltar
-                ? CrimsonLoc.Pick6($"BONUS AUTEL +{altarPct}% ACTIF", $"ALTAR +{altarPct}% BONUS ACTIVE", $"BONO ALTAR +{altarPct}% ACTIVO", $"ALTARBONUS +{altarPct}% AKTIV", $"BONUS ALTARE +{altarPct}% ATTIVO", $"BONUS DO ALTAR +{altarPct}% ATIVO")
-                : CrimsonLoc.Pick6($"Ici : +{gainHere}  |  Autel (+{altarPct}%) : +{gainAltar}", $"Here: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Hier: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}", $"Qui: +{gainHere}  |  Altare (+{altarPct}%): +{gainAltar}", $"Aqui: +{gainHere}  |  Altar (+{altarPct}%): +{gainAltar}");
-            int pactPct = CrimsonBalance.CalcBloodPactBonusPct(_state.activeBloodPacts);
-            if (pactPct > 0)
-                altarHint += CrimsonLoc.Pick6($"  |  Pactes +{pactPct}%", $"  |  Pacts +{pactPct}%", $"  |  Pactos +{pactPct}%", $"  |  Pakte +{pactPct}%", $"  |  Patti +{pactPct}%", $"  |  Pactos +{pactPct}%");
-            GUILayout.Label(altarHint, _smallStyle);
-
-            float progFrac = nextTarget > 0.0 ? Mathf.Clamp01((float)(_state.runBlood / nextTarget)) : 0f;
+                "Tu gardes tes Roses, tes reliques et ton record.",
+                "You keep your Roses, relics and best score.",
+                "Conservas tus Rosas, reliquias y récord.",
+                "Du behältst Rosen, Relikte und Rekord.",
+                "Conservi le Rose, le reliquie e il record.",
+                "Você mantém suas Rosas, relíquias e recorde."), rule);
+            GUI.color = GameCatalog.Hex("#ff9cad");
             GUILayout.Label(CrimsonLoc.Pick6(
-                $"Prochaine Rose : {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
-                $"Next Rose: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
-                $"Proxima Rosa: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
-                $"Nachste Rose: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
-                $"Prossima Rosa: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}",
-                $"Proxima Rosa: {GameCatalog.FormatNumber(_state.runBlood)} / {GameCatalog.FormatNumber(nextTarget)}"), _smallStyle);
-            Rect barRect = GUILayoutUtility.GetRect(10f, 8f, GUILayout.ExpandWidth(true));
-            Color prev = GUI.color;
-            GUI.color = new Color(0.08f, 0.02f, 0.09f, 0.9f);
-            GUI.DrawTexture(barRect, _whiteTex);
-            GUI.color = GameCatalog.Hex("#f2cc72");
-            GUI.DrawTexture(new Rect(barRect.x + 1f, barRect.y + 1f, (barRect.width - 2f) * progFrac, barRect.height - 2f), _whiteTex);
-            GUI.color = prev;
+                "Tu perds le Sang récolté, tes filles et tes améliorations.",
+                "You lose the Blood you collected, your girls and upgrades.",
+                "Pierdes la Sangre recogida, tus chicas y tus mejoras.",
+                "Du verlierst gesammeltes Blut, Mädchen und Verbesserungen.",
+                "Perdi il Sangue raccolto, le ragazze e i potenziamenti.",
+                "Você perde o Sangue coletado, as garotas e as melhorias."), rule);
 
-            GUILayout.Space(8);
-            bool varehimBlocked = IsAscensionBlockedByVarehim();
-            bool canAscendNow = gainHere >= 1 && !varehimBlocked;
-            bool firstSelfSac = _state.semesters == 0 && canAscendNow;
-            int varehimSecs = varehimBlocked ? Mathf.Max(1, Mathf.CeilToInt(GetVarehimAscensionBlockTimeLeft())) : 0;
-            if (varehimBlocked)
+            // Le Sang récolté pendant cette partie compte, même s'il a déjà été dépensé.
+            if (gainHere < 1)
             {
-                Color prevVar = GUI.color;
-                float vp = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 8f);
-                GUI.color = Color.Lerp(GameCatalog.Hex("#f472b6"), Color.white, 0.28f * vp);
+                double target = CrimsonBalance.CalcNextRoseBloodTarget(_state);
+                string need = GameCatalog.FormatNumber(Math.Ceiling(target - _state.runBlood));
+                GUI.color = GameCatalog.Hex("#f2cc72");
                 GUILayout.Label(CrimsonLoc.Pick6(
-                    $"Varehim est la : impossible de faire une Ascension tant qu'il n'est pas parti ({varehimSecs}s) !",
-                    $"Varehim is here: Ascension blocked until he leaves ({varehimSecs}s)!",
-                    $"Varehim esta aqui: Ascension bloqueada hasta que se vaya ({varehimSecs}s)!",
-                    $"Varehim ist hier: Aufstieg gesperrt, bis er geht ({varehimSecs}s)!",
-                    $"Varehim e qui: Ascensione bloccata finche non se ne va ({varehimSecs}s)!",
-                    $"Varehim esta aqui: Ascensao bloqueada ate ele sair ({varehimSecs}s)!"), _boldStyle);
-                GUI.color = prevVar;
-                GUILayout.Space(4);
+                    $"Récolte encore {need} Sang pour gagner des Roses.",
+                    $"Collect {need} more Blood to earn Roses.",
+                    $"Recoge {need} más de Sangre para ganar Rosas.",
+                    $"Sammle noch {need} Blut für Rosen.",
+                    $"Raccogli ancora {need} Sangue per ottenere Rose.",
+                    $"Colete mais {need} de Sangue para ganhar Rosas."), _ascLine);
             }
-            else if (firstSelfSac)
+            if (blocked)
             {
-                Color prevFirst = GUI.color;
-                float fp = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f);
-                GUI.color = Color.Lerp(GameCatalog.Hex("#f2cc72"), Color.white, 0.25f * fp);
+                int seconds = Mathf.Max(1, Mathf.CeilToInt(GetVarehimAscensionBlockTimeLeft()));
+                GUI.color = GameCatalog.Hex("#ff9cad");
                 GUILayout.Label(CrimsonLoc.Pick6(
-                    "1re Ascension : gagne tes premieres Roses Eternelles !",
-                    "1st Ascension: earn your first Eternal Roses!",
-                    "1a Ascension: gana tus primeras Rosas Eternas!",
-                    "1. Aufstieg: Verdiene deine ersten Ewigen Rosen!",
-                    "1a Ascensione: ottieni le tue prime Rose Eterne!",
-                    "1a Ascensao: ganhe suas primeiras Rosas Eternas!"), _boldStyle);
-                GUI.color = prevFirst;
-                GUILayout.Space(4);
+                    $"Varehim bloque l’Ascension encore {seconds} s.",
+                    $"Varehim blocks Ascension for {seconds} more seconds.",
+                    $"Varehim bloquea la Ascensión durante {seconds} s más.",
+                    $"Varehim blockiert den Aufstieg noch {seconds} Sek.",
+                    $"Varehim blocca l’Ascensione per altri {seconds} s.",
+                    $"Varehim bloqueia a Ascensão por mais {seconds} s."), _ascLine);
             }
-            string roseWord = FormatRoseWord(gainHere).ToUpperInvariant();
-            string ascendLabel;
-            if (varehimBlocked)
+
+            GUI.color = previous;
+            GUILayout.Space(6f);
+            if (DrawGrimoireActionButton("btn_ascend", GetAscendVerbLabel(), canAscend ? _btnGoldStyle : _btnDarkStyle,
+                canAscend, GUILayout.Height(_touchMode ? 72f : 44f), GUILayout.ExpandWidth(true)))
             {
-                ascendLabel = CrimsonLoc.Pick6(
-                    $"ASCENSION BLOQUEE - VAREHIM ({varehimSecs}s)",
-                    $"ASCENSION BLOCKED - VAREHIM ({varehimSecs}s)",
-                    $"ASCENSION BLOQUEADA - VAREHIM ({varehimSecs}s)",
-                    $"AUFSTIEG GESPERRT - VAREHIM ({varehimSecs}s)",
-                    $"ASCENSIONE BLOCCATA - VAREHIM ({varehimSecs}s)",
-                    $"ASCENSAO BLOQUEADA - VAREHIM ({varehimSecs}s)");
-            }
-            else if (firstSelfSac)
-            {
-                ascendLabel = atAltar
-                    ? $"{T("ASCENSION AUTEL")} (+{gainHere} {roseWord})"
-                    : $"{GetAscendVerbLabel()} (+{gainHere} {roseWord})";
-            }
-            else
-            {
-                ascendLabel = atAltar
-                    ? $"{T("ASCENSION AUTEL")} (+{gainHere})"
-                    : $"{T("ASCENSION")} (+{gainHere})";
-            }
-            GUILayout.BeginHorizontal();
-            GUILayout.Box(PixelSpriteFactory.GetUiIcon(varehimBlocked ? "varehim" : "ascend"), GUIStyle.none, GUILayout.Width(26), GUILayout.Height(26));
-            Color prevBtnCol = GUI.color;
-            if (varehimBlocked)
-            {
-                GUI.color = new Color(0.95f, 0.62f, 0.88f, 0.90f);
-            }
-            else if (firstSelfSac)
-            {
-                float bp = 0.84f + 0.16f * Mathf.Sin(Time.unscaledTime * 7f);
-                GUI.color = new Color(1f, bp, 0.68f + 0.32f * bp, 1f);
-            }
-            GUIStyle ascendBtnStyle = varehimBlocked ? _btnDarkStyle : _btnGoldStyle;
-            if (DrawGrimoireActionButton("btn_ascend", ascendLabel, ascendBtnStyle, canAscendNow, GUILayout.Height(34)))
-            {
+                int gainAltar = Math.Max(CrimsonBalance.CalcRunPrestigePoints(_state, true, false), GetTutorialGuaranteedAscensionRoses());
                 OpenAscensionConfirm(atAltar, gainHere, gainAltar);
             }
-            if (canAscendNow && IsTutorialHighlightAscendButton())
+            if (canAscend && IsTutorialHighlightAscendButton())
                 DrawTutorialInlineButtonHighlight(GUILayoutUtility.GetLastRect(), GameCatalog.Hex("#fde047"));
-            GUI.color = prevBtnCol;
-            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
         }
 
@@ -419,7 +374,7 @@ namespace CrimsonCampus
                 GUILayout.Space(4);
                 Color prevH = GUI.color;
                 GUI.color = GameCatalog.Hex("#f2cc72");
-                GUILayout.Label(T(branch).ToUpperInvariant(), _smallStyle);
+                GUILayout.Label(T(branch).ToUpperInvariant(), GrimoireStyle(_smallStyle, 21));
                 GUI.color = prevH;
                 Rect divR = GUILayoutUtility.GetRect(40f, 5f, GUILayout.ExpandWidth(true));
                 if (Event.current != null && Event.current.type == EventType.Repaint)

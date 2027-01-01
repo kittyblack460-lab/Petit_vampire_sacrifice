@@ -75,15 +75,15 @@ namespace CrimsonCampus
         private void DrawWardrobeDashScroll(Rect viewport)
         {
             const float gap = 8f;
-            const float headerH = 22f;
-            const float noteH = 34f;
+            float headerH = _touchMode ? 40f : 22f;
+            float noteH = _touchMode ? 78f : 34f;
             int count = WardrobeCatalog.DashStyles.Length;
             float innerW = viewport.width - 4f;
             float tileW = Mathf.Floor((innerW - gap * (count - 1) - 4f) / count);
             float tileH = Mathf.Clamp(viewport.height - headerH - noteH - 14f, 96f, 226f);
             float totalH = Mathf.Min(viewport.height, headerH + tileH + noteH + 14f);
 
-            _wardrobeScroll = GUI.BeginScrollView(viewport, _wardrobeScroll, new Rect(0f, 0f, innerW, totalH));
+            BeginWardrobeGrid(viewport, innerW, totalH);
             _wardrobeActiveScrollVis = new Rect(_wardrobeScroll.x, _wardrobeScroll.y, innerW, viewport.height);
 
             string title = CrimsonLoc.Pick6("FORME DU DASH", "DASH FORM", "FORMA DEL DASH", "DASH-GESTALT", "FORMA DELLO SCATTO", "FORMA DO DASH");
@@ -102,7 +102,7 @@ namespace CrimsonCampus
                 bool clicked = DrawWardrobeTileCard(tileR, def.GetName(), null, unlocked, equipped, tryingLocked,
                     false, unseen, lockBadge, 0, i, 48f);
 
-                Rect art = new Rect(tileR.x + 6f, tileR.y + 6f, tileR.width - 12f, tileR.height - 38f);
+                Rect art = new Rect(tileR.x + 6f, tileR.y + 6f, tileR.width - 12f, tileR.height - (_touchMode ? 92f : 38f));
                 float scale = Mathf.Min(1.5f, art.width / 140f, art.height / 122f);
                 int frame = Mathf.FloorToInt(Time.unscaledTime * WardrobeFlapFps + i * 3f) % BatDashSpriteService.FlightFrames;
                 Color tint = unlocked ? Color.white : new Color(0.82f, 0.78f, 0.88f, 0.80f);
@@ -119,7 +119,7 @@ namespace CrimsonCampus
                     "Nur das Aussehen aendert sich: Weite, Tempo und Abklingzeit des Dash bleiben gleich.",
                     "Cambia solo l'aspetto: distanza, velocita e ricarica dello scatto restano uguali.",
                     "Muda apenas a aparencia: distancia, velocidade e recarga do Dash continuam iguais."),
-                new GUIStyle(_smallStyle) { alignment = TextAnchor.UpperCenter, fontSize = 10, wordWrap = true });
+                new GUIStyle(_smallStyle) { alignment = TextAnchor.UpperCenter, fontSize = _touchMode ? 21 : 10, wordWrap = true });
             GUI.color = Color.white;
             GUI.EndScrollView();
         }

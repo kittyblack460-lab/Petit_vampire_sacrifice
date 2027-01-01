@@ -139,7 +139,7 @@ namespace CrimsonCampus
             {
                 if (usePlayerFlowField)
                 {
-                    if (_navGrid.TryGetFlowDirection(g.Pos, anchorPos, IsPointBlocked, pad, out Vector2 flowDir))
+                    if (_navGrid.TryGetFlowDirection(g.Pos, anchorPos, NavigationCollision, pad, out Vector2 flowDir))
                     {
                         isDetouring = true;
                         Vector2 ahead = g.Pos + flowDir * 0.85f;
@@ -153,12 +153,12 @@ namespace CrimsonCampus
                 }
                 else
                 {
-                    if (allowAStar && _navGrid.TryFindPathDirection(g.Pos, desiredTarget, IsPointBlocked, pad, out Vector2 pathDir))
+                    if (allowAStar && _navGrid.TryFindPathDirection(g.Pos, desiredTarget, NavigationCollision, pad, out Vector2 pathDir))
                     {
                         isDetouring = true;
                         return pathDir;
                     }
-                    if (dist > 5.0f && _navGrid.TryGetFlowDirection(g.Pos, _playerPos, IsPointBlocked, pad, out Vector2 flowFallback))
+                    if (dist > 5.0f && _navGrid.TryGetFlowDirection(g.Pos, _playerPos, NavigationCollision, pad, out Vector2 flowFallback))
                     {
                         isDetouring = true;
                         return flowFallback;
@@ -342,7 +342,7 @@ namespace CrimsonCampus
         private float PickGirlSlideSign(Vector2 pos, bool horizontal, float pad, bool usePlayerFlowSlide)
         {
             if (usePlayerFlowSlide && _navGrid.IsBuilt &&
-                _navGrid.TryGetFlowDirection(pos, _playerPos, IsPointBlocked, pad, out Vector2 flowDir))
+                _navGrid.TryGetFlowDirection(pos, _playerPos, NavigationCollision, pad, out Vector2 flowDir))
             {
                 float comp = horizontal ? flowDir.x : flowDir.y;
                 if (Mathf.Abs(comp) > 0.08f)

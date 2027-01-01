@@ -23,11 +23,20 @@ namespace CrimsonCampus
             if (map == null || !Prepare()) return;
             if (!_materials.TryGetValue(map, out Material mat))
             {
-                mat = new Material(_shader) { name = "GroundRelief_" + map.name, hideFlags = HideFlags.HideAndDontSave };
+                mat = MakeGroundMaterial(_shader, "GroundRelief_" + map.name);
                 mat.SetTexture(ReliefMap, map);
                 _materials[map] = mat;
             }
             sr.sharedMaterial = mat;
+        }
+
+        internal static Material MakeGroundMaterial(Shader shader, string name)
+        {
+            var mat = new Material(shader) { name = name, hideFlags = HideFlags.HideAndDontSave };
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            mat.EnableKeyword("CAMPUS_MOBILE_RELIEF");
+#endif
+            return mat;
         }
 
         private bool Prepare()

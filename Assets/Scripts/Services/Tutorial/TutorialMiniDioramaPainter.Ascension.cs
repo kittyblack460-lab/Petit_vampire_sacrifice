@@ -21,7 +21,8 @@ namespace CrimsonCampus
             bool hasRose,
             bool hasWings,
             bool hasKingRegalia,
-            float alpha)
+            float alpha,
+            bool touchMode)
         {
             if (whiteTex == null || alpha <= 0.02f || area.width < 120f || area.height < 36f)
                 return;
@@ -105,7 +106,8 @@ namespace CrimsonCampus
 
             // Cercle d'energie invoque aux pieds du vampire (sans Autel)
             Color auraCol = Color.Lerp(ColCrimsonBright, ColGold, Mathf.Clamp01(climaxFlash + rebornGlow * 0.75f));
-            DrawSoftCircle(ritualPos, 46f + 22f * climaxFlash + 10f * rebornGlow, glowTex, whiteTex,
+            float glowSize = touchMode ? InnerDiameter(stageR, ritualPos) : 46f + 22f * climaxFlash + 10f * rebornGlow;
+            DrawSoftCircle(ritualPos, glowSize, glowTex, whiteTex,
                 new Color(auraCol.r, auraCol.g, auraCol.b, (0.20f + 0.46f * climaxFlash + 0.22f * rebornGlow) * alpha));
 
             if (ringTex != null)
@@ -121,10 +123,11 @@ namespace CrimsonCampus
             if (u >= 0.28f && u < 0.46f && ringTex != null)
             {
                 float rt = (u - 0.28f) / 0.18f;
-                float rDiam = Mathf.Lerp(20f, 88f, EaseOutQuad(rt));
+                Vector2 center = ritualPos + new Vector2(0f, -6f);
+                float rDiam = Mathf.Lerp(20f, touchMode ? InnerDiameter(stageR, center) : 88f, EaseOutQuad(rt));
                 Color rc = Color.Lerp(ColCream, ColGold, rt);
                 rc.a = (1f - rt) * 0.92f * alpha;
-                DrawShockRing(ritualPos + new Vector2(0f, -6f), rDiam, ringTex, rc);
+                DrawShockRing(center, rDiam, ringTex, rc);
             }
 
             // Etincelles ascendantes dans le pilier
@@ -138,7 +141,7 @@ namespace CrimsonCampus
 
             // --- ZONE DROITE : COMPTEUR DE ROSES ETERNELLES ---
             Vector2 roseIconCenter = DrawRoseCounterCard(
-                cardR, whiteTex, glowTex, roseCount, rosePopT, roseFlash, u, counterResetFade, alpha);
+                cardR, whiteTex, glowTex, roseCount, rosePopT, roseFlash, u, counterResetFade, alpha, touchMode);
 
             // --- 3 ROSES ETERNELLES VOLANT VERS LE COMPTEUR ---
             DrawFlyingEternalRoses(ritualPos + new Vector2(0f, -6f), roseIconCenter, u, glowTex, whiteTex, alpha);
@@ -332,7 +335,8 @@ namespace CrimsonCampus
             float flash,
             float u,
             float resetFade,
-            float alpha)
+            float alpha,
+            bool touchMode)
         {
             Color border = Color.Lerp(new Color(ColGoldWarm.r, ColGoldWarm.g, ColGoldWarm.b, 0.65f), ColGold, flash * 0.85f);
             border.a = (0.68f + 0.32f * flash) * alpha;
@@ -340,7 +344,7 @@ namespace CrimsonCampus
 
             if (flash > 0.02f)
             {
-                DrawSoftCircle(cardR.center, cardR.width * 0.85f, glowTex, whiteTex,
+                DrawSoftCircle(cardR.center, (touchMode ? cardR.height : cardR.width) * 0.85f, glowTex, whiteTex,
                     new Color(ColGold.r, ColGold.g, ColGold.b, 0.24f * flash * alpha));
             }
 
@@ -357,7 +361,13 @@ namespace CrimsonCampus
             Color numCol = Color.Lerp(ColGoldWarm, ColCream, flash * 0.85f);
             numCol.a = resetFade * alpha;
 
-            if (_counterStyle != null)
+            if (touchMode)
+            {
+                // Rebond local sans changer la matrice du HUD ni son découpage.
+                numR.y -= (popScale - 1f) * 18f;
+                DrawShadowText(numR, numTxt, _counterStyle, numCol, resetFade * alpha);
+            }
+            else if (_counterStyle != null)
             {
                 Matrix4x4 prevM = GUI.matrix;
                 GUIUtility.ScaleAroundPivot(new Vector2(popScale, popScale), new Vector2(numR.x + 12f, numR.center.y));
@@ -373,7 +383,7 @@ namespace CrimsonCampus
                     if (dt < 0f || dt > 0.18f) continue;
                     float ft = dt / 0.18f;
                     float fa = (1f - ft * ft) * alpha;
-                    float fy = cardR.y + 5f - ft * 12f;
+                    float fy = cardR.y + 5f - ft * (touchMode ? 4f : 12f);
                     Rect fr = new Rect(numX - 6f, fy, numW, 15f);
                     Color fc = Color.Lerp(ColCream, ColGold, ft * 0.65f);
                     fc.a = fa;

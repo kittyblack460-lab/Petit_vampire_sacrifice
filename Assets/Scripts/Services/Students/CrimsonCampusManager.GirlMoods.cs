@@ -28,7 +28,9 @@ namespace CrimsonCampus
             public float ThreatDist;
             public float ThreatX;
             public bool Afraid, LookLeft;
-            public float PrevX;
+            public Vector2 Previous;
+            public int WalkView;
+            public FollowerPose Follow;
             public Vector2 SwoonPos;
             public Vector2 Offset;       // ecart entre l'image et la vraie position
         }
@@ -149,14 +151,16 @@ namespace CrimsonCampus
         }
 
         /// <summary>Image du moment, ou null pour garder le dessin des autres cartes. L'image peut suivre la vraie position avec un petit retard.</summary>
-        private Sprite GetGirlMoodSprite(GirlEntity g, bool inLove, bool walking)
+        private Sprite GetGirlMoodSprite(GirlEntity g, bool inLove, bool walking, float followDt)
         {
             if (!CharacterArtV2.Active) return null;
             GirlMood m = g.Mood;
             int type = g.Type.Index;
-            float dt = Time.deltaTime;
-            float moveX = g.Pos.x - m.PrevX;
-            m.PrevX = g.Pos.x;
+            float dt = followDt >= 0f ? followDt : Time.deltaTime;
+            Vector2 drawn = followDt >= 0f ? m.Follow.Position : g.Pos;
+            Vector2 motion = m.Seen ? drawn - m.Previous : Vector2.zero;
+            m.Previous = drawn;
+            float moveX = motion.x;
             if (!m.Seen) { m.Clock = g.Seed * 1.37f; moveX = 0f; }
             m.Clock += dt;
 
@@ -166,35 +170,43 @@ namespace CrimsonCampus
                 m.SwoonAt = 0f;
                 m.Afraid = false;
                 m.LookLeft = _playerPos.x < g.Pos.x;
-                m.SwoonPos = g.Pos + m.Offset;
+                m.SwoonPos = drawn + m.Offset;
                 GirlArtV3.Warm(type, g.Variant, GirlArtV3.Clip.CharmedIdle, m.LookLeft);
             }
             if (!inLove) m.SwoonAt = -1f;
             m.InLove = inLove;
             m.Seen = true;
 
-            Sprite shown = m.Drawn ? g.Sr.sprite : null; // sa derniere image, si la suivante n'est pas encore lue
+            // Sur mobile le sprite de creation sert aussi de repli pendant le premier
+            // chargement pour que restaurer une grande meute respecte le budget par image.
+            Sprite shown = (m.Drawn || _touchMode) ? g.Sr.sprite : null;
             Sprite sp;
             if (m.SwoonAt >= 0f)
             {
                 // Elle reste sur place le temps de tomber amoureuse, puis rejoint sa vraie position
-                m.Offset = Vector2.ClampMagnitude(m.SwoonPos - g.Pos, SwoonMaxLag);
-                m.SwoonPos = g.Pos + m.Offset;
+                m.Offset = Vector2.ClampMagnitude(m.SwoonPos - drawn, SwoonMaxLag);
+                m.SwoonPos = drawn + m.Offset;
                 m.SwoonAt += dt;
                 g.DesignLeft = m.LookLeft;
                 sp = GirlArtV3.Get(type, g.Variant, GirlArtV3.Clip.Swoon, GirlArtV3.SwoonFrame(m.SwoonAt), g.DesignLeft, shown);
                 if (m.SwoonAt >= GirlArtV3.SwoonDuration) m.SwoonAt = -1f;
             }
             else if (m.Afraid && Time.time >= m.FearFrom && Time.time < m.FearUntil)
-                sp = FearSprite(g, m, moveX, walking, shown);
+                sp = FearSprite(g, m, moveX, walking, shown, dt);
             else
             {
                 bool catchUp = m.Offset.sqrMagnitude > 0.05f;
                 m.Offset = Vector2.MoveTowards(m.Offset * Mathf.Exp(-dt * 5f), Vector2.zero, dt * 0.6f);
                 if (catchUp && inLove) g.DesignLeft = m.Offset.x > 0f;
                 if (walking || catchUp)
+                {
+                    Vector2 heading = catchUp ? -m.Offset : motion;
+                    if (followDt >= 0f && !catchUp) m.WalkView = m.Follow.View;
+                    else if (heading.sqrMagnitude > 9f || !m.Drawn) m.WalkView = g.DesignLeft ? 4 : 0;
+                    else m.WalkView = DirectionalArt.Facing(heading, m.WalkView, true);
                     sp = GirlArtV3.Get(type, g.Variant, inLove ? GirlArtV3.Clip.CharmedWalk : GirlArtV3.Clip.Walk,
-                        (walking ? g.Walk.Frame : Mathf.FloorToInt(m.Clock * 14f)) + (int)g.Seed, g.DesignLeft, shown);
+                        (walking ? g.Walk.Frame : Mathf.FloorToInt(m.Clock * 14f)) + (int)g.Seed, g.DesignLeft, shown, m.WalkView);
+                }
                 else
                     sp = inLove
                         ? GirlArtV3.Get(type, g.Variant, GirlArtV3.Clip.CharmedIdle, GirlArtV3.CharmedFrame(m.Clock), g.DesignLeft, shown)
@@ -207,7 +219,7 @@ namespace CrimsonCampus
         }
 
         // Elle fait face au danger : recul a petits pas, puis elle tremble ; en marchant, ses pas suivent son deplacement
-        private Sprite FearSprite(GirlEntity g, GirlMood m, float moveX, bool walking, Sprite shown)
+        private Sprite FearSprite(GirlEntity g, GirlMood m, float moveX, bool walking, Sprite shown, float dt)
         {
             float side = m.ThreatX - g.Pos.x;
             if (Mathf.Abs(side) > 0.5f) m.LookLeft = side < 0f;
@@ -217,12 +229,12 @@ namespace CrimsonCampus
             int frame;
             if (walking && !g.Walk.IsStill)
             {
-                m.Offset = Vector2.MoveTowards(m.Offset, Vector2.zero, Time.deltaTime * 1.2f);
+                m.Offset = Vector2.MoveTowards(m.Offset, Vector2.zero, dt * 1.2f);
                 frame = moveX * facing > 0f ? 5 - g.Walk.Frame % 6 : g.Walk.Frame % 6; // vers le danger : les pas s'inversent
             }
             else
             {
-                m.Offset = Vector2.MoveTowards(m.Offset, new Vector2(-facing * FearRecoil, 0f), Time.deltaTime * (FearRecoil / FearRecoilTime + 0.1f));
+                m.Offset = Vector2.MoveTowards(m.Offset, new Vector2(-facing * FearRecoil, 0f), dt * (FearRecoil / FearRecoilTime + 0.1f));
                 frame = t < FearRecoilTime ? Mathf.FloorToInt(t / 0.09f) : 5 + Mathf.FloorToInt(t * 9f) % 2;
             }
             return GirlArtV3.Get(g.Type.Index, g.Variant, GirlArtV3.Clip.Fear, frame, m.LookLeft, shown);

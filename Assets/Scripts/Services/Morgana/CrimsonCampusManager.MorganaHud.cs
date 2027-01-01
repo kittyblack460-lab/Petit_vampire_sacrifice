@@ -108,7 +108,7 @@ namespace CrimsonCampus
 
             _morganaBubbleSpeakerStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 10,
+                fontSize = _touchMode ? 17 : 10,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = false,
                 clipping = TextClipping.Clip
@@ -116,7 +116,7 @@ namespace CrimsonCampus
 
             _morganaBubbleQuoteStyle = new GUIStyle(_boldStyle)
             {
-                fontSize = 13,
+                fontSize = _touchMode ? 21 : 13,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = true
             };
@@ -259,10 +259,11 @@ namespace CrimsonCampus
 
             GUIContent quoteContent = new GUIContent(_morganaDialogueText);
             Vector2 singleLineSize = _morganaBubbleQuoteStyle.CalcSize(quoteContent);
-            float maxBubbleW = Mathf.Min(330f, UiW - 36f);
+            float maxBubbleW = Mathf.Min(_touchMode ? 580f : 330f, UiW - 36f);
             float bubbleW = Mathf.Clamp(singleLineSize.x + 28f, 176f, maxBubbleW);
             float textH = _morganaBubbleQuoteStyle.CalcHeight(quoteContent, bubbleW - 20f);
-            float bubbleH = Mathf.Max(46f, 22f + textH + 8f);
+            float speakerH = _touchMode ? 31f : 20f;
+            float bubbleH = Mathf.Max(46f, speakerH + textH + 10f);
 
             float lift = (1f - alpha) * 8f;
             float bx = Mathf.Clamp(headUi.x - bubbleW * 0.5f, 16f, UiW - bubbleW - 16f);
@@ -298,12 +299,12 @@ namespace CrimsonCampus
 
             // Nom compact + filet lumineux
             GUI.color = new Color(accent.r, accent.g, accent.b, 0.95f * alpha);
-            GUI.Label(new Rect(r.x + 8f, r.y + 3f, r.width - 16f, 14f), "MORGANA", _morganaBubbleSpeakerStyle);
+            GUI.Label(new Rect(r.x + 8f, r.y + 3f, r.width - 16f, speakerH - 6f), "MORGANA", _morganaBubbleSpeakerStyle);
             GUI.color = new Color(rimCol.r, rimCol.g, rimCol.b, 0.40f * alpha);
-            GUI.DrawTexture(new Rect(r.x + 14f, r.y + 18f, r.width - 28f, 1f), _whiteTex);
+            GUI.DrawTexture(new Rect(r.x + 14f, r.y + speakerH - 2f, r.width - 28f, 1f), _whiteTex);
 
             // Phrase tres courte, lisible d'un coup d'oeil
-            Rect qR = new Rect(r.x + 10f, r.y + 20f, r.width - 20f, r.height - 24f);
+            Rect qR = new Rect(r.x + 10f, r.y + speakerH, r.width - 20f, r.height - speakerH - 4f);
             GUI.color = new Color(0.02f, 0f, 0.04f, 0.85f * alpha);
             GUI.Label(new Rect(qR.x + 1f, qR.y + 1f, qR.width, qR.height), _morganaDialogueText, _morganaBubbleQuoteStyle);
             GUI.color = new Color(0.99f, 0.96f, 1f, alpha);

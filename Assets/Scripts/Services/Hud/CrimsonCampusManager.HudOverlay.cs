@@ -11,6 +11,7 @@ namespace CrimsonCampus
         // =====================================================================
         private void DrawFollowerBloodScreenFx()
         {
+            if (_touchMode && Event.current.type != EventType.Repaint) return;
             if (IsVictorySequenceActive() || _showVictoryOverlay || IsMorganaDuelActive() || _bossActive) return;
             if (_isDead || _followerRedIntensity <= 0.005f || !CrimsonVfxSettings.DecorativeFxEnabled) return;
 
@@ -77,6 +78,7 @@ namespace CrimsonCampus
 
         private void DrawWorldLabels()
         {
+            if (_touchMode && Event.current.type != EventType.Repaint) return;
             // Duel de Morgana : le bandeau du but et la balise d'or remplacent cette etiquette
             if (IsVictorySequenceActive() || _showVictoryOverlay || IsMorganaDuelActive()) return;
 
@@ -92,7 +94,7 @@ namespace CrimsonCampus
                 Vector3 altarScreen = _cam.WorldToScreenPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
                 if (altarScreen.z > 0)
                 {
-                    Vector2 uiPt = WorldToUiPoint(new Vector3(WorldConfig.AltarPos.x, WorldConfig.AltarPos.y + 4.3f, 0f));
+                    Vector2 uiPt = ScreenToUi(altarScreen);
                     string txt;
                     bool highlightGold = false;
                     if (altarBlocked)
@@ -175,7 +177,7 @@ namespace CrimsonCampus
                     if (bs.z > 0)
                     {
                         float fade = Mathf.Clamp01((14f - d) / 4f) * 0.72f;
-                        Vector2 uiPt = WorldToUiPoint(bw);
+                        Vector2 uiPt = ScreenToUi(bs);
                         DrawShadowedWorldLabel(new Rect(uiPt.x - 90f, uiPt.y - 13f, 180f, 26f), T(b.DisplayName), new Color(0.95f, 0.88f, 0.90f, fade));
                     }
                 }
@@ -188,7 +190,7 @@ namespace CrimsonCampus
                 Vector3 fw = new Vector3(fl.WorldPos.x, fl.WorldPos.y, 0f);
                 Vector3 sp = _cam.WorldToScreenPoint(fw);
                 if (sp.z <= 0) continue;
-                Vector2 uiPt = WorldToUiPoint(fw);
+                Vector2 uiPt = ScreenToUi(sp);
                 Color col = new Color(fl.Color.r, fl.Color.g, fl.Color.b, Mathf.Clamp01(fl.Life / fl.MaxLife));
                 DrawShadowedWorldLabel(new Rect(uiPt.x - 130f, uiPt.y - 14f, 260f, 28f), fl.Text, col);
             }

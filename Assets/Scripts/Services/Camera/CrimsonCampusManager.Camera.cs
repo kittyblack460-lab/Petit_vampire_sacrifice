@@ -14,6 +14,7 @@ namespace CrimsonCampus
         }
 
         private float _baseCamOrthoSize;
+        private float _appliedTouchZoom = 1f;
         private float _drawerCamBlend;
         private float _sacZoomTimer;
         private float _sacZoomDuration;
@@ -124,7 +125,21 @@ namespace CrimsonCampus
                     orthoLerp = Mathf.Min(1f, udt * 6.5f);
                 else
                     orthoLerp = Mathf.Min(1f, dt * 3f);
-                _cam.orthographicSize = Mathf.Lerp(_cam.orthographicSize, targetOrtho, orthoLerp);
+                float currentOrtho = _cam.orthographicSize;
+                if (_touchMode)
+                {
+                    // Retirer d'abord le grossissement precedent. Le cadrage du jeu
+                    // garde ainsi ses transitions, meme pendant un pouvoir au ralenti.
+                    currentOrtho *= _appliedTouchZoom;
+                    bool cinematic = _isDead || IsVictorySequenceActive() || IsAscensionAnimActive()
+                        || IsMorganaIntroLocked() || IsMorganaOpeningVisitBlocking();
+                    float zoom = cinematic ? 1f : _touchZoom;
+                    if (Mathf.Abs(zoom - _appliedTouchZoom) < 0.001f)
+                        _appliedTouchZoom = zoom;
+                    else
+                        _appliedTouchZoom = Mathf.Lerp(_appliedTouchZoom, zoom, 1f - Mathf.Exp(-20f * udt));
+                }
+                _cam.orthographicSize = Mathf.Lerp(currentOrtho, targetOrtho, orthoLerp) / _appliedTouchZoom;
             }
 
             float halfH = _cam.orthographicSize;
@@ -184,6 +199,8 @@ namespace CrimsonCampus
             _cam.transform.position = next;
         }
 
+        private CampusCollisionGrid _mobileCollisionGrid;
+
         private bool IsPointBlocked(float x, float y, float pad)
         {
             if (x < WorldConfig.BorderPad + pad || x > WorldConfig.WorldW - WorldConfig.BorderPad - pad ||
@@ -191,6 +208,13 @@ namespace CrimsonCampus
                 return true;
 
             MapVariantDefinition map = GetActiveMap();
+            if (_touchMode && pad >= 0f && pad <= CampusCollisionGrid.MaxPad && x >= 0f && y >= 0f)
+            {
+                // Les deux campus classiques ont le meme Id mais des obstacles differents.
+                if (_mobileCollisionGrid == null || _mobileCollisionGrid.Map != map)
+                    _mobileCollisionGrid = new CampusCollisionGrid(map);
+                return _mobileCollisionGrid.IsBlocked(x, y, pad);
+            }
 
             if (map.Buildings != null)
             {

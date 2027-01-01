@@ -14,6 +14,7 @@ namespace CrimsonCampus
     public class RetroMusicPlayer
     {
         private const int TierCount = 3;
+        private static readonly string[] TierNames = { "crimson_waltz_96", "crimson_waltz_112", "crimson_waltz_128" };
         private const float BaseVolume = 0.235f;
         private const float GameOverBaseVolume = 0.30f;
         private const float MenuDimMultiplier = 0.56f;
@@ -343,9 +344,21 @@ namespace CrimsonCampus
             }
         }
 
+        internal void RestoreClips()
+        {
+            if (_disposed) return;
+            for (int i = 0; i < TierCount; i++)
+            {
+                AudioSource source = _tierSources[i];
+                if (source != null && source.clip == null && _tierClips[i] != null)
+                    source.clip = _tierClips[i];
+            }
+            if (_gameOverSource != null && _gameOverSource.clip == null && _gameOverClip != null)
+                _gameOverSource.clip = _gameOverClip;
+        }
+
         private void TryFinalizeAllClips()
         {
-            string[] names = { "crimson_waltz_96", "crimson_waltz_112", "crimson_waltz_128" };
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (_webglSynthStage < 4 && Time.unscaledTime >= _webglNextSynthTime)
             {
@@ -358,7 +371,7 @@ namespace CrimsonCampus
                         {
                             float[] pcm = RetroMusicSynth.SynthesizeV3WaltzPcm(t);
                             int expectedFrames = RetroMusicScore.GetTierLoopFrames(t);
-                            _tierClips[t] = BuildLoopClipFromPcm(pcm, names[t], expectedFrames, RetroMusicScore.SampleRate, _tierSources[t]);
+                            _tierClips[t] = BuildLoopClipFromPcm(pcm, TierNames[t], expectedFrames, RetroMusicScore.SampleRate, _tierSources[t]);
                         }
                     }
                     else if (_gameOverClip == null)
@@ -382,7 +395,7 @@ namespace CrimsonCampus
                 Task<float[]> done = _tierTasks[t];
                 _tierTasks[t] = null;
                 int expectedFrames = RetroMusicScore.GetTierLoopFrames(t);
-                _tierClips[t] = BuildLoopClip(done, names[t], expectedFrames, RetroMusicScore.SampleRate, _tierSources[t]);
+                _tierClips[t] = BuildLoopClip(done, TierNames[t], expectedFrames, RetroMusicScore.SampleRate, _tierSources[t]);
             }
 
             if (_gameOverClip == null && _gameOverSynthTask != null && _gameOverSynthTask.IsCompleted)

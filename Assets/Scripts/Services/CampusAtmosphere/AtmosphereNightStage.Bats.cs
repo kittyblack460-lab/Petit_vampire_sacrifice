@@ -10,7 +10,7 @@ namespace CrimsonCampus
     /// </summary>
     internal sealed partial class AtmosphereNightStage
     {
-        private const int MaxBats = 96;
+        private const int MaxBats = 3; // Limite commune aux vagues qui se chevauchent.
         private const int BatOrder = 4245;       // juste sous la couche de lumiere
         private const int WaterOrder = -9973;
         private const int BatShadowOrder = -9972; // sous les zones de danger
@@ -89,11 +89,11 @@ namespace CrimsonCampus
                 {
                     // Le depart : toute la nuee repart vers la lune qui se couche
                     _farewell = true;
-                    LaunchWave(camera, viewHalf, new Vector2(-0.84f, 0.54f), 44);
+                    LaunchWave(camera, viewHalf, new Vector2(-0.84f, 0.54f), wide: true);
                 }
                 else if (!leaving && _waveTimer <= 0f)
                 {
-                    LaunchWave(camera, viewHalf, WaveDirs[_waveIndex % WaveDirs.Length], _waveIndex == 0 ? 72 : 26);
+                    LaunchWave(camera, viewHalf, WaveDirs[_waveIndex % WaveDirs.Length], wide: _waveIndex == 0);
                     _waveIndex++;
                     _waveTimer = _waveIndex == 1 ? WavePause + 1.2f : WavePause;
                 }
@@ -152,7 +152,7 @@ namespace CrimsonCampus
             return p;
         }
 
-        private void LaunchWave(Vector2 camera, Vector2 viewHalf, Vector2 dir, int count)
+        private void LaunchWave(Vector2 camera, Vector2 viewHalf, Vector2 dir, bool wide)
         {
             if (!_batsTried)
             {
@@ -165,10 +165,10 @@ namespace CrimsonCampus
             dir.Normalize();
             Vector2 side = new Vector2(-dir.y, dir.x);
             float reach = Mathf.Abs(dir.x) * viewHalf.x + Mathf.Abs(dir.y) * viewHalf.y + 2f;
-            float spread = count > 40 ? viewHalf.y * 0.85f : viewHalf.y * 0.42f;
-            float length = count > 40 ? 15f : 7f;
-            Vector2 aim = camera + side * (count > 40 ? 0f : URandom.Range(-0.35f, 0.35f) * viewHalf.y);
-            for (int i = 0; i < count && _batCount < MaxBats; i++)
+            float spread = viewHalf.y * (wide ? 0.85f : 0.42f);
+            float length = wide ? 15f : 7f;
+            Vector2 aim = camera + side * (wide ? 0f : URandom.Range(-0.35f, 0.35f) * viewHalf.y);
+            while (_batCount < MaxBats)
             {
                 // Tete serree, queue qui s'effiloche
                 float back = Mathf.Pow(URandom.value, 1.5f);

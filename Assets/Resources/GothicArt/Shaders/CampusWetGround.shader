@@ -27,6 +27,7 @@ Shader "Hidden/CrimsonCampus/WetGround"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.0
+            #pragma multi_compile_local __ CAMPUS_MOBILE_RELIEF
             #include "UnityCG.cginc"
             #include "CampusWet.cginc"
             #include "CampusRelief.cginc"

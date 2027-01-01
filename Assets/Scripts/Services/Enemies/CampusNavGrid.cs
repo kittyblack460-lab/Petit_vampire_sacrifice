@@ -27,6 +27,9 @@ namespace CrimsonCampus
 
         private readonly byte[] _walkable;
         private readonly byte[] _wallPenalty;
+        // Un bit par direction sur mobile. Les voisins ne changent pas pendant la poursuite.
+        private byte[] _exits;
+        private readonly int[] _neighborOffsets = new int[8];
 
         // Flow field toward player (exact Dial's Algorithm with O(1) doubly-linked buckets)
         private readonly int[] _dist;
@@ -52,11 +55,23 @@ namespace CrimsonCampus
 
         public bool IsBuilt => _built;
 
+#if UNITY_EDITOR
+        internal bool SameFlowAs(CampusNavGrid reference)
+        {
+            if (!_flowValid || !reference._flowValid) return false;
+            for (int i = 0; i < _cellCount; i++)
+                if (_dist[i] != reference._dist[i] || _nextCell[i] != reference._nextCell[i]) return false;
+            return true;
+        }
+#endif
+
         public CampusNavGrid()
         {
             _width = Mathf.CeilToInt(WorldConfig.WorldW / CellSize);
             _height = Mathf.CeilToInt(WorldConfig.WorldH / CellSize);
             _cellCount = _width * _height;
+            for (int d = 0; d < 8; d++)
+                _neighborOffsets[d] = NeighborDy[d] * _width + NeighborDx[d];
 
             _walkable = new byte[_cellCount];
             _wallPenalty = new byte[_cellCount];
@@ -76,9 +91,10 @@ namespace CrimsonCampus
             _astarHeapF = new int[MaxAStarExpansions * 8 + 16];
         }
 
-        public void Rebuild(Func<float, float, float, bool> isPointBlocked, float agentPad = DefaultAgentPad)
+        public void Rebuild(Func<float, float, float, bool> isPointBlocked, float agentPad = DefaultAgentPad, bool cacheExits = false)
         {
             if (isPointBlocked == null) return;
+            _exits = cacheExits ? (_exits ?? new byte[_cellCount]) : null;
 
             for (int y = 0; y < _height; y++)
             {
@@ -99,6 +115,7 @@ namespace CrimsonCampus
                 for (int x = 0; x < _width; x++)
                 {
                     int idx = row + x;
+                    if (cacheExits) _exits[idx] = 0;
                     if (_walkable[idx] == 0)
                     {
                         _wallPenalty[idx] = 0;
@@ -112,7 +129,13 @@ namespace CrimsonCampus
                         int nx = x + NeighborDx[d];
                         int ny = y + NeighborDy[d];
                         bool blocked = nx < 0 || nx >= _width || ny < 0 || ny >= _height || _walkable[ny * _width + nx] == 0;
-                        if (!blocked) continue;
+                        if (!blocked)
+                        {
+                            // Meme interdiction de couper un angle que lors du parcours classique.
+                            if (cacheExits && (d < 4 || (_walkable[row + nx] != 0 && _walkable[ny * _width + x] != 0)))
+                                _exits[idx] |= (byte)(1 << d);
+                            continue;
+                        }
                         if (d < 4) cardBlocked++;
                         else diagBlocked++;
                     }
@@ -208,23 +231,19 @@ namespace CrimsonCampus
                 BucketRemove(curr, ref totalQueued);
 
                 int dCurr = _dist[curr];
-                int cx = curr % _width;
-                int cy = curr / _width;
-
+                int exits = _exits == null ? -1 : _exits[curr];
+                int cx = exits < 0 ? curr % _width : 0;
+                int cy = exits < 0 ? curr / _width : 0;
                 for (int k = 0; k < 8; k++)
                 {
-                    int nx = cx + NeighborDx[k];
-                    int ny = cy + NeighborDy[k];
-                    if (nx < 0 || nx >= _width || ny < 0 || ny >= _height) continue;
-
-                    int nIdx = ny * _width + nx;
-                    if (_walkable[nIdx] == 0) continue;
-
-                    // Prevent diagonal corner-cutting across blocked obstacles
-                    if (k >= 4)
+                    if ((exits & (1 << k)) == 0) continue;
+                    int nIdx = curr + _neighborOffsets[k];
+                    if (exits < 0)
                     {
-                        if (_walkable[cy * _width + nx] == 0 || _walkable[ny * _width + cx] == 0)
-                            continue;
+                        int nx = cx + NeighborDx[k];
+                        int ny = cy + NeighborDy[k];
+                        if (nx < 0 || nx >= _width || ny < 0 || ny >= _height || _walkable[nIdx] == 0) continue;
+                        if (k >= 4 && (_walkable[cy * _width + nx] == 0 || _walkable[ny * _width + cx] == 0)) continue;
                     }
 
                     int newDist = dCurr + NeighborCost[k] + _wallPenalty[nIdx];
@@ -331,8 +350,6 @@ namespace CrimsonCampus
                 if (next < 0 || next == stepCell)
                 {
                     reachedGoal = true;
-                    if (HasExactLineOfSight(from, goalPos, isPointBlocked, agentPad))
-                        bestTarget = goalPos;
                     break;
                 }
 

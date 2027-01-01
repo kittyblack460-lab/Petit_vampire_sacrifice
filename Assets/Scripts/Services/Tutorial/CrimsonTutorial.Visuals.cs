@@ -116,7 +116,8 @@ namespace CrimsonCampus
             if (!ShouldDrawTutorialOverlay())
                 return Rect.zero;
 
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
+            if (_touchMode) return GetTouchTutorialRect(TutorialStepHasMiniDiorama(step), false);
             Rect dock = GetBottomDockRect();
             float slide = EaseOutCubic(Mathf.Clamp01(_tutorialStepAnimT));
             bool hasDiorama = TutorialStepHasMiniDiorama(step);
@@ -175,7 +176,7 @@ namespace CrimsonCampus
             if (!_stylesInit) InitStyles();
             EnsureTutorialVisualStyles();
 
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
             InputPromptProfile profile = CrimsonInputPrompt.Resolve(_usingGamepad, GamepadVectorDiagram.PreviewStyleMode);
             TutorialStepVisual vis = GetTutorialStepVisual(step, profile);
 
@@ -199,6 +200,13 @@ namespace CrimsonCampus
             // Liseret d'accent gauche pulsant
             GUI.color = new Color(accent.r, accent.g, accent.b, pulse * slide);
             GUI.DrawTexture(new Rect(r.x + 2f, r.y + 3f, 3f, r.height - 6f), _whiteTex);
+
+            if (_touchMode)
+            {
+                DrawTouchTutorialStep(r, step, vis, slide, pulse);
+                GUI.color = prev;
+                return;
+            }
 
             // Pastille profil detecte + numero d'etape + bouton discret [x] en haut a droite
             string profileTag = CrimsonInputPrompt.GetShortTag(profile);
@@ -244,26 +252,7 @@ namespace CrimsonCampus
                 DrawShadowedLabel(hdrLblR, hdrTitle, _tutorialFlowLabelStyle, new Color(accent.r, accent.g, accent.b, slide), 0.84f * slide);
 
                 Rect dioramaR = new Rect(r.x + 10f, r.y + 26f, r.width - 20f, 68f);
-                bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
-                VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
-                bool hasHair = _state != null && _state.upgrades.Contains("hair");
-                bool hasEyes = _state != null && _state.upgrades.Contains("eyes");
-                bool hasFangs = _state != null && _state.upgrades.Contains("fangs");
-                bool hasCape = _state != null && _state.upgrades.Contains("cape");
-                bool hasRose = _state != null && _state.upgrades.Contains("rose");
-                bool hasWings = _state != null && _state.upgrades.Contains("wings");
-                if (isAscend)
-                {
-                    TutorialMiniDioramaPainter.DrawAscensionDiorama(
-                        dioramaR, _whiteTex, _boldStyle, _smallStyle, appearance,
-                        hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, hasKingRegalia, slide);
-                }
-                else
-                {
-                    TutorialMiniDioramaPainter.DrawSacrificeDiorama(
-                        dioramaR, _whiteTex, _boldStyle, _smallStyle, appearance,
-                        hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, hasKingRegalia, slide);
-                }
+                DrawTutorialDiorama(dioramaR, isAscend, slide);
 
                 // Fin separateur horizontal
                 GUI.color = new Color(accent.r, accent.g, accent.b, 0.28f * slide);
@@ -334,7 +323,37 @@ namespace CrimsonCampus
             GUI.color = Color.white; // sinon le texte herite de la transparence du separateur
             DrawShadowedLabel(textR, vis.ActionVerb, _boldStyle, new Color(accent.r, accent.g, accent.b, slide), 0.86f * slide);
 
-            // Barre de progression fine en bas (jauge mouvement a l'etape 0, 10 segments ensuite)
+            DrawTutorialProgress(r, step, TutorialTotalSteps, accent, slide, pulse);
+            GUI.color = prev;
+        }
+
+        private void DrawTutorialDiorama(Rect dioramaR, bool isAscend, float slide)
+        {
+            bool hasKingRegalia = _state != null && _state.vampireKingUnlocked;
+            VampireAppearance appearance = WardrobeCatalog.BuildAppearance(_state);
+            bool hasHair = _state != null && _state.upgrades.Contains("hair");
+            bool hasEyes = _state != null && _state.upgrades.Contains("eyes");
+            bool hasFangs = _state != null && _state.upgrades.Contains("fangs");
+            bool hasCape = _state != null && _state.upgrades.Contains("cape");
+            bool hasRose = _state != null && _state.upgrades.Contains("rose");
+            bool hasWings = _state != null && _state.upgrades.Contains("wings");
+            if (isAscend)
+            {
+                TutorialMiniDioramaPainter.DrawAscensionDiorama(
+                    dioramaR, _whiteTex, _boldStyle, _smallStyle, appearance,
+                    hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, hasKingRegalia, slide, _touchMode);
+            }
+            else
+            {
+                TutorialMiniDioramaPainter.DrawSacrificeDiorama(
+                    dioramaR, _whiteTex, _boldStyle, _smallStyle, appearance,
+                    hasHair, hasEyes, hasFangs, hasCape, hasRose, hasWings, hasKingRegalia, slide, _touchMode);
+            }
+        }
+
+        private void DrawTutorialProgress(Rect r, int step, int totalSteps, Color accent, float slide, float pulse)
+        {
+            // Barre de progression fine en bas (jauge mouvement a l'etape 0, un segment par etape ensuite)
             if (step == (int)TutorialStep.Move)
             {
                 float frac = Mathf.Clamp01(_tutorialMoveAccum / TutorialMoveTarget);
@@ -347,8 +366,8 @@ namespace CrimsonCampus
             else
             {
                 float dotGap = 4f;
-                float dotW = (r.width - 20f - dotGap * (TutorialTotalSteps - 1)) / TutorialTotalSteps;
-                for (int i = 0; i < TutorialTotalSteps; i++)
+                float dotW = (r.width - 20f - dotGap * (totalSteps - 1)) / totalSteps;
+                for (int i = 0; i < totalSteps; i++)
                 {
                     if (i < step)
                         GUI.color = new Color(0.95f, 0.80f, 0.45f, 0.95f * slide);
@@ -360,8 +379,6 @@ namespace CrimsonCampus
                     GUI.DrawTexture(new Rect(r.x + 10f + i * (dotW + dotGap), r.yMax - 5f, dotW, 2.5f), _whiteTex);
                 }
             }
-
-            GUI.color = prev;
         }
 
         private void DrawTutorialIconFlowStrip(int step, Rect area, Color accent, float alpha)
@@ -800,7 +817,7 @@ namespace CrimsonCampus
         private void DrawTutorialHudHighlights()
         {
             if (!ShouldDrawTutorialOverlay()) return;
-            int step = Mathf.Clamp(_state.tutorialStep, 0, TutorialTotalSteps - 1);
+            int step = ResolveTutorialStep(_state.tutorialStep);
 
             bool wantGrimoireOpen =
                 (step == (int)TutorialStep.UnlockDash && !IsDashUnlocked() && _state.blood >= BatDashUnlockCost)
@@ -832,7 +849,7 @@ namespace CrimsonCampus
         private bool IsTutorialHighlightUpgradeCard(string id, bool canBuy)
         {
             if (!ShouldDrawTutorialOverlay() || !canBuy || string.IsNullOrEmpty(id)) return false;
-            int step = _state.tutorialStep;
+            int step = ResolveTutorialStep(_state.tutorialStep);
             if (step == (int)TutorialStep.UnlockDash && id == "bat_dash") return true;
             if (step == (int)TutorialStep.CharmKiss && !IsCharmPulseUnlocked() && id == "charm_pulse") return true;
             if (step == (int)TutorialStep.UpgradeLook && (id == "hair" || id == "eyes" || id == "rep_glamour")) return true;

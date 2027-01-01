@@ -374,7 +374,7 @@ namespace CrimsonCampus
             StoryPageDef def = StoryPageCatalog.GetPage(state.Chapter, state.PageIndex);
             float padX = 16f * scale;
             float topY = innerRect.y + 3f * scale;
-            float rowH = 22f * scale;
+            float rowH = (Application.isMobilePlatform ? 42f : 22f) * scale;
 
             // Top-left discreet gothic chapter numeral directly on parchment (zero box)
             Rect badgeRect = new Rect(innerRect.x + padX, topY, 110f * scale, rowH);
@@ -383,7 +383,7 @@ namespace CrimsonCampus
 
             // Top-right discreet borderless gothic ink links for Auto & Skip
             string skipKey = usingGamepad ? CrimsonGamepadLabels.CancelShort() : CrimsonLoc.Pick("ECHAP", "ESC", "ESC");
-            string skipLabel = CrimsonLoc.Pick("Passer", "Skip", "Omitir") + " [" + skipKey + "]";
+            string skipLabel = CrimsonLoc.Pick("Passer", "Skip", "Omitir") + (Application.isMobilePlatform && !usingGamepad ? "" : " [" + skipKey + "]");
             float skipW = 132f * scale;
             skipRect = new Rect(innerRect.xMax - padX - skipW, topY, skipW, rowH);
 
@@ -391,7 +391,7 @@ namespace CrimsonCampus
                 ? CrimsonLoc.Pick("Auto : Oui", "Auto: On", "Auto: Si")
                 : CrimsonLoc.Pick("Auto : Non", "Auto: Off", "Auto: No");
             string autoKey = usingGamepad ? CrimsonGamepadLabels.North() : "Tab";
-            string autoLabel = autoState + " [" + autoKey + "]";
+            string autoLabel = autoState + (Application.isMobilePlatform && !usingGamepad ? "" : " [" + autoKey + "]");
             float autoW = (usingGamepad ? 148f : 148f) * scale;
             autoRect = new Rect(skipRect.x - 14f * scale - autoW, topY, autoW, rowH);
 
@@ -438,7 +438,7 @@ namespace CrimsonCampus
             GUI.Label(new Rect(contentX, titleY, contentW, titleH), title, _titleStyle);
 
             // Centered gothic narrative calligraphy inscribed directly onto the parchment (zero text box)
-            float footerH = 26f * scale;
+            float footerH = (Application.isMobilePlatform ? 40f : 26f) * scale;
             float bodyY = titleY + titleH + 1f * scale;
             float bodyH = Mathf.Max(38f * scale, textZone.yMax - footerH - bodyY - 2f * scale);
             string revealedText = BuildInkRevealRichText(def.GetCaption(), state.TextRevealProgress);
@@ -452,7 +452,7 @@ namespace CrimsonCampus
             float navPadX = 16f * scale;
 
             string prevKey = usingGamepad ? CrimsonGamepadLabels.LeftBumper() : "<-";
-            string prevLabel = "< " + CrimsonLoc.Pick("Préc.", "Prev", "Ant.") + " [" + prevKey + "]";
+            string prevLabel = "< " + CrimsonLoc.Pick("Préc.", "Prev", "Ant.") + (Application.isMobilePlatform && !usingGamepad ? "" : " [" + prevKey + "]");
             prevRect = new Rect(textZone.x + navPadX, footerY, 138f * scale, footerH);
             if (DrawGothicInkLink(prevRect, prevLabel, state.PageIndex > 0, false, _linkLeftStyle, whiteTex)) state.PrevPage();
 
@@ -476,7 +476,7 @@ namespace CrimsonCampus
                 : lastWord;
             float nextW = 192f * scale;
             nextRect = new Rect(textZone.xMax - navPadX - nextW, footerY, nextW, footerH);
-            if (DrawGothicInkLink(nextRect, nextWord + " [" + nextKey + "]", true, true, _linkRightStyle, whiteTex)) state.NextOrReveal();
+            if (DrawGothicInkLink(nextRect, nextWord + (Application.isMobilePlatform && !usingGamepad ? "" : " [" + nextKey + "]"), true, true, _linkRightStyle, whiteTex)) state.NextOrReveal();
 
             DrawWaxSealPips(state, cx, footerY + footerH * 0.5f, whiteTex, scale);
         }
@@ -611,9 +611,9 @@ namespace CrimsonCampus
             FontStyle gothicStyle = gothic != null ? FontStyle.Normal : FontStyle.Bold;
 
             EnsureLabelStyle(ref _titleStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(22f * scale), 14, 34), TextAnchor.MiddleCenter, false, false);
-            EnsureLabelStyle(ref _bodyStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(18.5f * scale), 12, 28), TextAnchor.UpperCenter, true, true);
-            EnsureLabelStyle(ref _linkLeftStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(13.5f * scale), 10, 20), TextAnchor.MiddleLeft, false, false);
-            EnsureLabelStyle(ref _linkRightStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(13.5f * scale), 10, 20), TextAnchor.MiddleRight, false, false);
+            EnsureLabelStyle(ref _bodyStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt((Application.isMobilePlatform ? 22f : 18.5f) * scale), 12, 28), TextAnchor.UpperCenter, true, true);
+            EnsureLabelStyle(ref _linkLeftStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt((Application.isMobilePlatform ? 19f : 13.5f) * scale), 10, 20), TextAnchor.MiddleLeft, false, false);
+            EnsureLabelStyle(ref _linkRightStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt((Application.isMobilePlatform ? 19f : 13.5f) * scale), 10, 20), TextAnchor.MiddleRight, false, false);
             EnsureLabelStyle(ref _romanStyle, baseLabel, gothic, gothicStyle, Mathf.Clamp(Mathf.RoundToInt(74f * scale), 36, 110), TextAnchor.MiddleCenter, false, false);
         }
 
@@ -743,7 +743,7 @@ namespace CrimsonCampus
 
             artRect = innerRect;
 
-            float textH = Mathf.Clamp(innerRect.height * 0.225f, 132f * scale, 182f * scale);
+            float textH = Application.isMobilePlatform ? 210f * scale : Mathf.Clamp(innerRect.height * 0.225f, 132f * scale, 182f * scale);
             float textY = Mathf.Max(innerRect.y + 36f * scale, innerRect.yMax - textH - 4f * scale);
             textZone = new Rect(
                 innerRect.x,

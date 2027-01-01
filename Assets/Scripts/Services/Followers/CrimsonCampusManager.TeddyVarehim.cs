@@ -146,7 +146,7 @@ namespace CrimsonCampus
                     $"ASCENSIONE BLOCCATA ({secs}s)!",
                     $"ASCENSAO BLOQUEADA ({secs}s)!"),
                 GameCatalog.Hex("#f472b6"));
-            ShowToast(CrimsonLoc.Pick6(
+            ShowBlockedAction(CrimsonLoc.Pick6(
                 $"Impossible de faire une Ascension tant que Varehim est la ({secs}s) !",
                 $"Cannot Ascend while Varehim is here ({secs}s)!",
                 $"No puedes Ascender mientras Varehim este aqui ({secs}s)!",
@@ -282,13 +282,9 @@ namespace CrimsonCampus
             g.CliqueCohesionLeft = 0f;
 
             GameObject teddyGo = new GameObject("SealedRoseIndicator");
-            teddyGo.transform.SetParent(g.Go.transform);
-            teddyGo.transform.localPosition = new Vector3(0f, 1.78f, 0f);
-            teddyGo.transform.localScale = Vector3.one * 1.02f;
-            SpriteRenderer teddySr = teddyGo.AddComponent<SpriteRenderer>();
-            teddySr.sprite = PixelSpriteFactory.GetSealedRoseSprite(0, 0);
-            teddySr.sortingOrder = Mathf.RoundToInt(-spawnPos.y * 100f) + 55;
-            g.TeddyIndicatorSr = teddySr;
+            teddyGo.transform.SetParent(g.Go.transform, false);
+            g.TeddyIndicatorSr = teddyGo.AddComponent<SpriteRenderer>();
+            g.RoseFx = new WhiteRoseFx(g.Go.transform);
 
             ResetRoseRoamState();
             _roseRoamTarget = PickRoseGirlCampusWaypoint(spawnPos);
@@ -366,7 +362,7 @@ namespace CrimsonCampus
             {
                 moveDir = desiredDir;
             }
-            else if (_navGrid.IsBuilt && _navGrid.TryFindPathDirection(g.Pos, _roseRoamTarget, IsPointBlocked, 0.6f, out Vector2 pathDir))
+            else if (_navGrid.IsBuilt && _navGrid.TryFindPathDirection(g.Pos, _roseRoamTarget, NavigationCollision, 0.6f, out Vector2 pathDir))
             {
                 moveDir = pathDir;
             }
@@ -447,14 +443,17 @@ namespace CrimsonCampus
             float animFps = wiltStage == 0 ? 4.2f : (wiltStage < 4 ? 7.2f : 6.0f);
             int animFrame = Mathf.FloorToInt(Time.time * animFps + g.Seed) & 3;
 
-            g.TeddyIndicatorSr.sprite = PixelSpriteFactory.GetSealedRoseSprite(wiltStage, animFrame);
+            g.TeddyIndicatorSr.sprite = wiltStage == 0
+                ? WhiteRoseArt.Bloom
+                : PixelSpriteFactory.GetSealedRoseSprite(wiltStage, animFrame);
             g.TeddyIndicatorSr.sortingOrder = baseOrder + 55;
 
             float bobFreq = isDarkRose ? 6.0f : 3.4f;
             float bob = Mathf.Sin(Time.time * bobFreq + g.Seed) * 0.075f;
             float shakeAmp = (!g.Following && progress > 0.05f) ? Mathf.Lerp(0.012f, 0.060f, progress) : 0f;
             float shakeX = shakeAmp > 0f ? Mathf.Sin(Time.time * 40f + g.Seed) * shakeAmp : 0f;
-            float baseY = g.Following ? 1.82f : (progress > 0.01f ? 2.04f : 1.78f);
+            // Garder le bas de la tige au-dessus de la barre de charme.
+            float baseY = g.Following ? 1.82f : (progress > 0.01f ? 2.18f : 1.98f);
             g.TeddyIndicatorSr.transform.localPosition = new Vector3(shakeX, baseY + bob, 0f);
 
             float scale = g.Following
@@ -462,12 +461,8 @@ namespace CrimsonCampus
                 : Mathf.Lerp(1.00f, 1.18f, progress) + (isDarkRose ? Mathf.Sin(Time.time * 9.5f + g.Seed) * 0.03f : 0f);
             g.TeddyIndicatorSr.transform.localScale = Vector3.one * scale;
 
-            if (wiltStage == 0)
-            {
-                float shimmer = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.5f + g.Seed);
-                g.TeddyIndicatorSr.color = Color.Lerp(Color.white, new Color(1f, 0.97f, 0.86f, 1f), shimmer * 0.45f);
-            }
-            else if (wiltStage < 4)
+            g.RoseFx.Update(g.Sr, g.TeddyIndicatorSr, progress, Time.time + g.Seed);
+            if (wiltStage < 4)
             {
                 g.TeddyIndicatorSr.color = Color.white;
             }
@@ -528,6 +523,11 @@ namespace CrimsonCampus
 
         private void TriggerVarehimFromTeddyGirl(Vector2 girlPos)
         {
+            if (AreThreatsHeldByRebirth())
+            {
+                _pendingRebirthHunt = girlPos;
+                return;
+            }
             // Duel de Morgana : un contre un, Varehim n'a pas le droit d'y entrer
             if (!_teddyVarehimTestEnabled || _bossActive || _isDead || IsMorganaDuelActive()) return;
 

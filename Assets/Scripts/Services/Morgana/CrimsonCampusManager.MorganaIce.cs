@@ -305,10 +305,10 @@ namespace CrimsonCampus
             float a = GetMorganaVisitButtonAlpha();
             if (a <= 0.01f) return;
             string key = _usingGamepad ? CrimsonGamepadLabels.Confirm() : "E";
-            string label = "[" + key + "]  " + CrimsonLoc.Pick6("Continuer", "Continue", "Continuar", "Weiter", "Continua", "Continuar");
-            float w = Mathf.Max(150f, _morganaBubbleQuoteStyle.CalcSize(new GUIContent(label)).x + 34f);
+            string label = (_touchMode ? "" : "[" + key + "]  ") + CrimsonLoc.Pick6("Continuer", "Continue", "Continuar", "Weiter", "Continua", "Continuar");
+            float w = Mathf.Max(_touchMode ? 228f : 150f, _morganaBubbleQuoteStyle.CalcSize(new GUIContent(label)).x + 34f);
             Vector2 anchor = WorldToUiPoint(new Vector3(_playerPos.x, _playerPos.y - 0.9f, 0f));
-            Rect r = new Rect(Mathf.Clamp(anchor.x - w * 0.5f, 16f, UiW - w - 16f), Mathf.Clamp(anchor.y, 80f, UiH - 150f), w, 30f);
+            Rect r = new Rect(Mathf.Clamp(anchor.x - w * 0.5f, 16f, UiW - w - 16f), Mathf.Clamp(anchor.y, 80f, UiH - 150f), w, _touchMode ? 62f : 30f);
 
             Color prev = GUI.color;
             float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 4.2f);
@@ -317,7 +317,7 @@ namespace CrimsonCampus
             GUI.color = new Color(0.065f, 0.018f, 0.125f, a);
             GUI.DrawTexture(new Rect(r.x + 1.6f, r.y + 1.6f, r.width - 3.2f, r.height - 3.2f), _whiteTex);
             GUI.color = new Color(1f, 1f, 1f, a);
-            GUI.Label(r, label, _morganaBubbleQuoteStyle);
+            GUI.Label(r, label, _touchMode ? TouchCounter : _morganaBubbleQuoteStyle);
             GUI.color = prev;
         }
     }

@@ -68,17 +68,6 @@ namespace CrimsonCampus
             }
         }
 
-        // Un reveil plus long ne doit pas laisser plus d'avance aux ennemis : ils attendent la difference au
-        // debut de la scene, quand la nouvelle run est encore vide.
-        private const float RebirthThreatTime = 3.9f;
-
-        private bool AreThreatsHeldByRebirth()
-        {
-            if (!_ascArt || !IsAscensionAnimActive()) return false;
-            float time = RebirthTime();
-            return time >= 0f && time < _ascRebirth.Clip.Duration - RebirthThreatTime;
-        }
-
         // Sons, secousses et sang de chaque reveil, cales sur ses images
         private void TickRebirthBeats()
         {

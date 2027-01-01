@@ -10,6 +10,7 @@ namespace CrimsonCampus
         private IEnumerator RunProgressClarityCapture(string outDir)
         {
             Directory.CreateDirectory(outDir);
+            if (GetCliArgValue("-captureTouch") == "1") _touchMode = true;
             if (!int.TryParse(GetCliArgValue("-captureLang"), out int lang)) lang = 2;
             CrimsonLoc.SetLanguage(lang);
             _language = CrimsonLoc.Language;

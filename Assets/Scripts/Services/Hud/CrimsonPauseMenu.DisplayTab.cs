@@ -274,13 +274,13 @@ namespace CrimsonCampus
             }
         }
 
-        private void DrawHdrCalibrationView(Rect r, float x, float w, float topY)
+        private float DrawHdrCalibrationPreview(float x, float w, float topY)
         {
             Color prev = GUI.color;
             float y = topY;
 
             // 1. Mire visuelle : Noirs OLED (4 niveaux) + Paper White vs Pic HDR + Apercu Zone Sure Ultrawide
-            Rect previewBox = new Rect(x, y, w, 134f);
+            Rect previewBox = new Rect(x, y, w, _touchMode ? 230f : 134f);
             GUI.color = CrimsonDisplayProfile.IsOledProfileActive ? Color.black : new Color(0.03f, 0.01f, 0.04f, 0.96f);
             GUI.DrawTexture(previewBox, _whiteTex);
             GUI.color = new Color(0.75f, 0.56f, 0.34f, 0.45f);
@@ -293,17 +293,17 @@ namespace CrimsonCampus
             float colX1 = colX0 + colW + colGap;
             float colX2 = colX1 + colW + colGap;
 
-            GUIStyle miniHead = new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 10 };
-            GUIStyle miniSub = new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 10, wordWrap = true };
+            GUIStyle miniHead = new GUIStyle(_keyStyle) { alignment = TextAnchor.MiddleCenter, fontSize = _touchMode ? 20 : 10 };
+            GUIStyle miniSub = new GUIStyle(_smallStyle) { alignment = TextAnchor.MiddleCenter, fontSize = _touchMode ? 20 : 10, wordWrap = true };
 
             // Colonne A : Echelle Noirs OLED
             GUI.color = GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(colX0, y + 6f, colW, 16f), CrimsonLoc.Pick("NOIRS OLED", "OLED BLACKS", "NEGROS OLED"), miniHead);
+            GUI.Label(new Rect(colX0, y + 6f, colW, _touchMode ? 30f : 16f), CrimsonLoc.Pick("NOIRS OLED", "OLED BLACKS", "NEGROS OLED"), miniHead);
             float[] blackSteps = { 0.00f, 0.015f, 0.035f, 0.075f };
             float swW = (colW - 6f) * 0.25f;
             for (int i = 0; i < 4; i++)
             {
-                Rect sw = new Rect(colX0 + i * (swW + 2f), y + 26f, swW, 46f);
+                Rect sw = new Rect(colX0 + i * (swW + 2f), y + (_touchMode ? 44f : 26f), swW, 46f);
                 float v = blackSteps[i];
                 GUI.color = new Color(v, v, v, 1f);
                 GUI.DrawTexture(sw, _whiteTex);
@@ -312,22 +312,22 @@ namespace CrimsonCampus
                 GUI.DrawTexture(new Rect(sw.x, sw.yMax - 1f, sw.width, 1f), _whiteTex);
             }
             GUI.color = GameCatalog.Hex("#d4b4be");
-            GUI.Label(new Rect(colX0, y + 76f, colW, 52f),
+            GUI.Label(new Rect(colX0, y + (_touchMode ? 92f : 76f), colW, _touchMode ? 130f : 52f),
                 CrimsonLoc.Pick("1er carre noir pur sur OLED, 2e a peine visible", "1st swatch pure black on OLED, 2nd barely visible", "1er cuadro negro puro OLED, 2o apenas visible"),
                 miniSub);
 
             // Colonne B : Paper White UI vs Gemme HDR Cramoisie
             GUI.color = GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(colX1, y + 6f, colW, 16f), "PAPER WHITE / HDR", miniHead);
+            GUI.Label(new Rect(colX1, y + 6f, colW, _touchMode ? 30f : 16f), "PAPER WHITE / HDR", miniHead);
             float halfB = (colW - 6f) * 0.5f;
-            Rect pwRect = new Rect(colX1, y + 26f, halfB, 46f);
+            Rect pwRect = new Rect(colX1, y + (_touchMode ? 44f : 26f), halfB, 46f);
             float pwScale = CrimsonDisplayProfile.EffectiveHudBrightnessScale;
             GUI.color = new Color(0.95f * pwScale, 0.92f * pwScale, 0.90f * pwScale, 1f);
             GUI.DrawTexture(pwRect, _whiteTex);
             GUI.color = new Color(0.08f, 0.04f, 0.08f, 1f);
             GUI.Label(pwRect, Mathf.RoundToInt(CrimsonDisplayProfile.EffectivePaperWhiteNits) + "n", miniHead);
 
-            Rect peakRect = new Rect(colX1 + halfB + 6f, y + 26f, halfB, 46f);
+            Rect peakRect = new Rect(colX1 + halfB + 6f, y + (_touchMode ? 44f : 26f), halfB, 46f);
             float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 3.8f);
             GUI.color = Color.Lerp(GameCatalog.Hex("#c41230"), GameCatalog.Hex("#fde047"), 0.30f * pulse);
             GUI.DrawTexture(peakRect, _whiteTex);
@@ -335,14 +335,14 @@ namespace CrimsonCampus
             GUI.Label(peakRect, Mathf.RoundToInt(CrimsonDisplayProfile.EffectivePeakNits) + "n", miniHead);
 
             GUI.color = GameCatalog.Hex("#d4b4be");
-            GUI.Label(new Rect(colX1, y + 76f, colW, 52f),
+            GUI.Label(new Rect(colX1, y + (_touchMode ? 92f : 76f), colW, _touchMode ? 130f : 52f),
                 CrimsonLoc.Pick("Texte lisible sans eblouir, halos cramoisis vifs", "Crisp UI text without glare, vivid crimson glow", "Texto legible sin deslumbrar, brillo carmesi"),
                 miniSub);
 
             // Colonne C : Apercu Zone Sure Ultrawide
             GUI.color = GameCatalog.Hex("#f2cc72");
-            GUI.Label(new Rect(colX2, y + 6f, colW, 16f), "ULTRAWIDE (" + CrimsonDisplayProfile.GetAspectLabel() + ")", miniHead);
-            Rect screenBox = new Rect(colX2 + 6f, y + 28f, colW - 12f, 42f);
+            GUI.Label(new Rect(colX2, y + 6f, colW, _touchMode ? 30f : 16f), "ULTRAWIDE (" + CrimsonDisplayProfile.GetAspectLabel() + ")", miniHead);
+            Rect screenBox = new Rect(colX2 + 6f, y + (_touchMode ? 46f : 28f), colW - 12f, 42f);
             GUI.color = new Color(0.16f, 0.10f, 0.20f, 0.92f);
             GUI.DrawTexture(screenBox, _whiteTex);
             Rect safe = GetHudSafeRect();
@@ -358,13 +358,18 @@ namespace CrimsonCampus
             GUI.DrawTexture(new Rect(safeBox.xMax - 1.5f, safeBox.y, 1.5f, safeBox.height), _whiteTex);
 
             GUI.color = GameCatalog.Hex("#d4b4be");
-            GUI.Label(new Rect(colX2, y + 76f, colW, 52f),
+            GUI.Label(new Rect(colX2, y + (_touchMode ? 92f : 76f), colW, _touchMode ? 130f : 52f),
                 CrimsonDisplayProfile.GetUltrawideHudLabel() + "\n" + CrimsonDisplayProfile.GetUltrawideCameraLabel(),
                 miniSub);
             GUI.color = prev;
 
+            return previewBox.yMax;
+        }
+
+        private void DrawHdrCalibrationView(Rect r, float x, float w, float topY)
+        {
             // 2. Curseurs de calibrage rapide en direct
-            float cy = previewBox.yMax + 10f;
+            float cy = DrawHdrCalibrationPreview(x, w, topY) + 10f;
             float lw = 212f;
             float cx = x + lw;
             float cw = w - lw;

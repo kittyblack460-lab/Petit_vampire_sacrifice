@@ -157,7 +157,7 @@ namespace CrimsonCampus
                     $"ALTARE BLOCCATO ({secs}s)!",
                     $"ALTAR BLOQUEADO ({secs}s)!"),
                 GameCatalog.Hex("#f472b6"));
-            ShowToast(CrimsonLoc.Pick6(
+            ShowBlockedAction(CrimsonLoc.Pick6(
                 $"Varehim Eveille bloque l'Autel encore {secs}s !",
                 $"Awakened Varehim blocks the Altar for {secs}s!",
                 $"Varehim Despierto bloquea el Altar {secs}s mas!",

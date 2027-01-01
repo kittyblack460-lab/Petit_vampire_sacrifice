@@ -294,6 +294,14 @@ namespace CrimsonCampus
 
         private void ShowToast(string msg)
         {
+            // Sur téléphone, seules les explications demandées par une action restent visibles.
+            if (!_touchMode) QueueToast(msg);
+        }
+
+        private void ShowBlockedAction(string msg) => QueueToast(msg);
+
+        private void QueueToast(string msg)
+        {
             _toasts.Add((msg, 2.6f));
             if (_toasts.Count > 2) _toasts.RemoveAt(0);
         }
